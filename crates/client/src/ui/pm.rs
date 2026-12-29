@@ -637,7 +637,12 @@ impl Ui {
 
     /// Records a whisper sent from the main chat bar (`@name body`): stops unread flashing
     /// for `target`, keeps the session on the dock without popping open a closed window.
-    pub(super) fn record_chat_bar_whisper(&mut self, sender: &str, target: &str, body: &str) -> u32 {
+    pub(super) fn record_chat_bar_whisper(
+        &mut self,
+        sender: &str,
+        target: &str,
+        body: &str,
+    ) -> u32 {
         let i = self.ensure_pm_session(target, None, false);
         let target = self.pm.sessions[i].name.clone();
         let seq = self.pm.next_send_seq();
@@ -674,7 +679,8 @@ impl Ui {
             .iter()
             .position(|(c, _)| *c == Channel::Whisper)
             .unwrap_or(1) as u8;
-        self.said.push((index, name.clone(), body.clone(), send_seq));
+        self.said
+            .push((index, name.clone(), body.clone(), send_seq));
         self.remember_whisper(&name);
         self.log(ChatMessage {
             channel: Channel::Whisper,

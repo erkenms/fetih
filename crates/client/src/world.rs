@@ -967,7 +967,13 @@ impl World {
 
     /// The cells of the whole way to `to`, however far round, off the portals it isn't going to.
     pub fn hops(&self, fly: bool, from: Vec2, to: Vec2) -> Vec<IVec2> {
-        self.way(fly, self.world_to_cell(from), &[self.world_to_cell(to)], 0, &[])
+        self.way(
+            fly,
+            self.world_to_cell(from),
+            &[self.world_to_cell(to)],
+            0,
+            &[],
+        )
     }
 
     /// The cells of the shortest way to within `range` of any of `goals`, or to the closest cell

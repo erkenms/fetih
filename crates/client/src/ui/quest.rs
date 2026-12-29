@@ -1,4 +1,4 @@
-//! The Quest button's window: what waits today and tomorrow, then the ranks of the hero's class,
+//! The Quest button's window: what waits today, then the ranks of the hero's class,
 //! what the next one asks, and the way to the master who gives it.
 
 use data::Profession;
@@ -62,10 +62,9 @@ pub(super) type Prey = (data::MapId, &'static data::Monster);
 enum Count {
     /// Kills that take nothing from the pool.
     Free,
-    Left {
-        now: u32,
-        tomorrow: u32,
-    },
+    Left(u32),
+    /// Nothing is left, ever.
+    Done,
     /// Alone, and in a team.
     Won([u32; 2]),
 }
@@ -183,9 +182,9 @@ impl Ui {
         }
     }
 
-    /// What waits today, how much there will be tomorrow, and the way to each.
+    /// What waits today, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, day, forge, hunt, saddle, tower};
+        use rules::{arena, forge, hunt, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
@@ -196,18 +195,17 @@ impl Ui {
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
-        let waits = |left: u32, daily: u32, most: u32| Count::Left {
-            now: left.min(most),
-            tomorrow: (left + daily).min(most),
-        };
         let hunts = match hero.level < hunt::FROM_LEVEL {
             true => Count::Free,
-            false => waits(self.hunts, hunt::DAILY, hunt::MOST),
+            false => Count::Left(self.hunts),
         };
-        let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
-        let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
-        let meteors = waits(hero.forge.left, day::DAILY, day::MOST);
-        let lessons = waits(hero.lessons.left, day::DAILY, day::MOST);
+        let climbs = match floors {
+            0 => Count::Done,
+            _ => Count::Left(hero.tower.left.min(floors)),
+        };
+        let thieves = Count::Left(self.thieves);
+        let meteors = Count::Left(hero.forge.left);
+        let lessons = Count::Left(hero.lessons.left);
         let lesson = lesson(hero).unwrap_or_default();
         let wins = Count::Won(self.arena_wins);
         for (i, (thing, about, count, level)) in [
@@ -240,13 +238,8 @@ impl Ui {
             pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), px, GREY);
             let (count, y, over) = match count {
                 Count::Free => (String::new(), 0.0, false),
-                // Every floor there is.
-                Count::Left { tomorrow: 0, .. } => (String::new(), 0.0, true),
-                Count::Left { now, tomorrow } => {
-                    let line = data::text("quest_tomorrow").replace("%s", &tomorrow.to_string());
-                    pen.text(&self.font, &line, row + Vec2::new(LEVEL_X, 19.0), PX, GREY);
-                    (now.to_string(), 3.0, now == 0)
-                }
+                Count::Done => (String::new(), 0.0, true),
+                Count::Left(now) => (now.to_string(), 12.0, now == 0),
                 Count::Won(wins) => {
                     let most = arena::HONOR_WINS;
                     let [alone, team] = wins.map(|wins| format!("{} / {most}", wins.min(most)));
@@ -274,64 +267,6 @@ impl Ui {
         let data = data::get();
         let thief = |key: &str| data.monsters.get(key).is_some_and(|m| m.thief);
         (data.spawns.iter()).any(|s| Some(s.map) == self.path.here() && thief(&s.monster))
-    }
-
-    /// What `hero` can look forward to when the player leaves the game.
-    pub(super) fn tomorrow(&mut self, hero: &Hero) -> Vec<String> {
-        use rules::{forge, hunt, lesson, saddle, tower};
-        let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
-        let profession = hero.profession.0;
-        let promotions = &data::get().promotions;
-        let [current, next] = self.prey_of(hero.level);
-        let prey = next.or(current).map(|(map, prey)| {
-            let line = if next.is_some() {
-                number("tomorrow_prey", prey.level)
-            } else {
-                data::text("tomorrow_hunt").to_owned()
-            };
-            line.replacen("%m", &prey.name, 1)
-                .replacen("%p", &map.get().name, 1)
-        });
-        let mut lines = Vec::new();
-        if promotion_ready(profession, hero.level, |item| self.carries(item)) {
-            lines.push(number("tomorrow_ready", promotions.points));
-        }
-        if hero.level < hunt::FROM_LEVEL {
-            lines.extend(prey);
-            let thieves = (self.thieves + saddle::DAILY).min(saddle::MOST);
-            lines.push(number("tomorrow_thieves", thieves));
-            if let Some(rank) = promotions.ranks.get(usize::from(profession % 10))
-                && hero.level < rank.level
-            {
-                lines.push(number("tomorrow_rank", rank.level));
-            }
-            lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
-            return lines;
-        }
-        lines.push(number(
-            "tomorrow_kills",
-            (self.hunts + hunt::DAILY).min(hunt::MOST),
-        ));
-        let first = hero.tower.won + 1;
-        let left = (hero.tower.left + tower::DAILY).min(tower::MOST);
-        let last = (hero.tower.won + left).min(data::get().tower.len() as u32);
-        if first == last {
-            lines.push(number("tomorrow_floor", first));
-        } else if first < last {
-            let line = data::text("tomorrow_floors").replacen("%s", &first.to_string(), 1);
-            lines.push(line.replacen("%s", &last.to_string(), 1));
-        }
-        if hero.level < forge::FROM_LEVEL {
-            lines.push(number("tomorrow_forge", forge::FROM_LEVEL));
-        } else if hero.level < lesson::FROM_LEVEL {
-            lines.push(number("tomorrow_studies", lesson::FROM_LEVEL));
-        } else {
-            let lesson = lesson::Lesson::of(hero.lessons.day + 1);
-            let asks = data::text(&format!("lesson_{}", lesson.key()));
-            lines.push(format!("{}: {asks}", data::text("quest_lesson")));
-        }
-        lines.extend(prey);
-        lines
     }
 
     /// The way to a thing of the day.

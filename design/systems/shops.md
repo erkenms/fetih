@@ -13,13 +13,13 @@ For what gear does, see `gear.md`.
 | Twin City | 1-35 | 1-42 |
 | Phoenix Castle | 25-55 | 25-57 |
 | Ape City | 45-75 | 45-72 |
-| Desert City, first keepers | 65-95 | 65-100 |
+| Desert City, Blacksmith, Armorer, Storekeeper | 65-95 | 65-100 |
 | Bird Island | 85-115 | 85-116 |
-| Desert City, second keepers | 105-121 | 102-120 |
+| Desert City, WeaponMaster, ArmorMaster, Jeweler | 105-121 | 102-120 |
 
 So two cities always sell what a hero needs next, and nobody walks back for it. A new weapon comes every 5 levels, every other piece every 10.
 
-Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. Gear with a level requirement shows it at the top left. Arrows keep their count instead. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
+Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
 
 **Hair dye.** The Hair Dye tab at city storekeepers offers seven colors for 200 silver each. Rest the pointer on a bottle to see your own hair in that color without a helmet. Move away and the old look returns. Only using a bottle from the bag and confirming changes the color.
 
@@ -36,7 +36,7 @@ A hero has 300 life and 15 more with each level, before gear, tree and steed. Th
 
 The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
-**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. Once a minute the trader calls out the finest of the day to who stands near and has level 50. A look is asked about before it is bought: it costs days.
+**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. A look is asked about before it is bought: it costs days.
 
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
 
@@ -70,4 +70,4 @@ When what a kill or a level pays changes, work the prices out again by the same 
 ## Weak
 
 - A weapon look is seen only over its own kind of weapon, so who holds a blade cannot try a bow's.
-- Only the CaravanTrader has something new each day, and who never comes to the market does not hear of it.
+- Only the CaravanTrader has something new each day.

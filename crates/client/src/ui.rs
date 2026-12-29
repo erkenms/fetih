@@ -1222,10 +1222,7 @@ mod inventory_tests {
         };
         arm(ui, [Some(410_301), None]);
         crate::teach(hero, ui, skills.to_vec());
-        assert_eq!(
-            ui.quick,
-            [Some(1045), Some(1110), None, None, None, None]
-        );
+        assert_eq!(ui.quick, [Some(1045), Some(1110), None, None, None, None]);
         arm(ui, [Some(420_301), None]);
         ui.fit_row(&hero.skills);
         assert_eq!(
@@ -3260,14 +3257,14 @@ impl Ui {
         self.layer(pen, "0-heart", Self::heart_window);
         self.layer(pen, "booth start", Self::booth_start_window);
         self.stack_windows(pen.f, windows);
-        self.layer(pen, "exit", |ui, pen| ui.exit_window(pen, hero));
+        self.layer(pen, "exit", Self::exit_window);
         self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
         self.layer(pen, "bar chooser", |ui, pen| {
             ui.bar_chooser(pen, &hero.skills)
         });
     }
 
-    fn exit_window(&mut self, pen: &mut Pen, hero: &Hero) {
+    fn exit_window(&mut self, pen: &mut Pen) {
         if !self.exit {
             return;
         }
@@ -3289,19 +3286,6 @@ impl Ui {
             ("454-1671", "exit_resume", Vec2::new(64., 83.)),
         ] {
             self.pill_at(pen, key, center + offset, width, data::text(label));
-        }
-        let foot = at + Vec2::Y * (size.y + 2.0);
-        let lines = self.tomorrow(hero);
-        let height = 42.0 + lines.len() as f32 * 20.0;
-        pen.fill(foot, Vec2::new(size.x, height), [0.0, 0.0, 0.0, 0.6]);
-        let mut line = |text: &str, y: f32, color| {
-            let px = self.font.fit(text, size.x - 24.0, 14.0);
-            let x = ((size.x - self.font.width(text, px)) * 0.5).round();
-            pen.shaded(&self.font, text, foot + Vec2::new(x, y), 1.0, px, color);
-        };
-        line(data::text("tomorrow"), 10.0, [1., 0.78, 0.32, 1.]);
-        for (i, text) in lines.iter().enumerate() {
-            line(text, 32.0 + i as f32 * 20.0, WHITE);
         }
     }
 
@@ -5356,13 +5340,6 @@ impl Ui {
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
             let stack = [id, rules::gear::bundle(id), 0].into();
             self.grid_item(pen, stack, pos, false, false);
-            if !is_arrow(id) && Gear::of(id).is_some()
-                && let Some(item) = data::get().item(id)
-                && item.level > 0
-            {
-                let level = item.level.to_string();
-                pen.edged(&self.title, &level, pos + 3.0, KEY_PX, kit::BRASS, false);
-            }
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -6116,7 +6093,10 @@ impl Ui {
             .round()
             .clamp(Vec2::splat(64.0), Vec2::splat(MINIMAP_MAX));
         let outer_size = inner_size + 2.0 * FRAME_EDGE;
-        let outer_pos = Vec2::new(self.screen.x - outer_size.x - MINIMAP_MARGIN, MINIMAP_MARGIN);
+        let outer_pos = Vec2::new(
+            self.screen.x - outer_size.x - MINIMAP_MARGIN,
+            MINIMAP_MARGIN,
+        );
         (outer_pos, outer_size)
     }
 
@@ -6227,7 +6207,12 @@ impl Ui {
             taken.push((outer_pos, outer_pos + outer_size));
         }
         let hud_taken = taken.len();
-        let hud_left = right - if self.path.anywhere { path::BUTTON.x } else { 38.0 };
+        let hud_left = right
+            - if self.path.anywhere {
+                path::BUTTON.x
+            } else {
+                38.0
+            };
         let hud_bottom = if self.minimap_open {
             outer_pos.y + outer_size.y
         } else if self.path.anywhere {
@@ -6268,7 +6253,9 @@ impl Ui {
             let bounds = |at: Vec2| (at - 2.0, at + size + Vec2::new(2.0, 3.0));
             let clears = |at: &Vec2, boxes: &[(Vec2, Vec2)]| {
                 let (from, to) = bounds(*at);
-                boxes.iter().all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
+                boxes
+                    .iter()
+                    .all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
             };
             let Some(&at) = ways.iter().find(|at| clears(at, &taken)) else {
                 let at = ways
@@ -6364,7 +6351,11 @@ impl Ui {
         if let Some((at, since)) = self.glint {
             let left = 1.0 - ((self.clock - since) / GLINT_MS) as f32;
             if left > 0.0 {
-                let r = if (self.clock - since) % 500.0 < 250.0 { 3.0 } else { 2.0 };
+                let r = if (self.clock - since) % 500.0 < 250.0 {
+                    3.0
+                } else {
+                    2.0
+                };
                 mark(pen, view.to_screen(at), r, left, [1.0, 0.95, 0.6, left]);
             }
         }
@@ -7379,8 +7370,7 @@ impl Ui {
                                 .replacen("%s", &data::number(next.amount), 1),
                         );
                         lines.push(
-                            data::text("tip_arrows_reserve")
-                                .replace("%s", &data::number(reserve)),
+                            data::text("tip_arrows_reserve").replace("%s", &data::number(reserve)),
                         );
                     } else {
                         lines.push(data::text("need_arrows").to_string());
@@ -7428,7 +7418,11 @@ impl Ui {
                 ..Stack::new(item.id, item.stack)
             };
             let honor = || {
-                let color = if self.honor >= item.honor { MSG_BODY } else { RED };
+                let color = if self.honor >= item.honor {
+                    MSG_BODY
+                } else {
+                    RED
+                };
                 let line = data::text("tip_honor").replacen("%s", &data::number(self.honor), 1);
                 (line.replacen("%s", &data::number(item.honor), 1), color)
             };

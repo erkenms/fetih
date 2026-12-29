@@ -172,16 +172,14 @@ pub fn in_fan<T: Copy>(
                     return None;
                 }
                 // One on the hero's own cell is hit whichever way it leans.
-                let inside = full
-                    || len_sq <= body_sq
-                    || {
-                        let dot = off.dot(toward);
-                        if cos_half >= 0.0 {
-                            dot >= 0.0 && dot * dot >= cos_sq * len_sq
-                        } else {
-                            dot >= 0.0 || dot * dot <= cos_sq * len_sq
-                        }
-                    };
+                let inside = full || len_sq <= body_sq || {
+                    let dot = off.dot(toward);
+                    if cos_half >= 0.0 {
+                        dot >= 0.0 && dot * dot >= cos_sq * len_sq
+                    } else {
+                        dot >= 0.0 || dot * dot <= cos_sq * len_sq
+                    }
+                };
                 inside.then_some(len_sq)
             })
             .min_by(f32::total_cmp)
@@ -642,9 +640,8 @@ impl Walk {
         }
         let by = (to - from).as_dvec2();
         let turned = by.x * self.stretch.x < 0.0 || by.y * self.stretch.y < 0.0;
-        let reset = turned
-            || cell_ms != self.cell_ms
-            || self.stretch.length_squared() >= STRETCH * STRETCH;
+        let reset =
+            turned || cell_ms != self.cell_ms || self.stretch.length_squared() >= STRETCH * STRETCH;
         let (stretch, prev_len) = if reset {
             (DVec2::ZERO, 0.0)
         } else {

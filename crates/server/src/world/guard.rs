@@ -1,5 +1,5 @@
 //! City guards: they keep a post or patrol around one, go for monsters that come near and for
-//! heroes whose names flash or are black, call each other to them, look for those they lose sight
+//! heroes whose names flash, call each other to them, look for those they lose sight
 //! of, and walk back when it's over.
 
 use std::cmp::Reverse;
@@ -219,14 +219,14 @@ impl World {
         }
     }
 
-    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes or is black, within
+    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes within
     /// the chase.
     fn wanted(&self, id: u32, q: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
         self.players.get(&q).is_some_and(|p| {
             p.hero.map == m.map
                 && p.hurtable(now)
-                && p.infamy(now).hunted()
+                && p.infamy(now).crime
                 && paces(p.cell(), m.home) <= CHASE
         })
     }
@@ -289,17 +289,17 @@ impl World {
                 let seen = self.monsters[&id].duty.seen;
                 let map = self.monsters[&id].map;
                 let p = self.players.get(&q);
-                let spared = p.is_some_and(|p| {
-                    p.hero.map == map && p.hurtable(now) && !p.infamy(now).hunted()
-                });
+                let spared =
+                    p.is_some_and(|p| p.hero.map == map && p.hurtable(now) && !p.infamy(now).crime);
                 // A portal or a login away, or unseen: it can't know which. The dead and those
                 // beyond its chase it leaves.
                 let gone =
                     p.is_none_or(|p| !p.dead() && (p.hero.map != map || !self.sees(id, q, now)));
                 self.forget(id);
-                if spared {
-                    self.say(id, "guard_spared", 50, now);
-                } else if gone && let Some((at, _)) = seen {
+                if !spared
+                    && gone
+                    && let Some((at, _)) = seen
+                {
                     self.duty(id).lost = Some((at, now + SEARCH_MS));
                 }
             }
@@ -351,7 +351,6 @@ impl World {
                 let alerted = self.monsters[&id].duty.lost.is_some();
                 let reaction = if alerted { DEFIED_MS } else { REACTION_MS };
                 self.go_for(id, Target::Hero(q), reaction, now);
-                self.say(id, "guard_spot", 100, now);
                 self.call(id, q, now);
             }
             return;
@@ -434,7 +433,6 @@ impl World {
                     (Some((to, now + INTERCEPT_MS)), true, None, None);
                 d.route.clear();
             }
-            self.say(g, "guard_answer", 40, now);
         }
     }
 
@@ -476,7 +474,6 @@ impl World {
             && self.sees(id, by, now)
         {
             self.go_for(id, Target::Hero(by), DEFIED_MS, now);
-            self.say(id, "guard_spot", 100, now);
             self.call(id, by, now);
         }
     }
@@ -769,7 +766,6 @@ impl World {
     fn search(&mut self, id: u32, at: IVec2, until: f64, now: f64) {
         if now >= until {
             self.duty(id).lost = None;
-            self.say(id, "guard_lost", 60, now);
             return;
         }
         if paces(self.monsters[&id].cell, at) > 1 && self.go(id, at, STRIDE, now) {
@@ -877,7 +873,6 @@ impl World {
             Some((q, _)) if roll < 60 => {
                 let until = now + self.between((2000, 5000));
                 self.duty(id).watches = Some((q, until));
-                self.say(id, "guard_greet", 8, now);
             }
             _ if roll < 15 => {
                 self.tell_monster_watchers(id, Down::MonsterRest(id));

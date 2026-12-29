@@ -804,10 +804,7 @@ mod tests {
             assert_eq!(p.action(b), Some(a));
         }
         for k in 0..crate::ui::QUICK {
-            assert_eq!(
-                p.cap(Action::Skill(k)),
-                ["Q", "W", "E", "R", "D", "F"][k]
-            );
+            assert_eq!(p.cap(Action::Skill(k)), ["Q", "W", "E", "R", "D", "F"][k]);
         }
         for k in 0..crate::ui::bar::SLOTS {
             assert_eq!(p.cap(Action::Item(k)), (k + 1).to_string());

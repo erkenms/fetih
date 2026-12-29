@@ -2,7 +2,7 @@
 
 ## Now
 
-**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. No monster drops gear. Shops sell plain gear up to level 121. When two shops on a map share a name, the levels of their gear appear beside it above the keeper, on the map and in Pathfinding. Arrows do not count toward the range.
+**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. No monster drops gear. Shops sell plain gear up to level 121.
 
 **How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 20: 6 times at level 101, 8 times at level 140.
 

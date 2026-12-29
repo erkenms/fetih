@@ -59,13 +59,6 @@ pub fn silver_lost(infamy: Infamy) -> u32 {
     }
 }
 
-/// Minutes online until a hero with so many PK points has fewer than `limit`, in jail or out.
-pub fn minutes_below(points: u32, limit: u32, jailed: bool) -> u32 {
-    let each = if jailed { JAIL_DECAY } else { DECAY };
-    let over = (points + 1).saturating_sub(limit);
-    over.div_ceil(each) * (DECAY_MS / 60_000.0) as u32
-}
-
 /// What others know of a hero's crimes: its PK points, and whether its name is blue.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Infamy {
@@ -85,11 +78,6 @@ impl Infamy {
     /// Blue, red or black: whom Capture mode may attack.
     pub fn wanted(self) -> bool {
         self.crime || self.points >= RED
-    }
-
-    /// Blue or black: whom guards go for.
-    pub fn hunted(self) -> bool {
-        self.crime || self.black()
     }
 
     /// A white name: attacking it is a crime, and killing it earns PK points.

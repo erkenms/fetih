@@ -47,9 +47,6 @@ pub struct Online {
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
-    /// Whether the hero was of the first rank's level when a guide last spoke to it; he calls
-    /// until he has, and again when it is.
-    guided: Option<bool>,
     pub guild_of_week: Option<String>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
@@ -138,10 +135,8 @@ pub struct Npc {
     pub booth: Option<u32>,
     /// Current booth owner ID and hawk message when occupied.
     pub booth_sign: Option<(u32, String)>,
-    /// When the booth's hawk chat bubble, or a guide's call, was last shown.
+    /// When the booth's hawk chat bubble was last shown.
     pub hawk_at: f64,
-    /// What a guide calls to a hero without a rank until it comes to talk.
-    pub bubble: Option<(String, f64)>,
     /// Floor carpet (`look = 40`) drawn east of the flag while occupied.
     pub carpet: Option<(Model, Vec2, role::Hull)>,
 }
@@ -150,7 +145,7 @@ impl Npc {
     /// Its name in the language set now, when it's `npcs.toml`'s.
     pub fn relang(&mut self) {
         if let Some(n) = self.key.as_deref().and_then(|k| data::get().npc(k)) {
-            self.name = crate::ui::path::npc_name(n);
+            self.name = n.name.clone();
         }
         if let Some(next) = &mut self.turning {
             next.relang();
@@ -221,7 +216,6 @@ impl Npc {
             booth: None,
             booth_sign: None,
             hawk_at: f64::NEG_INFINITY,
-            bubble: None,
             carpet: None,
         })
     }
@@ -546,7 +540,6 @@ impl Online {
             sent,
             pinged: None,
             waiting: false,
-            guided: None,
             guild_of_week: None,
             heard: Instant::now(),
             ping: None,
@@ -869,39 +862,7 @@ impl Game {
             }
         }
         const HAWK_EVERY_MS: f64 = 15_000.0;
-        const CALL_EVERY_MS: f64 = 30_000.0;
-        let grown = self.hero.level >= data::get().promotions.ranks[0].level;
-        let called = self.hero.profession.0 % 10 == 0
-            && !self.hero.dead()
-            && self.online.guided != Some(grown);
-        let daily = |n: &&data::Npc| n.daily.is_some();
-        let traders: Vec<_> = data::get().npcs.iter().filter(daily).collect();
         for n in &mut self.online.npcs {
-            let guides = |key: &String| {
-                let npc = data::get().npc(key);
-                npc.is_some_and(|n| matches!(n.job, Some(data::Job::Guides)))
-            };
-            if called
-                && now - n.hawk_at >= CALL_EVERY_MS
-                && n.key.as_ref().is_some_and(guides)
-            {
-                n.hawk_at = now;
-                n.bubble = Some((data::text(if grown { "guide_call_grown" } else { "guide_call" }).into(), now));
-            }
-            // A trader with other goods each day calls out the finest, to who can save for it.
-            if self.hero.forge.day > 0
-                && now - n.hawk_at >= 2.0 * CALL_EVERY_MS
-                && let Some(npc) = (traders.iter()).find(|npc| Some(&npc.key) == n.key.as_ref())
-                && let (Some(data::Job::Sells(goods)), Some(daily)) = (&npc.job, npc.daily)
-            {
-                let today = data::goods_of(goods, daily, self.hero.forge.day);
-                let today = today.iter().filter_map(|&id| data::get().item(id));
-                if let Some(finest) = today.rev().max_by_key(|item| item.price) {
-                    let call = data::text("trader_call").replace("%s", &finest.name);
-                    n.hawk_at = now;
-                    n.bubble = Some((call, now));
-                }
-            }
             if let Some((owner, hawk)) = &n.booth_sign
                 && !hawk.is_empty()
                 && now - n.hawk_at >= HAWK_EVERY_MS
@@ -975,7 +936,8 @@ impl Game {
 
     fn level_up(&mut self, target: Option<crate::Target>, now: f64) {
         self.hit_fx.push((target, "LevelUp".into(), now));
-        self.sound.spell(&self.vfs, "sound/LevelUp.wav", now, target.is_some());
+        self.sound
+            .spell(&self.vfs, "sound/LevelUp.wav", now, target.is_some());
     }
 
     fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64, remote: bool) {
@@ -1169,7 +1131,9 @@ impl Game {
             let Some(p) = o.peer_mut(by) else { return };
             let facing = p.hero.facing_to(to);
             let (from, aim_at) = (p.hero.cell, self.world.cell_at(to));
-            let hands = [p.model.right_id(), p.model.left_id()].into_iter().flatten();
+            let hands = [p.model.right_id(), p.model.left_id()]
+                .into_iter()
+                .flatten();
             thrust = skill == skill::EAGLE_EYE
                 && skill::eagle_thrust(
                     hands,
@@ -1198,8 +1162,7 @@ impl Game {
                     p.hero.blink(&self.world, way.0, now);
                     ahead += to - left.0;
                 }
-                p.hero
-                    .dash(now, ahead, way, action, &self.db, &mut p.model);
+                p.hero.dash(now, ahead, way, action, &self.db, &mut p.model);
                 p.hero.whirl = (magic.sort == skill::DRAGON_WHIRL).then_some(now);
             } else if skill::casts_while_moving(skill) && p.hero.is_moving() {
                 p.hero
@@ -1312,13 +1275,7 @@ impl Game {
                     self.forget_monsters();
                 }
             }
-            Down::NpcDialog(dialog) => {
-                if dialog.text.iter().any(|l| l.key.starts_with("guide_")) {
-                    o.guided = Some(self.hero.level >= data::get().promotions.ranks[0].level);
-                    o.npcs.iter_mut().for_each(|n| n.bubble = None);
-                }
-                self.ui.open_npc_dialog(dialog);
-            }
+            Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
             Down::BroadcastPage {
                 mine,
                 page,
@@ -1336,10 +1293,12 @@ impl Game {
                         map: n.place.map,
                         spot: Spot::Npc(&n.key),
                     }),
-                    net::Way::Ground { map, monster } => data.monsters.get(&monster).map(|m| Goal {
-                        map,
-                        spot: Spot::Ground(&m.key),
-                    }),
+                    net::Way::Ground { map, monster } => {
+                        data.monsters.get(&monster).map(|m| Goal {
+                            map,
+                            spot: Spot::Ground(&m.key),
+                        })
+                    }
                 };
                 if let Some(goal) = goal {
                     self.set_out(goal, now);
@@ -1528,7 +1487,7 @@ impl Game {
                 });
                 let named = name.is_none().then(|| key.clone());
                 let name = name
-                    .or_else(|| data::get().npc(&key).map(crate::ui::path::npc_name))
+                    .or_else(|| data::get().npc(&key).map(|n| n.name.clone()))
                     .unwrap_or(key);
                 let cell = IVec2::from_array(cell);
                 if let Some(mut npc) = Npc::load(&self.db, &self.world, id, name, look, dir, cell) {
@@ -1577,6 +1536,7 @@ impl Game {
                     }
                 }
             }
+            Down::NoJump(slick) => self.tower_no_jump = slick,
             Down::Portals(portals) => {
                 let portals = portals
                     .into_iter()
@@ -1617,8 +1577,6 @@ impl Game {
                             self.ui.whisper_unknown(name);
                         }
                     }
-                    "tower_floor_no_jump" => self.tower_no_jump = true,
-                    "tower_floor" | "tower_won" | "tower_stronger" => self.tower_no_jump = false,
                     _ => {}
                 }
                 self.ui.refuse(line.clone());
@@ -1746,7 +1704,11 @@ impl Game {
                 }
                 let paced = |level| level >= rules::hunt::FROM_LEVEL;
                 if paced(level) != paced(self.hero.level) {
-                    let count = if paced(level) { self.hunts } else { self.hunted };
+                    let count = if paced(level) {
+                        self.hunts
+                    } else {
+                        self.hunted
+                    };
                     self.kills.start(count);
                 }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
@@ -2136,8 +2098,7 @@ impl Game {
                 });
             }
             Down::Flames { by, on, count } => {
-                self.flames
-                    .retain(|f| (f.0, f.1) != (by, on) && now < f.3);
+                self.flames.retain(|f| (f.0, f.1) != (by, on) && now < f.3);
                 let most = rules::skill::BURN_MS * f64::from(rules::skill::FLAME_BITES + 1);
                 self.flames.push((by, on, count, now + most));
             }
@@ -2373,14 +2334,12 @@ impl Game {
         let o = &mut self.online;
         let ui = &mut self.ui;
         let mut out: Vec<Up> = Vec::new();
-        out.extend(
-            (said.into_iter()).map(|(channel, to, body, seq)| Up::Say {
-                channel,
-                to,
-                body,
-                seq,
-            }),
-        );
+        out.extend((said.into_iter()).map(|(channel, to, body, seq)| Up::Say {
+            channel,
+            to,
+            body,
+            seq,
+        }));
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
         out.extend(ui.team_acts.drain(..).map(Up::Team));

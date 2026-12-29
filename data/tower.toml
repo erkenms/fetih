@@ -1,6 +1,6 @@
 # The tower: a hero's own fights, floor after floor, each in a room of its own.
 #
-# `rooms` take turns, from the floor `from` until others begin. A hero comes in at `start`, beside the keeper; the
+# `rooms` take turns, from the floor `from` until others begin. A hero comes in at `start`; the
 # `halls` follow in the order one comes to them, at most 60 cells' walk from one to the next.
 #
 # `floors`, from the first: who stands in which hall. Floor F is level 40 + F / 10, and every
@@ -47,7 +47,7 @@ halls = [[160, 96], [128, 108], [128, 134]]
 [[rooms]]
 map = "maze_8"
 start = [100, 52]
-halls = [[134, 80], [112, 98], [74, 94]]
+halls = [[134, 80], [116, 94], [74, 94]]
 
 [[rooms]]
 map = "maze_5"

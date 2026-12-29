@@ -648,7 +648,9 @@ impl EffectDb {
                             corner(right - up, [u1, v1]),
                             corner(-up - right, [u0, v1]),
                         ]);
-                        self.scratch.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
+                        self.scratch
+                            .tris
+                            .extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                     }
                 }
                 f.effect(
@@ -899,7 +901,13 @@ fn draw_parts(
             scratch.verts.clear();
             scratch.tris.clear();
             for v in &mesh.vertices {
-                let bone = |b: u32| scratch.bones.get(b as usize).copied().unwrap_or(mesh.initial);
+                let bone = |b: u32| {
+                    scratch
+                        .bones
+                        .get(b as usize)
+                        .copied()
+                        .unwrap_or(mesh.initial)
+                };
                 let p = if v.weights[0] + v.weights[1] > 0.0 {
                     let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
                     if v.weights[1] > 0.0 {
@@ -928,8 +936,7 @@ fn draw_parts(
                     scratch.verts[c].pos,
                 );
                 // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
-                let area =
-                    (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+                let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
                 if two_sided || mesh.two_sided || area < 0.0 {
                     scratch.tris.extend([a as u32, b as u32, c as u32]);
                 }
@@ -1192,7 +1199,10 @@ fn blade_fit_of(name: &str, age: f64) -> BladeFit {
     if name.eq_ignore_ascii_case("wsmhcxq_att") {
         return BladeFit::Palm;
     }
-    if name.get(..10).is_some_and(|p| p.eq_ignore_ascii_case("dispersion")) {
+    if name
+        .get(..10)
+        .is_some_and(|p| p.eq_ignore_ascii_case("dispersion"))
+    {
         // Its knives come up out of the air round the hero's waist: they leave its hand instead,
         // and are as the art has them five frames on.
         let t = crate::smoothstep(0.0, 165.0, age as f32);

@@ -406,8 +406,9 @@ impl World {
         let mut dialog = npc::DialogBuilder::new();
         if hunting || has {
             dialog = dialog.text("saddle_story");
+        } else {
+            dialog = dialog.text(self.thieves_left(id));
         }
-        dialog = dialog.text(self.thieves_left(id));
         if has {
             dialog = dialog.option(1, "saddle_give");
         }
@@ -419,7 +420,7 @@ impl World {
                 }));
                 return Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
             }
-            dialog = dialog.option(2, "guide_lead");
+            dialog = dialog.option(2, "saddle_lead");
         }
         self.npc_says(id, npc_id, dialog.close("understood").build());
     }

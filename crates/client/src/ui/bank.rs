@@ -430,7 +430,11 @@ impl Ui {
         {
             let to = b.data.tabs[tab].free_spot(stack.id);
             let to = to.map(|cell| BankSlot::Tab(tab, cell));
-            (BankSlot::Bag(i), stack, to.ok_or_else(|| "bank_full".into()))
+            (
+                BankSlot::Bag(i),
+                stack,
+                to.ok_or_else(|| "bank_full".into()),
+            )
         } else {
             return false;
         };

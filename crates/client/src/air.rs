@@ -639,20 +639,29 @@ fn dragon(gfx: &mut Gfx, f: &mut Frame, view: Vec2, front: &Front, now: f64) {
     let pad = smear_uv.y.abs() * 0.5 * span_y;
     let y0 = TOP - pad;
     let y1 = 1.0 + pad;
-    f.smear_grid(DRAGON, smear_uv, false, 1, Vec2::ZERO, cols, ROWS, |c, r| {
-        let col = from + c as i32;
-        let s = col as f32 * long + flown;
-        let y = y0 + (y1 - y0) * r as f32 / ROWS as f32;
-        let at = place(s, y);
-        let lit = 0.50 + 0.72 * smooth(-1.05, -0.45, y)
-            - 0.30 * smooth(-0.2, 0.55, y)
-            - 0.66 * smooth(0.52, 1.0, y).powi(2);
-        Vertex {
-            pos: [at.x, at.y, 0.0],
-            uv: [col as f32 / COLUMNS as f32, (y - TOP) / span_y],
-            color: [lit, lit, lit, 1.0],
-        }
-    });
+    f.smear_grid(
+        DRAGON,
+        smear_uv,
+        false,
+        1,
+        Vec2::ZERO,
+        cols,
+        ROWS,
+        |c, r| {
+            let col = from + c as i32;
+            let s = col as f32 * long + flown;
+            let y = y0 + (y1 - y0) * r as f32 / ROWS as f32;
+            let at = place(s, y);
+            let lit = 0.50 + 0.72 * smooth(-1.05, -0.45, y)
+                - 0.30 * smooth(-0.2, 0.55, y)
+                - 0.66 * smooth(0.52, 1.0, y).powi(2);
+            Vertex {
+                pos: [at.x, at.y, 0.0],
+                uv: [col as f32 / COLUMNS as f32, (y - TOP) / span_y],
+                color: [lit, lit, lit, 1.0],
+            }
+        },
+    );
 }
 
 /// Adds a bent, lit sheet as a shared-vertex grid; fast sheets combine sparse stamps with a

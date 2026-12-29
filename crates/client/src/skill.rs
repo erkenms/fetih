@@ -164,8 +164,8 @@ impl Rank {
     /// How long its trace flies `distance` world pixels; a thrown one takes
     /// `TraceEffectSpeed` ms a pixel after its delay (`GetTerainEffectDelay`).
     pub fn flight_ms(&self, represent: u32, distance: f32) -> f64 {
-        let trace = (!self.art.trace_effect.is_empty())
-            .then_some(self.trace.unwrap_or((100.0, 300.0)));
+        let trace =
+            (!self.art.trace_effect.is_empty()).then_some(self.trace.unwrap_or((100.0, 300.0)));
         flight_ms(represent, trace, self.trace_delay, distance)
     }
 

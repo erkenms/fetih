@@ -2042,7 +2042,9 @@ impl Game {
             let meant = |p: Vec2, x: &online::Peer| {
                 x.hero.dead() && (self.ui.teammate(x.id) || x.hero.pos.distance(p) < NEAR)
             };
-            if self.unit_at(p, |u| matches!(u, Unit::Hero | Unit::Peer(_))).is_none()
+            if self
+                .unit_at(p, |u| matches!(u, Unit::Hero | Unit::Peer(_)))
+                .is_none()
                 && self.online.peers.iter().any(|x| meant(p, x))
             {
                 self.ui.refuse("need_target");
@@ -2084,9 +2086,8 @@ impl Game {
             let helped = !peer.hero.dead() && !self.ui.arena.opposes(peer.id);
             helped.then_some(Aim::Role(Target::Peer(peer.id)))
         };
-        let reaches = |&foe: &Target| {
-            skill::reaches_up_with(magic, self.hands()) || !self.flies(foe, now)
-        };
+        let reaches =
+            |&foe: &Target| skill::reaches_up_with(magic, self.hands()) || !self.flies(foe, now);
         let foe = || self.hostile_near(p, meant).filter(reaches);
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
@@ -3148,8 +3149,7 @@ impl Game {
                     if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) {
                         p.hero.spin = Some(vortex_spin(by, age - first, gap));
                         if age >= first && age < f64::from(rank.times.max(1)) * gap {
-                            let pulse_at =
-                                cast.start + first + ((age - first) / gap).floor() * gap;
+                            let pulse_at = cast.start + first + ((age - first) / gap).floor() * gap;
                             let cast = &mut self.casts[c];
                             if !cast.pulse_at.is_finite() || pulse_at > cast.pulse_at {
                                 cast.from = p.hero.pos;
@@ -3498,9 +3498,12 @@ impl Game {
                     .filter(|p| p.skill == skill::POWDER_KEG && p.by == self.online.id)
                     .map(|p| p.cell);
                 let keg = kegs
-                    .filter(|&at| sort == skill::GALE_BOMB && rules::geo::paces(at, cell) <= skill::KEG_PULL)
+                    .filter(|&at| {
+                        sort == skill::GALE_BOMB && rules::geo::paces(at, cell) <= skill::KEG_PULL
+                    })
                     .min_by_key(|at| at.distance_squared(cell));
-                let (away, steps) = keg.map_or((away, steps), |at| (at - cell, rules::geo::paces(at, cell)));
+                let (away, steps) =
+                    keg.map_or((away, steps), |at| (at - cell, rules::geo::paces(at, cell)));
                 let to = self.walkable_line(cell, away.as_vec2(), steps);
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
             }
@@ -3704,6 +3707,9 @@ impl Game {
         };
         self.hero.teleport(&world, cell, now);
         self.glide = None;
+        let place = |id: data::MapId| id.get().titles.first().map(|t| &t.place);
+        // From floor to floor of the tower.
+        let same_place = place(map_id).is_some() && place(map_id) == place(self.world.id);
         self.world = world;
         self.ground.clear();
         self.placed.clear();
@@ -3711,7 +3717,9 @@ impl Game {
         self.click_marks.clear();
         self.aiming = None;
         self.sound.set_map(map_id);
-        self.region_title.set_map(map_id);
+        if !same_place {
+            self.region_title.set_map(map_id);
+        }
         self.king = None;
         self.tower_no_jump = false;
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
@@ -3921,9 +3929,17 @@ impl Game {
             && !displaced
             && let Some(portal) = self.world.portal(prev, self.hero.cell)
         {
-            match self.change_map(portal.dest_map, Some(portal.dest_cell), now) {
-                Ok(()) => self.send_portal(),
-                Err(e) => eprintln!("portal to map {} failed: {e}", portal.dest_map),
+            if portal.dest_map == self.world.id {
+                // The tower's gate up: the server alone knows whether it opens.
+                self.send(net::Up::Portal {
+                    map: portal.dest_map,
+                    cell: portal.dest_cell.to_array(),
+                });
+            } else {
+                match self.change_map(portal.dest_map, Some(portal.dest_cell), now) {
+                    Ok(()) => self.send_portal(),
+                    Err(e) => eprintln!("portal to map {} failed: {e}", portal.dest_map),
+                }
             }
         }
         if let Some((cell, range)) = chase
@@ -5098,7 +5114,11 @@ impl Game {
                 }
             }
             let flown = age - intone_ms - lead;
-            if !cast.thrust && !art.trace_effect.is_empty() && flown >= 0.0 && flown < cast.flight - lead {
+            if !cast.thrust
+                && !art.trace_effect.is_empty()
+                && flown >= 0.0
+                && flown < cast.flight - lead
+            {
                 let (mut high, low) = art.trace_heights;
                 if high == 0.0 && magic.represent == skill::LIGHT_CHAIN {
                     high = low;
@@ -5303,15 +5323,7 @@ impl Game {
                 } else {
                     art.target_effect.as_str()
                 };
-                cast_fx.push((
-                    target,
-                    hit,
-                    0.0,
-                    now - at,
-                    false,
-                    0.0,
-                    1.0,
-                ));
+                cast_fx.push((target, hit, 0.0, now - at, false, 0.0, 1.0));
             }
         }
         let extra_end = extra_start + extras.len();
@@ -5718,9 +5730,11 @@ impl Game {
                             // Out of a big one's thick body.
                             let front = layer - (m.height() - 100.0).max(0.0);
                             draw_flames(gfx, f, body, front, burns, now);
-                        } else if self.marks.iter().any(|mark| {
-                            mark.monster == m.id && mark.blow.falls && !mark.over()
-                        }) {
+                        } else if self
+                            .marks
+                            .iter()
+                            .any(|mark| mark.monster == m.id && mark.blow.falls && !mark.over())
+                        {
                             draw_flames(gfx, f, at + Vec2::Y * 26.0, layer, 1, now);
                         }
                         if m.alive() && now < m.black_spot_until {
@@ -6060,51 +6074,50 @@ impl Game {
             |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top| {
                 (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, dpi);
             };
-        let draw_monster_tag =
-            |gfx: &mut Gfx,
-             ui_frame: &mut gfx::Frame,
-             m: &Monster,
-             lift_y: f32,
-             show_name: bool| {
-                // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
-                // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
-                // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
-                // guards).
-                let (head, large, at, top, ..) = monster_layout(m, lift_y);
-                if !on_screen(head) {
-                    return;
-                }
-                let life = m.kind.life as f32;
-                for (size, color) in [
-                    (bar, 0x557f7f7f),
-                    (part(m.life_shown / life), 0xffffd890),
-                    (part(m.hp as f32 / life), 0xffb80303),
-                ] {
-                    let size = size * large;
-                    kit::fill(ui_frame, at, size, argb(color));
-                }
-                if !show_name {
-                    return;
-                }
-                // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
-                // gets a 0xaaaaaa shadow.
-                let (hero, lv) = (self.hero.level, m.kind.level);
-                let color = if lv >= hero + 5 {
-                    0xff000000
-                } else if lv > hero {
-                    0xffff0000
-                } else if hero < lv + 5 {
-                    0xffffffff
-                } else {
-                    0xff00ff00
-                };
-                let shadow = if lv >= hero + 5 {
-                    0xffaaaaaa
-                } else {
-                    0xff000000
-                };
-                role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
+        let draw_monster_tag = |gfx: &mut Gfx,
+                                ui_frame: &mut gfx::Frame,
+                                m: &Monster,
+                                lift_y: f32,
+                                show_name: bool| {
+            // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
+            // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
+            // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
+            // guards).
+            let (head, large, at, top, ..) = monster_layout(m, lift_y);
+            if !on_screen(head) {
+                return;
+            }
+            let life = m.kind.life as f32;
+            for (size, color) in [
+                (bar, 0x557f7f7f),
+                (part(m.life_shown / life), 0xffffd890),
+                (part(m.hp as f32 / life), 0xffb80303),
+            ] {
+                let size = size * large;
+                kit::fill(ui_frame, at, size, argb(color));
+            }
+            if !show_name {
+                return;
+            }
+            // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
+            // gets a 0xaaaaaa shadow.
+            let (hero, lv) = (self.hero.level, m.kind.level);
+            let color = if lv >= hero + 5 {
+                0xff000000
+            } else if lv > hero {
+                0xffff0000
+            } else if hero < lv + 5 {
+                0xffffffff
+            } else {
+                0xff00ff00
             };
+            let shadow = if lv >= hero + 5 {
+                0xffaaaaaa
+            } else {
+                0xff000000
+            };
+            role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
+        };
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];
@@ -6327,20 +6340,6 @@ impl Game {
                     role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
                 }
             }
-            if free
-                && hovered_role.is_none()
-                && hovered_ground.is_none()
-                && let Some(portal) = self.portal_at(world_mouse)
-            {
-                let name = &portal.dest_map.get().name;
-                let head = to_screen(self.world.cell_to_world(portal.cell) - Vec2::new(0.0, 56.0));
-                let half = snap(self.ui.role_name_width(name) * dpi / 2.0);
-                let top = Vec2::new(
-                    head.x.clamp(half + 6.0, (screen.x - half - 6.0).max(half + 6.0)),
-                    (head.y - line).clamp(6.0, (screen.y - line - 6.0).max(6.0)),
-                );
-                role_name(gfx, &mut self.ui_frame, name, [0xff88e8ff, 0xff000000], top);
-            }
             let king = self
                 .king
                 .filter(|(_, since)| now - since < ui::path::TITLE_MS);
@@ -6376,11 +6375,7 @@ impl Game {
                 let head = m.pos - Vec2::new(0.0, m.lift + m.height());
                 (&m.bubble, head, m.dir())
             });
-            let npcs = self.online.npcs.iter().filter_map(|n| {
-                let head = n.pos - Vec2::new(0.0, n.ground + n.height);
-                on_screen(to_screen(head)).then_some((&n.bubble, head, n.dir))
-            });
-            let speakers = hero.into_iter().chain(peers).chain(monsters).chain(npcs);
+            let speakers = hero.into_iter().chain(peers).chain(monsters);
             for (bubble, head, dir) in speakers {
                 self.ui.speech_bubble(
                     gfx,
@@ -7458,11 +7453,22 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
             let at = world.point_at(middle + out * (radius - 1.0));
             let cell = (beat.fract() * 16.0) as u32;
             let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
-            let mut verts = quad(at - Vec2::Y * 8.0, Vec2::splat(30.0), [1.0, 1.0, 1.0, strength]);
+            let mut verts = quad(
+                at - Vec2::Y * 8.0,
+                Vec2::splat(30.0),
+                [1.0, 1.0, 1.0, strength],
+            );
             for v in &mut verts {
                 v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
             }
-            f.effect(SPLASH, gfx::Blend::Over, true, None, &verts, &[0, 1, 2, 0, 2, 3]);
+            f.effect(
+                SPLASH,
+                gfx::Blend::Over,
+                true,
+                None,
+                &verts,
+                &[0, 1, 2, 0, 2, 3],
+            );
         }
     }
 }
@@ -7494,7 +7500,14 @@ fn draw_flames(gfx: &mut Gfx, f: &mut Frame, feet: Vec2, depth: f32, count: u32,
             v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
         }
         let tris = [0, 1, 2, 0, 2, 3];
-        f.effect(SHEET, gfx::Blend::Over, true, Some(depth - 60.0), &verts, &tris);
+        f.effect(
+            SHEET,
+            gfx::Blend::Over,
+            true,
+            Some(depth - 60.0),
+            &verts,
+            &tris,
+        );
     }
 }
 
@@ -8831,7 +8844,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         }
         // The player's own hands need not wait for the hero.
         let input_command = commands.last().is_some_and(|(name, _, _)| {
-            let hands = "fight mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
+            let hands =
+                "fight mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
             hands.split(' ').any(|hand| hand == name)
         });
         if now >= wait_until
@@ -9011,13 +9025,18 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     let cell = game.hero.cell;
                     let near = |c: IVec2, far: i32| {
                         let foes = game.monsters.iter().filter(|m| m.alive() && !m.kind.guard);
-                        foes.filter(|m| (m.cell - c).abs().max_element() <= far).count()
+                        foes.filter(|m| (m.cell - c).abs().max_element() <= far)
+                            .count()
                     };
                     let full = game.hero.stats(game.ui.worn_items()).max_hp.max(1);
                     let life = game.hero.hp * 100 / full;
                     let spent = now - since;
                     if near(cell, 30) == 0 || game.hero.dead() || spent > most {
-                        println!("fought {:.1} s, life {life}%, foes {}", spent / 1000.0, near(cell, 30));
+                        println!(
+                            "fought {:.1} s, life {life}%, foes {}",
+                            spent / 1000.0,
+                            near(cell, 30)
+                        );
                         fight_since = None;
                         (game.target, game.spell) = (None, None);
                         continue;
@@ -9026,9 +9045,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         // Nobody sees a mark at once.
                         let seen = |m: &&reach::Mark| !m.over() && now - m.since > 300.0;
                         let mut ahead = game.marks.iter().filter(seen);
-                        ahead.any(|m| {
-                            rules::geo::in_area(m.blow.area, m.at, m.toward, c.as_vec2())
-                        })
+                        ahead.any(|m| rules::geo::in_area(m.blow.area, m.at, m.toward, c.as_vec2()))
                     };
                     let frail = game.hero.profession.0 >= 100;
                     let crowd = if frail { 0 } else { 1 };
@@ -9048,12 +9065,21 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                                 game.hero.jump_to(to);
                             }
                         }
-                    } else if game.target.is_none() && game.spell.is_none() && !(frail && !keys.is_empty()) {
+                    } else if game.target.is_none()
+                        && game.spell.is_none()
+                        && !(frail && !keys.is_empty())
+                    {
                         game.target = game.nearest_monster();
                     }
                     let key = (!keys.is_empty()).then(|| keys.remove(0).to_string());
-                    let turned = keys.iter().copied().chain(key.as_deref()).collect::<Vec<_>>();
-                    let again = format!("{most} {}", turned.join(" ")).trim_end().to_string();
+                    let turned = keys
+                        .iter()
+                        .copied()
+                        .chain(key.as_deref())
+                        .collect::<Vec<_>>();
+                    let again = format!("{most} {}", turned.join(" "))
+                        .trim_end()
+                        .to_string();
                     commands.push((name, again, n));
                     commands.push(("wait".into(), String::new(), vec![120]));
                     if let Some(key) = key {
@@ -9071,8 +9097,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "talk" => {
                     let called = |n: &online::Npc| {
                         n.name == text
-                            || n.key.as_deref().and_then(|k| data::get().npc(k))
-                                .is_some_and(|npc| npc.name == text)
                             || n.id.to_string() == text
                             || n.booth.is_some_and(|b| format!("booth_{b}") == text)
                     };

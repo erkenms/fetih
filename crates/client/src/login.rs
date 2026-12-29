@@ -314,7 +314,13 @@ impl Panel {
             if focused && ((now - opened) / 500.0) as i64 % 2 == 0 {
                 let caret = pos.x + font.width(&text[from..caret], size) + 1.0;
                 let bar = Vec2::new(1.0, h - 10.0 * k);
-                (pen.f).quad("white", Vec2::new(caret, y + 5.0 * k), bar, WHOLE, fade(INK));
+                (pen.f).quad(
+                    "white",
+                    Vec2::new(caret, y + 5.0 * k),
+                    bar,
+                    WHOLE,
+                    fade(INK),
+                );
             }
         }
         let over = self.hit(self.mouse);

@@ -64,10 +64,7 @@ impl Face {
             Self::Picture(section) => section != "bodycare",
             Self::Skill(id) => matches!(
                 id,
-                skill::TOXIC_FOG
-                    | skill::GAPING_WOUNDS
-                    | skill::BLACK_SPOT_ID
-                    | skill::CHALLENGE
+                skill::TOXIC_FOG | skill::GAPING_WOUNDS | skill::BLACK_SPOT_ID | skill::CHALLENGE
             ),
             _ => false,
         }

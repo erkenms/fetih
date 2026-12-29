@@ -49,12 +49,12 @@ pub fn revive_ms(map: MapId) -> u32 {
 pub use rules::hero::MELEE_RANGE;
 
 pub use rules::arena::Mode as ArenaMode;
+pub use rules::day::Daily;
 pub use rules::gear::{Gear, Spot};
+pub use rules::hero::in_name;
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
-pub use rules::hero::in_name;
 use rules::status::Status;
-pub use rules::day::Daily;
 pub use rules::tower::Tower;
 pub use rules::tree::Tree;
 
@@ -576,9 +576,7 @@ pub enum Arg {
     Monster(String),
     Map(MapId),
     Profession(u8),
-    /// A subclass, and what its first level gives, by its key.
     Subclass(String),
-    Gift(String),
 }
 
 impl Line {
@@ -636,9 +634,6 @@ impl Arg {
                 .profession(*id)
                 .map_or(String::new(), |p| p.name.clone()),
             Self::Subclass(key) => data.subclass(key).map_or(key, |s| &s.name).clone(),
-            Self::Gift(key) => data
-                .subclass(key)
-                .map_or(String::new(), |s| s.about_at(1).replace('\n', ", ")),
         }
     }
 }
@@ -657,7 +652,7 @@ pub struct DialogInput {
     pub prompt: Line,
 }
 
-/// Where a guide leads a hero: to an NPC or a monster's ground, by their keys.
+/// Where somebody leads a hero: to an NPC or a monster's ground, by their keys.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Way {
     Npc(String),
@@ -1805,6 +1800,8 @@ pub enum Down {
     },
     /// The portals on the map entered, and again whenever a game master changes them.
     Portals(Vec<PortalEdit>),
+    /// Whether the ground is too slick to jump on.
+    NoJump(bool),
     /// For game masters: the NPCs, spawns, portals and spawn points of the map entered, by id;
     /// again when one changes.
     Editable {

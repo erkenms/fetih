@@ -67,7 +67,11 @@ fn breed_of(colour: [u8; 3]) -> u32 {
 /// What a saddle is changed for: the `n`th of the common breeds, at +1.
 pub fn for_saddle(n: usize) -> Stack {
     let common = || BREEDS.iter().filter(|b| !b.2);
-    let id = common().cycle().nth(n % common().count()).expect("no steeds").0;
+    let id = common()
+        .cycle()
+        .nth(n % common().count())
+        .expect("no steeds")
+        .0;
     Stack {
         bound: true,
         ..Stack::new(id + 1, 1)

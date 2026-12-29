@@ -85,7 +85,13 @@ impl Ui {
         let room = (PANEL.1.x - (32.0 + self.font.width(&study, PX) + 16.0)).max(80.0);
         let px = self.font.fit(&budget, room, PX);
         let budget_x = at.x + PANEL.0.x + PANEL.1.x - self.font.width(&budget, px);
-        pen.text(&self.font, &budget, Vec2::new(budget_x, study_at.y), px, GREY);
+        pen.text(
+            &self.font,
+            &budget,
+            Vec2::new(budget_x, study_at.y),
+            px,
+            GREY,
+        );
         let thin = pen.f.hairline();
         for col in 1..COLUMNS {
             let x = PANEL.0.x + col as f32 * (CARD.x + 1.0) - 1.0;

@@ -29,8 +29,8 @@ mod edit;
 mod fight;
 mod gift;
 mod grid;
-mod guild;
 mod guard;
+mod guild;
 mod sense;
 mod thief;
 mod tower;
@@ -1088,9 +1088,7 @@ impl World {
         for id in self.heroes_where(|_| true) {
             let role = match self.db.role(self.players[&id].account) {
                 // The banned may have been choosing a hero when it came.
-                Ok(role)
-                    if role != self.players[&id].hero.role || role == net::Role::Banned =>
-                {
+                Ok(role) if role != self.players[&id].hero.role || role == net::Role::Banned => {
                     role
                 }
                 Ok(_) => continue,
@@ -1616,7 +1614,9 @@ impl World {
                 fight.back(left, now);
                 (player.fight, player.crime_until) = (fight, crime_until);
             }
-            None => player.fight.status.vigor = player.inv().max_vigor().max(rules::gear::BASE_VIGOR),
+            None => {
+                player.fight.status.vigor = player.inv().max_vigor().max(rules::gear::BASE_VIGOR)
+            }
         }
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
@@ -1665,16 +1665,12 @@ impl World {
         self.refresh(conn);
         self.enters_cave(conn);
         self.guild_sees(conn, true);
-        // Much to lose on the road, and the warehouse is free.
-        const MUCH: u32 = 500_000;
-        let hero = &self.players[&conn].hero;
-        if hero.level >= rules::pk::LOSES_FROM_LEVEL && hero.silver >= MUCH {
-            self.players[&conn].notice("carries_much");
-        }
         let (p, first) = (&self.players[&conn], &self.guilds.first);
         p.tell(Down::GuildOfWeek(first.clone()));
         if let Some(first) = first.clone().filter(|_| p.hero.guild == *first) {
-            p.tell(Down::Notice(Line::new("guild_first").with(Arg::Name(first))));
+            p.tell(Down::Notice(
+                Line::new("guild_first").with(Arg::Name(first)),
+            ));
         }
     }
 
@@ -2475,10 +2471,9 @@ impl World {
             return;
         }
         if now < item.expires - GROUND_MS + LOOT_OWNER_MS
-            && item
-                .owner
-                .as_deref()
-                .is_some_and(|owner| owner != p.hero.name && !self.shares_loot(p, owner, item.stack))
+            && item.owner.as_deref().is_some_and(|owner| {
+                owner != p.hero.name && !self.shares_loot(p, owner, item.stack)
+            })
         {
             p.notice("loot_not_yours");
             return;
@@ -3090,9 +3085,6 @@ impl World {
                     }
                     self.arena_team_changed(leader);
                     self.send_team(leader);
-                    let more = rules::hunt::company(size + 1);
-                    let line = net::Line::new("team_company").with(net::Arg::Number(more));
-                    self.tell_heroes(self.team_members(leader), Down::Notice(line));
                 } else {
                     let request = Down::TeamRequest {
                         from: id,
@@ -3218,15 +3210,7 @@ impl World {
     fn send_to_jail(&mut self, id: u32, now: f64) {
         self.send_to(id, jail().map, jail().at);
         self.rise(id, now);
-        let p = &self.players[&id];
-        let (points, limit) = (p.hero.pk_points, rules::pk::BLACK);
-        let line = net::Line::new("jailed")
-            .with(net::Arg::Number(points))
-            .with(net::Arg::Number(limit))
-            .with(net::Arg::Number(rules::pk::minutes_below(
-                points, limit, true,
-            )));
-        p.tell(Down::Notice(line));
+        self.players[&id].notice("jailed");
     }
 
     /// Hero `id` is at `cell` of `map` from now on, its client told.
@@ -3321,10 +3305,6 @@ impl World {
         match reply {
             Reply::Show(dialog) => p.tell(Down::NpcDialog(dialog)),
             Reply::Close => Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap()),
-            Reply::Lead(way) => {
-                p.tell(Down::Lead(way));
-                Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap());
-            }
             Reply::OpenBank => self.open_bank(conn),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),
@@ -3338,7 +3318,6 @@ impl World {
             }
             Reply::Climb => self.climb(conn),
             Reply::Highest => self.show_highest(conn, npc_id),
-            Reply::LeaveTower => self.leave_tower(conn),
             Reply::Saddles(option) => self.mount_officer(conn, npc_id, option),
             Reply::Found => {
                 let name = input.to_owned();
@@ -3420,7 +3399,11 @@ impl World {
         }
         self.players[&conn].tell(Down::Profession(to));
         let left = self.leave_behind(conn);
-        self.npc_says(conn, npc_id, npc::promoted(rank, left));
+        if left > 0 {
+            let line = Line::new("promote_left").with(net::Arg::Number(left));
+            self.players[&conn].tell(Down::Notice(line));
+        }
+        self.npc_says(conn, npc_id, npc::promoted(rank));
         self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
     }
@@ -3518,7 +3501,9 @@ impl World {
         }
         p.hero.lessons.left -= 1;
         let learned = net::Line::new("lesson_learned");
-        p.tell(Down::Notice(learned.with(Arg::Number(rules::lesson::STUDY))));
+        p.tell(Down::Notice(
+            learned.with(Arg::Number(rules::lesson::STUDY)),
+        ));
         let mut subclasses = p.hero.subclasses.clone();
         subclasses.study += u64::from(rules::lesson::STUDY);
         self.unlearn(id);
@@ -3544,9 +3529,9 @@ impl World {
             p.dirty = true;
             p.tell(Down::Forge(p.hero.forge));
         }
-        for id in self.heroes_where(|p| {
-            p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day
-        }) {
+        for id in self
+            .heroes_where(|p| p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day)
+        {
             let p = self.player(id);
             p.hero.lessons.fill(day);
             p.dirty = true;
@@ -4050,7 +4035,7 @@ impl World {
                 let to = IVec2::from_array(cell);
                 let through = self.exits.get(&from).is_some_and(|exits| {
                     exits.iter().any(|e| {
-                        e.to == map
+                        e.to.original() == map
                             && far(at, IVec2::from_array(e.at)) <= LANDING
                             && far(to, IVec2::from_array(e.land)) <= LANDING
                     })
@@ -4059,6 +4044,9 @@ impl World {
                 if !through || stunned || !self.walkable(map, to) {
                     self.restore_place(conn);
                     return;
+                }
+                if from.original() == map {
+                    return self.gate_up(conn);
                 }
                 self.relocate(conn, map, cell);
             }
@@ -4744,12 +4732,8 @@ impl World {
             let parts = rules::gear::POTION_PARTS;
             let power = (100 + p.gift(data::Gift::PotionPower)).max(0) as u32;
             let [hp, mp] = [hp, mp].map(|n| n * power / 100);
-            p.fight.potions[wait as usize - 1] = Some((
-                hp,
-                mp,
-                parts,
-                now + rules::gear::POTION_EVERY_MS,
-            ));
+            p.fight.potions[wait as usize - 1] =
+                Some((hp, mp, parts, now + rules::gear::POTION_EVERY_MS));
             let ready = now + rules::gear::POTION_COOLDOWN_MS;
             p.fight.status.cool(wait, ready);
             p.apply_inv(&inv);
@@ -4840,7 +4824,10 @@ impl World {
         let mut t = p.hero.tree.clone();
         let changed: Vec<usize> = match act {
             net::TreeAct::Raise(key) => {
-                match tree.index(&key).filter(|&node| t.raise(profession, p.hero.level, node)) {
+                match tree
+                    .index(&key)
+                    .filter(|&node| t.raise(profession, p.hero.level, node))
+                {
                     Some(node) => vec![node],
                     None => return,
                 }

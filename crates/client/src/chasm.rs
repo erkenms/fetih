@@ -606,30 +606,15 @@ fn sides(
             let v1 = buf[row1 + i];
             let v2 = buf[row1 + j];
             let v3 = buf[row0 + j];
-            face_clipped(
-                [v0, v1, v2],
-                [[a0, d0], [a0, d1], [a1, d1]],
-                &s.pose,
-                out,
-            );
-            face_clipped(
-                [v0, v2, v3],
-                [[a0, d0], [a1, d1], [a1, d0]],
-                &s.pose,
-                out,
-            );
+            face_clipped([v0, v1, v2], [[a0, d0], [a0, d1], [a1, d1]], &s.pose, out);
+            face_clipped([v0, v2, v3], [[a0, d0], [a1, d1], [a1, d0]], &s.pose, out);
         }
     }
 }
 
 /// A flat bit of cliff from pre-clipped vertices, if it faces the lens.
 #[inline]
-fn face_clipped(
-    v: [(Vec3, [f32; 3]); 3],
-    from: [[f32; 2]; 3],
-    pose: &Pose,
-    out: &mut Vec<Corner>,
-) {
+fn face_clipped(v: [(Vec3, [f32; 3]); 3], from: [[f32; 2]; 3], pose: &Pose, out: &mut Vec<Corner>) {
     if !faces_clip(v[0].1, v[1].1, v[2].1) {
         return;
     }

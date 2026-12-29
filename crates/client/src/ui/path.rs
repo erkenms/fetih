@@ -105,40 +105,6 @@ pub(crate) fn reachable(from: MapId) -> Vec<(MapId, MapId)> {
     found
 }
 
-fn shop_levels(npc: &data::Npc) -> String {
-    let Some(Job::Sells(items)) = &npc.job else {
-        return String::new();
-    };
-    let data = data::get();
-    if !data
-        .npcs
-        .iter()
-        .any(|n| n.place.map == npc.place.map && n.key != npc.key && n.name == npc.name)
-    {
-        return String::new();
-    }
-    let gear = items
-        .iter()
-        .copied()
-        .filter(|&i| rules::gear::Gear::of(i).is_some() && !rules::gear::is_arrow(i))
-        .filter_map(|i| data.item(i))
-        .map(|i| i.level);
-    let all = items.iter().filter_map(|&i| data.item(i)).map(|i| i.level);
-    let range = gear
-        .clone()
-        .min()
-        .zip(gear.max())
-        .or_else(|| all.clone().min().zip(all.max()));
-    range.map_or_else(String::new, |(lo, hi)| format!("{lo}-{hi}"))
-}
-
-pub(crate) fn npc_name(npc: &data::Npc) -> String {
-    match shop_levels(npc).as_str() {
-        "" => npc.name.clone(),
-        levels => format!("{} {levels}", npc.name),
-    }
-}
-
 fn groups(map: MapId) -> Vec<Group> {
     let data = data::get();
     let row = |name: &str, spot| Row {
@@ -152,11 +118,7 @@ fn groups(map: MapId) -> Vec<Group> {
         let spot = Spot::Npc(&npc.key);
         let leads = data.subclasses.iter().find(|s| s.master == npc.key);
         match (&npc.job, leads) {
-            (Some(Job::Sells(_)), _) => {
-                let mut row = row(&npc.name, spot);
-                row.detail = shop_levels(npc);
-                shops.push(row);
-            }
+            (Some(Job::Sells(_)), _) => shops.push(row(&npc.name, spot)),
             (Some(Job::Booth(_)), _) => {}
             (Some(Job::Promotes(class)), _) => masters.push(row(data.class_name(class), spot)),
             (_, Some(subclass)) => masters.push(row(&subclass.name, spot)),
@@ -239,7 +201,7 @@ pub(super) fn landmarks(map: MapId) -> Vec<(String, [f32; 4], data::Cell)> {
             }
             Spot::Npc(key) => {
                 let npc = data.npcs.iter().find(|n| n.key == key)?;
-                Some((2, npc_name(npc), SERVICE, npc.place.at))
+                Some((2, npc.name.clone(), SERVICE, npc.place.at))
             }
         })
         .collect();

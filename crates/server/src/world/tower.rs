@@ -5,6 +5,9 @@ use super::*;
 /// How far a floor's monsters stand from the middle of their hall.
 const SPREAD: i32 = 4;
 
+/// How far behind the last fight the gate to the next floor stands, where there is room.
+const BEHIND: i32 = 6;
+
 /// How long one of twins lies before the other has it up again.
 const RISES_MS: f64 = 8_000.0;
 
@@ -30,14 +33,13 @@ impl World {
         if p.hero.level < rules::tower::FROM_LEVEL || p.hero.tower.left == 0 || p.bout.is_some() {
             return;
         }
-        let number = p.hero.tower.won + 1;
         let room = floor.map.copy_for(id);
         self.clear_room(room);
         let start = IVec2::from_array(floor.start);
         if self.map(room).is_none() {
             return;
         }
-        self.keeper_comes(room, start);
+        self.hang_gates(room, floor);
         for (kind, amount, at) in &floor.foes {
             let kind = &data::get().monsters[kind];
             let spread = if *amount == 1 { 0 } else { SPREAD };
@@ -52,37 +54,69 @@ impl World {
             }
         }
         let cell = self.open_cell(id, room, start, 0);
+        self.send_to(id, room, cell.to_array());
         if floor.no_jump {
             self.no_jump.insert(room);
-        } else {
-            self.no_jump.remove(&room);
+            self.players[&id].tell(Down::NoJump(true));
         }
-        self.send_to(id, room, cell.to_array());
-        let key = if floor.no_jump {
-            "tower_floor_no_jump"
-        } else {
-            "tower_floor"
-        };
-        let line = net::Line::new(key).with(net::Arg::Number(number));
-        self.players[&id].tell(Down::Notice(line));
     }
 
-    /// The keeper stands behind `at` in `room`, whether or not it was there before.
-    fn keeper_comes(&mut self, room: MapId, at: IVec2) {
-        let Some(cell) = self.nearest_walkable(room, at - IVec2::splat(3)) else {
-            return;
+    /// The gate back to the city, behind who comes in, and the one up, behind the last fight.
+    fn hang_gates(&mut self, room: MapId, floor: &data::tower::Floor) {
+        let start = IVec2::from_array(floor.start);
+        let mut halls = floor.foes.iter().map(|(.., at)| IVec2::from_array(*at));
+        let last = halls.next_back().unwrap_or(start);
+        let before = halls.rfind(|&h| h != last).unwrap_or(start);
+        let up = self.open_way(room, last, last - before, BEHIND);
+        let back = self.open_way(room, start, IVec2::NEG_ONE, 3);
+        let gate = |at: IVec2, to, land| data::Exit {
+            at: at.to_array(),
+            to,
+            land,
         };
-        let here = (self.npcs.values())
-            .find(|n| n.map == room)
-            .map(|npc| npc.id);
-        if let Some(here) = here {
-            self.take_npc(here);
+        let out = keeper().place;
+        let gates = vec![gate(up, room, floor.start), gate(back, out.map, out.at)];
+        self.exits.insert(room, gates);
+    }
+
+    /// The cell farthest from `from`, up to `most` steps and best that way, with open ground round it.
+    fn open_way(&mut self, room: MapId, from: IVec2, way: IVec2, most: i32) -> IVec2 {
+        let way = way.as_vec2().normalize_or_zero();
+        let mut seen = vec![from];
+        let mut best = from;
+        let mut next = 0;
+        while let Some(&at) = seen.get(next) {
+            next += 1;
+            for d in NEIGHBORS {
+                let to = at + d;
+                let far = (to - from).abs().max_element();
+                if far > most || seen.contains(&to) || !self.can_step(room, at, to) {
+                    continue;
+                }
+                seen.push(to);
+                let rank = |c: IVec2| {
+                    let off = c - from;
+                    (off.abs().max_element(), off.as_vec2().dot(way))
+                };
+                let open = NEIGHBORS.iter().all(|&d| self.can_step(room, to, to + d));
+                if open && rank(to) > rank(best) {
+                    best = to;
+                }
+            }
         }
-        let id = self.npcs.keys().max().map_or(1, |id| id + 1);
-        let city = self.npcs.values().find(|n| n.key == keeper().key).cloned();
-        if let Some(mut npc) = city {
-            (npc.id, npc.map, npc.cell) = (id, room, cell);
-            self.add_npc(npc);
+        best
+    }
+
+    /// Hero `id` stands in the gate up.
+    pub(super) fn gate_up(&mut self, id: u32) {
+        let p = &self.players[&id];
+        let room = p.hero.map;
+        if self.monsters.values().any(|m| m.map == room && m.hp > 0) {
+            p.notice("tower_sealed");
+        } else if p.hero.tower.left == 0 {
+            p.notice("tower_tomorrow");
+        } else {
+            self.climb(id);
         }
     }
 
@@ -106,6 +140,7 @@ impl World {
             .retain(|(_, what)| !matches!(what, fight::Pending::Marked(m) if m.map == room));
         self.rim_stage.retain(|&(m, _), _| m != room);
         self.no_jump.remove(&room);
+        self.exits.remove(&room);
     }
 
     /// A monster fell to hero `id` in its room: the last one wins the floor.
@@ -129,20 +164,12 @@ impl World {
         p.refit();
         p.tell(Down::Tower(p.hero.tower));
         let stronger = p.hero.tower.power() > power;
-        let line = match stronger {
-            true => "tower_stronger",
-            false => "tower_won",
-        };
-        p.tell(Down::Notice(
-            net::Line::new(line).with(net::Arg::Number(floor)),
-        ));
+        p.tell(Down::NoJump(false));
         let level = data::tower::level(floor);
         let exp = data::tower::exp(level);
         if stronger {
             self.tell_near(id, Down::Rose(id));
         }
-        let cell = self.players[&id].cell();
-        self.keeper_comes(room, cell);
         self.refresh(id);
         self.earn(id, u64::from(exp * rules::tower::Tower::pays(floor)));
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
@@ -178,16 +205,6 @@ impl World {
         true
     }
 
-    /// Takes hero `id` out to the city.
-    pub(super) fn leave_tower(&mut self, id: u32) {
-        if !inside(id, self.players[&id].hero.map) {
-            return;
-        }
-        let out = keeper().place;
-        let cell = self.open_cell(id, out.map, IVec2::from_array(out.at), ARRIVAL);
-        self.send_to(id, out.map, cell.to_array());
-    }
-
     /// Where a hero saved on `map` comes back, if that was in the tower.
     pub(super) fn left_in_tower(map: MapId) -> Option<data::Place> {
         data::tower::is_room(map).then(|| keeper().place)
@@ -204,9 +221,9 @@ impl World {
     /// A new day opens more floors.
     pub(super) fn tick_tower(&mut self, now: f64) {
         let day = npc::day(now);
-        for id in self.heroes_where(|p| {
-            p.hero.level >= rules::tower::FROM_LEVEL && p.hero.tower.day < day
-        }) {
+        for id in self
+            .heroes_where(|p| p.hero.level >= rules::tower::FROM_LEVEL && p.hero.tower.day < day)
+        {
             let p = self.player(id);
             p.hero.tower.fill(day);
             p.dirty = true;

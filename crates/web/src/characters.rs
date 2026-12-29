@@ -30,13 +30,22 @@ fn guilds(c: &Connection) -> Result<Vec<Value>> {
     let week = week(day);
     let mut guilds = BTreeMap::<String, Vec<Kills>>::new();
     let first: Option<String> = c
-        .query_row("SELECT guild FROM guild_of_week WHERE week=?", [week], |r| r.get(0))
+        .query_row(
+            "SELECT guild FROM guild_of_week WHERE week=?",
+            [week],
+            |r| r.get(0),
+        )
         .optional()?;
     let mut stmt = c.prepare("SELECT guild,week,kills,kills_before FROM guild_member")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
         let (of, now, before) = (row.get(1)?, row.get(2)?, row.get(3)?);
-        let kills = Kills { week: of, now, before }.in_week(week);
+        let kills = Kills {
+            week: of,
+            now,
+            before,
+        }
+        .in_week(week);
         guilds.entry(row.get(0)?).or_default().push(kills);
     }
     let mut guilds: Vec<_> = (guilds.iter())
@@ -188,13 +197,19 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
         }
     }
     let guild: Option<String> = tx
-        .query_row("SELECT guild FROM guild_member WHERE hero=?", [&name], |r| r.get(0))
+        .query_row(
+            "SELECT guild FROM guild_member WHERE hero=?",
+            [&name],
+            |r| r.get(0),
+        )
         .optional()?;
     tx.commit()?;
     let level = ch.level;
     let profession = profession(data, ch.profession);
     let sheet = Value::from_serialize(&ch);
-    Ok(Some(context! {name, place, guild, profession, level, face, sheet}))
+    Ok(Some(
+        context! {name, place, guild, profession, level, face, sheet},
+    ))
 }
 
 #[cfg(test)]

@@ -963,7 +963,10 @@ impl Hero {
                         model.ensure_air_jump_clip(&db.vfs, db);
                         ((self.lift - self.ground).max(0.0), 0.0)
                     } else {
-                        (drop.start_arc.max(24.0) * (1.0 - s * s), -6.0 * (PI * s).sin())
+                        (
+                            drop.start_arc.max(24.0) * (1.0 - s * s),
+                            -6.0 * (PI * s).sin(),
+                        )
                     };
                     let (feet, alpha) = self.arrival(&drop, now);
                     Some(role::MountOffset {
@@ -2195,7 +2198,9 @@ impl Hero {
         let gap_sq = GAP * GAP;
         let free = |c: IVec2| {
             let cf = c.as_vec2();
-            self.bodies.iter().all(|b| b.at.distance_squared(cf) >= gap_sq)
+            self.bodies
+                .iter()
+                .all(|b| b.at.distance_squared(cf) >= gap_sq)
         };
         if !self.solid(now) || free(cell) {
             return cell;

@@ -78,7 +78,9 @@ pub fn told(line: impl Into<Line>) -> NpcDialog {
 }
 
 pub fn told_all(lines: Vec<Line>) -> NpcDialog {
-    let dialog = lines.into_iter().fold(DialogBuilder::new(), DialogBuilder::text);
+    let dialog = lines
+        .into_iter()
+        .fold(DialogBuilder::new(), DialogBuilder::text);
     dialog.understood()
 }
 
@@ -107,9 +109,7 @@ pub enum Reply {
     /// Tells who is highest in it.
     Highest,
     /// Takes the hero out of it.
-    LeaveTower,
     /// Shows the hero's client the way.
-    Lead(net::Way),
     /// Founds a guild of the name typed.
     Found,
     LeaveGuild,
@@ -294,7 +294,6 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Barber => barber(hero, option),
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
-        Job::Guides => guide(hero, option),
         Job::Saddles => Reply::Saddles(option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
@@ -303,25 +302,11 @@ fn handler(npc: &'static data::Npc) -> Handler {
     })
 }
 
-/// How many PK points the hero has, below how many it is helped, and how long that takes.
-fn pk_too_high(hero: &Hero, limit: u32) -> Line {
-    let jailed = hero.map.key() == "jail";
-    let minutes = rules::pk::minutes_below(hero.pk_points, limit, jailed);
-    Line::new("pk_too_high")
-        .with(Arg::Number(hero.pk_points))
-        .with(Arg::Number(limit))
-        .with(Arg::Number(minutes))
-}
-
 fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
-    let limit = spec.pk_below.filter(|&limit| hero.pk_points >= limit);
     let Some(chosen) = usize::from(option).checked_sub(1) else {
         let mut dialog = DialogBuilder::new();
         for line in &spec.text {
             dialog = dialog.text(line.as_str());
-        }
-        if let Some(limit) = limit {
-            dialog = dialog.text(pk_too_high(hero, limit));
         }
         for (id, (to, _)) in (1..).zip(&spec.destinations) {
             dialog = dialog.option(id, to.as_str());
@@ -337,8 +322,8 @@ fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
             false => Reply::OpenShop,
         };
     };
-    if let Some(limit) = limit {
-        return Reply::Show(told(pk_too_high(hero, limit)));
+    if spec.pk_below.is_some_and(|limit| hero.pk_points >= limit) {
+        return Reply::Show(told("pk_too_high"));
     }
     if hero.silver < spec.fare {
         let fare = Arg::Number(spec.fare);
@@ -413,8 +398,7 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         let class = Arg::Class(class.into());
         return Reply::Show(told(Line::new("promote_other").with(class)));
     }
-    let rank = Arg::Profession(hero.profession);
-    let dialog = DialogBuilder::new().text(Line::new("promote_rank").with(rank));
+    let dialog = DialogBuilder::new();
     let next = rules::hero::Profession(hero.profession).promotions();
     if next.is_empty() {
         return Reply::Show(dialog.text("promote_top").understood());
@@ -465,29 +449,21 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
 }
 
 fn tower(hero: &Hero, option: u8) -> Reply {
-    let inside = hero.map.copy_of().is_some();
-    let next = hero.tower.won + 1;
     let low = hero.level < rules::tower::FROM_LEVEL;
     let remaining = (data::get().tower.len() as u32).saturating_sub(hero.tower.won);
     match option {
         1 => return Reply::Climb,
         2 => return Reply::Highest,
-        3 if inside => return Reply::LeaveTower,
         _ => {}
     }
-    let left = Line::new("tower_left").with(Arg::Number(hero.tower.left.min(remaining)));
-    let mut dialog = DialogBuilder::new().text("tower_story");
+    let mut dialog = DialogBuilder::new();
     dialog = match hero.tower.left {
         _ if low => dialog.text(Line::new("tower_low").with(Arg::Number(rules::tower::FROM_LEVEL))),
         _ if remaining == 0 => dialog.text("tower_top"),
         0 => dialog.text("tower_tomorrow"),
-        _ => (dialog.text(left)).option(1, Line::new("tower_climb").with(Arg::Number(next))),
+        _ => (dialog.text("tower_story")).option(1, "tower_climb"),
     };
-    dialog = dialog.option(2, "tower_highest");
-    if inside {
-        dialog = dialog.option(3, "tower_leave");
-    }
-    Reply::Show(dialog.close("not_yet").build())
+    Reply::Show(dialog.option(2, "tower_highest").close("not_yet").build())
 }
 
 fn guild(hero: &Hero, option: u8) -> Reply {
@@ -552,15 +528,13 @@ fn forge(hero: &Hero, option: u8) -> Reply {
         RAISE.. => return Reply::Raise(usize::from(option - RAISE - 1)),
         _ => {}
     }
-    let left = hero.forge.left;
     let low = hero.level < rules::forge::FROM_LEVEL;
     let from = Arg::Number(rules::forge::FROM_LEVEL);
-    let mut dialog = DialogBuilder::new().text("forge_story");
-    dialog = match left {
+    let mut dialog = DialogBuilder::new();
+    dialog = match hero.forge.left {
         _ if low => dialog.text(Line::new("forge_low").with(from)),
         0 => dialog.text("forge_tomorrow"),
-        _ => (dialog.text(Line::new("forge_left").with(Arg::Number(left))))
-            .option(TEMPER, "forge_temper"),
+        _ => (dialog.text("forge_story")).option(TEMPER, "forge_temper"),
     };
     Reply::Show(dialog.option(RAISE, "forge_raise").close("not_yet").build())
 }
@@ -649,69 +623,14 @@ pub fn highest(heroes: Vec<(String, u32)>) -> NpcDialog {
     dialog.understood()
 }
 
-/// What the hero should do next: see its master when a rank waits, else hunt what suits its level.
-fn guide(hero: &Hero, option: u8) -> Reply {
-    let data = data::get();
-    let held = usize::from(hero.profession % 10);
-    let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
-    let rank = data.promotions.ranks.get(held);
-    let ready = rank.is_some_and(|r| hero.level >= r.level && r.item.is_none_or(carried));
-    let (way, dialog) = if ready {
-        let class = &data.class(hero.profession).key;
-        let master = (data.npcs.iter())
-            .find(|n| matches!(&n.job, Some(Job::Promotes(c)) if c == class))
-            .map(|n| net::Way::Npc(n.key.clone()));
-        (master, DialogBuilder::new().text("guide_master"))
-    } else {
-        let kinds = data.hunts();
-        let at = kinds.partition_point(|(_, m)| m.level <= hero.level);
-        let mut dialog = DialogBuilder::new();
-        let mut ground = None;
-        if let Some((map, m)) = at.checked_sub(1).map(|i| kinds[i]) {
-            let prey = Arg::Monster(m.key.clone());
-            dialog = dialog.text(if map == hero.map {
-                Line::new("guide_hunt").with(prey)
-            } else {
-                Line::new("guide_hunt_far").with(prey).with(Arg::Map(map))
-            });
-            let packs = data.ground(map, &m.key);
-            let here = map == hero.map
-                && packs.iter().any(|s| {
-                    let off = IVec2::from_array(s.at) - IVec2::from_array(hero.cell);
-                    off.abs().max_element() <= m.rim()
-                });
-            ground = (!here).then(|| net::Way::Ground {
-                map,
-                monster: m.key.clone(),
-            });
-        }
-        if let Some((_, m)) = kinds.get(at) {
-            let line = Line::new("guide_next").with(Arg::Number(m.level));
-            dialog = dialog.text(line.with(Arg::Monster(m.key.clone())));
-        }
-        if let Some(first) = rank.filter(|_| held == 0) {
-            dialog = dialog.text(Line::new("guide_rank").with(Arg::Number(first.level)));
-        }
-        (ground, dialog)
-    };
-    match way {
-        Some(way) if option == 1 => Reply::Lead(way),
-        Some(_) => Reply::Show(dialog.option(1, "guide_lead").understood()),
-        None => Reply::Show(dialog.understood()),
-    }
-}
-
 /// A subclass master's talk.
 fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
-    let name = || Arg::Subclass(sub.key.clone());
     if let Some(own) = hero.subclasses.get(&sub.key) {
-        let line = Line::new("join_already").with(name());
-        let line = line.with(Arg::Number(own.level.into()));
-        let mut dialog = DialogBuilder::new().text(line);
-        if own.level < data::SUBCLASS_TOP {
-            dialog = dialog.text("join_raise").text(teaches(hero));
-        }
-        return Reply::Show(dialog.understood());
+        let line = match own.level < data::SUBCLASS_TOP {
+            true => teaches(hero),
+            false => Line::new("promote_top"),
+        };
+        return Reply::Show(told(line));
     }
     let number = |n: u64| Arg::Number(n.try_into().unwrap_or(u32::MAX));
     let (cost, has) = (sub.study_from(0).unwrap_or(0), hero.subclasses.study);
@@ -719,18 +638,16 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     if option == 1 && !low && has >= cost {
         return Reply::Join(sub);
     }
-    let mut dialog = DialogBuilder::new()
-        .text(Line::new("join_offer").with(name()))
-        .text(Line::new("join_gives").with(Arg::Gift(sub.key.clone())));
+    let offer = Line::new("join_offer").with(Arg::Subclass(sub.key.clone()));
+    let dialog = DialogBuilder::new().text(offer);
     if low {
         let level = Arg::Number(net::Subclasses::LEVEL);
-        dialog = dialog.text(Line::new("promote_level").with(level));
+        let dialog = dialog.text(Line::new("promote_level").with(level));
         return Reply::Show(dialog.understood());
     }
-    let study = Line::new("join_study").with(number(cost));
-    dialog = dialog.text(study.with(number(has)));
-    dialog = dialog.text(teaches(hero));
     if has < cost {
+        let study = Line::new("join_study").with(number(cost));
+        let dialog = dialog.text(study).text(teaches(hero));
         return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");
@@ -751,16 +668,8 @@ pub fn joined(sub: &data::Subclass) -> NpcDialog {
 }
 
 /// What a class master says to a hero it made `to`.
-/// `left` points came back from skills it left behind.
-pub fn promoted(to: &data::Profession, left: u32) -> NpcDialog {
-    let points = Arg::Number(data::get().promotions.points);
-    let mut dialog = DialogBuilder::new()
-        .text(Line::new("promote_done").with(Arg::Profession(to.id)))
-        .text(Line::new("promote_points").with(points));
-    if left > 0 {
-        dialog = dialog.text(Line::new("promote_left").with(Arg::Number(left)));
-    }
-    dialog.understood()
+pub fn promoted(to: &data::Profession) -> NpcDialog {
+    told(Line::new("promote_done").with(Arg::Profession(to.id)))
 }
 
 #[cfg(test)]

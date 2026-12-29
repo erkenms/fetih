@@ -69,10 +69,7 @@ pub struct Entrant {
 
 /// The two closest of those waiting, if they're close enough for the one that waited longer.
 /// Two that are `stale` to each other meet only when they waited in vain for others.
-pub fn pair(
-    waiting: &[Entrant],
-    stale: impl Fn(usize, usize) -> bool,
-) -> Option<(usize, usize)> {
+pub fn pair(waiting: &[Entrant], stale: impl Fn(usize, usize) -> bool) -> Option<(usize, usize)> {
     let mut best = None;
     for (i, a) in waiting.iter().enumerate() {
         for (j, b) in waiting.iter().enumerate().skip(i + 1) {
@@ -154,6 +151,9 @@ fn an_upset_is_worth_more_than_a_sure_win() {
 #[test]
 fn honor_grows_with_points() {
     let solo = |points| honor(Mode::Solo, points);
-    assert_eq!([0, 1300, 1500, 1700, 9000].map(solo), [500, 600, 1000, 1400, 3000]);
+    assert_eq!(
+        [0, 1300, 1500, 1700, 9000].map(solo),
+        [500, 600, 1000, 1400, 3000]
+    );
     assert_eq!(honor(Mode::Team, 1500), 1500);
 }

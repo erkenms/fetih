@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The world stops explaining itself
+
+The owner played, and found a phone game. Out went the captain who called to new heroes, all NPC bubbles, levels in shop names and over goods, portal names, the guards' chatter, minutes and rules in what NPCs say, floor and win lines, and the list of what waits tomorrow. The two boxes behind the inspect and broadcast buttons went too, and the inspect button stands left of the item bar. Guards no longer chase a black name that does nothing.
+
+The tower became the Seal Tower, with a past, a keeper at the palace door, and gates in place of a keeper who appeared inside. All thousand floors exist by a rule. This page's rules changed with it: read "What this game is" in `README.md`.
+
 ## 2026-12-29: Count the arrows a bow can use
 
 On floor 60 an archer spent 159 arrows. The quiver showed 100 at the start both with a single bundle and with four. It now adds every usable spare, keeping the bundle counts under the mouse.

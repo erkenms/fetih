@@ -101,7 +101,9 @@ impl Blocks {
             .filter_map(|key| self.0.get(&key))
             .flatten()
             .copied()
-            .filter(move |&(_, at)| at.x >= min.x && at.x <= max.x && at.y >= min.y && at.y <= max.y)
+            .filter(move |&(_, at)| {
+                at.x >= min.x && at.x <= max.x && at.y >= min.y && at.y <= max.y
+            })
     }
 
     /// The roles within `VIEW` cells of any of `others`, and some a little farther.

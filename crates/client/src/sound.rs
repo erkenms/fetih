@@ -203,7 +203,11 @@ impl Sound {
     pub fn title(vfs: &Vfs) -> Self {
         let mut sound = Self::load(vfs, data::get().home().map, false);
         sound.levels(&Preferences::load());
-        sound.music = sound.looped(vfs, TITLE_TRACK, music_scale(TITLE_TRACK) * sound.music_gain);
+        sound.music = sound.looped(
+            vfs,
+            TITLE_TRACK,
+            music_scale(TITLE_TRACK) * sound.music_gain,
+        );
         sound
     }
 

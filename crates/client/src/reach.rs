@@ -75,8 +75,8 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     let shape = match s.sort {
         HEAL | STATUS if s.target & 2 != 0 => Around(radius),
         STATUS if s.kind == CHALLENGE => Around(reach),
-        HEAL | STATUS | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
-        | BLACKBEARDS_RAGE | SPOOK_SORT | LEAP_KICK => Target(reach),
+        HEAL | STATUS | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM | BLACKBEARDS_RAGE
+        | SPOOK_SORT | LEAP_KICK => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },
@@ -809,7 +809,12 @@ impl Mark {
             data::Area::Fan { reach, half } => {
                 let reach = edge(reach) * part;
                 let middle = at + toward * reach / 2.0;
-                pen.figure((middle, at), &fan(at, toward, reach, half), ink, shade(reach));
+                pen.figure(
+                    (middle, at),
+                    &fan(at, toward, reach, half),
+                    ink,
+                    shade(reach),
+                );
             }
         }
     }
@@ -817,14 +822,7 @@ impl Mark {
 
 /// Where monsters' blows will strike. What runs out from each one's source is at its rim when it
 /// strikes. Over what stands on them only their `rims` are drawn, weakly.
-pub fn marks(
-    gfx: &mut Gfx,
-    f: &mut Frame,
-    world: &World,
-    all: &[Mark],
-    rims: bool,
-    now: f64,
-) {
+pub fn marks(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Mark], rims: bool, now: f64) {
     for mark in all {
         let mut pen = Pen::new(gfx, world, mark.since, now);
         let (over, strikes) = (mark.over(), mark.strikes());

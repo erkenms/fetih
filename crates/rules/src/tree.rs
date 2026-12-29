@@ -29,7 +29,10 @@ pub fn class_of(profession: u8) -> &'static str {
 pub fn open_to(profession: u8, node: usize) -> bool {
     let n = &tree().nodes[node];
     data::get().meets(profession, n.owner)
-        && !n.until.iter().any(|&until| data::get().meets(profession, until))
+        && !n
+            .until
+            .iter()
+            .any(|&until| data::get().meets(profession, until))
 }
 
 /// The ranks a hero took, by node key; never its start.

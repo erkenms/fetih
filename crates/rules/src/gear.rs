@@ -314,7 +314,11 @@ pub fn sale(stack: Stack) -> u32 {
     let price = data::get().item(stack.id).map_or(0, |item| item.price);
     let part = u64::from(price) * u64::from(stack.amount) / u64::from(bundle(stack.id).max(1));
     let level = data::get().item(stack.id).map_or(0, |item| item.level);
-    let part_paid = if can_bless(stack.id) && level >= 10 { 20 } else { 3 };
+    let part_paid = if can_bless(stack.id) && level >= 10 {
+        20
+    } else {
+        3
+    };
     (part / part_paid) as u32
 }
 
@@ -726,7 +730,9 @@ impl Inventory {
 
     /// How many cells in the bag are empty.
     pub fn free_cells(&self) -> usize {
-        (0..BAG_SLOTS).filter(|&c| self.at_cell(c).is_none()).count()
+        (0..BAG_SLOTS)
+            .filter(|&c| self.at_cell(c).is_none())
+            .count()
     }
 
     /// Why `id` doesn't fit in the bag: its footprint when enough cells are free, else none.

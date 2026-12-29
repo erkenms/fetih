@@ -359,12 +359,23 @@ pub struct Blow {
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Area {
-    Circle { radius: i32 },
+    Circle {
+        radius: i32,
+    },
     /// Safe within `inner` of its middle.
-    Ring { inner: i32, outer: i32 },
-    Line { length: f32, width: f32 },
+    Ring {
+        inner: i32,
+        outer: i32,
+    },
+    Line {
+        length: f32,
+        width: f32,
+    },
     /// `half` degrees to either side.
-    Fan { reach: i32, half: f32 },
+    Fan {
+        reach: i32,
+        half: f32,
+    },
 }
 
 fn once() -> u32 {
@@ -382,7 +393,10 @@ pub enum Ailment {
     Push(i32),
     Pull(i32),
     /// Takes `share` percent of the life left, once a second.
-    Poison { share: u32, times: u32 },
+    Poison {
+        share: u32,
+        times: u32,
+    },
 }
 
 /// The least a marked blow is shown: the player's connection takes some of it.
@@ -507,7 +521,13 @@ pub struct Npc {
 pub fn goods_of(goods: &[u32], daily: usize, day: i64) -> Vec<u32> {
     let turn = day.rem_euclid(goods.len() as i64) as usize;
     let first = turn * daily % goods.len();
-    goods.iter().cycle().skip(first).take(daily).copied().collect()
+    goods
+        .iter()
+        .cycle()
+        .skip(first)
+        .take(daily)
+        .copied()
+        .collect()
 }
 
 pub enum Job {
@@ -528,8 +548,6 @@ pub enum Job {
     Sells(Vec<u32>),
     /// The class, by key, whose heroes it raises in rank.
     Promotes(String),
-    /// Tells heroes what to hunt, and leads them to it or to their master.
-    Guides,
     /// Gives a steed for a saddle, and leads heroes to the thieves.
     Saddles,
     /// Takes heroes into the tower.
@@ -1840,12 +1858,8 @@ impl Data {
         let mut kinds: Vec<&Monster> = Vec::new();
         for spawn in self.spawns.iter().filter(|s| s.map == map) {
             let m = &self.monsters[&spawn.monster];
-            let plain = !(m.guard
-                || m.passive
-                || m.boss
-                || m.thief
-                || m.messenger
-                || m.king.is_some());
+            let plain =
+                !(m.guard || m.passive || m.boss || m.thief || m.messenger || m.king.is_some());
             if plain && !kinds.iter().any(|k| k.key == m.key) {
                 kinds.push(m);
             }
@@ -1876,7 +1890,9 @@ impl Data {
     /// Where to go on `map` to hunt `monster`: its packs, or those of its first camp.
     pub fn ground(&self, map: MapId, monster: &str) -> Vec<&Spawn> {
         let packs = self.spawns.iter();
-        let mut packs: Vec<_> = packs.filter(|s| s.map == map && s.monster == monster).collect();
+        let mut packs: Vec<_> = packs
+            .filter(|s| s.map == map && s.monster == monster)
+            .collect();
         let first = packs.first().and_then(|s| s.camp.clone());
         packs.retain(|s| first.is_none() || s.camp == first);
         packs
@@ -2117,8 +2133,6 @@ struct RawNpc {
     blesses: bool,
     #[serde(default)]
     breeds: bool,
-    #[serde(default)]
-    guides: bool,
     #[serde(default)]
     saddles: bool,
     #[serde(default)]
@@ -2490,12 +2504,10 @@ fn load(lang: Lang) -> Result<Data, String> {
     let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
     let words = Words::load(lang, "npcs.toml")?;
     let mut npcs = Vec::new();
-    if let Some(free) = (stocks.values().flatten())
-        .find(|&i| {
-            let item = items.get(i).map(|id| &item_types[id]);
-            item.is_some_and(|i| i.price == 0 && i.honor == 0)
-        })
-    {
+    if let Some(free) = (stocks.values().flatten()).find(|&i| {
+        let item = items.get(i).map(|id| &item_types[id]);
+        item.is_some_and(|i| i.price == 0 && i.honor == 0)
+    }) {
         return Err(format!("shops.toml: {free} has no price"));
     }
     let stock = |file: &str, name: &str| {
@@ -2525,9 +2537,6 @@ fn load(lang: Lang) -> Result<Data, String> {
                 return Err(format!("{file}: no class {class} to promote"));
             }
             jobs.push(Job::Promotes(class));
-        }
-        if n.guides {
-            jobs.push(Job::Guides);
         }
         if n.saddles {
             jobs.push(Job::Saddles);
@@ -2562,7 +2571,9 @@ fn load(lang: Lang) -> Result<Data, String> {
                 return Err(format!("{file}: a shop has no `face`"));
             }
             let list = stock(&file, &name)?;
-            if n.daily.is_some_and(|daily| daily == 0 || daily > list.len()) {
+            if n.daily
+                .is_some_and(|daily| daily == 0 || daily > list.len())
+            {
                 return Err(format!("{file}: `daily` is 1 to {}", list.len()));
             }
             jobs.push(Job::Sells(list));

@@ -9,6 +9,10 @@ use crate::{Blow, Cell, MapId, Monster, parse};
 /// Floor F is level `BASE` + F / 10.
 const BASE: u32 = 40;
 
+const FLOORS: usize = 1000;
+/// Past the last floor written, those from this one on come round again, stronger by their level.
+const AGAIN_FROM: usize = 30;
+
 /// What its monsters' keys begin with.
 pub(crate) const KEY: &str = "tower_";
 
@@ -97,7 +101,12 @@ pub(crate) fn load(
 ) -> Result<Vec<Floor>, String> {
     let raw: Raw = parse("tower.toml")?;
     let mut floors = Vec::new();
-    for (i, floor) in raw.floors.iter().enumerate() {
+    for n in 0..FLOORS {
+        let i = match n.checked_sub(raw.floors.len()) {
+            Some(past) => AGAIN_FROM + past % (raw.floors.len() - AGAIN_FROM),
+            None => n,
+        };
+        let floor = &raw.floors[i];
         let from = (raw
             .rooms
             .iter()
@@ -107,9 +116,9 @@ pub(crate) fn load(
         .ok_or_else(|| format!("tower.toml: no room for floor {}", i + 1))?;
         let rooms: Vec<_> = raw.rooms.iter().filter(|r| r.from == from).collect();
         let room = rooms[(i + 1 - from) % rooms.len()];
-        let level = level(i as u32 + 1);
+        let level = level(n as u32 + 1);
         let mut foes = Vec::new();
-        for (n, foe) in floor.foes.iter().enumerate() {
+        for (k, foe) in floor.foes.iter().enumerate() {
             let file = format!("tower.toml: floor {}", i + 1);
             let base = (monsters.get(&foe.monster))
                 .ok_or_else(|| format!("{file}: no monster {}", foe.monster))?;
@@ -145,7 +154,7 @@ pub(crate) fn load(
             if foe.twins && foe.amount < 2 {
                 return Err(format!("{file}: a twin alone"));
             }
-            let key = format!("{KEY}{}_{n}", i + 1);
+            let key = format!("{KEY}{}_{k}", n + 1);
             let made = Monster {
                 key: key.clone(),
                 level,

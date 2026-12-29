@@ -2,13 +2,16 @@
 
 ## Now
 
-The first seventy floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
+**The Seal Tower.** The old kings could not be killed, for they rose again. So each was sealed on a floor of a tower, and the next floor built on top of him. A palace was set before its door. Now the seals fail from the bottom up, one after another. That is why a king waits on every tenth floor, why the fallen there stand up again, and why only a few more floors are open each day.
 
-- The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He counts only floors open today, up to the last floor built, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
-- Each hero has a private room. Seven mazes take turns up to floor 30. Floors 31 to 40 use six places in two blue ice crypts. Floors 41 to 50 each have their own route through two violet crypts. Floors 51 to 60 each have their own route through two dark red crypts. Floors 61 to 70 climb and descend the glacier (`glacier`) between the moonlit summit and the southeast shelf, 27 to 28 paces to one battle at the far end (with tower monster sight capped at 16 so packs never wake at the entrance). The keeper waits at the entrance. The small map marks enemies within 48 paces. Each fight starts within 42 paces of the entrance or the previous hall’s center, leaving room for enemies to spread four paces. Most floors have two halls of enemies, some one or three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
-- Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
+`data/tower.toml` has seventy written floors: rooms, halls, enemies, marked blows. **All thousand floors are made from them by a rule** (`crates/data/src/tower.rs`): after floor 70, floors 31 to 70 come round again, stronger by their level.
+
+- The TowerKeeper stands at the palace door in Twin City, on the north-east island. He opens the door from level 40, and says who went the highest. He never goes in.
+- Each hero climbs alone, in rooms of its own. Behind the entrance is the gate back to the city. Behind the last fight stands the gate up: sealed while an enemy lives, and also when the day's floors are used up.
+- Nothing announces a floor or a win. The status window has the number.
+- Who falls can rise after 6 seconds instead of 23, at the entrance, and the floor begins anew. Who leaves, signs out or uses a scroll is back at the palace, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.
-- Nobody can follow a hero in. Its team sees it standing at the keeper in Twin City.
+- Nobody can follow a hero in. Its team sees it at the palace door.
 - Floors 1 to 9 show one trick each, 11 to 19 two, 21 to 29 two or three together and more enemies. On floors 10, 20 and 30 the ghost king, the bandit king and the monkey king wait alone in the first hall.
 - **Twins**, from floor 31: two of a kind that fall only together. When one falls, the other calls it, and after 8 seconds it stands up where it lay with its whole life, unless the other fell too. So bring both low, then finish both. Every odd floor to 39 has twins, among others or alone; the even ones slow, hook and shake. Floor 40 is two SnowApes.
 - **What falls burns**, from floor 41: where an enemy falls, a circle of 3 paces burns from one second later, 3 times, about as long as its body lies there. One small flame on the fallen enemy shows whose circle it is until the last strike. So choose where you fell it, and step away. Where one burns already no other does, and when the last enemy of its hall falls all its fires go out. Twins that fall lie in their own fire. The next fight is 33 to 39 paces away from the entrance or the last hall’s center, close enough to see the pack on the map. Floor 50 leads straight to the Eidolon King with four spirits that burn when they fall.
@@ -46,4 +49,4 @@ New tricks come early, alone and easy; later floors mix them. A floor that stops
 
 ## Not decided
 
-How the later rooms look, and what the hundredth floors are. `maze_1`, `maze_6`, `dragon_cave` and `flower_garden` remain free; the star land is a chain of small stepping stones, too narrow for a fight.
+What the hundredth floors are, made by hand.
