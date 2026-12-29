@@ -9,12 +9,13 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 - Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
 
-## 1. The tower after floor 40 (creative) [tower]
+## 1. The tower after floor 50 (creative) [tower]
 
-`systems/tower.md` has the page. A hero reaches floor 40 in two weeks, so this must not wait long. It has ice and twins since floor 31.
+`systems/tower.md` has the page. A hero reaches floor 50 in two and a half weeks, so this must not wait long. It has ice and twins since floor 31, and enemies that burn where they fall since 41.
 
-- One new rule for floors 41 to 50, as twins are for 31 to 40: no jumps, or a floor that burns from the rim. The violet crypts (3 and 4) and the dark red ones (5 and 6) are free for them.
-- Floor 40 is hardest for the warrior and the water taoist: their scripts, which never change target, did not finish it in 90 seconds, and her mana ran out. Can a person?
+- New rooms from floor 41 on: 41 to 50 still stand on the blue ice of 31 to 40, for they were made where nobody could see the maps. The violet crypts (3 and 4) and the dark red ones (5 and 6) are free. Look at the burning too: is it plain that it comes from the body?
+- One new rule for floors 51 to 60: no jumps, or a floor that burns from the rim.
+- Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 - An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
 
 ## 2. The skills: what is left (creative) [skills-rest]

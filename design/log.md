@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The tower goes on to floor 50, and what falls there burns
+
+- From floor 41 enemies burn the ground where they fall: a circle of 3 paces, a second after, four times, a second apart. So a fight has a new question, where do I fell it? Whom you fell beside its friends makes you leave them, and whom you felled first can bar your way. Kings' and rats' fires look the same, so everybody can read it.
+- Ten floors mix it with what is known: slowing frost, hooks that pull into the fire, nets, twins that lie in their own fire. Floor 50 is the Eidolon King with four spirits.
+- Scripts of level 40 with their points spent won all floors in 12 to 58 seconds. When they stood in every mark, five classes still won all but one of 100 fights, with much less life left; with no points outside their six keys, they lost 26 of 50.
+- Any monster can have the trick (`falls` in its blow). The floors stand on the ice of 31 to 40, for the maps were not at hand. Nobody has seen the fire under a body.
+
 ## 2026-12-29: SuperCyclone arms a trojan again
 
 - SuperCyclone puts Cross Sabers in a trojan's hands, so for 30 seconds FastBlade, Hercules and his sword's own passive are gone. What takes their place, FatalCross, TwilightDance and MortalStrike, cost 15 points more, and nothing said so. Who had not paid was weaker with his ultimate than without it: a boss lasted 43 seconds with it and 37 without.

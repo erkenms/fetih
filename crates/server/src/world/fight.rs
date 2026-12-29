@@ -1435,6 +1435,9 @@ impl World {
         if !poison {
             self.leech(by, dealt);
         }
+        if hp == 0 {
+            self.marks_fall(id, by, now);
+        }
         if hp == 0 && self.players.contains_key(&by) {
             if !passive {
                 let m = &self.monsters[&id];

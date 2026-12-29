@@ -347,6 +347,9 @@ pub struct Blow {
     #[serde(default = "once")]
     pub times: u32,
     pub does: Option<Ailment>,
+    /// It marks this only when it falls, where it falls.
+    #[serde(default)]
+    pub falls: bool,
 }
 
 /// The ground a marked blow strikes, in cells.

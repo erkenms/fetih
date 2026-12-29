@@ -54,6 +54,7 @@ impl World {
         let toward = (to - from).as_vec2().normalize_or(Vec2::X);
         let ready = kind.blows.iter().zip(&m.blows).position(|(blow, &at)| {
             now >= at
+                && !blow.falls
                 && match blow.area {
                     Area::Circle { .. } if kind.boss => far(from, to) <= BOSS_THROWS,
                     Area::Circle { .. } => far(from, to) <= kind.reach,
@@ -107,6 +108,39 @@ impl World {
         };
         self.schedule(strikes, Pending::Marked(marked));
         true
+    }
+
+    /// Monster `id` fell: it marks the ground under it, if that is its trick and any other of its
+    /// room still stands.
+    pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (kind, map, from) = (m.kind, m.map, m.cell);
+        let Some(n) = kind.blows.iter().position(|b| b.falls) else {
+            return;
+        };
+        if !self.monsters.values().any(|m| m.map == map && m.hp > 0) {
+            return;
+        }
+        let (blow, at, toward) = (&kind.blows[n], from.as_vec2(), Vec2::X);
+        let told = Down::Marked {
+            id,
+            blow: n,
+            at: at.to_array(),
+            toward: toward.to_array(),
+        };
+        self.tell_ground(map, at, told);
+        let marked = Marked {
+            monster: id,
+            kind,
+            blow,
+            hero,
+            map,
+            at,
+            toward,
+            from,
+            struck: 0,
+        };
+        self.schedule(now + f64::from(blow.warn), Pending::Marked(marked));
     }
 
     fn tell_ground(&self, map: data::MapId, at: Vec2, told: Down) {
