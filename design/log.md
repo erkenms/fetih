@@ -4,9 +4,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: Glacier floors 61 to 70 with no jumping
 
-The tower now reaches floor 70 along the moonlit snowy ridge of `glacier`, alternating descents from the summit (`20,17`) and climbs from the southeast shelf (`45,40`), 17 to 25 paces to the fight. All ten floors forbid jumping until the floor is won (`no_jump = true`): the server rejects jump steps, the client walks instead of jumping on mouse and minimap leap orders, and class dashes still work — making footwork and dashes matter against frost, lances, hooks, quakes, waves, embers and glacier SnowApe twins. Floor 70 pits the hero against `SnakemanKing` at the summit under the moon.
+Floors 61 to 70 alternate between climbing the glacier and descending from its summit. On slick ice, jumping gives way to running until the last enemy falls. Class dashes still work. The SnakemanKing waits at the summit on 70.
 
-A scripted level 47 trojan in shop gear (no tree points or potions) entered all ten floors without spawn aggro, confirmed English and Turkish notices, verified that a raw `jump` command on floor 61 was rejected back to `20,17`, cleared floor 61 in 24.4 seconds (28% life left) and beat `SnakemanKing` on floor 70 in 43.3 seconds (25% life left). On floor 65 the un-tree'd script fell when the second SnowApe twin revived the first; we did not clear floors 62 to 69 or test slower classes on 61 to 70.
+A level 47 trojan in shop gear without tree points or potions entered all ten floors safely. He cleared 61 in 24.4 seconds and 70 in 43.3, but fell when a SnowApe revived its twin on 65. Both languages showed the warning. In review, a level 139 trojan had a jump refused on 61 and cleared 65 and 70. We have yet to measure slower classes.
 
 ## 2026-12-29: Big-map names stay clear of the top-right controls
 

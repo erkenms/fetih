@@ -5,7 +5,7 @@
 The first seventy floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
 
 - The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He counts only floors open today, up to the last floor built, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
-- Each hero has a private room. Seven mazes take turns up to floor 30. Floors 31 to 40 use six places in two blue ice crypts. Floors 41 to 50 each have their own route through two violet crypts. Floors 51 to 60 each have their own route through two dark red crypts. Floors 61 to 70 climb and descend the glacier (`glacier`) between the moonlit summit and the southeast shelf, 17 to 25 paces to the fight. The keeper waits at the entrance. The small map marks enemies within 48 paces. Each fight starts within 42 paces of the entrance or the previous hall’s center, leaving room for enemies to spread four paces. Most floors have two halls of enemies, some one or three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
+- Each hero has a private room. Seven mazes take turns up to floor 30. Floors 31 to 40 use six places in two blue ice crypts. Floors 41 to 50 each have their own route through two violet crypts. Floors 51 to 60 each have their own route through two dark red crypts. Floors 61 to 70 climb and descend the glacier (`glacier`) between the moonlit summit and the southeast shelf, 17 to 25 paces to the first fight. The keeper waits at the entrance. The small map marks enemies within 48 paces. Each fight starts within 42 paces of the entrance or the previous hall’s center, leaving room for enemies to spread four paces. Most floors have two halls of enemies, some one or three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
 - Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.
 - Nobody can follow a hero in. Its team sees it standing at the keeper in Twin City.
@@ -37,7 +37,7 @@ The first seventy floors. `data/tower.toml` has them: the rooms, who stands in w
 
 Nobody can draw a thousand floors by hand, and nobody has to. A floor is a **room**, a **company** and a **twist**.
 
-- **Rooms**: we have maps that nobody uses now: two mazes, two ice crypts, the glacier, the star land. Each hundred floors has its own look.
+- **Rooms**: each hundred floors should have its own look.
 - **Company**: the kinds that players know, in mixtures the world does not have. Bandits' nets with fire spirits' fire.
 - **Twists**: one rule for some floors. Twins that fall only together (built). What falls burns (built). The hall burns from the rim (built). No jumps (built).
 - **Every 10th floor** is one strong enemy alone. **Every 100th** is made by hand and people talk about it.

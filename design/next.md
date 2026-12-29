@@ -20,7 +20,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 - `maze_1`, `maze_6`, `dragon_cave` and `flower_garden` are free for floors 71 to 80. Keep the first fight visible from the entrance, at most 42 paces away.
 - One new rule for floors 71 to 80: e.g. a hazard that tracks the hero's path, or a hall with periodic darkness or silence.
-- Measure floors 51 to 70 across the slower classes (warrior, archer, water taoist): only a shop-geared trojan cleared 51, 60, 61 and 70 so far.
+- Measure floors 51 to 70 across the slower classes (warrior, archer, water taoist): a shop-geared trojan cleared 51, 60, 61 and 70. A level 139 trojan also cleared 65 and 70.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 
 ## 2. The other grounds (creative, one agent for each map) [grounds-MAP]
