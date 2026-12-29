@@ -85,18 +85,19 @@ fn upload(
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     each::<_, anyhow::Error>(parts, threads, |(place, data)| {
         let name = blake3::hash(&data).to_hex().to_string();
-        let mut part = Part(name.clone(), data.len() as u32, 0);
-        let there = held.lock().unwrap().get(&name).copied();
+        let mut part = Part(name, data.len() as u32, 0);
+        let key = part.key();
+        let there = held.lock().unwrap().get(&key).copied();
         part.2 = match there {
             Some(size) => size,
             None => {
                 let packed = zstd::bulk::compress(&data, level)?;
-                store.put(&part.key(), &packed, FOREVER)?;
+                store.put(&key, &packed, FOREVER)?;
                 sent.fetch_add(packed.len() as u64, Relaxed);
                 let size = packed.len() as u32;
                 // The same bytes twice at once may have gone up in two sizes only if `level`
                 // changed between, which it doesn't.
-                held.lock().unwrap().insert(name, size);
+                held.lock().unwrap().insert(key, size);
                 size
             }
         };
@@ -122,20 +123,17 @@ fn held(store: &Store) -> Result<HashMap<String, u32>> {
     let parts = store.list("parts/")?;
     Ok(parts
         .into_iter()
-        .map(|(key, held)| {
-            (
-                key.rsplit('/').next().unwrap().to_string(),
-                held.size as u32,
-            )
-        })
+        .filter(|(_, held)| held.size > 0)
+        .filter_map(|(key, held)| Some((key, u32::try_from(held.size).ok()?)))
         .collect())
 }
 
 /// Makes `manifest` the version players get, once every part it names is there.
 fn put(store: &Store, key: &SigningKey, manifest: &Manifest) -> Result<()> {
     let held = held(store)?;
-    for Part(name, _, packed) in manifest.files().flat_map(|f| &f.parts) {
-        ensure!(held.get(name) == Some(packed), "part {name} isn't there");
+    for part in manifest.files().flat_map(|f| &f.parts) {
+        let key = part.key();
+        ensure!(held.get(&key) == Some(&part.2), "part {key} isn't there");
     }
     let sealed = manifest.seal(key);
     ensure!(
