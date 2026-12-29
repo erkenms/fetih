@@ -14,13 +14,13 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 - Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
 
-## 1. The tower after floor 60 (creative) [tower]
+## 1. The tower after floor 70 (creative) [tower]
 
-`systems/tower.md` has the page. Blue ice and twins begin at 31, violet crypts and fallen fires at 41, dark red crypts and the closing rim at 51.
+`systems/tower.md` has the page. Blue ice and twins begin at 31, violet crypts and fallen fires at 41, dark red crypts and the closing rim at 51, the glacier and no jumps at 61.
 
-- The glacier (`glacier`) is free for floors 61 to 70. Keep the first fight visible from the entrance, at most 42 paces away.
-- One new rule for floors 61 to 70: e.g. no jumps, or a hazard that tracks the hero's path.
-- Measure floors 51 to 60 across the slower classes (warrior, archer, water taoist): only a shop-geared trojan cleared 51 and 60 so far.
+- `maze_1`, `maze_6`, `dragon_cave` and `flower_garden` are free for floors 71 to 80. Keep the first fight visible from the entrance, at most 42 paces away.
+- One new rule for floors 71 to 80: e.g. a hazard that tracks the hero's path, or a hall with periodic darkness or silence.
+- Measure floors 51 to 70 across the slower classes (warrior, archer, water taoist): only a shop-geared trojan cleared 51, 60, 61 and 70 so far.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 
 ## 2. The other grounds (creative, one agent for each map) [grounds-MAP]

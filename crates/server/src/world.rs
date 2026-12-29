@@ -894,6 +894,8 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     /// Next closing-rim stage for a tower hall `(map, hall_center)`.
     rim_stage: HashMap<(MapId, IVec2), usize>,
+    /// Active tower rooms whose floor forbids jumping.
+    no_jump: HashSet<MapId>,
     /// What skills left on the ground.
     placed: Vec<fight::Placed>,
     fires: Vec<fight::Fire>,
@@ -997,6 +999,7 @@ impl World {
             rng: 0x2537,
             pending: Vec::new(),
             rim_stage: HashMap::new(),
+            no_jump: HashSet::new(),
             placed: Vec::new(),
             fires: Vec::new(),
             next_placed: 0,
@@ -3972,7 +3975,7 @@ impl World {
                     net::Step::Charge => {
                         !st.mounted || st.winded && now - p.fight.winded_at >= 1000.0
                     }
-                    net::Step::Jump => fly,
+                    net::Step::Jump => fly || self.no_jump.contains(&map),
                     _ => false,
                 };
                 if savings < cost || stunned || balked || !self.can_move(map, fly, from, to, step) {

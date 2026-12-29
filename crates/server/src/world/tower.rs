@@ -52,8 +52,18 @@ impl World {
             }
         }
         let cell = self.open_cell(id, room, start, 0);
+        if floor.no_jump {
+            self.no_jump.insert(room);
+        } else {
+            self.no_jump.remove(&room);
+        }
         self.send_to(id, room, cell.to_array());
-        let line = net::Line::new("tower_floor").with(net::Arg::Number(number));
+        let key = if floor.no_jump {
+            "tower_floor_no_jump"
+        } else {
+            "tower_floor"
+        };
+        let line = net::Line::new(key).with(net::Arg::Number(number));
         self.players[&id].tell(Down::Notice(line));
     }
 
@@ -95,6 +105,7 @@ impl World {
         self.pending
             .retain(|(_, what)| !matches!(what, fight::Pending::Marked(m) if m.map == room));
         self.rim_stage.retain(|&(m, _), _| m != room);
+        self.no_jump.remove(&room);
     }
 
     /// A monster fell to hero `id` in its room: the last one wins the floor.
@@ -109,6 +120,7 @@ impl World {
         {
             return;
         }
+        self.no_jump.remove(&room);
         let at = self.now() as u64 / 1000;
         let p = self.player(id);
         let power = p.hero.tower.power();

@@ -221,6 +221,7 @@ tower_leave = "Take me back to the city."
 tower_nobody = "Nobody has won a floor yet."
 tower_place = "%s. %s: floor %s"
 tower_floor = "Floor %s"
+tower_floor_no_jump = "Floor %s — slick ice, no jumping"
 tower_won = "You won floor %s!"
 tower_stronger = "You won floor %s! Your life grows by 10 and your attack by 1."
 

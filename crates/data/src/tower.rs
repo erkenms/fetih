@@ -18,6 +18,7 @@ pub struct Floor {
     pub start: Cell,
     /// A kind in `Data::monsters`, how many, and where.
     pub foes: Vec<(String, u32, Cell)>,
+    pub no_jump: bool,
 }
 
 #[derive(Deserialize)]
@@ -47,6 +48,8 @@ fn first() -> usize {
 struct RawFloor {
     #[serde(default)]
     rim: bool,
+    #[serde(default)]
+    no_jump: bool,
     foes: Vec<RawFoe>,
 }
 
@@ -161,6 +164,7 @@ pub(crate) fn load(
             map: map("tower.toml", &room.map)?,
             start: room.start,
             foes,
+            no_jump: floor.no_jump,
         });
     }
     Ok(floors)

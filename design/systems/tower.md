@@ -2,10 +2,10 @@
 
 ## Now
 
-The first sixty floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
+The first seventy floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
 
 - The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He counts only floors open today, up to the last floor built, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
-- Each hero has a private room. Seven mazes take turns up to floor 30. Floors 31 to 40 use six places in two blue ice crypts. Floors 41 to 50 each have their own route through two violet crypts. Floors 51 to 60 each have their own route through two dark red crypts. The keeper waits at the entrance. The small map marks enemies within 48 paces. Each fight starts within 42 paces of the entrance or the previous hall’s center, leaving room for enemies to spread four paces. Most floors have two halls of enemies, some one or three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
+- Each hero has a private room. Seven mazes take turns up to floor 30. Floors 31 to 40 use six places in two blue ice crypts. Floors 41 to 50 each have their own route through two violet crypts. Floors 51 to 60 each have their own route through two dark red crypts. Floors 61 to 70 climb and descend the glacier (`glacier`) between the moonlit summit and the southeast shelf, 17 to 25 paces to the fight. The keeper waits at the entrance. The small map marks enemies within 48 paces. Each fight starts within 42 paces of the entrance or the previous hall’s center, leaving room for enemies to spread four paces. Most floors have two halls of enemies, some one or three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
 - Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.
 - Nobody can follow a hero in. Its team sees it standing at the keeper in Twin City.
@@ -13,6 +13,7 @@ The first sixty floors. `data/tower.toml` has them: the rooms, who stands in whi
 - **Twins**, from floor 31: two of a kind that fall only together. When one falls, the other calls it, and after 8 seconds it stands up where it lay with its whole life, unless the other fell too. So bring both low, then finish both. Every odd floor to 39 has twins, among others or alone; the even ones slow, hook and shake. Floor 40 is two SnowApes.
 - **What falls burns**, from floor 41: where an enemy falls, a circle of 3 paces burns from one second later, 3 times, about as long as its body lies there. One small flame on the fallen enemy shows whose circle it is until the last strike. So choose where you fell it, and step away. Where one burns already no other does, and when the last enemy of its hall falls all its fires go out. Twins that fall lie in their own fire. The next fight is 33 to 39 paces away from the entrance or the last hall’s center, close enough to see the pack on the map. Floor 50 leads straight to the Eidolon King with four spirits that burn when they fall.
 - **The hall burns from the rim**, from floor 51: once a pack in a hall wakes, a ring of fire up to 22 paces from the hall's center closes inward in three steps — leaving a safe eye of 10, then 8, then 6 paces — warning for 1.5 seconds and striking 5 times at each step. It goes out as soon as the last enemy of that hall falls, so fighting inside the eye and not being pushed out matters. Floors 51 to 59 layer it with shoves, frost, fallen fires, hooks, waves and twins; floor 60 leads straight to the ThunderApeKing inside the closing rim.
+- **Slick ice, no jumping**, from floor 61: the glacier forbids jumping until the floor is won — jump orders walk on foot and the server rejects jump steps — while each class's dash skill still works. So dodging frost, lances, hooks, quakes, waves and fallen fires turns on footwork and dash timing. Odd floors descend from the moonlit summit and even floors climb back up; floor 70 pits the hero against the SnakemanKing on the summit under the moon.
 - The ten other blows: stone, fire, frost and venom fall under the hero; lance, hook, sweep and shove go straight ahead; the quake is all round (go out), the wave is a ring (go in).
 - A hero's floor stands in its status window, in the window that shows its equipment to others, and in the website's rankings, which can be ordered by it. Of two on the same floor, the first there stands higher.
 
@@ -38,11 +39,11 @@ Nobody can draw a thousand floors by hand, and nobody has to. A floor is a **roo
 
 - **Rooms**: we have maps that nobody uses now: two mazes, two ice crypts, the glacier, the star land. Each hundred floors has its own look.
 - **Company**: the kinds that players know, in mixtures the world does not have. Bandits' nets with fire spirits' fire.
-- **Twists**: one rule for some floors. No jumps. Twins that fall only together (built). What falls burns (built). The hall burns from the rim (built).
+- **Twists**: one rule for some floors. Twins that fall only together (built). What falls burns (built). The hall burns from the rim (built). No jumps (built).
 - **Every 10th floor** is one strong enemy alone. **Every 100th** is made by hand and people talk about it.
 
 New tricks come early, alone and easy; later floors mix them. A floor that stops a hero says why: it hit me with that, I can do better, or I must grow first.
 
 ## Not decided
 
-How the later rooms look, and what the hundredth floors are. The glacier is free; the star land is a chain of small stepping stones, too narrow for a fight.
+How the later rooms look, and what the hundredth floors are. `maze_1`, `maze_6`, `dragon_cave` and `flower_garden` remain free; the star land is a chain of small stepping stones, too narrow for a fight.

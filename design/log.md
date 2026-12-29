@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Glacier floors 61 to 70 with no jumping
+
+The tower now reaches floor 70 along the moonlit snowy ridge of `glacier`, alternating descents from the summit (`20,17`) and climbs from the southeast shelf (`45,40`), 17 to 25 paces to the fight. All ten floors forbid jumping until the floor is won (`no_jump = true`): the server rejects jump steps, the client walks instead of jumping on mouse and minimap leap orders, and class dashes still work — making footwork and dashes matter against frost, lances, hooks, quakes, waves, embers and glacier SnowApe twins. Floor 70 pits the hero against `SnakemanKing` at the summit under the moon.
+
+A scripted level 47 trojan in shop gear (no tree points or potions) entered all ten floors without spawn aggro, confirmed English and Turkish notices, verified that a raw `jump` command on floor 61 was rejected back to `20,17`, cleared floor 61 in 24.4 seconds (28% life left) and beat `SnakemanKing` on floor 70 in 43.3 seconds (25% life left). On floor 65 the un-tree'd script fell when the second SnowApe twin revived the first; we did not clear floors 62 to 69 or test slower classes on 61 to 70.
+
 ## 2026-12-29: Big-map names stay clear of the top-right controls
 
 The big map (`Shift+M`) is drawn under the minimap, Walk/Run and Pathfinding buttons, so gate labels near a map's top-right corner — notably `Twin City` in Ape City and `Tiger Cave` in Phoenix Castle — could sit behind `Pathfinding`. Landmark placement now reserves the minimap frame, Walk/Run and Pathfinding rectangles and tries diagonal and HUD-edge fallbacks beside top-right marks so those labels remain readable.
@@ -52,14 +58,9 @@ A circle alone could be any marked blow. A fallen enemy that lights the ground n
 
 The Mount Officer used to send a hero across Phoenix Castle even after the last catch. He now gives the account’s remaining count and offers the way only if a bandit is left. A scripted hero with two left followed him to Tiger Cave. Another with none left could still trade a saddle for a +1 steed. We saw both languages but did not catch a bandit on this trip.
 
-## 2026-12-29: The king in sight
-
-The small map was empty at the door on floors 20 and 30. On 10 the king showed, but the walk through an empty hall took 62 steps. All three kings now wait in the first hall, 32 to 36 steps away.
-
-A scripted hero saw all three marks at the door and reached and fought the kings on 20 and 30. We checked distances between halls on all 50 floors, not the time to beat the kings.
-
 ## Older
 
+- 2026-12-29: The kings on floors 10, 20 and 30 wait in the first hall, 32 to 36 steps from the entrance.
 - 2026-12-29: Floors 41 to 50 have distinct violet crypt routes with every fight 33 to 39 paces apart.
 - 2026-12-29: The goodbye puts an unclaimed promotion ahead of future ranks.
 - 2026-12-29: The team bonus message gives the most this team can earn and includes healers.

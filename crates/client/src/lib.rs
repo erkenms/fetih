@@ -742,6 +742,7 @@ struct Game {
     region_title: RegionTitle,
     /// The king that came to the map, and when.
     king: Option<(&'static str, f64)>,
+    tower_no_jump: bool,
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     /// Where in the world the names of things on the ground lie, by their ids.
@@ -1132,6 +1133,7 @@ impl Game {
             sound,
             region_title,
             king: None,
+            tower_no_jump: false,
             map_icons,
             ground: Vec::new(),
             ground_names: Vec::new(),
@@ -3711,6 +3713,7 @@ impl Game {
         self.sound.set_map(map_id);
         self.region_title.set_map(map_id);
         self.king = None;
+        self.tower_no_jump = false;
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();
@@ -6563,6 +6566,11 @@ impl Game {
                 self.spell = None;
                 self.landing_action = None;
                 self.pending_jump_mark = None;
+                let travel = if self.tower_no_jump && travel == Travel::Leap {
+                    Travel::Run
+                } else {
+                    travel
+                };
                 self.hero.travel_to(pos, travel);
                 self.mark_walk(pos, now);
             }
@@ -6965,9 +6973,11 @@ impl Game {
         }
     }
 
-    /// One who spins or flies can't jump: it walks there.
+    /// One who spins, flies, or stands on slick tower ice can't jump: it walks there.
     fn afoot(&self, action: Action, now: f64) -> Action {
-        if action == Action::Jump && (self.hero.spinning(now) || self.hero.flying(now)) {
+        if action == Action::Jump
+            && (self.hero.spinning(now) || self.hero.flying(now) || self.tower_no_jump)
+        {
             Action::Move
         } else {
             action
@@ -9024,14 +9034,19 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     let crowd = if frail { 0 } else { 1 };
                     let flees = marked(cell) || (frail || life < 50) && near(cell, 2) > crowd;
                     if !keys.is_empty() && flees && !game.hero.airborne() {
-                        let to = (-8..=8)
-                            .flat_map(|x| (-8..=8).map(move |y| cell + IVec2::new(x, y)))
-                            .filter(|&c| (c - cell).abs().max_element() >= 4)
+                        let (far, least) = if game.tower_no_jump { (5, 2) } else { (8, 4) };
+                        let to = (-far..=far)
+                            .flat_map(|x| (-far..=far).map(move |y| cell + IVec2::new(x, y)))
+                            .filter(|&c| (c - cell).abs().max_element() >= least)
                             .filter(|&c| game.world.walkable(c) && !marked(c))
                             .min_by_key(|&c| (near(c, 3), (c - cell).length_squared()));
                         if let Some(to) = to {
                             (game.target, game.spell) = (None, None);
-                            game.hero.jump_to(to);
+                            if game.tower_no_jump {
+                                game.hero.walk_to(&game.world, to);
+                            } else {
+                                game.hero.jump_to(to);
+                            }
                         }
                     } else if game.target.is_none() && game.spell.is_none() && !(frail && !keys.is_empty()) {
                         game.target = game.nearest_monster();

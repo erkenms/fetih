@@ -222,6 +222,7 @@ tower_leave = "Beni şehre geri götür."
 tower_nobody = "Henüz kimse bir kat kazanmadı."
 tower_place = "%s. %s: %s. kat"
 tower_floor = "%s. kat"
+tower_floor_no_jump = "%s. kat — kaygan buz, zıplanamaz"
 tower_won = "%s. katı kazandın!"
 tower_stronger = "%s. katı kazandın! Canın 10, saldırın 1 arttı."
 

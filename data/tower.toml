@@ -220,6 +220,18 @@ from = 51
 start = [383, 516]
 halls = [[416, 512]]
 
+[[rooms]]
+map = "glacier"
+from = 61
+start = [20, 17]
+halls = [[33, 34], [45, 40]]
+
+[[rooms]]
+map = "glacier"
+from = 61
+start = [45, 40]
+halls = [[26, 29], [20, 18]]
+
 # One trick a floor.
 [[floors]]
 foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling", amount = 5, hall = 2 }]
@@ -361,3 +373,35 @@ foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "emb
 [[floors]]
 rim = true
 foes = [{ monster = "thunder_ape_king", amount = 1, hall = 1, life = 1050, strength = 125, blows = ["shove", "quake", "wave"] }]
+
+# On the glacier: slick ice forbids jumping; dodge on foot or with dashes.
+[[floors]]
+no_jump = true
+foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_messenger", amount = 2, hall = 1, blows = ["frost"] }, { monster = "macaque", amount = 5, hall = 2, blows = ["sweep"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "robber", amount = 4, hall = 1, blows = ["lance"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["hook"] }, { monster = "robber_elite", amount = 1, hall = 2, blows = ["lance", "wave"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "giant_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "rock_monster", amount = 4, hall = 2, blows = ["quake"] }, { monster = "rock_monster_messenger", amount = 2, hall = 2, blows = ["stone"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "fire_spirit", amount = 4, hall = 1, blows = ["ember"] }, { monster = "thunder_ape_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "fire_spirit", amount = 4, hall = 2, blows = ["ember"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "blade_ghost", amount = 5, hall = 1, blows = ["sweep"] }, { monster = "snow_ape", amount = 2, hall = 2, twins = true, life = 220, blows = ["frost", "quake"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 1, blows = ["venom"] }, { monster = "human_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "snakeman", amount = 4, hall = 2, blows = ["hook"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["hook", "quake"] }, { monster = "ratling", amount = 4, hall = 2, blows = ["ember"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "bandit", amount = 4, hall = 1 }, { monster = "bandit_messenger", amount = 2, hall = 1, blows = ["stone"] }, { monster = "bandit_elite", amount = 2, hall = 2, twins = true, life = 220, blows = ["lance", "shove"] }, { monster = "macaque_messenger", amount = 2, hall = 2, blows = ["frost"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove", "ember"] }, { monster = "snakeman_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["wave", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }]
+[[floors]]
+no_jump = true
+foes = [{ monster = "snakeman_king", amount = 1, hall = 2, life = 1100, strength = 125, blows = ["frost", "hook", "wave"] }]

@@ -1617,6 +1617,8 @@ impl Game {
                             self.ui.whisper_unknown(name);
                         }
                     }
+                    "tower_floor_no_jump" => self.tower_no_jump = true,
+                    "tower_floor" | "tower_won" | "tower_stronger" => self.tower_no_jump = false,
                     _ => {}
                 }
                 self.ui.refuse(line.clone());
