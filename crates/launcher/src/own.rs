@@ -73,7 +73,7 @@ impl Home {
     }
 
     /// This launcher has opened its window.
-    pub fn alive(&self) {
+    pub fn alive(&self) -> bool {
         let mut list = self.list();
         if let Some(me) = list.iter_mut().find(|own| self.is_me(own))
             && (me.tries > 0 || !me.proven)
@@ -82,8 +82,10 @@ impl Home {
             me.proven = true;
             if let Err(e) = self.keep_list(&list) {
                 eprintln!("launcher list: {e:?}");
+                return false;
             }
         }
+        true
     }
 
     /// Fetches the manifest's launcher when this one is another, and has it check itself.

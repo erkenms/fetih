@@ -106,6 +106,7 @@ fn main() -> Result<()> {
         jobs,
         art: Art::load()?,
         shown: None,
+        confirmed: false,
         context: softbuffer::Context::new(event_loop.owned_display_handle())
             .map_err(|e| anyhow::anyhow!("no display: {e}"))?,
         pointer: (-1.0, -1.0),
@@ -358,6 +359,7 @@ struct App {
     /// When how much had come, over the last seconds.
     speed: Vec<(Instant, u64)>,
     view: View,
+    confirmed: bool,
 }
 
 impl App {
@@ -431,7 +433,9 @@ impl App {
         }
         window.pre_present_notify();
         buffer.present().map_err(fail)?;
-        self.shared.home.alive();
+        if !self.confirmed {
+            self.confirmed = self.shared.home.alive();
+        }
         Ok(())
     }
 }
