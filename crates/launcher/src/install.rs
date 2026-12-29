@@ -546,15 +546,18 @@ impl Home {
     /// before it, `next`, nor one a game runs from. Touches only names this file writes.
     pub fn clean(&self, next: &Manifest) -> Result<(), Problem> {
         let state = self.state();
-        let names = |dir: &Path| -> Vec<String> {
-            let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+        let names = |dir: &Path| -> std::io::Result<Vec<String>> {
+            let entries = fs::read_dir(dir)?;
             entries
-                .filter_map(|e| e.file_name().into_string().ok())
+                .map(|e| e.map(|entry| entry.file_name().to_string_lossy().into_owned()))
                 .collect()
         };
         let mut kept: BTreeMap<u64, Manifest> = BTreeMap::new();
         let versions = self.root.join("versions");
-        for name in names(&versions) {
+        let Ok(entries) = names(&versions) else {
+            return Ok(());
+        };
+        for name in entries {
             let base = install_name(&name);
             let number = base.parse::<u64>();
             let Ok(version) = number else { continue };
@@ -567,6 +570,9 @@ impl Home {
                 let _ = remove_dir(&versions.join(&name));
             } else if let Some((_, manifest)) = self.installed(version) {
                 kept.insert(version, manifest);
+            } else {
+                // A running game may still need any of the shared parts.
+                return Ok(());
             }
         }
         let used: HashSet<&str> = kept
@@ -577,10 +583,11 @@ impl Home {
             .collect();
         let folder = self.root.join("parts");
         for ab in names(&folder)
+            .unwrap_or_default()
             .iter()
             .filter(|n| hash_name(n, 2) && !folder.join(n).is_symlink())
         {
-            for name in names(&folder.join(ab)) {
+            for name in names(&folder.join(ab)).unwrap_or_default() {
                 let part = name.strip_suffix(".tmp");
                 let hash = part.unwrap_or(&name);
                 let ours = hash.starts_with(ab) && hash_name(hash, 64);
