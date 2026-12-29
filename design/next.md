@@ -67,7 +67,7 @@ Every class was played against 14 bosses and 2 kings of its level, alone (`syste
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 
-Each needs its page thought through before anybody builds: the daily tasks that give study points (`systems/hero.md`), guilds and houses (`systems/friends.md`).
+Each needs its page thought through before anybody builds: guilds and houses (`systems/friends.md`).
 
 ## Looked at [look-ROW]
 

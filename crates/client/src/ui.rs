@@ -2450,7 +2450,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 101.), Vec2::new(440., 554.)),
+            ("0-quest", 0, (292., 82.), Vec2::new(440., 592.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
@@ -3226,7 +3226,7 @@ impl Ui {
         self.layer(pen, "arena call", Self::arena_call);
         self.layer(pen, "arena result", Self::arena_result);
         self.layer(pen, "npc", Self::npc_dialog_window);
-        self.layer(pen, "0-594", Self::subclass_window);
+        self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen, hero));
         self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
         self.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
         self.layer(pen, "pm", Self::pm_windows);
@@ -8283,7 +8283,7 @@ impl Ui {
                 self.quest = false;
                 self.arena.show(net::ArenaMode::Solo);
             }
-            "quest-hunt" | "quest-tower" | "quest-thieves" | "quest-forge" => {
+            "quest-hunt" | "quest-tower" | "quest-thieves" | "quest-forge" | "quest-lesson" => {
                 return self.day_goal(key).map_or(Hit::Handled, Hit::Travel);
             }
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),

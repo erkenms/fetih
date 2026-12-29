@@ -17,7 +17,7 @@ const EDGE: f32 = 16.0;
 /// A heading's line, a thing of the day's row, and where the ranks' heading is.
 const HEAD: f32 = 22.0;
 const DAY: f32 = 38.0;
-const DAYS: f32 = 5.0;
+const DAYS: f32 = 6.0;
 const RANKS: f32 = TOP + HEAD + DAY * DAYS + 8.0;
 const ROW: Vec2 = Vec2::new(408.0, 44.0);
 const ICON: f32 = 32.0;
@@ -67,6 +67,16 @@ enum Count {
         tomorrow: u32,
     },
     Won(u32),
+}
+
+/// What the day's lesson asks, and how many of its kills `hero` has made.
+pub(super) fn lesson(hero: &Hero) -> Option<String> {
+    let lesson = rules::lesson::Lesson::of(hero.lessons.day);
+    let asks = data::text(&format!("lesson_{}", lesson.key()));
+    (hero.lessons.left > 0).then(|| match hero.learning {
+        0 => asks.to_owned(),
+        kills => format!("{asks} ({kills} / {})", lesson.kills()),
+    })
 }
 
 /// The highest plain monster a hero of `level` hunts, and where.
@@ -162,7 +172,7 @@ impl Ui {
 
     /// What waits today, how much there will be tomorrow, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, forge, hunt, saddle, tower};
+        use rules::{arena, day, forge, hunt, saddle, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
@@ -188,13 +198,16 @@ impl Ui {
         };
         let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
         let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
-        let meteors = waits(hero.forge.left, forge::DAILY, forge::MOST);
+        let meteors = waits(hero.forge.left, day::DAILY, day::MOST);
+        let lessons = waits(hero.lessons.left, day::DAILY, day::MOST);
+        let lesson = lesson(hero).unwrap_or_default();
         let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
         for (i, (thing, about, count, level)) in [
             ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
             ("forge", "", meteors, forge::FROM_LEVEL),
+            ("lesson", &lesson, lessons, rules::lesson::FROM_LEVEL),
             ("arena", "", wins, arena::LEVEL),
         ]
         .into_iter()
@@ -215,7 +228,8 @@ impl Ui {
                 pen.text(&self.font, &level, middle, PX, GREY);
                 continue;
             }
-            pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), PX, GREY);
+            let px = self.font.fit(about, LEVEL_X - 18.0, PX);
+            pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), px, GREY);
             let (count, y, over) = match count {
                 Count::Free => (String::new(), 0.0, false),
                 // Every floor there is.
@@ -250,7 +264,7 @@ impl Ui {
             Some((npc.place.map, Spot::Npc(&npc.key)))
         };
         let (map, spot) = match key {
-            "quest-hunt" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
+            "quest-hunt" | "quest-lesson" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
             "quest-forge" => to(|j| matches!(j, data::Job::Forges)),
             _ => to(|j| matches!(j, data::Job::Saddles)),

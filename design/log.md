@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A lesson a day
+
+- Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a potion; or 5 messengers. Each comes back every fourth day, and three wait.
+- It costs no time beside the hunt but changes how one hunts: for an evening the potion is forbidden, or the messenger is the one to run for.
+- A hero that rises a level in three or four days had about 300 points a day before, so the way is a little shorter now, and never ends at a level. Points already earned stay.
+- The masters explain the day's lesson, and the Quest window and the Sub-classes window show it with the kills made.
+- Played by scripts against hill monsters at level 72, on four faked days: a sip at 4 kills and four hits by messengers' lightning each sent the count back, and three of the lessons were learned in 11 to 64 seconds with a weapon far too strong. The fourth stood at 4 of 5 messengers when time was up.
+- Nobody has learned one as a player should: in shop gear, with six keys. Nobody saw the sixth row of the window.
+
 ## 2026-12-29: ArtisanWind is back, and a meteor has a use
 
 - Gear could only be bought. A meteor, the one good thing monsters drop, was worth nothing before level 100. Now ArtisanWind works one a day into a piece that the hero wears: 1 makes it refined, 2 more unique, then 3 elite and 4 super. He stands where he stood in the old market.

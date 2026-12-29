@@ -1,39 +1,16 @@
 //! What ArtisanWind makes of a hero's gear: meteors raise its grade, silver its level.
 
-use serde::{Deserialize, Serialize};
-
 use crate::gear::{Gear, Stack, can_bless, can_equip};
 use crate::hero::Profession;
 
+/// From here on a hero may bring one meteor a day.
 pub const FROM_LEVEL: u32 = 40;
-
-/// Meteors a hero may bring each day, and the most days that wait.
-pub const DAILY: u32 = 1;
-pub const MOST: u32 = 3;
 
 /// The meteors that make a piece refined, unique, elite and super.
 const METEORS: [u32; 4] = [1, 2, 3, 4];
 
 /// A new piece costs what so many levels of hunting leave for it.
 const PRICED_LEVELS: u32 = 5;
-
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct Forge {
-    /// How many meteors the hero may still bring.
-    pub left: u32,
-    /// The day `left` was last filled; 0 for one that never came to `FROM_LEVEL`.
-    pub day: i64,
-}
-
-impl Forge {
-    /// Adds what the days up to `day` bring; the first time, one day's.
-    pub fn fill(&mut self, day: i64) {
-        let since = if self.day == 0 { day - 1 } else { self.day };
-        let days = (day - since).clamp(0, i64::from(MOST / DAILY)) as u32;
-        self.left = (self.left + days * DAILY).min(MOST);
-        self.day = self.day.max(day);
-    }
-}
 
 /// The next grade of item `id`, by its last digit, and the meteors it takes in all.
 pub fn next_grade(id: u32) -> Option<(u32, u32)> {

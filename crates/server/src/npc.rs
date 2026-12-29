@@ -5,6 +5,7 @@ use std::sync::Arc;
 use data::{Job, MapId};
 use glam::IVec2;
 use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
+use rules::lesson::Lesson;
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
@@ -687,24 +688,13 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     }
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
-    let left = net::Subclasses::study_left(hero.level);
-    let cap = Arg::Number(rules::hero::MAX_LEVEL);
+    dialog = dialog.text(match hero.lessons.left {
+        0 => Line::new("teach_over"),
+        _ => Line::new(&format!("teach_{}", Lesson::of(hero.lessons.day).key())),
+    });
     if has < cost {
-        if left > 0 {
-            let each = Arg::Number(net::Subclasses::STUDY);
-            dialog = dialog
-                .text(Line::new("join_earn").with(each))
-                .text(Line::new("join_left").with(cap).with(Arg::Number(left)));
-        } else {
-            dialog = dialog.text(Line::new("join_cap").with(cap));
-        }
         return Reply::Show(dialog.understood());
     }
-    dialog = dialog.text(if left > 0 {
-        Line::new("join_left").with(cap).with(Arg::Number(left))
-    } else {
-        Line::new("join_cap").with(cap)
-    });
     let dialog = dialog.option(1, "join_do");
     Reply::Show(dialog.close("promote_later").build())
 }

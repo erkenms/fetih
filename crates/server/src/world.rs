@@ -13,6 +13,7 @@ use glam::IVec2;
 use net::{Arg, Down, Line, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use rules::geo::{Ground, paces as far};
 use rules::hero::{GHOST_CELL_MS, GHOST_MS};
+use rules::lesson::Lesson;
 use tq::Vfs;
 use tq::map::DMap;
 
@@ -657,6 +658,8 @@ struct Player {
     crime_until: f64,
     /// Until when it loses nothing if another kills it.
     spared_until: f64,
+    /// When it made the kills that count for the day's lesson.
+    learning: Vec<f64>,
     /// When it next loses PK points.
     pk_decay_at: f64,
 }
@@ -1489,6 +1492,9 @@ impl World {
         if hero.level >= rules::forge::FROM_LEVEL {
             hero.forge.fill(day);
         }
+        if hero.level >= rules::lesson::FROM_LEVEL {
+            hero.lessons.fill(day);
+        }
         if let Some(out) = Self::left_in_tower(hero.map) {
             (hero.map, hero.cell) = (out.map, out.at);
         }
@@ -1551,6 +1557,7 @@ impl World {
             said_until: 0.0,
             crime_until: 0.0,
             spared_until: 0.0,
+            learning: Vec::new(),
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
         let own = &mut player.hero;
@@ -1906,6 +1913,7 @@ impl World {
         self.tick_hunts(now);
         self.tick_tower(now);
         self.tick_forge(now);
+        self.tick_lessons(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
@@ -2597,16 +2605,6 @@ impl World {
                 (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
             }
             self.tell_watchers(id, Down::Leveled { id, level });
-            let studied = level.saturating_sub(was.max(net::Subclasses::LEVEL - 1));
-            if studied > 0 {
-                let points = studied * net::Subclasses::STUDY;
-                let p = &self.players[&id];
-                let mut s = p.hero.subclasses.clone();
-                s.study += u64::from(points);
-                let gained = net::Line::new("study_gained").with(net::Arg::Number(points));
-                p.tell(Down::Notice(gained));
-                self.set_subclasses(id, s);
-            }
         }
         self.send_me(id);
     }
@@ -3386,6 +3384,62 @@ impl World {
         self.npc_says(conn, npc_id, npc::forged(&p.hero, made, raises));
         if !raises && made.progress == 0 {
             self.tell_near(conn, Down::Rose(conn));
+        }
+    }
+
+    /// A new day brings another lesson.
+    fn tick_lessons(&mut self, now: f64) {
+        let day = npc::day(now);
+        for id in self.heroes_where(|p| {
+            p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day
+        }) {
+            let p = self.player(id);
+            p.hero.lessons.fill(day);
+            p.dirty = true;
+            self.unlearn(id);
+        }
+    }
+
+    /// Hero `id` begins the day's lesson anew.
+    fn unlearn(&mut self, id: u32) {
+        let p = self.player(id);
+        p.learning.clear();
+        p.tell(Down::Lessons(p.hero.lessons, 0));
+    }
+
+    /// Hero `id`'s kill of a monster of `kind` counts for the day's lesson, if that is not
+    /// beneath the hero.
+    fn learn(&mut self, id: u32, kind: &data::Monster, now: f64) {
+        let top = data::get().top_ground();
+        let p = self.player(id);
+        let lesson = Lesson::of(p.hero.lessons.day);
+        if p.hero.lessons.left == 0
+            || rules::hunt::exp_for(p.hero.level, top, kind.level, 10) < 10
+            || lesson == Lesson::Messengers && !kind.messenger
+        {
+            return;
+        }
+        p.learning.retain(|&at| now - at < lesson.within_ms());
+        p.learning.push(now);
+        let kills = p.learning.len() as u32;
+        if kills < lesson.kills() {
+            p.tell(Down::Lessons(p.hero.lessons, kills));
+            return;
+        }
+        p.hero.lessons.left -= 1;
+        let learned = net::Line::new("lesson_learned");
+        p.tell(Down::Notice(learned.with(Arg::Number(rules::lesson::STUDY))));
+        let mut subclasses = p.hero.subclasses.clone();
+        subclasses.study += u64::from(rules::lesson::STUDY);
+        self.unlearn(id);
+        self.set_subclasses(id, subclasses);
+    }
+
+    /// Something that spoils `lesson` happened to hero `id`.
+    fn spoil(&mut self, id: u32, lesson: Lesson) {
+        let p = &self.players[&id];
+        if !p.learning.is_empty() && Lesson::of(p.hero.lessons.day) == lesson {
+            self.unlearn(id);
         }
     }
 
@@ -4591,6 +4645,7 @@ impl World {
             p.fight.status.cool(wait, ready);
             p.apply_inv(&inv);
             self.send_me(id);
+            self.spoil(id, Lesson::Dry);
         } else {
             self.put_on(id, spot);
         }

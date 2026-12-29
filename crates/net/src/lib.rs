@@ -53,7 +53,7 @@ pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
 use rules::status::Status;
-pub use rules::forge::Forge;
+pub use rules::day::Daily;
 pub use rules::tower::Tower;
 pub use rules::tree::Tree;
 
@@ -386,7 +386,9 @@ pub struct Hero {
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
     pub tower: Tower,
-    pub forge: Forge,
+    /// Meteors it may bring to the forge, and lessons it may learn.
+    pub forge: Daily,
+    pub lessons: Daily,
     /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
     #[serde(skip)]
     pub tower_at: u64,
@@ -1633,7 +1635,9 @@ pub enum Down {
     Honor(u32),
     /// The hero won a floor of the tower.
     Tower(Tower),
-    Forge(Forge),
+    Forge(Daily),
+    /// The lessons left, and how many kills the hero has made for the day's.
+    Lessons(Daily, u32),
     /// Where the thief is, of whom only a glint is seen.
     Glint(Cell),
     /// A hero seen reached a new level.

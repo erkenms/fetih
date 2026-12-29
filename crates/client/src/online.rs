@@ -1686,6 +1686,9 @@ impl Game {
             Down::Tree(tree) => self.hero.tree = tree,
             Down::Tower(tower) => self.hero.tower = tower,
             Down::Forge(forge) => self.hero.forge = forge,
+            Down::Lessons(lessons, kills) => {
+                (self.hero.lessons, self.hero.learning) = (lessons, kills);
+            }
             Down::Skills(skills) => {
                 let skills = skills
                     .into_iter()

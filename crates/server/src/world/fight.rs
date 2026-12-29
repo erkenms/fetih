@@ -13,6 +13,7 @@ use net::{Aim, Displacement, Down, SkillImpact, Target};
 use rules::gear::{Gear, Inventory};
 use rules::geo::{self, paces};
 use rules::hero::{self, Look, Profession, Stats, mitigate};
+use rules::lesson::Lesson;
 use rules::skill::*;
 use rules::status::{Poison, Status, Ult};
 use rules::tree::Gifts;
@@ -1452,6 +1453,7 @@ impl World {
                     self.floor_thins(by);
                     self.twin_calls(id, now);
                 } else {
+                    self.learn(by, self.monsters[&id].kind, now);
                     self.reward(id, by, now);
                     self.mourn(id, now);
                 }
@@ -2782,6 +2784,9 @@ impl World {
         self.take_blow(id, by, damage, now);
         self.send_back(id, by, damage, now);
         self.strike_back(id, by, damage, now);
+        if marked {
+            self.spoil(id, Lesson::Unmarked);
+        }
         true
     }
 
