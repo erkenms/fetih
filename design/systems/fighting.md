@@ -16,7 +16,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
-**No hero falls before it can answer.** What one hero does to another beyond a quarter of its full life in 2 seconds counts only a third. A steady fight never reaches that; a burst does. Two who strike the same hero each have their own quarter, so friends who choose one target still fell it.
+**No hero falls before it can answer.** A hero takes a quarter of its full life from one other hero at once, and an eighth more each second; what goes beyond counts only a third. A steady fight hardly reaches that; a burst does. Poison and what takes a share of the life left stay outside. Two who strike the same hero each have their own quarter, so friends who choose one target still fell it.
 
 **Dodge** is a percent chance, 60 at most, that a plain blow misses a hero, from a monster too. Skills, spells, marked blows and guards always hit. Monsters never dodge. Boots give up to 14%; the rest is in the tree, thickest near archer, ninja and monk, where life and defense are thin.
 
@@ -26,7 +26,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Potions** give their life in 10 parts over 5 seconds, one every 20 seconds. In a fight with another hero, one gives at most 30% of a life.
 
-**Heals and shields** from skills are a third as strong on oneself while one fights another hero, and half as strong on a friend who does. Against monsters they are whole. BloodDebt pays back in full, for it gives only what was lost.
+**Heals and shields** from skills are a third as strong on oneself while one fights another hero or a guard, and half as strong on a friend who does. Against monsters they are whole. BloodDebt pays back in full, for it gives only what was lost.
 
 **Death.** A hero can rise after 23 seconds and cannot be hurt for 5 more. Death costs nothing else.
 
@@ -56,7 +56,7 @@ Each class asks its player one question that no other asks. Its page has the six
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.
 
-**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow takes much more than a quarter of a life.
+**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow but an ultimate takes much more than a quarter of a life.
 
 **It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
 

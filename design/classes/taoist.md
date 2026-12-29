@@ -96,7 +96,7 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
-Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 34 to 46, water 22 to 28, near the archer. Those were scripts in shop gear with their points spent.
+Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 24 to 34, water 17 to 23, like the archer. Those were scripts in shop gear with their points spent.
 
 At level 40 her heals, flat numbers, are still so large for so little life that no class of scripts beats her alone; from 70 on she wins about half.
 

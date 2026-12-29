@@ -58,8 +58,8 @@ const AMONG_HEROES: u32 = 25;
 /// its caster, who else could not be felled alone.
 const HEALS_LESS: u32 = 50;
 const HEALS_SELF_LESS: u32 = 67;
-/// What one hero does to another beyond this percent of its full life in `SHOCK_MS` counts only
-/// `SHOCK_LEFT` percent: nobody falls before there is time to answer.
+/// What one hero does to another beyond this percent of its full life at once counts only
+/// `SHOCK_LEFT` percent, and `SHOCK_MS` give it all back: nobody falls before it can answer.
 const SHOCK: u32 = 25;
 const SHOCK_MS: f64 = 2000.0;
 const SHOCK_LEFT: u32 = 33;
@@ -387,7 +387,7 @@ impl Fighter {
             let (_, had, at) = self.shocks.swap_remove(i);
             (had - most * (now - at) / SHOCK_MS).max(0.0)
         });
-        let full = f64::from(damage).min(most - had);
+        let full = f64::from(damage).min((most - had).max(0.0));
         self.shocks.push((by, had + full, now));
         let over = f64::from(damage) - full;
         ((full + over * f64::from(SHOCK_LEFT) / 100.0).round() as u32).max(1)
@@ -1954,11 +1954,13 @@ impl World {
                     self.player(id).fight.cleanse();
                     self.put_out(id);
                 }
-                let shield = self.players[&id].helped(share, by == id, now);
-                let st = &mut self.player(id).fight.status;
+                let p = self.player(id);
                 if skill == AZURE_SHIELD {
+                    let shield = p.helped(share, by == id, now);
+                    let st = &mut p.fight.status;
                     st.shield(shield, now + lasts * scale, by == id, now);
                 } else {
+                    let st = &mut p.fight.status;
                     st.give_buff(skill, share, now + lasts * scale);
                 }
             }
@@ -4421,8 +4423,11 @@ impl World {
         if drunk != [0, 0] {
             p.restore(drunk[0], drunk[1]);
         }
-        let bled = Bleed::tick(&mut p.fight.bleed, now).into_iter();
-        let bled = bled.map(|(bite, by)| (reduce(bite, AMONG_HEROES), by));
+        let bled = Bleed::tick(&mut p.fight.bleed, now);
+        let bled = bled.map(|(bite, by)| {
+            let bite = reduce(bite, AMONG_HEROES);
+            (p.fight.shock(by, bite, max.max_hp, now), by)
+        });
         let poisoned = bite.map(|bite| match p.fight.poisoner {
             Some(by) if by != id => (reduce(bite, AMONG_HEROES), by),
             _ => (bite, id),

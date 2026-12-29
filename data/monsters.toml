@@ -911,7 +911,10 @@ level = 22
 life = 931
 exp = 931
 king = "ghost_king"
-blows = [{ area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7000, harm = 280, does = { slow = 3 } }]
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7000, harm = 280, does = { slow = 3 } },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 240 },
+]
 size = 100
 attack = [28, 31]
 defense = 30
@@ -1319,7 +1322,10 @@ level = 67
 life = 4840
 exp = 2830
 king = "sand_monster_king"
-blows = [{ area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 7000, harm = 300, does = { pull = 7 } }]
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 7000, harm = 300, does = { pull = 7 } },
+    { area = { fan = { reach = 4, half = 60 } }, warn = 1000, every = 7000, harm = 480 },
+]
 size = 80
 attack = [86, 94]
 defense = 30
@@ -1363,7 +1369,10 @@ level = 72
 life = 5190
 exp = 2850
 king = "hill_monster_king"
-blows = [{ area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 6500, harm = 700 }]
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 6500, harm = 700 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 480 },
+]
 size = 100
 attack = [93, 103]
 defense = 30
@@ -1407,7 +1416,10 @@ level = 77
 life = 5540
 exp = 2865
 king = "rock_monster_king"
-blows = [{ area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 7000, harm = 400, times = 2 }]
+blows = [
+    { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 7000, harm = 400, times = 2 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 480 },
+]
 size = 110
 attack = [100, 111]
 defense = 30

@@ -15,7 +15,7 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - **The ratlings' and fire spirits' trick is lingering fire.** After 900-1050 ms the ground ignites and burns three or four times, a second apart, shrinking safe space:
   - Ratling aides lay an 8-pace burning line; Fire Rats add a burning 2-pace circle under melee foes.
   - Eidolon aides scorch a 5-pace burning fan in front of them; Fire Spirit Elites ignite a burning ring (2 to 6 paces: dive inside or stay outside) alongside the fan.
-- **Every other aide and elite has its kind's trick,** a smaller one than its king's. The aide shows one mark every 6 to 7 seconds, the elite two in turn. A hit costs a fifth of a life with no points on life, a tenth with many.
+- **Every other aide and elite has its kind's trick,** a smaller one than its king's. The aide shows one mark every 6 to 7 seconds, the elite two in turn. An aide with a ring marks a small circle or fan at who stands beside it, inside the ring. A hit costs a fifth of a life with no points on life, a tenth with many.
 
 | Kind | The aide's mark | The elite's second |
 |---|---|---|
@@ -30,7 +30,7 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 | Robbers | A net that holds | A fan that throws you |
 | Bats | A circle that strikes 3 times | A ring that slows |
 
-- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. After a net they mark nothing until it lets go, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
+- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. After a net nothing marks until it lets go, an elite neither, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
 
 | Kind | First mark | Second mark |
 |---|---|---|

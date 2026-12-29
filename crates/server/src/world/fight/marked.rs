@@ -75,8 +75,8 @@ impl World {
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
         m.blows[n] = now + f64::from(blow.every);
-        // Whom a boss's net holds can't dodge, so its next mark waits until that is over.
-        if let (true, Some(Ailment::Stun(secs))) = (kind.boss, blow.does) {
+        // Whom a net holds can't dodge, so the next mark waits until that is over.
+        if let Some(Ailment::Stun(secs)) = blow.does {
             let free = strikes + f64::from(secs) * 1000.0;
             for at in &mut m.blows {
                 *at = at.max(free);

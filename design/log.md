@@ -16,14 +16,14 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-29: A water taoist can be beaten
 
 - Cure gives up to 1,500 life every 12 seconds, AzureShield takes 1,400, rain and wave 1,600 more, and a hero of level 70 has 1,300 to 2,600. Alone against each other class she won all 96 scripted duels, most with nearly full life. Who met her could only leave.
-- Potions were already held back between heroes; skills were not. Now they heal and shield a third as much on the caster and half as much on a friend, while that one fights another hero. Against monsters nothing changes. Her two tips say so.
+- Potions were already held back between heroes; skills were not. Now they heal and shield a third as much on the caster and half as much on a friend, while that one fights another hero. Against monsters nothing changes. The tips of the skills say so. The shield of a monk's kick is halved the same way.
 - She now wins 56% of duels at level 70 and about 40% at 120. At level 40 she still wins them all; that is written under "Weak" of her page. A healer behind friends was not measured: on a friend she still mends about what one attacker does.
 
 ## 2026-12-29: No hero falls before it can answer
 
 - With points on strength alone, equals fell in 1.4 to 4 seconds: an assassin's first two keys were the whole fight. Whoever saw the other first had won, and the one who fell had learned nothing.
-- What one hero does to another beyond a quarter of its life in 2 seconds now counts a third. A steady fight is as long as before; the shortest is 3.3 seconds where it was 1.4. Each attacker has a quarter of its own, so a team that chooses one target still fells it.
-- 216 scripted fights against one who stands still, at levels 40, 70 and 120: 5 to 17 seconds with points spent well, 3.3 to 7.5 with all on strength. Poison and wounds that take a share of the life left do not count. Ultimates do: a HeavenBlade that would take 60% takes 37%. Nobody has fought so by hand.
+- A hero now takes a quarter of its life from one other at once, and an eighth more each second; what goes beyond counts a third. A steady fight is nearly as long as before; the shortest is 3.3 seconds where it was 1.4. Each attacker has a quarter of its own, so a team that chooses one target still fells it.
+- 216 scripted fights against one who stands still, at levels 40, 70 and 120: 5 to 17 seconds with points spent well, 3.3 to 7.5 with all on strength. Poison and wounds that take a share of the life left stay outside. Ultimates do: a HeavenBlade that would take 60% takes 37%. Nobody has fought so by hand.
 
 ## 2026-12-29: Six knives in one enemy no longer strike six times
 
@@ -48,7 +48,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The game grew easier with every level. A hero's blows grow with gear and points, near threefold from level 42 to 102, but a monster's life only by a third, and the macaques after the fire spirits had less than those. An aide with its messenger and five others fell in 9 seconds, who stood in every mark still won all 108 fights, and a trojan, an archer or a pirate who only struck won too. No trick can show itself in 9 seconds.
 - From the macaques to the bats all but kings and bosses have 1.1 to 1.8 times the life: one line from the fire spirits up, in place of a dip and a flat road. Their bite and what they pay are as before.
 - The same seven now last 12 to 14 seconds against well spent points, and who only strikes loses two fights of three. Three plain ones at a time fall at 17 to 41 a minute, not 22 to 57. Nobody lost to three or five plain ones, even with no point outside the six keys.
-- The tower's own floors keep the strength they had for ratlings, bandits, spirits and kings; other kinds there are 1.4 times as tough, as those always were. Every class still won every floor to 40, at level 40.
+- The tower's own floors keep the strength they had for ratlings, bandits, spirits and kings; other kinds there are up to 1.4 times as tough, as those always were. Every class still won every floor to 40, at level 40.
 - Measured with a new bench: the server's own code with scripted heroes in simulated time, on open ground, thousands of fights. It has no walls, no camps' ground, and no person.
 
 ## 2026-12-29: The website ranks the tower too
