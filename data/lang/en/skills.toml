@@ -211,7 +211,7 @@ about = "For {secs} seconds you move and strike faster, and your blows deal {sha
 
 [whirlwind_kick]
 name = "WhirlwindKick"
-about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to one you have just thrown."
+about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
 
 [serenity]
 name = "Serenity"
@@ -227,7 +227,7 @@ about = "Passive. With a scepter: your blows have a {percent}% chance to deal {s
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to one you have just thrown."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
 
 [windstorm]
 name = "Windstorm"
@@ -387,7 +387,7 @@ about = "An enemy you kill can't move or revive for {secs} seconds."
 
 [flying_kick]
 name = "FlyingKick"
-about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to one you have just thrown. Another character gets a shield for {secs} seconds that takes {close}% of your attack. The shield is half as strong on a friend who fights another hero."
+about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack. The shield is half as strong on a friend who fights another hero."
 
 [krakens_revenge]
 name = "Kraken'sRevenge"

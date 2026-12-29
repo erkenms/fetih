@@ -15,7 +15,7 @@ Far away and never still. With knives in hand, an assassin.
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | Q | RapidFire | With a bow: shoot an enemy several times for 190-310% damage in all. | 4.5-3.5 s |
-| Q | MortalWound | With a knife: throw several knives at an enemy for 150-230% damage to a monster and 110-170% to a player. | 3.5-2.5 s |
+| Q | MortalWound | With a knife: throw several knives at an enemy for 150-230% damage to a monster and 95-155% to a player. | 3.5-2.5 s |
 | W | ScatterFire | With a bow: shoot all enemies in front of you for 110-190% damage. | 8-6 s |
 | W | BlisteringWave | With a knife: throw a fan of burning knives that strike each enemy they touch for 120-180% damage. | 8-6 s |
 | E | StarArrow | With a bow: shoot an enemy for 120-180% damage and knock it back; on foot, you also spring back. | 13-9 s |

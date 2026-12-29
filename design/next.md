@@ -57,11 +57,11 @@ Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them
 
 A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
 
-Duels are measured too (`systems/fighting.md`). Left there: the assassin wins most, trojan, monk and ninja least; at level 40 the monk wins a sixth.
+Duels are measured too (`systems/fighting.md`). Left there: the assassin wins most, 67 to 73%, the ninja and the trojan least, 33 to 55%; at level 40 fire wins 22%. Hercules, DragonWhirl and BloodDebt win a scripted trojan nothing in a duel: see whether they do for a person.
 
 Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: trojan 52-54, pirate, monk and ninja 39-44, assassin 34-38, warrior 30-32, fire taoist 28-34, water taoist 26-30, archer 24-31. The archer's fan only meets what stands before her, and scripts stand amid monsters: let a person line them up first.
 
-Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys.
+Every class was played alone against 36 bosses and kings of its level (`systems/monsters.md`), by scripts that see late as a person does: they won 319 of 324. An archer needs 44 seconds for one, a warrior 47 and a water taoist 51, a monk 18.
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 

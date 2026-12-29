@@ -94,9 +94,10 @@ const CRASH_WIDTH: f32 = 1.5;
 const CRASH_COS: f32 = 0.5;
 /// How long they stay down that a body struck, in seconds.
 const FALL_SECS: u32 = 1;
-/// How long after a monk threw it his next blow finds it helpless, and does this much more.
+/// How long after a monk threw it his next blow finds it helpless, and does this much more to a
+/// monster, and to a hero.
 const ALOFT_MS: f64 = 1200.0;
-const ALOFT_MORE: i32 = 33;
+const ALOFT_MORE: [i32; 2] = [33, 80];
 /// What the tree's chances set off lands this long after, a double strike's second blow too.
 const ECHO_MS: f64 = 180.0;
 /// A last breath comes once in this long.
@@ -1115,7 +1116,7 @@ impl World {
         let now = self.now();
         let aloft = self.aloft(target);
         if aloft.is_some_and(|a| a.take_if(|a| a.0 == by && now < a.1).is_some()) {
-            more += ALOFT_MORE;
+            more += ALOFT_MORE[usize::from(matches!(target, Target::Hero(_)))];
         }
         if gamble > 0 {
             more += self.below(gamble * 5 / 2 + 1) as i32 - gamble as i32;

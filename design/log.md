@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Monk and ninja by their own ideas
+
+- A monk and a ninja won least in scripted duels, a quarter to a third. What sets them apart did little there: the blow after a throw a third more, the wound after a step through 12 to 20% of the life. Against a hero the blow after a throw now does four fifths more, and the wound takes 16 to 28%.
+- MortalWound still won the assassin seven duels of ten: against heroes it gives 95 to 155%, 110 to 170% before.
+- Monks win 44, 33 and 52% at 40, 70 and 120 (39, 25 and 38% before), ninjas 44, 33 and 36% (39, 28 and 27%), assassins 73, 67 and 70% (75, 69 and 75%). Hunting is as it was.
+
 ## 2026-12-29: A taoist's spells grow with her
 
 - All the other classes' skills are a share of their attack, but hers were fixed numbers: HeavenBlade added 1,780 to a magic attack of 216 at level 40 and of 486 at 120. So her gear and her points in the tree hardly counted, a heal of 1,500 was a whole life at 40 and a third of one at 120, and water won 95% of scripted duels at 40 and 24% at 120.

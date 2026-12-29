@@ -24,7 +24,7 @@ Kicks, palms, and help for a friend.
 **By themselves**
 
 - **Bodies strike bodies.** An enemy he kicks or pulls takes 60% of that blow again when it meets others on its way, or a wall when kicked. Those it meets take as much and lie for a second. A kicked body finds the nearest enemy behind it by itself, within 60 degrees of the kick and 6 paces. A flying archer is not struck.
-- **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more.
+- **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more to a monster and four fifths more to a hero.
 - **SoulShackle**: A hero he fells can't rise for 26-42 seconds, where others wait 23, and nobody can pray him back before. Not in the arena.
 - **TripleAttack**: With prayer beads: a 25-45% chance to strike 3 times in a row; against players, a third of that.
 - **Celestial**: With a scepter: a 45-57% chance to cause 125-165% damage to a target.
@@ -42,7 +42,7 @@ Kicks, palms, and help for a friend.
 
 - The kick needs somebody behind the one he kicks. In the middle of a ring he must jump out first, and nothing tells him so.
 - The pull seldom meets a body: he mostly pulls the nearest.
-- In a single duel the third more is all he has of his idea. Alone he wins a seventh of scripted duels at level 40, a quarter at 70 and two thirds at 120.
+- In a single duel that is all he has of his idea. Alone he wins 44% of scripted duels at level 40, 33% at 70 and 52% at 120.
 
 ---
 
