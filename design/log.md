@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The king in sight
+
+The small map was empty at the door on floors 20 and 30. On 10 the king showed, but the walk through an empty hall took 62 steps. All three kings now wait in the first hall, 32 to 36 steps away.
+
+A scripted hero saw all three marks at the door and reached and fought the kings on 20 and 30. We checked distances between halls on all 50 floors, not the time to beat the kings.
+
 ## 2026-12-29: Violet halls for the burning floors
 
 The change at 41 now shows at the door. Each floor through 50 has its own route in the violet crypts. The first draft left the king 90 paces away and invisible on the small map. Now each fight is 33 to 39 paces from the previous stop, including a direct approach to the king.
@@ -49,11 +55,6 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 
 - New warriors, ninjas, monks and pirates began with a plain blade, and some of their keys, often the first, need a spear, two katanas, beads or a rapier. So whoever learned RadiantPalm first could not cast it before level 5 and a walk to the shop. Now they start with their first own weapon, and it can be worn from level 1 (from 5 before).
 - By scripts the four kill 30 to 50 plain monsters a minute at levels 1 to 4, 18 to 24 before, and at 5 to 9 up to a tenth fewer, for that weapon is a little weaker now. The trojan kills 46, the archer 26 with nobody ever reaching her. The next weapon is at level 10. Heroes made before this keep their blade.
-
-## 2026-12-29: An assassin's first key hits heroes less
-
-- MortalWound alone won an assassin her duels: scripts who left it out won 17 to 22% of them in place of 72 to 81%. Against heroes it now gives 110 to 170%, against monsters 150 to 230% as before.
-- She wins 70% at level 40, 69% at 70 and 72% at 120, and clears packs and bosses as quickly. Still the best duelist beside the warrior, who beats her every time.
 
 ## Older
 

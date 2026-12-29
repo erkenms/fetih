@@ -176,7 +176,7 @@ foes = [{ monster = "poltergeist", amount = 5, hall = 1 }, { monster = "human_me
 [[floors]]
 foes = [{ monster = "snakeman", amount = 4, hall = 1 }, { monster = "snakeman_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "snakeman", amount = 3, hall = 2 }]
 [[floors]]
-foes = [{ monster = "ghost_king", amount = 1, hall = 2, life = 630, strength = 110, blows = ["quake", "wave"] }]
+foes = [{ monster = "ghost_king", amount = 1, hall = 1, life = 630, strength = 110, blows = ["quake", "wave"] }]
 
 # Two.
 [[floors]]
@@ -198,7 +198,7 @@ foes = [{ monster = "thunder_ape", amount = 4, hall = 1 }, { monster = "thunder_
 [[floors]]
 foes = [{ monster = "snakeman", amount = 4, hall = 1, blows = ["hook"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
 [[floors]]
-foes = [{ monster = "bandit_king", amount = 1, hall = 2, life = 770, strength = 115, blows = ["lance", "sweep", "fire"] }]
+foes = [{ monster = "bandit_king", amount = 1, hall = 1, life = 770, strength = 115, blows = ["lance", "sweep", "fire"] }]
 
 # Two together, and more of them.
 [[floors]]
@@ -220,7 +220,7 @@ foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { 
 [[floors]]
 foes = [{ monster = "robber", amount = 3, hall = 1, blows = ["lance"] }, { monster = "robber_elite", amount = 1, hall = 2, blows = ["lance", "wave"] }, { monster = "robber_messenger", amount = 2, hall = 2, blows = ["stone"] }]
 [[floors]]
-foes = [{ monster = "monkey_king", amount = 1, hall = 2, life = 910, strength = 120, blows = ["quake", "wave", "hook"] }]
+foes = [{ monster = "monkey_king", amount = 1, hall = 1, life = 910, strength = 120, blows = ["quake", "wave", "hook"] }]
 
 # On the ice: twins, by themselves first, and what slows between them.
 [[floors]]
