@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: 700,000 senseless orders
+
+- Eight heroes sent the server random orders of every kind for 40 seconds, in the market, by the smith, by the GuildDirector and at the booths, in nine runs: ids of things and heroes near them mixed with numbers that mean nothing. The server never stopped. No silver, meteor or dragon ball came from nothing: at the booths the end sum was the first one less the warehouse tabs they bought.
+- Read on the way: a divorce took its three meteors even when they lay in the hero's own open booth, and the buyer clicked on nothing. Now the stone waits until the booth is closed.
+- Random orders seldom finish a trade: six or so did. What two clever people do on purpose this doesn't show, nor fights and the tower.
+
 ## 2026-12-29: The trader calls out, and the market sells what heals
 
 - The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Only today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 40, where nobody can save 100,000 silver, he is silent.

@@ -98,5 +98,5 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Sounds and music | 2026-12-28, loudness of effects |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
 | Quests, and what to do tomorrow | 2026-12-29, the day in the Quest window |
-| What a bot or a cheat could do | 2026-12-28 |
+| What a bot or a cheat could do | 2026-12-29, random orders in towns and at booths |
 | Speed, on an old computer | 2026-12-28, skill row scans only |

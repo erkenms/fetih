@@ -3638,7 +3638,9 @@ impl World {
                 .close("divorce_no")
                 .option(OPT_DIVORCE_YES, "divorce_yes")
                 .build(),
-            (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
+            (OPT_DIVORCE_YES, Some(_))
+                if divorce && p.trade.is_none() && p.booth.is_none() =>
+            {
                 let mut hero = p.hero.clone();
                 if take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
                     if !self.divorce(conn, hero) {
