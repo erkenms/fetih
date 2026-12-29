@@ -14,7 +14,11 @@ fn main() {
         "letters_serif.ttf",
     ] {
         println!("cargo:rerun-if-changed={made}/{name}");
-        let bytes = std::fs::read(format!("{made}/{name}")).unwrap_or_default();
+        let bytes = match std::fs::read(format!("{made}/{name}")) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => panic!("reading {made}/{name}: {e}"),
+        };
         std::fs::write(format!("{out}/{name}"), bytes).unwrap();
     }
 }
