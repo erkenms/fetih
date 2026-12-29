@@ -658,6 +658,7 @@ impl Site {
             status = 404;
             file = self.root.join("pages/not-found.html");
         }
+        let query = if path == "/rankings" { query } else { "" };
         let board = matches!(path, "/" | "/rankings")
             .then(|| characters::rankings(c, data::of(lang), query, |tower| self.ranked(c, tower)))
             .transpose()?;
