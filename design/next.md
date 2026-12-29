@@ -46,7 +46,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 
 - Play an ordinary evening and note each moment in which the player can only wait. Then mend them all by one thought, not one by one.
-- The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose.
+- The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose. Several maps (`ape_city`, `twin_city`, `phoenix_castle`, `bird_island`, `job_center`, `subclass_center`) also lack a map-wide music fallback, leaving portal landings and some keepers silent.
 - Which few moments deserve to be louder than all others?
 
 ## 6. The first evenings' tomorrow (creative) [day]
@@ -83,7 +83,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Levels 5 to 15, and the first promotion | 2026-12-29, first promotion and goodbye only |
 | Twin City and its keepers | 2026-12-29, tower count near the summit only |
 | Phoenix Castle, its city and keepers | 2026-12-29, Mount Officer and the way to Tiger Cave |
-| Ape City | 2026-12-28 |
+| Ape City | 2026-12-29, city keepers and shields; big map's Twin City label sits under Pathfinding |
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | 2026-12-28, storekeeper stock |
 | Face-to-face trade requests | 2026-12-28 |

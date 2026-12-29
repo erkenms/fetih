@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Complete shield stock across city armorers
+
+Ape City's Armorer skipped the level 55 OctagonalShield (47, then 62 and 70), forcing a warrior hunting there to go back to Phoenix Castle. The same gap hit shields in the other cities: Twin City lacked the level 40 SoftShield, Desert City's first Armorer missed levels 70, 92 and 100, and Bird Island missed levels 85 and 110. Every city Armorer now sells every shield in its level range, and Desert City's second Armorer groups its two shields together.
+
+A scripted warrior opened the Armorer in Ape City, Twin City, Desert City (first keeper) and Bird Island and saw the full shield line in order on the Warrior tab. We did not buy and equip each shield or check Desert City's second Armorer window directly.
+
 ## 2026-12-29: The last kill puts the fire out
 
 When the server was late it took all due blows out of the queue together. A kill could no longer cancel a fire in that handful. Blows now leave one at a time, in order, so a kill can still put out the fire before it hits.
@@ -46,16 +52,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - MortalWound still won the assassin seven duels of ten: against heroes it gives 95 to 155%, 110 to 170% before.
 - Monks win 44, 33 and 52% at 40, 70 and 120 (39, 25 and 38% before), ninjas 44, 33 and 36% (39, 28 and 27%), assassins 73, 67 and 70% (75, 69 and 75%). Hunting is as it was.
 
-## 2026-12-29: A taoist's spells grow with her
-
-- All the other classes' skills are a share of their attack, but hers were fixed numbers: HeavenBlade added 1,780 to a magic attack of 216 at level 40 and of 486 at 120. So her gear and her points in the tree hardly counted, a heal of 1,500 was a whole life at 40 and a third of one at 120, and water won 95% of scripted duels at 40 and 24% at 120.
-- Now everything she hurts, heals and shields is a share of her magic attack, set so that it is the same as before at level 70. Pervade does 170% against monsters, for the young have little else, and a wand has magic attack too now, for without it half of all she casts would be gone. The shield that a monk's FlyingKick gives a friend is a share of his attack. Two far nodes of the tree that turn mana and healing into magic give less, or they would have made half as much again.
-- Thunder does 280% against monsters in place of 200%. By scripts fire kills 28 to 34 plain monsters a minute from 47 to 102 and water 26 to 30, 22 to 30 and 20 to 24 before; from level 1 to 30 as many or a few more. A boss lasts 40 and 52 seconds, 38 and 55 before.
-- Spells between heroes lose half at the end. Water wins 36, 42 and 75% of duels at 40, 70 and 120, fire 22, 55 and 62%, where fire won 59, 78 and 67. A water taoist with all points on healing heals a team about half as much again at level 120 as before: nobody has measured such a team.
-- Her tips say percents now, as the others' do. A client before this shows the old words, so client and server go out together.
-
 ## Older
 
+- 2026-12-29: A taoist's spells, heals and shields now scale with her magic attack, wands gain magic attack, and tips show percents.
 - 2026-12-29: A backsword’s magic attack now grows with its level so a taoist can keep up.
 - 2026-12-29: RapidFire and ScatterFire hit harder. Archers cleared a pack in 17 seconds and a boss in 51 in scripted play.
 - 2026-12-29: Warriors, ninjas, monks and pirates start with their own weapons so they can use their first skills at level 1. Older heroes keep their blades.
