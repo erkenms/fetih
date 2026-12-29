@@ -78,11 +78,12 @@ impl Source {
     pub fn part(&self, part: &Part, progress: &Progress) -> Result<Vec<u8>, Problem> {
         let mut packed = Vec::with_capacity(part.2 as usize);
         let (mut tries, mut again, mut damaged) = (0, 0, false);
+        let mut furthest = 0;
         loop {
             progress.stopped()?;
-            let had = packed.len();
             if let Err(problem) = self.read(part, again, &mut packed, progress) {
-                if packed.len() > had {
+                if packed.len() > furthest {
+                    furthest = packed.len();
                     tries = 0;
                 }
                 tries += 1;
@@ -97,6 +98,8 @@ impl Source {
                 }
                 progress.done.fetch_sub(packed.len() as u64, Relaxed);
                 packed.clear();
+                furthest = 0;
+                tries = 0;
                 eprintln!("{}: damaged", part.key());
                 if std::mem::replace(&mut damaged, true) {
                     return Err(Problem::Damaged);
