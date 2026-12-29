@@ -40,13 +40,19 @@ fn version_key(version: u64) -> String {
     format!("versions/{version:06}")
 }
 
+fn open(sealed: &[u8], key: &SigningKey) -> Result<Manifest> {
+    let manifest = Manifest::open(sealed, &[key.verifying_key()])?;
+    ensure!(manifest.format <= FORMAT, "published by a newer `publish`");
+    Ok(manifest)
+}
+
 /// The version published now.
 pub fn live(store: &Store, key: &SigningKey) -> Result<Option<Manifest>> {
     store
         .get("manifest")?
-        .map(|sealed| Manifest::open(&sealed, &[key.verifying_key()]))
+        .map(|sealed| open(&sealed, key))
         .transpose()
-        .context("the manifest published now isn't signed with this key")
+        .context("cannot read the published manifest")
 }
 
 /// A program, which must start on systems that mark those; a folder that came through GitHub
@@ -132,7 +138,7 @@ fn put(store: &Store, key: &SigningKey, manifest: &Manifest) -> Result<()> {
         ensure!(held.get(name) == Some(packed), "part {name} isn't there");
     }
     let sealed = manifest.seal(key);
-    Manifest::open(&sealed, &[key.verifying_key()]).context("players couldn't read it")?;
+    open(&sealed, key).context("players couldn't read it")?;
     store.put(&version_key(manifest.version), &sealed, FRESH)?;
     store.put("manifest", &sealed, FRESH)
 }
@@ -141,7 +147,6 @@ fn put(store: &Store, key: &SigningKey, manifest: &Manifest) -> Result<()> {
 pub fn release(store: &Store, key: &SigningKey, release: &Release) -> Result<(Manifest, u64)> {
     let last = live(store, key)?;
     let mut manifest = last.clone().unwrap_or_default();
-    ensure!(manifest.format <= FORMAT, "published by a newer `publish`");
     let (held, sent) = (Mutex::new(held(store)?), AtomicU64::new(0));
     let up = |dir: &Path| upload(store, dir, release.level, &held, &sent);
     if let Some(pack) = &release.pack {
@@ -204,7 +209,7 @@ pub fn rollback(store: &Store, key: &SigningKey, version: u64) -> Result<Manifes
     let live = live(store, key)?.context("nothing is published")?;
     let sealed = store.get(&version_key(version))?;
     let sealed = sealed.with_context(|| format!("no version {version}"))?;
-    let mut manifest = Manifest::open(&sealed, &[key.verifying_key()])?;
+    let mut manifest = open(&sealed, key)?;
     // A launcher that works isn't taken back with the game.
     manifest.launcher = live.launcher;
     manifest.version = live.version + 1;
@@ -228,7 +233,7 @@ pub fn prune(
     for name in store.list("versions/")?.into_keys() {
         let sealed = store.get(&name)?.with_context(|| name.clone())?;
         // One that doesn't open stops it all: its parts can't be known.
-        let manifest = Manifest::open(&sealed, &[key.verifying_key()]);
+        let manifest = open(&sealed, key);
         versions.push((name.clone(), manifest.with_context(|| name)?));
     }
     versions.sort_by_key(|(_, m)| m.version);
