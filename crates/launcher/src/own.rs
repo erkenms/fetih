@@ -32,11 +32,12 @@ struct Own {
 }
 
 impl Home {
-    fn list(&self) -> Vec<Own> {
-        fs::read(self.root.join("launcher/list"))
-            .ok()
-            .and_then(|s| serde_json::from_slice(&s).ok())
-            .unwrap_or_default()
+    fn list(&self) -> std::io::Result<Vec<Own>> {
+        match fs::read(self.root.join("launcher/list")) {
+            Ok(data) => Ok(serde_json::from_slice(&data).unwrap_or_default()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(e) => Err(e),
+        }
     }
 
     fn keep_list(&self, list: &[Own]) -> Result<(), Problem> {
@@ -57,7 +58,7 @@ impl Home {
 
     /// The launcher to run instead of this one, counted as a try.
     pub fn newer(&self) -> Option<PathBuf> {
-        let mut list = self.list();
+        let mut list = self.list().ok()?;
         for i in 0..list.len() {
             if self.is_me(&list[i]) {
                 return None;
@@ -74,7 +75,9 @@ impl Home {
 
     /// This launcher has opened its window.
     pub fn alive(&self) -> bool {
-        let mut list = self.list();
+        let Ok(mut list) = self.list() else {
+            return false;
+        };
         if let Some(me) = list.iter_mut().find(|own| self.is_me(own))
             && (me.tries > 0 || !me.proven)
         {
@@ -96,7 +99,6 @@ impl Home {
         manifest: &Manifest,
         progress: &Progress,
     ) -> Result<Option<String>, Problem> {
-        let mut list = self.list();
         let Some(files) = manifest.launcher.get(&platform()) else {
             return Ok(None);
         };
@@ -106,6 +108,7 @@ impl Home {
             return Ok(None);
         }
         let id = blake3::hash(&serde_json::to_vec(files).unwrap()).to_hex()[..16].to_string();
+        let mut list = self.list()?;
         let mut new = match list.iter().position(|own| own.id == id) {
             Some(i) => list.remove(i),
             None => Own {
@@ -129,7 +132,10 @@ impl Home {
                 continue;
             }
             let kept = list.iter().map(|own| &own.id).chain([&id]);
-            if entry.path().is_dir() && !kept.into_iter().any(|id| name == id.as_str()) {
+            if !me.starts_with(entry.path())
+                && entry.path().is_dir()
+                && !kept.into_iter().any(|id| name == id.as_str())
+            {
                 let _ = remove_dir(&entry.path());
             }
         }
@@ -154,7 +160,7 @@ impl Home {
     /// Starts the new launcher and waits for its window; says whether it opened. The folder's
     /// lock must be free for it.
     pub fn hand_over(&self, id: &str) -> bool {
-        let find = || self.list().into_iter().find(|own| own.id == id);
+        let find = || self.list().ok()?.into_iter().find(|own| own.id == id);
         let Some(own) = find() else { return false };
         let program = self.own_dir(id).join(&own.program);
         let args = std::env::args_os().skip(1);
@@ -170,11 +176,13 @@ impl Home {
         }
         let _ = child.kill();
         let _ = child.wait();
-        let mut list = self.list();
+        let Ok(mut list) = self.list() else {
+            return false;
+        };
         if let Some(own) = list.iter_mut().find(|own| own.id == id) {
             own.tries = TRIES;
+            let _ = self.keep_list(&list);
         }
-        let _ = self.keep_list(&list);
         eprintln!("launcher {id} did not open");
         false
     }
