@@ -499,6 +499,7 @@ impl Home {
             let seen = state.seen.max(version);
             self.keep(&State {
                 current: Some(version),
+                previous: state.previous.filter(|&v| v != version),
                 seen,
                 ..Default::default()
             })?;
