@@ -33,6 +33,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 - **Keep it small**: No crate, file, abstraction, comment or document not needed yet. Comment only what code can't say: a file layout, a client quirk, a measured number.
 - **Look like the original**: Study how the original client draws a thing (sizes, colours, timings) and use its art; never invent a look. Its formulas matter only as far as they feel right.
 - **Self-evident UI**: No captions, hints or notes: fix the label or the design. Nothing steals focus or closes another window.
+- **Not a phone game**: The world does not explain itself. No rules, minutes or counts in what NPCs say, no NPC bubbles, no levels in names, no "you won" lines, no boxes behind buttons. `design/README.md`, "What this game is", has the owner's word on this.
 - **See it**: Check visible changes with `--shot` or `--frames`, as a GM.
 - **Commits**: Conventional, one short line, no trailers, small per feature.
 - **Tests**: Do not run tests.
