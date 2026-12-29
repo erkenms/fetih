@@ -42,6 +42,8 @@ She plays on six keys, keeping distance with a bow or placing and recalling kniv
 
 In a camp of melee monsters that have no marked blows, a flying archer is still safe for 6-10 seconds while walking. Check how bow distance scaling feels in the tower and at level 62/77 where archers already ended nearly dead.
 
+With a bow she is the slowest against a pack but for the water taoist, with knives the fastest: 19 seconds against 7.
+
 ---
 
 A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.

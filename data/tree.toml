@@ -73,13 +73,13 @@ class = "monk"
 at = [-2187, -711]
 
 [archer_in1]
-give = { accuracy = 4 }
+give = { max_life = 40 }
 at = [-846, -1900]
 links = ["archer"]
 
 [archer_in2]
 kind = "notable"
-give = { accuracy = 8, dodge = 5 }
+give = { dodge = 5, life_percent = 5 }
 at = [-769, -1727]
 links = ["archer_in1"]
 
@@ -372,7 +372,7 @@ links = ["archer_ninja_mid1"]
 
 [archer_ninja_mid3]
 kind = "notable"
-give = { critical_strike = 3, breakthrough = 4 }
+give = { critical_strike = 3, breakthrough = 4, max_life = 60 }
 at = [0, -1480]
 links = ["archer_ninja_mid2"]
 
@@ -1147,7 +1147,7 @@ at = [-1100, -990]
 links = ["monk_archer_mid2"]
 
 [monk_archer_mid4]
-give = { accuracy = 4 }
+give = { physical_attack = 6 }
 at = [-951, -1134]
 links = ["monk_archer_mid3"]
 
@@ -1234,7 +1234,7 @@ links = ["archer_w4", "monk_archer_6"]
 
 [archer_w4]
 ranks = 2
-give = { accuracy = 4 }
+give = { critical_strike = 1 }
 at = [-1293, -1444]
 links = ["archer_w5"]
 
@@ -1265,7 +1265,7 @@ links = ["monk_archer_6"]
 
 [archer_leaf_w2]
 kind = "notable"
-give = { range = 1, accuracy = 5 }
+give = { range = 1, dodge = 3 }
 at = [-1666, -1850]
 links = ["monk_archer_5"]
 
@@ -1295,13 +1295,13 @@ links = ["archer_e5"]
 
 [archer_e5]
 kind = "notable"
-give = { ambush = 12, dodge = 4 }
+give = { ambush = 12, life_percent = 5 }
 at = [-227, -1743]
 links = ["archer_e6", "archer_ninja_mid2"]
 
 [archer_e6]
 ranks = 2
-give = { accuracy = 4 }
+give = { max_life = 40 }
 at = [-396, -1668]
 links = ["archer_e1"]
 
@@ -1314,7 +1314,7 @@ links = ["archer_e2", "archer_e6"]
 
 [archer_leaf_e1]
 kind = "notable"
-give = { accuracy = 8, critical_strike = 2 }
+give = { critical_strike = 2, breakthrough = 4 }
 at = [-520, -2445]
 links = ["archer_ninja_2"]
 

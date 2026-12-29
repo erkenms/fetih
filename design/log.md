@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: An archer's part of the tree keeps her alive
+
+- Near the archer the tree sold accuracy in nine places. Accuracy helps only against a hero who dodges, never against a monster, so while hunting she had paid for nothing; and there was hardly any life to buy. Seven of these places now give life, attack or a sharper blow, and two more nodes there give life too.
+- I let a script look for the best use of a hero's points. At level 40 they made an archer, an assassin or a monk 2.2 to 2.4 times as strong and the others 2.9 to 3.5 times. With this step and the one before, all nine are between 2.9 and 3.5; at 70 between 3.5 and 4.4.
+- An archer with a bow fells a pack of seven in 19 seconds, 22 before. Of scripted duels she wins 44% at 40, 34% at 70 and 23% at 120 (30%, 16% and 12% before). An assassin gains from it too, and she needed nothing: she wins most duels and is the fastest against packs.
+
 ## 2026-12-29: A monk who can stand
 
 - Eight places near the monk in the tree sold healing power, from the days when he healed. He has no heal left, so they gave him nothing, and one of them stood among his own keys. These and seven more now give life, armor and attack. His beads reach one cell, the least of all, and also struck weakest; their attack goes from 20 to 26.
