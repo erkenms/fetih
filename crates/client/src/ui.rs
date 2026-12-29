@@ -3018,6 +3018,20 @@ impl Ui {
         swapped
     }
 
+    fn arrow_reserve(&self, hero: &Hero) -> u32 {
+        self.inv
+            .bag
+            .iter()
+            .enumerate()
+            .filter_map(|(i, slot)| {
+                let s = slot.filter(|s| rules::gear::is_arrow(s.id))?;
+                (!self.reserved(i)
+                    && rules::gear::can_equip(hero.profession, hero.level, s.id, Gear::Left))
+                .then_some(s.amount)
+            })
+            .sum()
+    }
+
     pub fn available_arrows(&self, hero: &Hero, need: u32) -> Option<Stack> {
         let kept = |i| self.reserved(i);
         self.inv
@@ -3813,18 +3827,18 @@ impl Ui {
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
             pen.picture(icon, pos, draw);
             let worn = self.inv.arrows();
-            let next = worn.or_else(|| self.available_arrows(hero, 1));
-            let amount = next.map_or(0, |s| s.amount).to_string();
+            let total = worn.map_or(0, |s| s.amount) + self.arrow_reserve(hero);
+            let amount = total.to_string();
             let text_w = self.title.width(&amount, PX);
             let (_, bottom) = self.title.figures(PX);
             let text_at = Vec2::new(
                 pos.x + ((draw.x - text_w) * 0.5).round(),
                 pos.y + draw.y - bottom - 2.0,
             );
-            let color = match (worn, next) {
-                (Some(_), _) => kit::CREAM,
-                (None, Some(_)) => arena::GOLD,
-                (None, None) => NONE_LEFT,
+            let color = match worn {
+                Some(_) => kit::CREAM,
+                None if total > 0 => arena::GOLD,
+                None => NONE_LEFT,
             };
             pen.edged(&self.title, &amount, text_at, PX, color, true);
             self.touch("arrows", pos, draw, false);
@@ -7342,18 +7356,7 @@ impl Ui {
                     Some(vec![level, second, hunts])
                 }
                 (_, Some("arrows")) => {
-                    let reserve: u32 = self
-                        .inv
-                        .bag
-                        .iter()
-                        .enumerate()
-                        .filter(|&(i, _)| !self.reserved(i))
-                        .filter_map(|(_, slot)| slot.filter(|s| rules::gear::is_arrow(s.id)))
-                        .filter(|s| {
-                            rules::gear::can_equip(hero.profession, hero.level, s.id, Gear::Left)
-                        })
-                        .map(|s| s.amount)
-                        .sum();
+                    let reserve = self.arrow_reserve(hero);
                     let mut lines = Vec::new();
                     if let Some(worn) = self.inv.arrows() {
                         let name = data::get()

@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Count the arrows a bow can use
+
+On floor 60 an archer spent 159 arrows. The quiver showed 100 at the start both with a single bundle and with four. It now adds every usable spare, keeping the bundle counts under the mouse.
+
+A scripted archer saw 400 with three spare bundles and 300 with only those spares. Five shots across a reload took 301 to 296. Arrows above the hero’s level added nothing. We checked empty and five-digit counts, but did not offer arrows in a trade.
+
 ## 2026-12-29: A hunt for tomorrow at the last ground
 
 A level 139 warrior cleared three tower floors and kept earning experience in Mystic Castle. On leaving, the game counted tomorrow’s paid kills but lost the hunting ground as soon as there was no higher prey. From level 102 it now names TombBat and Mystic Castle. Below that it still names the next prey and level.
@@ -56,14 +62,9 @@ Ape City's Armorer skipped the level 55 OctagonalShield (47, then 62 and 70), fo
 
 A scripted warrior opened the Armorer in Ape City, Twin City, Desert City (first keeper) and Bird Island and saw the full shield line in order on the Warrior tab. We did not buy and equip each shield or check Desert City's second Armorer window directly.
 
-## 2026-12-29: The last kill puts the fire out
-
-When the server was late it took all due blows out of the queue together. A kill could no longer cancel a fire in that handful. Blows now leave one at a time, in order, so a kill can still put out the fire before it hits.
-
-A scripted trojan cleared floor 41 twice. In the first run 11 deaths lit four circles. Deaths inside an existing fire need no new mark. With a 430 ms delay on the local server, the client received the final kill and the cancellation together. We did not reproduce the old timing fault or measure a crowded server.
-
 ## Older
 
+- 2026-12-29: A last kill cancels the hall’s fire even when several blows are due together.
 - 2026-12-29: A flame marks the fallen enemy while its fire threatens the hero.
 - 2026-12-29: The Mount Officer gives the remaining bandit count and only sends a hero to Tiger Cave while a catch is left.
 - 2026-12-29: The kings on floors 10, 20 and 30 wait in the first hall, 32 to 36 steps from the entrance.

@@ -2,7 +2,7 @@
 
 Far away and never still. With knives in hand, an assassin.
 
-**Gear.** A bow with arrows, or throwing knives. Archer coat and hat, only 8 and 4 defense at level 1.
+**Gear.** A bow with arrows, or throwing knives. The quiver counts every arrow the bow can use, including spare bundles in the bag. Hover to see the current bundle and reserve separately. Archer coat and hat, only 8 and 4 defense at level 1.
 
 **What makes it special**
 

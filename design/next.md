@@ -80,7 +80,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Face-to-face trade requests | 2026-12-28 |
 | The market and booths | 2026-12-29, the trader, booths by random orders |
 | Shops and prices | 2026-12-29, potions and the trader |
-| Gear, its numbers and shops | 2026-12-29, the forge |
+| Gear, its numbers and shops | 2026-12-29, the forge and usable arrows across a reload |
 | Looks and garments | 2026-12-29, the trader and the arena's looks |
 | Each class alone, hunting | 2026-12-29, by scripts of level 1 to 120 |
 | Each class against each | 2026-12-29, by scripts |
