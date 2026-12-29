@@ -105,7 +105,7 @@ impl Infamy {
     }
 }
 
-/// Whether a hero in `mode` may attack another, an `ally` if they share a team.
+/// Whether a hero in `mode` may attack another, an `ally` if they share a team or a guild.
 pub fn may_attack(mode: Mode, ally: bool, target: Infamy) -> bool {
     match mode {
         Mode::Pk => true,

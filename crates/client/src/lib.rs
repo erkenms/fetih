@@ -1046,6 +1046,7 @@ impl Game {
         hero.face = saved.face;
         hero.hair = saved.hair;
         hero.spouse = saved.spouse.clone();
+        hero.guild = saved.guild.clone();
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -1732,7 +1733,8 @@ impl Game {
         self.pvp()
             && rules::pk::may_attack(
                 self.hero.pk_mode,
-                self.ui.teammate(peer.id),
+                self.ui.teammate(peer.id)
+                    || self.hero.guild.is_some() && self.hero.guild == peer.hero.guild,
                 peer.hero.infamy,
             )
     }
@@ -6084,6 +6086,10 @@ impl Game {
                     .flower_mark(gfx, ui_frame, name, mark, top, left, dpi, now);
             }
             role_name(gfx, ui_frame, name, colors, top);
+            if let Some(guild) = &hero.guild {
+                let over = top - Vec2::Y * snap((text::PX + 2.0) * dpi);
+                role_name(gfx, ui_frame, guild, [0xffa8e0b8, 0xff000000], over);
+            }
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); reserve clear space for
         // the player's own bar+name and the hovered target's pair so crowded packs don't merge them.
@@ -9630,6 +9636,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             profession: 100,
             body: 3,
             spouse: None,
+            guild: None,
             level: 1,
             exp: 0,
             map: data::get().home().map,

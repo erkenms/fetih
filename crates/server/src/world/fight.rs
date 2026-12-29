@@ -729,7 +729,8 @@ impl World {
         }
         rules::pk::may_attack(
             p.hero.pk_mode,
-            p.team.is_some() && p.team == q.team,
+            p.team.is_some() && p.team == q.team
+                || p.hero.guild.is_some() && p.hero.guild == q.hero.guild,
             q.infamy(now),
         )
     }

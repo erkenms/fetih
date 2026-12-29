@@ -85,6 +85,37 @@ impl Db {
         Ok(())
     }
 
+    /// Everyone in a guild, with its name, those longest in it first.
+    pub fn guilds(&self) -> Result<Vec<(String, net::GuildMember)>> {
+        self.rows(
+            "SELECT guild, name, level, body, face FROM guild_member JOIN hero ON hero = name
+             ORDER BY place",
+            [],
+            |r| {
+                let member = net::GuildMember {
+                    name: r.get(1)?,
+                    level: r.get(2)?,
+                    body: r.get(3)?,
+                    face: r.get(4)?,
+                    online: false,
+                };
+                Ok((r.get(0)?, member))
+            },
+        )
+    }
+
+    pub fn join_guild(&self, hero: &str, guild: &str) -> Result<()> {
+        let sql = "INSERT INTO guild_member (hero, guild) VALUES (?1, ?2)";
+        self.0.execute(sql, [hero, guild])?;
+        Ok(())
+    }
+
+    pub fn leave_guild(&self, hero: &str) -> Result<()> {
+        let sql = "DELETE FROM guild_member WHERE hero = ?1";
+        self.0.execute(sql, [hero])?;
+        Ok(())
+    }
+
     pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
         self.rows(
             "SELECT id, position, sender, addition, body FROM broadcast ORDER BY position ASC",
@@ -299,6 +330,7 @@ impl Db {
                 "DELETE FROM present WHERE sender = ?1 OR receiver = ?1",
                 "DELETE FROM item WHERE hero = ?1",
                 "DELETE FROM arena WHERE hero = ?1",
+                "DELETE FROM guild_member WHERE hero = ?1",
                 "UPDATE hero SET spouse = '' WHERE spouse = ?1",
                 "DELETE FROM hero WHERE name = ?1",
             ] {
@@ -484,6 +516,7 @@ impl Db {
                         body: r.get(21)?,
                         face: r.get(24)?,
                         hair: r.get(25)?,
+                        guild: None,
                         spouse: {
                             let s: String = r.get(26)?;
                             (!s.is_empty()).then_some(s)

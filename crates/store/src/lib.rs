@@ -38,7 +38,12 @@ const STEPS: &[&str] = &[
      ALTER TABLE hero ADD COLUMN forge_left INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN forge_day INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN lessons_left INTEGER NOT NULL DEFAULT 0;
-     ALTER TABLE hero ADD COLUMN lessons_day INTEGER NOT NULL DEFAULT 0;",
+     ALTER TABLE hero ADD COLUMN lessons_day INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE guild_member (
+        place INTEGER PRIMARY KEY AUTOINCREMENT,
+        hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
+        guild TEXT NOT NULL
+     );",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -203,6 +208,12 @@ CREATE TABLE item (
     PRIMARY KEY (hero, worn, slot)
 );
 CREATE INDEX hero_account ON hero(account);
+/* Longest in the guild first; the first leads. */
+CREATE TABLE guild_member (
+    place INTEGER PRIMARY KEY AUTOINCREMENT,
+    hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
+    guild TEXT NOT NULL
+);
 CREATE TABLE game_status (
     id INTEGER PRIMARY KEY CHECK(id=1),
     online INTEGER NOT NULL,

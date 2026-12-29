@@ -374,6 +374,7 @@ pub struct Hero {
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
     pub spouse: Option<String>,
+    pub guild: Option<String>,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -443,7 +444,8 @@ pub const WHISPER_CHAT: u8 = 1;
 pub const TEAM_CHAT: u8 = 2;
 pub const BROADCAST_CHAT: u8 = 3;
 pub const WORLD_CHAT: u8 = 4;
-pub const GHOST_CHAT: u8 = 5;
+pub const GUILD_CHAT: u8 = 5;
+pub const GHOST_CHAT: u8 = 6;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
 /// Broadcast queue rules: silver costs, queue paging, length limit, and release interval.
@@ -489,6 +491,34 @@ pub enum TeamAction {
     Dismiss,
     Kick(u32),
     Toggle(TeamRule),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum GuildAct {
+    /// Asks the hero so named to come in.
+    Invite(String),
+    Answer {
+        from: u32,
+        accept: bool,
+    },
+    /// The leader puts a member out.
+    Dismiss(String),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct GuildMember {
+    pub name: String,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+    pub online: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Guild {
+    pub name: String,
+    /// The first leads.
+    pub members: Vec<GuildMember>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -1078,6 +1108,7 @@ pub enum Up {
         near: Cell,
     },
     PickUp(u32),
+    Guild(GuildAct),
     Team(TeamAction),
     Arena(ArenaAct),
     TradeSilver(u32),
@@ -1255,6 +1286,7 @@ pub struct PeerEquip {
     pub face: u16,
     pub hair: u32,
     pub spouse: Option<String>,
+    pub guild: Option<String>,
     pub donated: u64,
     /// The highest floor of the tower it won.
     pub floor: u32,
@@ -1314,6 +1346,7 @@ pub enum Down {
         look: Look,
         face: u16,
         spouse: Option<String>,
+        guild: Option<String>,
         cell: Cell,
         gesture: u32,
         dead: bool,
@@ -1531,6 +1564,20 @@ pub enum Down {
         invite: bool,
     },
     TeamRequestGone(u32),
+    /// The hero's guild, as it is now.
+    Guild(Option<Guild>),
+    /// Hero `id` seen is in this guild now.
+    GuildOf {
+        id: u32,
+        guild: Option<String>,
+    },
+    /// Hero `from` wants this one in its guild.
+    GuildAsk {
+        from: u32,
+        name: String,
+        guild: String,
+    },
+    GuildAskGone(u32),
     /// Hero `from` proposed marriage.
     MarryRequest {
         from: u32,

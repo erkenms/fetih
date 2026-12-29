@@ -106,6 +106,9 @@ pub enum Reply {
     LeaveTower,
     /// Shows the hero's client the way.
     Lead(net::Way),
+    /// Founds a guild of the name typed.
+    Found,
+    LeaveGuild,
     /// Puts a meteor into what the hero wears there, or raises it to the hero's level.
     Temper(usize),
     Raise(usize),
@@ -290,6 +293,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Saddles => saddles(hero, option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
+        Job::Guilds => guild(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -504,6 +508,50 @@ fn tower(hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(3, "tower_leave");
     }
     Reply::Show(dialog.close("not_yet").build())
+}
+
+fn guild(hero: &Hero, option: u8) -> Reply {
+    use rules::guild::{FROM_LEVEL, NAME, PRICE};
+    if let Some(guild) = &hero.guild {
+        let named = |key| Line::new(key).with(Arg::Name(guild.clone()));
+        return match option {
+            1 => Reply::Show(
+                (DialogBuilder::new().text(named("guild_leave_sure")))
+                    .option(2, "guild_leave")
+                    .close("not_yet")
+                    .build(),
+            ),
+            2 => Reply::LeaveGuild,
+            _ => Reply::Show(
+                (DialogBuilder::new().text(named("guild_yours")))
+                    .option(1, "guild_leave")
+                    .close("understood")
+                    .build(),
+            ),
+        };
+    }
+    let dialog = DialogBuilder::new().text("guild_story");
+    if hero.level < FROM_LEVEL {
+        let low = Line::new("promote_level").with(Arg::Number(FROM_LEVEL));
+        return Reply::Show(dialog.text(low).understood());
+    }
+    match option {
+        1 => Reply::Show(NpcDialog {
+            input: Some(net::DialogInput {
+                id: 3,
+                max_len: *NAME.end() as u16,
+                prompt: "guild_name".into(),
+            }),
+            ..DialogBuilder::new().text("guild_which").build()
+        }),
+        3 => Reply::Found,
+        _ => Reply::Show(
+            (dialog.text(Line::new("guild_price").with(Arg::Number(PRICE))))
+                .option(1, "guild_found")
+                .close("not_yet")
+                .build(),
+        ),
+    }
 }
 
 /// What the smith does to a piece: options `TEMPER` and `RAISE` ask which, those past them do it.
