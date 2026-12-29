@@ -82,11 +82,14 @@ pub(super) fn lesson(hero: &Hero) -> Option<String> {
     })
 }
 
-/// The highest plain monster a hero of `level` hunts, and where.
-fn prey(level: u32) -> Option<Prey> {
-    let mut kinds = data::get().hunts();
-    kinds.retain(|(_, m)| m.level <= level);
-    kinds.pop()
+/// The highest plain monster a hero of `level` hunts, the next one after it, and where.
+fn prey(level: u32) -> [Option<Prey>; 2] {
+    let kinds = data::get().hunts();
+    let next = kinds.partition_point(|(_, m)| m.level <= level);
+    [
+        next.checked_sub(1).map(|i| kinds[i]),
+        kinds.get(next).copied(),
+    ]
 }
 
 impl Ui {
@@ -173,6 +176,13 @@ impl Ui {
         }
     }
 
+    fn prey_of(&mut self, level: u32) -> [Option<Prey>; 2] {
+        match self.prey {
+            Some((of, prey)) if of == level => prey,
+            _ => self.prey.insert((level, prey(level))).1,
+        }
+    }
+
     /// What waits today, how much there will be tomorrow, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
         use rules::{arena, day, forge, hunt, saddle, tower};
@@ -181,13 +191,8 @@ impl Ui {
         let size = Vec2::new(ROW.x, DAY);
         pen.fill(list, Vec2::new(ROW.x, DAY * DAYS), CARD);
         let thin = pen.f.hairline();
-        if self.prey.is_none_or(|(level, _)| level != hero.level) {
-            self.prey = Some((hero.level, prey(hero.level)));
-        }
-        let prey = self
-            .prey
-            .and_then(|(_, prey)| prey)
-            .map_or("", |(_, m)| &m.name);
+        let [prey, _] = self.prey_of(hero.level);
+        let prey = prey.map_or("", |(_, m)| &m.name);
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
@@ -272,22 +277,19 @@ impl Ui {
     }
 
     /// What `hero` can look forward to when the player leaves the game.
-    pub(super) fn tomorrow(&self, hero: &Hero) -> Vec<String> {
+    pub(super) fn tomorrow(&mut self, hero: &Hero) -> Vec<String> {
         use rules::{forge, hunt, lesson, saddle, tower};
         let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
         let ranks = &data::get().promotions.ranks;
         let next = ranks.iter().find(|rank| rank.level > hero.level);
-        // The next map whose monsters are all still above the hero.
-        let hunts = data::get().hunts();
-        let known = |map| (hunts.iter()).any(|(m, prey)| *m == map && prey.level <= hero.level);
-        let land = hunts.iter().find(|(map, _)| !known(*map));
-        let land = land.map(|(map, prey)| {
-            let line = data::text("tomorrow_land").replacen("%s", &prey.level.to_string(), 1);
-            line.replacen("%s", &map.get().name, 1)
+        let [_, prey] = self.prey_of(hero.level);
+        let prey = prey.map(|(map, prey)| {
+            let line = number("tomorrow_prey", prey.level).replacen("%m", &prey.name, 1);
+            line.replacen("%p", &map.get().name, 1)
         });
         let mut lines = Vec::new();
         if hero.level < hunt::FROM_LEVEL {
-            lines.extend(land);
+            lines.extend(prey);
             let thieves = (self.thieves + saddle::DAILY).min(saddle::MOST);
             lines.push(number("tomorrow_thieves", thieves));
             lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
@@ -316,7 +318,7 @@ impl Ui {
             let asks = data::text(&format!("lesson_{}", lesson.key()));
             lines.push(format!("{}: {asks}", data::text("quest_lesson")));
         }
-        lines.extend(land);
+        lines.extend(prey);
         lines
     }
 
@@ -327,7 +329,9 @@ impl Ui {
             Some((npc.place.map, Spot::Npc(&npc.key)))
         };
         let (map, spot) = match key {
-            "quest-hunt" | "quest-lesson" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
+            "quest-hunt" | "quest-lesson" => {
+                prey(self.level)[0].map(|(map, m)| (map, Spot::Ground(&m.key)))
+            }
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
             "quest-forge" => to(|j| matches!(j, data::Job::Forges)),
             _ => to(|j| matches!(j, data::Job::Saddles)),

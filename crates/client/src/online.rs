@@ -874,6 +874,8 @@ impl Game {
         let called = self.hero.profession.0 % 10 == 0
             && !self.hero.dead()
             && self.online.guided != Some(grown);
+        let daily = |n: &&data::Npc| n.daily.is_some();
+        let traders: Vec<_> = data::get().npcs.iter().filter(daily).collect();
         for n in &mut self.online.npcs {
             let guides = |key: &String| {
                 let npc = data::get().npc(key);
@@ -889,7 +891,7 @@ impl Game {
             // A trader with other goods each day calls out the finest, to who can save for it.
             if self.hero.forge.day > 0
                 && now - n.hawk_at >= 2.0 * CALL_EVERY_MS
-                && let Some(npc) = n.key.as_deref().and_then(|key| data::get().npc(key))
+                && let Some(npc) = (traders.iter()).find(|npc| Some(&npc.key) == n.key.as_ref())
                 && let (Some(data::Job::Sells(goods)), Some(daily)) = (&npc.job, npc.daily)
             {
                 let today = data::goods_of(goods, daily, self.hero.forge.day);

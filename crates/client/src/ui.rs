@@ -2224,7 +2224,7 @@ pub struct Ui {
     pub(crate) thieves: u32,
     pub(crate) arena_wins: [u32; 2],
     /// What a hero of a level hunts, for the Quest window.
-    prey: Option<(u32, Option<quest::Prey>)>,
+    prey: Option<(u32, [Option<quest::Prey>; 2])>,
     /// Where the thief last showed, and when.
     pub(crate) glint: Option<(Vec2, f64)>,
     /// Whether several of the hero's spells share the slot's key.

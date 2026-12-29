@@ -1639,7 +1639,11 @@ impl World {
         self.refresh(conn);
         self.enters_cave(conn);
         self.guild_sees(conn, true);
-        self.players[&conn].tell(Down::GuildOfWeek(self.guilds.first.clone()));
+        let (p, first) = (&self.players[&conn], &self.guilds.first);
+        p.tell(Down::GuildOfWeek(first.clone()));
+        if let Some(first) = first.clone().filter(|_| p.hero.guild == *first) {
+            p.tell(Down::Notice(Line::new("guild_first").with(Arg::Name(first))));
+        }
     }
 
     fn left(&mut self, conn: u32) {
@@ -2530,7 +2534,10 @@ impl World {
             let n = if free { paid.len() as u32 } else { payers };
             if !free {
                 self.spend_hunt(self.players[&hero].account, n);
-                self.guilds.hunted(&self.players[&hero].hero.name, n);
+                let hero = &self.players[&hero].hero;
+                if rules::hunt::exp_for(hero.level, top, level, 10) == 10 {
+                    self.guilds.hunted(&hero.name, n);
+                }
             }
             let p = self.player(hero);
             let silver = match shares {
@@ -3646,9 +3653,10 @@ impl World {
                 .close("divorce_no")
                 .option(OPT_DIVORCE_YES, "divorce_yes")
                 .build(),
-            (OPT_DIVORCE_YES, Some(_))
-                if divorce && p.trade.is_none() && p.booth.is_none() =>
-            {
+            (OPT_DIVORCE_YES, Some(_)) if divorce && p.booth.is_some() => {
+                npc::told("divorce_booth")
+            }
+            (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
                 let mut hero = p.hero.clone();
                 if take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
                     if !self.divorce(conn, hero) {

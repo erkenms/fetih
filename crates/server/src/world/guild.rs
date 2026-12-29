@@ -20,6 +20,7 @@ pub struct Kills {
 
 impl Kills {
     fn in_week(self, week: i64) -> Self {
+        let week = week.max(self.week);
         let (now, before) = match week - self.week {
             0 => (self.now, self.before),
             1 => (0, self.now),
@@ -153,7 +154,10 @@ impl World {
         }
         self.guilds.kills.remove(name);
         self.guilds.unsaved.remove(name);
-        self.crown();
+        // Who leaves takes no gold away in the middle of the week, but the last one does.
+        if self.guilds.first.as_ref() == Some(&guild) && !self.guilds.all.contains_key(&guild) {
+            self.crown();
+        }
         let line = Line::new("guild_left").with(Arg::Name(name.to_owned()));
         self.tell_guild(&guild, &Down::Notice(line));
         self.send_guild(&guild);
@@ -231,7 +235,13 @@ impl World {
         if let Some(first) = &self.guilds.first {
             lines.push(Line::new("guild_first").with(Arg::Name(first.clone())));
         }
-        for (i, (kills, guild)) in self.guilds.standings(|k| k.now).into_iter().enumerate() {
+        let mut guilds = self.guilds.standings(|k| k.now);
+        if let Some((own, _)) = own.and_then(|own| self.guilds.all.get_key_value(own))
+            && guilds.iter().all(|&(_, guild)| guild != own)
+        {
+            guilds.push((0, own));
+        }
+        for (i, (kills, guild)) in guilds.into_iter().enumerate() {
             if i < SHOWN || own == Some(guild) {
                 let row = Line::new("guild_week_row").with(Arg::Number(i as u32 + 1));
                 lines.push(row.with(Arg::Name(guild.clone())).with(Arg::Number(kills)));
