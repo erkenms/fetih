@@ -6212,6 +6212,15 @@ impl Ui {
         if self.minimap_open {
             taken.push((outer_pos, outer_pos + outer_size));
         }
+        let hud_taken = taken.len();
+        let hud_left = right - if self.path.anywhere { path::BUTTON.x } else { 38.0 };
+        let hud_bottom = if self.minimap_open {
+            outer_pos.y + outer_size.y
+        } else if self.path.anywhere {
+            MINIMAP_MARGIN + 43.0 + path::BUTTON.y
+        } else {
+            MINIMAP_MARGIN + 45.0
+        };
         let mut pointed = None;
         let mut nearest = 8.0;
         for (name, color, at) in bosses.chain(places) {
@@ -6233,24 +6242,26 @@ impl Ui {
                 spot + Vec2::new(-size.x - 6.0, 4.0),
                 spot + Vec2::new(-size.x - 6.0, -size.y - 5.0),
             ];
-            let hud_left = right - if self.path.anywhere { path::BUTTON.x } else { 38.0 };
-            if spot.x >= hud_left - 40.0 && spot.y <= outer_pos.y + outer_size.y + 20.0 {
-                ways.push(Vec2::new(right - 38.0 - size.x - 6.0, view.at.y + 4.0));
+            if spot.x >= hud_left - 40.0 && spot.y <= hud_bottom + 20.0 {
+                if self.minimap_open {
+                    ways.push(Vec2::new(outer_pos.x - size.x - 6.0, spot.y - size.y / 2.0));
+                }
                 ways.push(Vec2::new(hud_left - size.x - 6.0, spot.y - size.y / 2.0));
             }
-            let ways = ways
-                .into_iter()
-                .map(|way| way.round().clamp(view.at + 4.0, room));
+            for way in &mut ways {
+                *way = way.round().clamp(view.at + 4.0, room);
+            }
             let bounds = |at: Vec2| (at - 2.0, at + size + Vec2::new(2.0, 3.0));
-            let free = |at: &Vec2| {
+            let clears = |at: &Vec2, boxes: &[(Vec2, Vec2)]| {
                 let (from, to) = bounds(*at);
-                (taken.iter()).all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
+                boxes.iter().all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
             };
-            let first = (spot + Vec2::new(-size.x / 2.0, -size.y - 5.0))
-                .round()
-                .clamp(view.at + 4.0, room);
-            let Some(at) = ways.into_iter().find(free) else {
-                let at = first;
+            let Some(&at) = ways.iter().find(|at| clears(at, &taken)) else {
+                let at = ways
+                    .iter()
+                    .copied()
+                    .find(|at| clears(at, &taken[..hud_taken]))
+                    .unwrap_or(ways[0]);
                 if spot.distance(self.mouse) < nearest {
                     nearest = spot.distance(self.mouse);
                     pointed = Some((name, font, px, at, size, color));

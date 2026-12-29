@@ -6,7 +6,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 The big map (`Shift+M`) is drawn under the minimap, Walk/Run and Pathfinding buttons, so gate labels near a map's top-right corner — notably `Twin City` in Ape City and `Tiger Cave` in Phoenix Castle — could sit behind `Pathfinding`. Landmark placement now reserves the minimap frame, Walk/Run and Pathfinding rectangles and tries diagonal and HUD-edge fallbacks beside top-right marks so those labels remain readable.
 
-A scripted GM opened `Shift+M` in Ape City (English, Turkish, and with the minimap hidden via `M`), Phoenix Castle, Twin City, Desert City and Bird Island at 1280×800 and saw every gate and landmark label clear of the top-right controls. We did not test narrower window sizes or open the Pathfinding dropdown over the big map.
+A scripted GM opened `Shift+M` in Ape City (English, Turkish, and with the minimap hidden via `M`), Phoenix Castle, Twin City, Desert City and Bird Island at 1280×800 and 1024×768 and saw every gate and landmark label clear of the top-right controls. We did not test opening the Pathfinding dropdown over the big map.
 
 ## 2026-12-29: Fairer assassin PvP damage and fixed monster shares
 
