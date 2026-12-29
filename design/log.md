@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A boss is a fight for five too
+
+- Five friends felled any boss in 8 seconds, three in 17, and only the one it went for ever had to move. Now a boss or king grows with each teammate who strikes it: 60% more life, and as much more experience. The share of life it has left stays the same, so a friend who comes late does no harm. Strangers do not make it grow, so nobody can spoil another's fight. In the tower nothing changes.
+- And it marks the ground for any who fight near it, by chance, so everybody has to watch.
+- By scripts that see late: two or three heroes now need 31 to 46 seconds and end with 44 to 98% of their life, five need 16 or 17. A client before this does not know the new message: client and server go out together.
+
 ## 2026-12-29: Who is hurt strikes twice
 
 - Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their next marked blow is ready as soon as one lands: the circle, then at once the line. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.

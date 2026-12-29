@@ -22,4 +22,4 @@ A world in which people stay after the day's work is done: houses to furnish, ra
 
 - There are no guilds. In this kind of game they are the first reason to come back.
 - A water taoist who only heals does not count as fighting. She must strike too.
-- Nothing in the world yet needs a team.
+- Nothing in the world yet needs a team. Bosses and kings at least grow with one (`monsters.md`); their things do not, so five still share one moon box.

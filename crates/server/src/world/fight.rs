@@ -63,6 +63,8 @@ const HEALS_SELF_LESS: u32 = 67;
 const SHOCK: u32 = 25;
 const SHOCK_MS: f64 = 2000.0;
 const SHOCK_LEFT: u32 = 33;
+/// Percent of its life that a boss grows by with each of a team who strikes it, but the first.
+const BOSS_GROWS: u64 = 60;
 /// Once held by a skill, none may hold it again until this long after.
 const STEADY_MS: f64 = 3000.0;
 /// Chance in 100 that Lucky Time doubles a blow, or takes away one on its hero.
@@ -1363,6 +1365,37 @@ impl World {
 
     // ---- What happens to monsters ----
 
+    /// Hero `by` strikes monster `id`: a boss in the open grows with each of a team who does.
+    fn meets_team(&mut self, id: u32, by: u32) {
+        let m = &self.monsters[&id];
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
+        if !m.kind.boss || m.map.copy_of().is_some() {
+            return;
+        }
+        let team = p.team;
+        let m = self.monsters.get_mut(&id).unwrap();
+        if !m.foes.contains(&by) {
+            m.foes.push(by);
+        }
+        let mate = |f: &&u32| team.is_some() && self.players.get(f).is_some_and(|p| p.team == team);
+        let more = m.foes.iter().filter(mate).count().saturating_sub(1) as u64;
+        let life = u64::from(m.kind.life) * (100 + more * BOSS_GROWS) / 100;
+        if life > u64::from(m.life) {
+            // As much of it is left as before, so that nobody comes too late to help.
+            m.hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
+            m.life = life as u32;
+            self.tell_grew(id);
+        }
+    }
+
+    pub(super) fn tell_grew(&self, id: u32) {
+        let m = &self.monsters[&id];
+        let (hp, life) = (m.hp, m.life);
+        self.tell_monster_watchers(id, Down::MonsterGrew { id, hp, life });
+    }
+
     pub(super) fn hurt_monster(
         &mut self,
         by: u32,
@@ -1383,10 +1416,11 @@ impl World {
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
-        let m = self.monster(id);
-        if damage == 0 || m.hp == 0 {
+        if damage == 0 || self.monsters[&id].hp == 0 {
             return;
         }
+        self.meets_team(id, by);
+        let m = &self.monsters[&id];
         let damage = mitigate(damage, kind.defense);
         let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
         if dealt == 0 {

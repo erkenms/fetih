@@ -1368,6 +1368,7 @@ pub enum Down {
         from: Cell,
         cell: Cell,
         hp: u32,
+        life: u32,
         facing: f32,
     },
     MonsterWalk {
@@ -1403,6 +1404,12 @@ pub enum Down {
     MonsterHealed {
         id: u32,
         hp: u32,
+    },
+    /// Its whole life is this now.
+    MonsterGrew {
+        id: u32,
+        hp: u32,
+        life: u32,
     },
     /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
     MonsterHurt {

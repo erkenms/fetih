@@ -441,6 +441,8 @@ struct Monster {
     kind: &'static data::Monster,
     life: u32,
     hp: u32,
+    /// The heroes who struck it, if it is a boss.
+    foes: Vec<u32>,
     home: IVec2,
     cell: IVec2,
     /// The cell it last stepped from, and when: its client draws it walking between them.
@@ -475,6 +477,7 @@ impl Monster {
             kind: place.kind,
             life: place.kind.life,
             hp: place.kind.life,
+            foes: Vec::new(),
             home,
             cell: home,
             left: home,
@@ -893,6 +896,7 @@ fn monster_appear(m: &Monster, id: u32, now: f64) -> Down {
         from: m.seen_from(now).to_array(),
         cell: m.cell.to_array(),
         hp: m.hp,
+        life: m.life,
         facing: m.duty.facing,
     }
 }
@@ -1999,10 +2003,16 @@ impl World {
         let dir = self.spawns[spawn].dir;
         let home = self.spawn_cell(spawn).unwrap_or(old_home);
         let m = self.monster(id);
+        let grew = m.life != m.kind.life;
+        m.life = m.kind.life;
+        m.foes.clear();
         (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
         self.move_monster(id, home, Gait::Born);
+        if grew {
+            self.tell_grew(id);
+        }
     }
 
     /// Hunts: goes for the nearest hero it sees, swings when in reach, else steps closer.
@@ -2446,7 +2456,8 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let (level, exp) = (m.kind.level, m.kind.exp);
+        let exp = u64::from(m.kind.exp) * u64::from(m.life) / u64::from(m.kind.life);
+        let (level, exp) = (m.kind.level, exp as u32);
         let silver = level * KILL_SILVER;
         let top = data::get().top_ground();
         let team = self.players[&killer].team;

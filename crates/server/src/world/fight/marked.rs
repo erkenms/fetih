@@ -31,8 +31,28 @@ pub(in crate::world) struct Marked {
 }
 
 impl World {
+    /// Whom monster `id`, going for `hero`, puts its next mark for: a boss any who fights near it,
+    /// so that nobody only watches.
+    fn marks_whom(&mut self, id: u32, hero: u32, now: f64) -> u32 {
+        let m = &self.monsters[&id];
+        if !m.kind.boss {
+            return hero;
+        }
+        let near = self.player_blocks.near(m.map, m.cell, BOSS_THROWS);
+        let fights = |id: u32| {
+            let p = &self.players[&id];
+            !p.dead() && now < p.fight.fights_until
+        };
+        let all: Vec<u32> = near.map(|(id, _)| id).filter(|&id| fights(id)).collect();
+        match self.below(all.len() as u32) {
+            n if all.len() > 1 => all[n as usize],
+            _ => hero,
+        }
+    }
+
     /// Monster `id` marks the first of its blows that is ready and would reach `hero`, if any.
     pub(in crate::world) fn marks_blow(&mut self, id: u32, hero: u32, now: f64) -> bool {
+        let hero = self.marks_whom(id, hero, now);
         let m = &self.monsters[&id];
         let (kind, map, from) = (m.kind, m.map, m.cell);
         if kind.blows.is_empty() {
