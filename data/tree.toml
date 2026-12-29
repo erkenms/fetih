@@ -3026,8 +3026,8 @@ for = "intern_warrior"
 at = [559, 2631]
 links = ["dash", "flying_moon"]
 
-[reflect]
-skill = "reflect"
+[earth_splitter]
+skill = "earth_splitter"
 for = "intern_warrior"
 at = [257, 2885]
 links = ["shield_block"]
@@ -3036,7 +3036,7 @@ links = ["shield_block"]
 skill = "perseverance"
 for = "intern_warrior"
 at = [235, 3078]
-links = ["reflect"]
+links = ["earth_splitter"]
 
 [speed_gun]
 skill = "speed_gun"
@@ -3079,7 +3079,7 @@ links = ["charging_vortex"]
 skill = "challenge"
 for = "intern_warrior"
 at = [456, 3031]
-links = ["warrior_core", "reflect"]
+links = ["warrior_core", "earth_splitter"]
 
 [superman]
 skill = "superman"
@@ -3233,8 +3233,8 @@ for = "fire_taoist"
 at = [-2818, 1582]
 links = ["tornado"]
 
-[fire_of_hell]
-skill = "fire_of_hell"
+[fire_wall]
+skill = "fire_wall"
 for = "fire_taoist"
 at = [-2420, 1774]
 links = ["fire_heart"]
@@ -3250,13 +3250,13 @@ for = "fire_taoist"
 kind = "notable"
 give = { skill_critical_strike = 4, penetration = 6 }
 at = [-2646, 1746]
-links = ["tornado", "fire_of_hell"]
+links = ["tornado", "fire_wall"]
 
 [volcano]
 skill = "volcano"
 for = "fire_taoist"
 at = [-2557, 1955]
-links = ["fire_of_hell"]
+links = ["fire_wall"]
 
 [fire_ash]
 for = "fire_taoist"

@@ -62,7 +62,7 @@ about = "Pasif. Iskalayan bir yetenek %{percent} şansla manasının yarısını
 
 [superman]
 name = "Süpermen"
-about = "{secs} saniye boyunca vuruşların %{share} hasar verir."
+about = "{secs} saniye boyunca vuruşların %{share} hasar verir. Öldürdüğün her düşman bir saniye daha kazandırır, en çok iki katına kadar."
 
 [dash]
 name = "Atılım"
@@ -112,9 +112,9 @@ about = "Mızrakla: {range} adımlık bir hattaki tüm düşmanlara %{share} has
 name = "Azim"
 about = "Pasif. Çift elli silahla birlikte kalkan da taşıyabilirsin."
 
-[reflect]
-name = "Yansıtma"
-about = "{secs} saniye boyunca aldığın hasarın %{share} kadarını geri yansıtırsın."
+[earth_splitter]
+name = "YerYaran"
+about = "{range} adımlık bir çizgide yeri çatlatır, üzerindeki tüm düşmanlara %{share} hasar verirsin. Bir saniye sonra yer yarılır: üzerinde duranlar %{close} hasar alır ve havaya savrulur."
 
 [scatter]
 name = "ÇokluAtış"
@@ -206,7 +206,7 @@ about = "Pasif. Tespihle: vuruşların %{percent} şansla art arda 3 kez iner; o
 
 [oblivion]
 name = "HafızaKaybı"
-about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir."
+about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir. Bittiğinde ya da yeniden kullandığında {range} adım çevrendeki tüm düşmanlar %100 hasar alır; düşmana indirdiğin her vuruş buna %{close} ekler, en çok {times} kez."
 
 [whirlwind_kick]
 name = "KasırgaTekme"
@@ -214,7 +214,7 @@ about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{
 
 [serenity]
 name = "Sükûnet"
-about = "Senin ve {range} adım içindeki takımının üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir, {secs} saniye boyunca da uzak tutar."
+about = "Senin ve {range} adım içindeki takımının üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir, {secs} saniye boyunca da uzak tutar. {distance} adım yakınındaki düşmanlar %{share} hasar alır ve geriye savrulur."
 
 [radiant_palm]
 name = "IşıyanAvuç"
@@ -390,15 +390,15 @@ about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{sh
 
 [krakens_revenge]
 name = "Kraken'inİntikamı"
-about = "Nişan aldığın yerin {range} adım çevresindeki tüm düşmanlara {secs} saniyeliğine KaraLeke bırakır."
+about = "Dokunaçlar nişan aldığın yerin {range} adım çevresindeki tüm düşmanları bir saniye tutar ve {secs} saniyeliğine KaraLeke bırakır."
 
 [powder_keg]
 name = "BarutFıçısı"
 about = "{times} saniyeliğine bir fıçı bırakır; üçü birden durabilir. Vurduğunda {range} adım içindeki tüm düşmanlara %{share} hasar verir, onları savurur ve patlamasının değdiği fıçıları da ateşler. KartalGözü hemen yeniden hazır olur."
 
-[fire_of_hell]
-name = "CehennemAteşi"
-about = "{range} adım çevrendeki tüm düşmanlara vurur, her birinde kendi alevini bırakırsın. B-Saldırı: %{power}. Yarısı hemen vurur; alev 6 saniye boyunca her saniye onda birini verir, düşman ölünce yanındakine sıçrar."
+[fire_wall]
+name = "AteşDuvarı"
+about = "{distance} adım uzağa kadar, iki yana {range} adım uzanan bir ateş duvarı çekersin; {times} saniye yanar. Her saniye içindeki tüm düşmanlara vurur, her birinde kendi alevini bırakır. B-Saldırı: %{power}. Yarısı hemen vurur; alev 6 saniye boyunca her saniye onda birini verir, düşman ölünce yanındakine sıçrar."
 
 [flame_step]
 name = "AlevAdımı"

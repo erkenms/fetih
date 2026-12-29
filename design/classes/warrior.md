@@ -17,9 +17,9 @@ The wall. He goes first, stands longest and protects others.
 | Q | FlyingMoon | Strike an enemy up to 9 paces away for 155-215% damage. | 5-4 s |
 | Q | ViperFang | With a spear: strike all enemies in a line of 4-8 paces for 170-230% damage. | 4-3 s |
 | W | ShieldBlock | With a shield: stop any blow in the first half second; against a marked blow or a hero's skill, Dash is ready again and stuns for 4 seconds. Then block 40-72% more blows for 4-8 seconds. | 16-12 s |
-| W | Reflect | Return 20-40% of the damage you take for 4-8 seconds. | 20-16 s |
+| W | EarthSplitter | Crack the ground in a line of 6-8 paces and strike all enemies on it for 100-140% damage. A second later it breaks open: 160-240% damage to all who stand on it, thrown into the air. | 10-8 s |
 | E | ChargingVortex | Charge up to 12 paces and strike all enemies within 3 paces for 145-205% damage. | 13-9 s |
-| R | Superman | Your blows deal 150-210% damage for 10-14 seconds. | 110-80 s |
+| R | Superman | Your blows deal 150-210% damage for 10-14 seconds. Each kill gives a second more, up to twice as long. | 110-80 s |
 | D | Challenge | Call all monsters within 8 paces, or one enemy hero. For 4 seconds they deal 40-80% less damage to everybody. | 18-14 s |
 | F | ShieldWall | With a shield: raises a wall of shields for 4-8 seconds. It stops the arrows, spells and hooks that enemies send through it from its front. | 26-20 s |
 | F | Roar | You and your team within 12 paces deal 12-24% more damage for 8-12 seconds. | 30-24 s |

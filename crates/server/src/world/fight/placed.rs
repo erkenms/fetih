@@ -23,8 +23,8 @@ pub(in crate::world) struct Placed {
     gear: u32,
     since: f64,
     until: f64,
-    /// When rain on the ground heals next.
-    heals: f64,
+    /// When rain on the ground heals next, or fire burns.
+    next: f64,
     /// When a keg goes off, once lit.
     lit: Option<f64>,
     /// The heroes who were told of it.
@@ -66,7 +66,7 @@ impl World {
             gear,
             since: now,
             until: now + ms,
-            heals: now,
+            next: now,
             lit: None,
             seen: Vec::new(),
         });
@@ -157,6 +157,7 @@ impl World {
             let sp = Self::spell_of(&placed);
             self.schedule_hit(now, &sp, target, None);
         }
+        self.burn_walls(now);
         self.rain(now);
         self.show_placed();
     }
@@ -184,6 +185,10 @@ impl World {
             let Some(at) = (self.map(map)).map(|m| set_at(sp.from, aim, |c| m.walkable(c))) else {
                 return;
             };
+            if sp.id == FIRE_WALL {
+                let (at, way) = fire_wall(sp.from, at, rank.range);
+                return self.place(what, (at, way, 0), ms, 1, now);
+            }
             let most = if sp.id == POWDER_KEG {
                 MOST_KEGS
             } else {
@@ -205,14 +210,30 @@ impl World {
         self.place(what, (sp.from, end - sp.from, 0), ms, 1, now);
     }
 
+    /// Fire strikes who stands in it.
+    fn burn_walls(&mut self, now: f64) {
+        let mut burning = Vec::new();
+        for fire in &mut self.placed {
+            if fire.skill == FIRE_WALL && now >= fire.next {
+                fire.next += 1000.0;
+                burning.push((Self::spell_of(fire), fire.at, fire.toward));
+            }
+        }
+        for (sp, at, way) in burning {
+            for (target, _) in self.in_line(sp.by, at, at + way, way.length(), FIRE_WIDTH, now) {
+                self.schedule_hit(now, &sp, target, None);
+            }
+        }
+    }
+
     /// Heals who stands in rain of their own team's.
     fn rain(&mut self, now: f64) {
         let mut healed = Vec::new();
         for rain in &mut self.placed {
-            if rain.skill != HEALING_RAIN || now < rain.heals {
+            if rain.skill != HEALING_RAIN || now < rain.next {
                 continue;
             }
-            rain.heals += 1000.0;
+            rain.next += 1000.0;
             let Some(rank) = skill(HEALING_RAIN).and_then(|s| s.ranks.get(rain.level)) else {
                 continue;
             };
@@ -442,6 +463,7 @@ impl World {
                 facing: geo::facing(cell, at),
                 far: (at - cell).as_vec2().length(),
                 gap: gap as f32,
+                shot: None,
             },
         );
         let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));

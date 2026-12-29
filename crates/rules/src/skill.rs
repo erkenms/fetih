@@ -97,10 +97,22 @@ pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
 /// Strikes harder the less life its target has left, and is ready again if that kills it.
 pub const DEATH_BLOW: u32 = 31021;
+/// Cracks the ground in a line, which breaks open `ERUPTS_MS` later.
+pub const EARTH_SPLITTER: u32 = 31022;
+pub const ERUPTS_MS: f64 = 1000.0;
+/// Fire across the hero's way, that far to either side as its `range`.
+pub const FIRE_WALL: u32 = 31023;
+pub const FIRE_WIDTH: f32 = 1.0;
+/// How much longer Superman lasts for each one felled, and at most, in times its own.
+pub const SUPERMAN_KILL_MS: f64 = 1000.0;
+pub const SUPERMAN_MOST: f64 = 2.0;
+/// How long after its start Oblivion can be let go: not by a key pressed twice.
+pub const LET_GO_MS: f64 = 1000.0;
+/// How long the Kraken holds whom it marks, in seconds.
+pub const KRAKEN_HOLDS: u32 = 1;
 pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
 const TORNADO: u32 = 1002;
-const FIRE_OF_HELL: u32 = 1165;
 const VOLCANO: u32 = 1125;
 const FIRE_METEOR: u32 = 1180;
 pub const TIDE: u32 = 31014;
@@ -305,7 +317,6 @@ pub const REAP: u32 = 80;
 pub const PERSEVERANCE_ID: u32 = 10311;
 pub const BREATH_FOCUS_ID: u32 = 11960;
 pub const HEAVEN_BLADE_ID: u32 = 10310;
-pub const REFLECT_ID: u32 = 3060;
 pub const SHIELD_BLOCK_ID: u32 = 10470;
 pub const DASH_ID: u32 = 1051;
 pub const TOXIC_FOG: u32 = 6001;
@@ -316,14 +327,7 @@ pub const BOOM: u32 = 5040;
 pub const EARTHQUAKE: u32 = 7010;
 pub const POISONOUS_ARROWS: u32 = 5002;
 /// Skills of the reborn, whose misses Breath Focus gives nothing back for.
-pub const REBORN: [u32; 6] = [
-    HEAVEN_BLADE_ID,
-    10313,
-    WHIRL_ID,
-    REFLECT_ID,
-    PERVADE_ID,
-    AZURE_SHIELD,
-];
+pub const REBORN: [u32; 5] = [HEAVEN_BLADE_ID, 10313, WHIRL_ID, PERVADE_ID, AZURE_SHIELD];
 /// Half of a weapon passive's cone, in degrees.
 pub const CONE: f32 = 60.0;
 /// Raises a dead hero.
@@ -408,6 +412,13 @@ pub fn cross_reach(distance: i32) -> i32 {
     (distance / 2).max(1)
 }
 
+/// Where a Fire Wall aimed from `from` at `at` begins, and its way to its other end.
+pub fn fire_wall(from: Vec2, at: Vec2, half: i32) -> (Vec2, Vec2) {
+    let toward = (at - from).try_normalize().unwrap_or(Vec2::X);
+    let side = toward.perp() * half as f32;
+    (at - side, side * 2.0)
+}
+
 /// Whether it works by itself, never cast.
 pub fn passive(s: &data::Skill) -> bool {
     s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | SPIN | SPARK)
@@ -424,7 +435,7 @@ pub const HERCULES: u32 = 1115;
 /// Whether it leaves a flame on whom it strikes: it does `LIT_SHARE` percent at once, and the
 /// flame `FLAME_SHARE` more of that every `BURN_MS`.
 pub fn lights_flames(id: u32) -> bool {
-    matches!(id, TORNADO | FIRE_OF_HELL | VOLCANO | FLAME_STEP)
+    matches!(id, TORNADO | FIRE_WALL | VOLCANO | FLAME_STEP)
 }
 
 /// Whether it eats its caster's flames, each for `EATEN_SHARE` percent of what lit it for every

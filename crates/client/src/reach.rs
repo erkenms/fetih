@@ -39,6 +39,8 @@ pub enum Shape {
     Fan { reach: i32, half: f32 },
     /// All the knives thrown toward the aim touch, each on its own way this many cells long.
     Knives(i32),
+    /// A wall across the aim, up to `reach` away and `half` to either side.
+    Across { reach: i32, half: i32 },
 }
 
 impl Shape {
@@ -53,6 +55,7 @@ impl Shape {
             Shape::Ground { reach, .. }
             | Shape::Leap { reach, .. }
             | Shape::Burn { reach, .. }
+            | Shape::Across { reach, .. }
             | Shape::Fan { reach, .. } => edge(reach),
             Shape::Wall => WALL_AHEAD + BODY,
             Shape::Line { length, .. } => length + BODY,
@@ -80,6 +83,10 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },
+        SET if s.kind == FIRE_WALL => Across {
+            reach,
+            half: radius,
+        },
         _ if skill::placed(s) => Ground { reach, radius },
         AREA | VORTEX | WHIRLWIND_KICK | FLURRY | WARCRY_SORT => Around(radius),
         FAN if s.represent == FAN_ARROWS => Fan { reach, half: 120.0 },
@@ -964,6 +971,21 @@ impl View {
                 }
                 pen.blast(centre, edge(radius));
                 hits = around(centre, radius);
+            }
+            Shape::Across { reach, half } => {
+                pen.reach(hero, far);
+                let centre = place(hero, aim, reach);
+                let centre = set_at(hero, centre, |c| pen.world.walkable(c));
+                let (at, way) = fire_wall(hero, centre, half);
+                let (long, dir) = (way.length(), way.normalize_or_zero());
+                pen.figure(
+                    (centre, centre),
+                    &self::line(at, dir, long, FIRE_WIDTH),
+                    COVER,
+                    |_| 1.0,
+                );
+                let burnt = geo::in_line(foes(), at, dir, long, FIRE_WIDTH);
+                hits = burnt.into_iter().map(|(at, _)| at).collect();
             }
             Shape::Leap { reach, radius } => {
                 let (actual, end) = landing(reach);

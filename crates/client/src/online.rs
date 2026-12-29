@@ -2203,12 +2203,47 @@ impl Game {
                 facing,
                 far,
                 gap,
+                shot,
             } => {
-                if let Some(p) = o.peer_mut(id) {
-                    let gap = f64::from(gap);
-                    p.hero
-                        .swing(now, action, (facing, far), gap, &self.db, &mut p.model);
-                }
+                let Some(p) = o.peer_mut(id) else { return };
+                let gap = f64::from(gap);
+                p.hero
+                    .swing(now, action, (facing, far), gap, &self.db, &mut p.model);
+                let Some((target, [weapon, ammo])) = shot else {
+                    return;
+                };
+                let knife = weapon / 1000 == rules::gear::KNIFE;
+                let (art, ms) = match weapon / 1000 {
+                    rules::gear::PISTOL => (self.pistol_art(), rules::gear::PISTOL_MS),
+                    _ if knife => (self.effects.arrow(weapon, ammo), rules::skill::THROW_MS),
+                    _ => (self.effects.arrow(weapon, ammo), rules::skill::DRAW_MS),
+                };
+                let release = now + rules::skill::hit_ms(ms, gap);
+                let Some(p) = self.online.peer_mut(id) else {
+                    return;
+                };
+                let pose = p.hero.pose(release, &mut p.model, &self.db);
+                let left = !knife || (p.model.stance() == 676 && action == 402);
+                let grip = p.model.weapon_grip(&pose, left);
+                let origin = grip.unwrap_or(pose.feet - Vec2::Y * (pose.lift + 60.0));
+                let from = p.hero.pos;
+                let target = match target {
+                    net::Target::Hero(id) => Target::Peer(id),
+                    net::Target::Monster(id) => match self.online.monster(id) {
+                        Some(i) => Target::Monster(i),
+                        None => return,
+                    },
+                };
+                self.others_arrows.push(crate::Arrow {
+                    target,
+                    art,
+                    from,
+                    origin,
+                    release,
+                    launched: false,
+                    knife,
+                    action,
+                });
             }
             Down::Gestured { id, action } => {
                 if id == o.id {

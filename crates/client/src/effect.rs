@@ -7,9 +7,13 @@ use tq::Vfs;
 use tq::c3::C3;
 use tq::dbc::{self, EffectDef, EffectPart};
 
-use crate::gfx::{Blend, Frame, Gfx, Vertex};
+use crate::gfx::{Blend, Frame, Gfx, Vertex, tinted};
 
 const TILT_DEG: f32 = -30.0;
+/// A bullet's streak (`int_fir_ass`): two sheets crossed, which from their end look like a star.
+/// It is drawn flat to the viewer instead, so its nose always shows the way.
+const BULLET: u32 = 15919;
+const BULLET_HALF: Vec2 = Vec2::new(40.0, 20.0);
 
 struct RoleEffect {
     name: String,
@@ -23,6 +27,8 @@ pub struct ArrowArt {
     pub trail: Option<String>,
     pub sound: Option<String>,
     pub target_effect: Option<String>,
+    /// What turns its nose to where a role's face is, in degrees.
+    pub turn: f32,
 }
 
 /// The textures with painted words, and ours for them in each language.
@@ -236,6 +242,7 @@ impl EffectDb {
                         trail: value("effectindex"),
                         sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
                         target_effect: value("targeteffect"),
+                        turn: 0.0,
                     },
                 ))
             })
@@ -871,6 +878,16 @@ fn draw_parts(
         let color = [red, green, 1.0, opacity];
         let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
         let vp_scale = view * parent * Mat4::from_scale(scale);
+
+        if part.effect == BULLET {
+            let nose = view.transform_vector3(Vec3::NEG_X);
+            let nose = Vec2::new(nose.x, nose.z).normalize_or(Vec2::X) * role_scale;
+            let (long, wide) = (nose * BULLET_HALF.x, nose.perp() * BULLET_HALF.y);
+            let corners = [-long - wide, long - wide, long + wide, wide - long];
+            let quad = tinted(corners.map(|c| origin + c), [0.0, 0.0, 1.0, 1.0], color);
+            f.effect(tex, blend, true, depth, &quad, &[0, 1, 2, 0, 2, 3]);
+            continue;
+        }
 
         // PHY meshes
         for (i, mesh) in c3.meshes.iter().enumerate() {

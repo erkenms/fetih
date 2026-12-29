@@ -1132,9 +1132,9 @@ pub fn shoots_pistol(stance: u32, action: u32) -> bool {
 /// The six rounds of a pistol. It is loaded again when empty, or when it has rested.
 #[derive(Clone, Copy, Debug)]
 pub struct Cylinder {
-    fired: u32,
-    shot_at: f64,
-    loaded_at: f64,
+    pub fired: u32,
+    pub shot_at: f64,
+    pub loaded_at: f64,
 }
 
 impl Default for Cylinder {
@@ -1150,7 +1150,7 @@ impl Default for Cylinder {
 impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
-    const RESTED_MS: f64 = 5000.0;
+    pub const RESTED_MS: f64 = 5000.0;
 
     /// How many rounds are in it.
     pub fn rounds(&self, now: f64) -> u32 {

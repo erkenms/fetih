@@ -32,7 +32,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 | E | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. 140-180%. | 16-11 s |
 | R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. 480-640%. | 80-60 s |
 | R | Volcano | Strike all enemies within 9 paces of you and leave a flame on each. 310-410%. | 80-60 s |
-| D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. 205-265%. | 10-7 s |
+| D | FireWall | Raise a wall of fire up to 8 paces away, 3-5 paces to each side, for 5 seconds. Each second it strikes all enemies in it and leaves its flame on each. 110-150%. | 12-9 s |
 | F | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. 270-350%. | 14-10 s |
 
 **Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
@@ -69,14 +69,14 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
-| Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireofHell | FireMeteor |
+| Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireWall | FireMeteor |
 
 - **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. Flames and keys are built.
 - **An eaten flame does not spread.** So burning is for a camp, eating for a kill or a duel.
 - A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
 - Thunder does not burn. It is what to do while waiting, and the last blow with it pays her mana.
 - **R is a choice.** Volcano feeds: one flame on all within 9 paces. HeavenBlade eats: one enemy, once. Volcano is for a camp, HeavenBlade for a king or a duel.
-- FireCircle is gone, and Pervade for fire: they were one skill with FireofHell.
+- FireCircle is gone, and Pervade for fire: they were one skill with FireofHell, whose place FireWall has: enemies walk into it, or are thrown into it.
 - The flames are on the enemy, small, the original's own, so that they can be counted. No glow over the whole screen.
 - The answer to fire: wash the flames off (Serenity, a water taoist), or walk away from your burning friend.
 
@@ -93,7 +93,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 ## Weak
 
-Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them.
+Fire's pictures look old in the wrong way. Tornado still asks little by itself; what it leaves behind must carry it.
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 

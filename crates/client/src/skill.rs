@@ -48,7 +48,7 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 20] = [
+pub const PICTURES: [(u32, &str); 22] = [
     (DEATH_BLOW, "data/main/skill33.dds"),
     (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
     (CHALLENGE, "data/main/magicskilltype12050.dds"),
@@ -61,7 +61,9 @@ pub const PICTURES: [(u32, &str); 20] = [
     (TUMBLE, "data/main/skill1280.dds"),
     (FLAME_STEP, "data/main/skill10423.dds"),
     (TIDE, "data/main/skill10422.dds"),
-    (REFLECT_ID, "data/main/magicskilltype11200.dds"),
+    (EARTH_SPLITTER, "data/main/magicskilltype11990.dds"),
+    (FIRE_WALL, "data/main/skill9.dds"),
+    (ROAR, "data/main/xpskilltype1015.dds"),
     (SUPERMAN, "data/main/skill26.dds"),
     // Flying Moon, Arrow Rain and Volcano.
     (1320, "data/main/magicskilltype11230.dds"),
@@ -203,6 +205,8 @@ fn dress(id: u32, art: &mut Art) {
         ),
         DEATH_BLOW => (403, "", "sound/jump.wav", "mangle-1", "sound/sunder.wav"),
         TUMBLE => (130, "", "sound/jump.wav", "Knifespin", "sound/bow2.wav"),
+        EARTH_SPLITTER => (403, "", "sound/jump.wav", "mangle-1", "sound/sunder.wav"),
+        FIRE_WALL => (903, "", "sound/fire.wav", "zf2-e001", ""),
         FLAME_STEP => (903, "firemagic", "sound/fire.wav", "zf2-e001", ""),
         TIDE => (
             903,
@@ -241,6 +245,12 @@ fn dress(id: u32, art: &mut Art) {
             "sou_swo_stb",
             "sound/tknife_m01.wav",
         ),
+        // What shows when it is let go.
+        OBLIVION_ID => {
+            art.target_effect = "ws_hytxj_att".into();
+            art.sound = "sound/forceaura_03.wav".into();
+            return;
+        }
         // Its water shows where it fell.
         HEALING_RAIN => {
             art.target_effect.clear();

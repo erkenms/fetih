@@ -41,6 +41,7 @@ pub mod path;
 mod pm;
 pub mod profile;
 mod quest;
+mod revolver;
 mod subclass;
 mod tree;
 mod view;
@@ -2241,8 +2242,8 @@ pub struct Ui {
     arrow_icon: Option<String>,
     /// Whether Q throws a rope.
     pub rope: bool,
-    /// The rounds in a pistol, if the hero shoots one.
-    pub rounds: Option<u32>,
+    /// The cylinder of the pistol the hero shoots, if any, and when its last shot goes off.
+    pub cylinder: Option<(rules::gear::Cylinder, f64)>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
     /// When the Lucky Time card's knot comes to rest.
@@ -2306,6 +2307,8 @@ pub struct Ui {
     pub(crate) pierced: bool,
     /// Its warrior parried a heavy blow just now: Dash stuns.
     pub(crate) parried: bool,
+    /// Its monk has struck in Oblivion, and can let it go.
+    pub(crate) lets_go: bool,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -2614,7 +2617,7 @@ impl Ui {
             dialog_bubble: common.remove("dialog").unwrap_or_default(),
             arrow_icon: first(common.remove("noarrow")),
             rope: false,
-            rounds: None,
+            cylinder: None,
             cards: Vec::new(),
             lucky_rest: 0.0,
             emotions,
@@ -2664,6 +2667,7 @@ impl Ui {
             shadow_until: None,
             pierced: false,
             parried: false,
+            lets_go: false,
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -3811,18 +3815,9 @@ impl Ui {
             self.touch("vigor", bar_at, bar, false);
             side_x += panel.x + bar::ORB_GAP;
         }
-        if let Some(rounds) = self.rounds
-            && let Some(pistol) = self.inv.worn(Gear::Left)
-        {
-            let size = Vec2::splat(bar::STEED);
-            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - size.y);
-            self.icon_at(pen, pistol, pos, size, size.x);
-            let amount = rounds.to_string();
-            let width = self.title.width(&amount, PX);
-            let (_, bottom) = self.title.figures(PX);
-            let at = pos + Vec2::new(((size.x - width) / 2.0).round(), size.y - bottom - 2.0);
-            let color = if rounds > 0 { kit::CREAM } else { NONE_LEFT };
-            pen.edged(&self.title, &amount, at, PX, color, true);
+        if let Some((cylinder, shot)) = &self.cylinder {
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - revolver::SIZE);
+            revolver::draw(pen, pos, cylinder, *shot, now);
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
@@ -3922,6 +3917,7 @@ impl Ui {
         }
         if self.pierced && crate::skill::opens_wounds(id)
             || self.parried && id == crate::skill::DASH_ID
+            || self.lets_go && id == crate::skill::OBLIVION_ID
         {
             pen.outline(at, size, kit::BRASS);
             pen.outline(at + 1.0, size - 2.0, kit::BRASS);

@@ -155,8 +155,6 @@ pub struct Status {
     pub shackled_until: f64,
     /// None can hurt it until then, newly risen.
     pub protected_until: f64,
-    /// Sends back this share of the blows it takes.
-    pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
     pub barrier: Timed,
     /// Whether that is its own Azure Shield, and no friend's.
@@ -199,7 +197,6 @@ impl Default for Status {
             bleeding_until: 0.0,
             shackled_until: 0.0,
             protected_until: 0.0,
-            reflect: None,
             barrier: None,
             barrier_own: false,
             luck: Luck::new(0.0, 0.0),
@@ -263,7 +260,6 @@ impl Status {
             bleeding_until: t(self.bleeding_until),
             shackled_until: t(self.shackled_until),
             protected_until: t(self.protected_until),
-            reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             barrier_own: self.barrier_own,
             luck: Luck {
@@ -373,7 +369,6 @@ impl Status {
             epic: None,
             shadow: None,
             shield_block: None,
-            reflect: None,
             invisible_until: 0.0,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
@@ -400,10 +395,6 @@ impl Status {
     /// Whether something keeps it from striking and casting.
     pub fn held(&self, now: f64) -> bool {
         self.stunned(now) || now < self.disarmed_until
-    }
-
-    pub fn reflect(&self, now: f64) -> Option<u32> {
-        on(self.reflect, now)
     }
 
     pub fn barrier(&self, now: f64) -> Option<u32> {
@@ -620,7 +611,6 @@ mod tests {
                 }
             }
         }
-        st.reflect = Some((20, 999_999.0));
         st.poison = Some(Poison {
             share: 10,
             every: 1000.0,
@@ -631,7 +621,6 @@ mod tests {
         st.black_spot_until = 999_999.0;
         st.cleanse();
         assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.black_spot_until == 0.0);
-        assert_eq!(st.reflect, Some((20, 999_999.0)));
         let fly = Ult {
             id: crate::skill::FLY,
             start: 0.0,
@@ -649,6 +638,5 @@ mod tests {
         let vig = st.vigor;
         st.reset();
         assert_eq!(st.vigor, vig);
-        assert_eq!(st.reflect, None);
     }
 }

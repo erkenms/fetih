@@ -285,17 +285,20 @@ percent = 100
 secs = { base = 4, step = 1 }
 cooldown = { base = 16000, step = -1000 }
 
-[reflect]
-type = 3060
+[earth_splitter]
+type = 31022
 key = "w"
-sort = 6
-target = 2
+sort = 14
+target = 4
 represent = 1
 levels = 5
-power = { base = 30020, step = 5 }
+power = { base = 30100, step = 10 }
+close = { base = 160, step = 20 }
+distance = 8
+range = [6, 6, 7, 7, 8]
 percent = 100
-secs = { base = 4, step = 1 }
-cooldown = { base = 20000, step = -1000 }
+shake = [1060, 1130, 1400]
+cooldown = { base = 10000, step = -500 }
 
 [charging_vortex]
 type = 11190
@@ -827,9 +830,11 @@ represent = 1
 levels = 5
 mana = 30
 range = 6
+power = { base = 30060, step = 10 }
+distance = 3
 percent = 100
 secs = 3
-cooldown = { base = 20000, step = -1500 }
+cooldown = { base = 16000, step = -1000 }
 
 [whirlwind_kick]
 type = 10415
@@ -852,6 +857,9 @@ sort = 53
 target = 0
 levels = 5
 power = { base = 30130, step = 10 }
+close = 10
+range = 5
+times = 20
 percent = 100
 secs = { base = 12, step = 1 }
 cooldown = { base = 110000, step = -7500 }
@@ -1291,19 +1299,20 @@ range = 10
 percent = 100
 cooldown = 60000
 
-[fire_of_hell]
-type = 1165
+[fire_wall]
+type = 31023
 key = "d"
-sort = 5
-target = 0
+sort = 92
+target = 4
 represent = 1
 levels = 5
 mana = { base = 50, step = 15 }
-power = { base = 205, step = 15 }
-distance = [6, 7, 8, 8, 9]
-range = [4, 4, 5, 5, 6]
+power = { base = 110, step = 10 }
+distance = 8
+range = [3, 3, 4, 4, 5]
 percent = 100
-cooldown = { base = 10000, step = -750 }
+times = 5
+cooldown = { base = 12000, step = -750 }
 
 [flame_step]
 type = 31013

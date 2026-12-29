@@ -63,7 +63,7 @@ about = "Passive. A skill that misses has a {percent}% chance to give back half 
 
 [superman]
 name = "Superman"
-about = "Your blows deal {share}% damage for {secs} seconds."
+about = "Your blows deal {share}% damage for {secs} seconds. Each enemy you kill gives you a second more, up to twice as long."
 
 [dash]
 name = "Dash"
@@ -113,9 +113,9 @@ about = "With a spear: strike all enemies in a line of {range} paces for {share}
 name = "Perseverance"
 about = "Passive. You can hold a shield together with a two-handed weapon."
 
-[reflect]
-name = "Reflect"
-about = "Return {share}% of the damage you take for {secs} seconds."
+[earth_splitter]
+name = "EarthSplitter"
+about = "Crack the ground in a line of {range} paces and strike all enemies on it for {share}% damage. A second later it breaks open: {close}% damage to all who stand on it, thrown into the air."
 
 [scatter]
 name = "ScatterFire"
@@ -207,7 +207,7 @@ about = "Passive. With prayer beads: your blows have a {percent}% chance to stri
 
 [oblivion]
 name = "Oblivion"
-about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage."
+about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage. When it ends, or you cast it again, all enemies within {range} paces take 100% damage, and {close}% more for each time you struck an enemy, up to {times} times."
 
 [whirlwind_kick]
 name = "WhirlwindKick"
@@ -215,7 +215,7 @@ about = "With prayer beads: kick all enemies within {range} paces into the air f
 
 [serenity]
 name = "Serenity"
-about = "Clears poison, stun and all other ailments from you and your team within {range} paces, and holds them off for {secs} seconds."
+about = "Clears poison, stun and all other ailments from you and your team within {range} paces, and holds them off for {secs} seconds. Enemies within {distance} paces of you take {share}% damage and are thrown back."
 
 [radiant_palm]
 name = "RadiantPalm"
@@ -391,15 +391,15 @@ about = "Leap to a target up to {distance} paces away. An enemy takes {share}% d
 
 [krakens_revenge]
 name = "Kraken'sRevenge"
-about = "Puts a Black Spot on all enemies within {range} paces of where you aim, for {secs} seconds."
+about = "Tentacles hold all enemies within {range} paces of where you aim for a second, and leave a Black Spot on them for {secs} seconds."
 
 [powder_keg]
 name = "PowderKeg"
 about = "Sets down a keg for {times} seconds; three may stand. Shoot it: it blasts all enemies within {range} paces for {share}% damage, throws them back and sets off the kegs its blast touches. EagleEye is then ready again."
 
-[fire_of_hell]
-name = "FireofHell"
-about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+[fire_wall]
+name = "FireWall"
+about = "Raise a wall of fire up to {distance} paces away, {range} paces to each side, for {times} seconds. Each second it strikes all enemies in it and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [flame_step]
 name = "FlameStep"

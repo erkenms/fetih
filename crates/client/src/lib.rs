@@ -143,6 +143,8 @@ fn stack(id: u32, amount: u32) -> Stack {
 /// How a hero throws a rope, and how long a missed one takes to come back.
 const ROPE_ACTION: u32 = 401;
 const ROPE_BACK_MS: f64 = 260.0;
+/// The meshes of a `TraceEffect` point along -X, a role along -Y, in degrees.
+const TRACE_TURN: f32 = 90.0;
 /// Hands together, then the pistol flicked aside.
 const LOAD_ACTION: u32 = 927;
 
@@ -329,7 +331,7 @@ impl Cast {
         } else {
             self.facing
         };
-        facing + 90.0
+        facing + TRACE_TURN
     }
 
     /// One that leaves `from`, so high over the ground, and lands at once.
@@ -765,6 +767,8 @@ struct Game {
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
     cylinder: rules::gear::Cylinder,
+    /// When its last shot leaves the barrel.
+    shot_at: f64,
     /// When the hero begins to load it.
     loads_at: Option<f64>,
     /// The keg the hero was told to shoot.
@@ -783,6 +787,8 @@ struct Game {
     landing_action: Option<LandingAction>,
     strikes: Vec<PendingStrike>,
     arrows: Vec<Arrow>,
+    /// Only seen: what they do, the server says.
+    others_arrows: Vec<Arrow>,
     /// Arrows the server took for a volley that stay in the quiver until each is loosed.
     held_arrows: Option<Stack>,
     /// Arrow keys held down, and whether they walked the hero last frame.
@@ -1161,6 +1167,7 @@ impl Game {
             ground: Vec::new(),
             ground_names: Vec::new(),
             cylinder: Default::default(),
+            shot_at: f64::NEG_INFINITY,
             loads_at: None,
             keg_shot: None,
             ropes: Vec::new(),
@@ -1174,6 +1181,7 @@ impl Game {
             landing_action: None,
             strikes: Vec::new(),
             arrows: Vec::new(),
+            others_arrows: Vec::new(),
             held_arrows: None,
             arrow_keys: HashSet::new(),
             keys_walking: false,
@@ -1273,6 +1281,7 @@ impl Game {
     fn reset_combat(&mut self) {
         self.drop_orders();
         self.casts.clear();
+        self.others_arrows.clear();
         self.gift_fx.clear();
         self.fireworks.clear();
         self.aiming = None;
@@ -2093,6 +2102,18 @@ impl Game {
             }
         }
         if id == skill::SHADOW_STEP && self.step_back(now) {
+            return true;
+        }
+        let on = self
+            .status
+            .ult
+            .filter(|ult| ult.id == id && now < ult.until);
+        if id == skill::OBLIVION_ID
+            && let Some(ult) = on
+        {
+            if now >= ult.start + skill::LET_GO_MS && !self.status.held(now) {
+                self.send_cast(id, net::Aim::Me);
+            }
             return true;
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
@@ -3403,9 +3424,6 @@ impl Game {
             self.casts[c].wounded = true;
             for target in self.casts[c].targets.take().unwrap_or_default() {
                 match (target, sort) {
-                    (None, skill::STATUS) if id == skill::REFLECT_ID => {
-                        self.status.reflect = share.map(|share| (share, now + step));
-                    }
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
                         self.status.cleanse();
                         let shield = self.hero.stats(self.ui.worn_items()).magic(power);
@@ -3603,7 +3621,27 @@ impl Game {
         self.model.stance() == rules::gear::PISTOL_STANCE
     }
 
+    fn fly_others_arrows(&mut self, now: f64) {
+        for mut arrow in std::mem::take(&mut self.others_arrows) {
+            let at = match arrow.target {
+                Target::Peer(id) if id == self.online.id => Some((self.hero.pos, self.hero.lift())),
+                other => self.target_point(other),
+            };
+            let Some((pos, lift)) = at else { continue };
+            if now >= arrow.release && !arrow.launched {
+                arrow.launched = true;
+                if let Some(sound) = &arrow.art.sound {
+                    self.sound.impact(&self.vfs, sound, now);
+                }
+            }
+            if !arrow.launched || arrow.flight(arrow_destination(pos, lift), now).1 < 1.0 {
+                self.others_arrows.push(arrow);
+            }
+        }
+    }
+
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
+        self.fly_others_arrows(now);
         if self.hero.dead() {
             self.target = None;
             return;
@@ -3714,6 +3752,7 @@ impl Game {
         if pistol {
             self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
             let release = now + hit;
+            self.shot_at = release;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
                 target,
@@ -3880,6 +3919,7 @@ impl Game {
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
         self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
+        self.shot_at = now + hit;
         let sound = self.pistol_art().sound;
         if let Some(sound) = sound {
             self.sound.impact(&self.vfs, &sound, now + hit);
@@ -3892,7 +3932,7 @@ impl Game {
             return;
         }
         self.loads_at = None;
-        if self.ui.rounds != Some(0) || self.hero.dead() {
+        if !self.pistol() || self.cylinder.rounds(now) > 0 || self.hero.dead() {
             return;
         }
         let (hero, db, model) = (&mut self.hero, &self.db, &mut self.model);
@@ -3912,6 +3952,7 @@ impl Game {
             trail: Some(art.trace_effect.clone()),
             sound: Some(art.sound.clone()),
             target_effect: None,
+            turn: TRACE_TURN,
         }
     }
 
@@ -4026,9 +4067,9 @@ impl Game {
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
-        self.ui.rounds = self.pistol().then(|| self.cylinder.rounds(now));
+        self.ui.cylinder = self.pistol().then_some((self.cylinder, self.shot_at));
         self.load_pistol(now);
-        if self.ui.rounds.is_some() {
+        if self.ui.cylinder.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
         self.shoot_keg(now);
@@ -5116,6 +5157,7 @@ impl Game {
         let flying = self
             .arrows
             .iter()
+            .chain(&self.others_arrows)
             .chain(self.casts.iter().flat_map(|c| &c.arrows));
         for arrow in flying.clone().filter(|arrow| !arrow.launched) {
             self.effects.prepare(gfx, &arrow.art.model);
@@ -5128,6 +5170,8 @@ impl Game {
             Storm(&'a str, Vec2, f64),
             Ground(&'a str, Vec2, f32, f64, f32),
             Placed(&'a Placed),
+            Flame(Vec2, u32, f64),
+            Crack(Vec2, u32, f64),
         }
         let extra_start = bases.len();
         let mut extras: Vec<DrawExtra<'_>> = Vec::new();
@@ -5153,7 +5197,7 @@ impl Game {
             extras.push(DrawExtra::Arrow(
                 arrow,
                 pos,
-                role::facing(to - arrow.origin),
+                role::facing(to - arrow.origin) + arrow.art.turn,
                 gfx::ground_depth(ground, ground.y - pos.y),
             ));
         }
@@ -5178,6 +5222,14 @@ impl Game {
                     wraps.push((bases.len(), cell, 1));
                     let depth = gfx::ground_depth(pos, 0.0);
                     extras.push(DrawExtra::Ground(SHIELD, at, 0.0, age, depth));
+                    bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                }
+            } else if placed.skill == skill::FIRE_WALL {
+                let count = placed.toward.length().round().max(1.0) as u32;
+                for i in 0..=count {
+                    let at = placed.cell.as_vec2() + placed.toward * i as f32 / count as f32;
+                    let cell = at.round().as_ivec2();
+                    extras.push(DrawExtra::Flame(w.point_at(at), i, now - placed.since));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
             } else if !skill::wets(placed.skill) {
@@ -5235,6 +5287,23 @@ impl Game {
                     if (0.0..1500.0).contains(&age) {
                         wraps.push((bases.len(), cell, WRAP_CELLS));
                         extras.push(DrawExtra::Storm(FLAMES, cast.from, age));
+                        bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                    }
+                }
+            }
+            if cast.id == skill::EARTH_SPLITTER {
+                let (from, aim) = (w.cell_at(cast.from), w.cell_at(target));
+                let dir = (aim - from).normalize_or_zero();
+                let age = age - skill::LINE_IMPACT_MS;
+                let length = rank.range as f32;
+                let count = length.ceil() as u32;
+                for i in 0..count {
+                    let along = 1.0 + (length - 1.0) * i as f32 / (count - 1) as f32;
+                    let pos = w.point_at(from + dir * along);
+                    let age = age - f64::from(i) * 40.0;
+                    if (0.0..skill::ERUPTS_MS + CRACK_LASTS_MS).contains(&age) {
+                        let cell = w.world_to_cell(pos);
+                        extras.push(DrawExtra::Crack(pos, i, age));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 }
@@ -5780,6 +5849,16 @@ impl Game {
                     DrawExtra::Placed(placed) => {
                         Self::draw_placed(icons, w, gfx, f, placed);
                     }
+                    DrawExtra::Crack(pos, i, age) => draw_crack(gfx, f, *pos, *i, *age),
+                    DrawExtra::Flame(pos, i, age) => {
+                        // It grows from its middle and dies down.
+                        let rank = data::get().skill_of(skill::FIRE_WALL).map(|s| &s.ranks[0]);
+                        let left = f64::from(rank.map_or(0, |r| r.times)) * 1000.0 - age;
+                        let grown = (age / 250.0).min(left / 400.0).clamp(0.0, 1.0) as f32;
+                        let at = *pos - Vec2::Y * 42.0 * grown;
+                        let depth = gfx::ground_depth(*pos, 0.0);
+                        draw_flame(gfx, f, at, 62.0 * grown, depth, i * 5, now);
+                    }
                 }
             }
             let mut r = role_head[i];
@@ -6185,6 +6264,8 @@ impl Game {
             .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
             .map(|buff| buff.2);
         self.ui.pierced = self.status.buff(skill::GAPING_WOUNDS, now).is_some();
+        let struck = self.status.buff(skill::OBLIVION_ID, now);
+        self.ui.lets_go = struck.is_some_and(|struck| struck > 0);
         self.ui.parried = self.status.buff(skill::DASH_ID, now).is_some();
         let gifts = self.hero.tree.gifts(self.ui.worn_items());
         let cards = (!self.hero.dead()).then(|| {
@@ -7117,6 +7198,7 @@ impl Game {
             let rank = magic.ranks.get(level)?;
             let (radius, secs) = match placed.skill {
                 skill::SHIELD_WALL => (None, rank.step_secs),
+                skill::FIRE_WALL => (Some(0), rank.times),
                 skill::SNARE | skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
                     (Some(rank.range), rank.times)
                 }
@@ -7635,7 +7717,6 @@ fn draw_status(
         (effects.marked, "die_paa_ass"),
         (effects.stunned, "Status_Stop_cyc"),
         (effects.disarmed, "chaos_cyc"),
-        (effects.reflect, "MagicReflect"),
         (effects.barrier, "sscs_htsd_cyc"),
         (effects.dared, "halo_jin_cyc"),
         (effects.debt, "halo_huo_cyc"),
@@ -7746,35 +7827,98 @@ fn flames_on(flames: &[(u32, net::Target, u32, f64)], me: u32, on: net::Target, 
     own.or(here().max_by_key(|f| f.2)).map_or(0, |f| f.2)
 }
 
-/// `count` small flames side by side on a body, to be counted: the ones of `FLAMES`' ring.
+/// How long a crack still shows after it broke open.
+const CRACK_LASTS_MS: f64 = 900.0;
+
+/// The `i`th crack of an Earth Splitter, `age` ms old: it opens, and then throws up stones and
+/// dust. The pictures are of the client's EarthDrop.
+fn draw_crack(gfx: &mut Gfx, f: &mut Frame, at: Vec2, i: u32, age: f64) {
+    const CRACK: &str = "c3/effect/other/rockdownatt/1.dds";
+    const STONE: &str = "c3/effect/other/rockdownatt/2.dds";
+    const DUST: &str = "c3/effect/other/rockdownatt/3.dds";
+    let tris = [0, 1, 2, 0, 2, 3];
+    let mut draw = |sheet, at, half, turn: f32, alpha: f32, cell: Option<u32>, depth| {
+        gfx.texture_size(sheet);
+        let mut verts = quad(at, half, [1.0, 1.0, 1.0, alpha]);
+        for v in &mut verts {
+            let off = Vec2::from_angle(turn).rotate(Vec2::new(v.pos[0], v.pos[1]) - at);
+            (v.pos[0], v.pos[1]) = (at.x + off.x, at.y + off.y);
+            if let Some(cell) = cell {
+                let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
+                v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
+            }
+        }
+        f.effect(sheet, gfx::Blend::Over, true, Some(depth), &verts, &tris);
+    };
+    let ground = gfx::ground_depth(at, 0.0);
+    let left = skill::ERUPTS_MS + CRACK_LASTS_MS - age;
+    let open = (age / 120.0).min(1.0) as f32;
+    let flat = Vec2::new(78.0, 39.0) * (0.6 + 0.4 * open);
+    let alpha = 0.7 * open * (left / 500.0).min(1.0) as f32;
+    draw(CRACK, at, flat, 0.0, alpha, None, ground);
+    let age = age - skill::ERUPTS_MS;
+    if age < 0.0 {
+        return;
+    }
+    let cell = (age / 45.0) as u32;
+    if cell < 16 {
+        let half = Vec2::splat(75.0);
+        draw(
+            DUST,
+            at - Vec2::Y * 45.0,
+            half,
+            0.0,
+            1.0,
+            Some(cell),
+            ground - 20.0,
+        );
+    }
+    let secs = (age / 1000.0) as f32;
+    for k in 0..3 {
+        let seed = (i * 3 + k) as f32;
+        let side = (seed * 2.4).sin();
+        let up = (330.0 + 110.0 * (seed * 1.7).cos()) * secs - 520.0 * secs * secs;
+        if up >= 0.0 {
+            let at = at + Vec2::new(side * 110.0 * secs, (seed * 3.1).cos() * 10.0 - up);
+            let half = Vec2::splat(11.0 + 5.0 * (seed * 5.3).sin().abs());
+            draw(
+                STONE,
+                at,
+                half,
+                seed + side * 9.0 * secs,
+                1.0,
+                None,
+                ground - 30.0,
+            );
+        }
+    }
+}
+
+/// `count` small flames side by side on a body, to be counted.
 fn draw_flames(gfx: &mut Gfx, f: &mut Frame, feet: Vec2, depth: f32, count: u32, now: f64) {
-    const SHEET: &str = "c3/effect/fire4/1.dds";
-    const HALF: f32 = 26.0;
-    // Its last 8 of 16 pictures, 4 a row, are a grown flame.
-    const GROWN: u32 = 8;
-    gfx.texture_size(SHEET);
     for i in 0..count {
         let x = (i as f32 - (count - 1) as f32 / 2.0) * 30.0;
         let at = feet + Vec2::new(x, -52.0);
-        // There and back again, so that it never jumps.
-        let beat = (now / 70.0) as u32 + i * 5;
-        let turn = beat % (2 * GROWN - 2);
-        let cell = GROWN + turn.min(2 * GROWN - 2 - turn);
-        let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
-        let mut verts = quad(at, Vec2::splat(HALF), [1.0; 4]);
-        for v in &mut verts {
-            v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
-        }
-        let tris = [0, 1, 2, 0, 2, 3];
-        f.effect(
-            SHEET,
-            gfx::Blend::Over,
-            true,
-            Some(depth - 60.0),
-            &verts,
-            &tris,
-        );
+        draw_flame(gfx, f, at, 26.0, depth - 60.0, i * 5, now);
     }
+}
+
+/// A flame of `FLAMES`' ring about `at`, `half` as large, `ahead` of others by so many pictures.
+fn draw_flame(gfx: &mut Gfx, f: &mut Frame, at: Vec2, half: f32, depth: f32, ahead: u32, now: f64) {
+    const SHEET: &str = "c3/effect/fire4/1.dds";
+    // Its last 8 of 16 pictures, 4 a row, are a grown flame.
+    const GROWN: u32 = 8;
+    gfx.texture_size(SHEET);
+    // There and back again, so that it never jumps.
+    let turn = ((now / 70.0) as u32 + ahead) % (2 * GROWN - 2);
+    let cell = GROWN + turn.min(2 * GROWN - 2 - turn);
+    let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
+    let mut verts = quad(at, Vec2::splat(half), [1.0; 4]);
+    for v in &mut verts {
+        v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
+    }
+    let tris = [0, 1, 2, 0, 2, 3];
+    f.effect(SHEET, gfx::Blend::Over, true, Some(depth), &verts, &tris);
 }
 
 /// A way on the screen to one on the ground, as long down it as across.
@@ -9180,6 +9324,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     game.ui.prefs.hold_aim = true;
                     let binding = Binding::new(Button::Key(key), mods);
                     game.press_binding(binding, game.game_mouse(&camera), now);
+                }
+                "slot" => {
+                    let (k, id) = (target.x as usize, target.y as u32);
+                    game.ui.choice[k] = Some(id);
                 }
                 "press" => {
                     let hit = game.ui.activate(&text);

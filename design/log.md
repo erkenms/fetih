@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Six weak skills, and a cylinder of six rounds
+
+The owner found many skills empty, and the pirate's rounds a bare number beside a gun.
+
+- EarthSplitter takes Reflect's place (Earthquake in Path of Exile strikes twice so), FireWall FireofHell's (Diablo 2). A kill lengthens Superman, as in Conquer. Serenity throws back who stands close, Oblivion ends in a burst fed by its blows, Kraken'sRevenge holds.
+- The pistol's cylinder stands in the number's place, as Jhin's four shots do in League of Legends.
+- A bullet always points where it flies: its art is two crossed sheets, which from their end looked like a star. The normal shots of other heroes are seen now, arrows too; before, they hurt out of nothing.
+
+We filmed each of them with scripted heroes. No person has played them.
+
 ## 2026-12-29: A rope, six rounds and a finisher
 
 The owner found the thief joyless, the crop a purchase, Cyclone empty and the pirate's pistol absurd at arm's length.
@@ -60,14 +70,9 @@ The big map (`Shift+M`) is drawn under the minimap, Walk/Run and Pathfinding but
 
 A scripted GM opened `Shift+M` in Ape City (English, Turkish, and with the minimap hidden via `M`), Phoenix Castle, Twin City, Desert City and Bird Island at 1280×800 and 1024×768 and saw every gate and landmark label clear of the top-right controls. We did not test opening the Pathfinding dropdown over the big map.
 
-## 2026-12-29: Fairer assassin PvP damage and fixed monster shares
-
-Two server bugs skewed assassin damage: `BladeFlurry` never applied its 50% player cap and hit heroes for its full 240 to 360% monster share, while ranged throws (`MortalWound`, `ScatterFire`, `Tumble`) settled their blow before checking `monsters`, so `MortalWound` only dealt its 95 to 155% PvP share to monsters instead of 150 to 230%. `BladeFlurry` now uses `power = 30050` with `monsters = 240..360` so players actually take 50% (and `ChainLightning` splash onto nearby heroes scales down accordingly), ranged throws and `Tumble` now honor `monsters`, and `BlisteringWave` (90 to 130% vs players, 120 to 180% vs monsters) and `DaggerStorm` (40 to 60% vs players, 60 to 100% vs monsters) hit heroes less without changing hunting. English and Turkish tooltips show both shares.
-
-In live two-client checks against a level 139 Warrior dummy, `BladeFlurry` dropped from 319 to 16 damage (shield block on 50% share), `BlisteringWave` from 143 to 94, `DaggerStorm` dealt 185 across 4 pulses, and `MortalWound` kept 112 against heroes while striking `TrainingBandit` at 230%. We verified tooltips in both languages and hunting in Twin City; we did not re-run the full 9-class shop-gear duel matrix across levels 40, 70 and 120.
-
 ## Older
 
+- 2026-12-29: Fairer assassin PvP damage and fixed monster shares.
 - 2026-12-29: Music on every map, leveled across whole pieces.
 - 2026-12-29: A pirate's Q thrusts with the rapier up close.
 - 2026-12-29: Dark red crypts and closing rims for floors 51 to 60.

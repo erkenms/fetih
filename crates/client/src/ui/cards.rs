@@ -125,24 +125,21 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
             });
         }
     };
-    for (timed, id, face) in [
-        (st.barrier, skill::AZURE_SHIELD, Picture("bodycare")),
-        (st.reflect, skill::REFLECT_ID, Skill(skill::REFLECT_ID)),
-    ] {
-        if let Some((_, until)) = timed {
-            add(face, named(id), Some(until));
-        }
+    if let Some((_, until)) = st.barrier {
+        let name = named(skill::AZURE_SHIELD);
+        add(Picture("bodycare"), name, Some(until));
     }
     // `ult` first: a cast shows before the server's word of it.
-    let ult = st.ult.map(|ult| (ult.id, ult.until));
+    let ult = (st.ult.filter(|ult| ult.id != skill::OBLIVION_ID)).map(|ult| (ult.id, ult.until));
     let older = st.lasting.iter().copied();
-    let older = older.filter(|&(id, _)| ult.is_none_or(|(ult, _)| ult != id));
+    let older =
+        older.filter(|&(id, _)| id != skill::OBLIVION_ID && ult.is_none_or(|(ult, _)| ult != id));
     let block = st
         .shield_block
         .map(|(_, until)| (skill::SHIELD_BLOCK_ID, until));
     let hides = (skill::INVISIBILITY, st.invisible_until);
-    let (debts, buffs): (Vec<_>, Vec<_>) =
-        (st.buffs.iter().copied()).partition(|buff| buff.0 == skill::BLOOD_DEBT);
+    let (debts, buffs): (Vec<_>, Vec<_>) = (st.buffs.iter().copied())
+        .partition(|buff| matches!(buff.0, skill::BLOOD_DEBT | skill::OBLIVION_ID));
     // What GapingWounds or a parried Dash waits for lights its key.
     let buffs = buffs
         .into_iter()
@@ -153,7 +150,11 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         add(Skill(id), named(id), Some(until));
     }
     for (id, lost, until) in debts {
-        let lost = data::text("card_debt").replace("%s", &data::number(lost));
+        let words = match id {
+            skill::OBLIVION_ID => "card_struck",
+            _ => "card_debt",
+        };
+        let lost = data::text(words).replace("%s", &data::number(lost));
         add(Skill(id), format!("{}: {lost}", named(id)), Some(until));
     }
     if let Some((.., until)) = st.dared {
@@ -375,7 +376,6 @@ mod tests {
         let on = Some((1, 1000.0));
         let st = rules::status::Status {
             barrier: Some((1, 1000.0)),
-            reflect: on,
             lasting: vec![(skill::FLY, 1000.0), (skill::SUPERMAN, 900.0)],
             shield_block: on,
             invisible_until: 1000.0,

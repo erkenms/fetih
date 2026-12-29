@@ -1197,7 +1197,6 @@ pub struct Effects {
     pub ult: Option<u32>,
     pub stunned: bool,
     pub disarmed: bool,
-    pub reflect: bool,
     pub barrier: bool,
     pub dared: bool,
     pub debt: bool,
@@ -1227,7 +1226,6 @@ impl Effects {
             ult: st.ult.filter(|ult| now < ult.until).map(|ult| ult.id),
             stunned: st.stunned(now),
             disarmed: now < st.disarmed_until,
-            reflect: st.reflect(now).is_some(),
             barrier: st.barrier(now).is_some(),
             dared: st.dared.is_some_and(|(.., until)| now < until),
             debt: st.buff(BLOOD_DEBT, now).is_some(),
@@ -1246,7 +1244,6 @@ impl Effects {
 #[test]
 fn visible_status_follows_timers_and_cleanses() {
     let mut st = Status {
-        reflect: Some((20, 500.)),
         barrier: Some((100, 500.)),
         black_spot_until: 450.,
         poison: Some(rules::status::Poison {
@@ -1258,13 +1255,12 @@ fn visible_status_follows_timers_and_cleanses() {
         ..Default::default()
     };
     let visible = Effects::at(&st, 200.);
-    assert!(visible.reflect && visible.barrier);
+    assert!(visible.barrier);
     assert!(visible.marked && visible.poisoned);
     st.cleanse();
     assert_eq!(
         Effects::at(&st, 200.),
         Effects {
-            reflect: true,
             barrier: true,
             ..Default::default()
         }
@@ -1373,13 +1369,15 @@ pub enum Down {
         id: u32,
         look: Look,
     },
-    /// Hero `id` swung at a foe `far` cells away, `gap` ms before it may swing again.
+    /// Hero `id` swung at a foe `far` cells away, `gap` ms before it may swing again: or shot at
+    /// one, with this weapon and what it shoots.
     Acted {
         id: u32,
         action: u32,
         facing: f32,
         far: f32,
         gap: f32,
+        shot: Option<(Target, [u32; 2])>,
     },
     Gestured {
         id: u32,

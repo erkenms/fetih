@@ -1173,26 +1173,6 @@ impl World {
         spares
     }
 
-    /// Hero `id` sends its Reflect's share of a blow of `damage` back to `by`.
-    fn send_back(&mut self, id: u32, by: Target, damage: u32, now: f64) {
-        let Some(share) = self
-            .players
-            .get(&id)
-            .and_then(|p| p.fight.status.reflect(now))
-        else {
-            return;
-        };
-        let back = (u64::from(damage) * u64::from(share) / 100) as u32;
-        if back == 0 || !self.alive(by) {
-            return;
-        }
-        match by {
-            Target::Monster(m) => self.hurt_monster(id, m, back, None, false, false),
-            Target::Hero(q) if !self.players[&q].hurtable(now) => {}
-            Target::Hero(q) => self.take_blow(q, Target::Hero(id), back, now),
-        }
-    }
-
     /// Hero `by`'s skill stuns `target`, or keeps it from attacking; bosses and guards, and one
     /// just held, stand it.
     pub(super) fn hold(
@@ -1580,6 +1560,9 @@ impl World {
         }
         if hp == 0 {
             self.marks_fall(id, by, now);
+            if !passive {
+                self.feed_superman(by, now);
+            }
         }
         if hp == 0 && self.players.contains_key(&by) {
             if !passive {
@@ -1813,6 +1796,7 @@ impl World {
             match by {
                 Target::Hero(by) => {
                     self.shackle(by, id, now);
+                    self.feed_superman(by, now);
                     let cell = self.players[&id].cell();
                     self.pk_kill(by, id, innocent, now);
                     self.reap(by, max, cell, now);
@@ -1927,7 +1911,6 @@ impl World {
         let damage = reduce(damage, among);
         let damage = self.player(id).fight.shock(by, damage, stats.max_hp, now);
         self.take_blow(id, Target::Hero(by), damage, now);
-        self.send_back(id, Target::Hero(by), damage, now);
         damage
     }
 
@@ -2530,6 +2513,10 @@ impl World {
                 (met.ms, met.free)
             }
         };
+        let shot_with = match pistol {
+            true => inv.worn(Gear::Left).map(|pistol| [pistol, 0]),
+            false => bow.or(knife).zip(ammo).map(<[u32; 2]>::from),
+        };
         if bow.is_some() {
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
@@ -2551,6 +2538,7 @@ impl World {
                 facing: geo::facing(cell, at),
                 far,
                 gap: gap as f32,
+                shot: shot_with.map(|gear| (target, gear)),
             },
         );
         let damage = if shoots {
@@ -2806,6 +2794,7 @@ impl World {
         self.attacks(by, target, now);
         self.players[&by].tell(Down::Contact { critical });
         self.after_blow(by, target, damage, now);
+        self.count_blow(by, now);
         self.arc(by, target, damage, damage, now);
         self.follow_up(by, target, damage, melee, now);
         self.try_black_spot(by, target, false, now);
@@ -2948,7 +2937,6 @@ impl World {
         let damage = self.block(id, damage, now);
         let damage = reduce(damage, self.players[&id].worn().blessing());
         self.take_blow(id, by, damage, now);
-        self.send_back(id, by, damage, now);
         self.strike_back(id, by, damage, now);
         if marked {
             self.spoil(id, Lesson::Unmarked);
@@ -3030,6 +3018,16 @@ impl World {
             if let Some(shadow) = self.players[&id].fight.status.shadow(now) {
                 return self.step_back(id, level, s, rank, shadow, now);
             }
+        }
+        let st = &self.players[&id].fight.status;
+        if let Some(ult) = st
+            .ult
+            .filter(|ult| ult.id == skill_id && skill_id == OBLIVION_ID)
+        {
+            if now + SLACK_MS >= ult.start + LET_GO_MS && !st.held(now) {
+                self.let_go(id, now);
+            }
+            return;
         }
         let p = &self.players[&id];
         if !p.can_cast(level, s)
@@ -3138,6 +3136,7 @@ impl World {
                 (st.haste_until, st.haste_scale) = (until, 1.5);
                 st.strength = Some((share, until));
                 st.oblivion_until = until;
+                st.give_buff(OBLIVION_ID, 0, until);
             }
             (SUPER_CYCLONE, _) => {
                 (st.haste_until, st.haste_scale) = (until, 1.5);
@@ -3264,6 +3263,14 @@ impl World {
             let end = spell.dest.take().unwrap_or(cell).as_vec2();
             spell.from = end;
             return self.throw_leaping(now, spell, 0.0, from - end);
+        }
+
+        if skill_id == EARTH_SPLITTER {
+            let aim = Aim::Ground(spot.to_array());
+            let mut opens = Spell::new(id, skill_id, level, aim, cell);
+            (opens.from, opens.held) = (from, true);
+            let at = now + LINE_IMPACT_MS + ERUPTS_MS;
+            self.schedule(at, Pending::Spell(Box::new(opens)));
         }
 
         // These hit each in reach as their front or their art gets there.
@@ -3708,6 +3715,7 @@ impl World {
                 AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | FOG | KRAKENS_REVENGE,
                 Some(centre),
             ) => around(centre, geo::MOST),
+            (LINE, Some(at)) => line(at, reach.max(4) as f32, LINE_WIDTH),
             (GALE_BOMB, Some(centre)) => around(centre, 3),
             (BLADE_TEMPEST, Some(at)) => {
                 let dashed = sp.dest.map_or(0.0, |end| end.as_vec2().distance(from));
@@ -3930,17 +3938,77 @@ impl World {
         }
     }
 
+    /// Monk `id`'s Oblivion ends: all near pay for the blows he struck in it.
+    fn let_go(&mut self, id: u32, now: f64) {
+        let p = &self.players[&id];
+        let mut buffs = p.fight.status.buffs.iter();
+        let struck = buffs.find(|b| b.0 == OBLIVION_ID).map(|b| b.1);
+        let (Some(struck), Some((level, _, rank))) = (struck, p.known(OBLIVION_ID)) else {
+            return;
+        };
+        let (cell, dead) = (p.cell(), p.dead());
+        let st = &mut self.player(id).fight.status;
+        st.drop_buff(OBLIVION_ID);
+        st.turn_off(OBLIVION_ID);
+        (st.strength, st.oblivion_until, st.haste_until) = (None, 0.0, 0.0);
+        if struck > 0 && !dead {
+            self.tell_near(id, spell_effect(id, OBLIVION_ID, level));
+            let sp = Spell::new(id, OBLIVION_ID, level, Aim::Me, cell);
+            let share = 100 + struck * rank.close_share;
+            for target in self.around(id, cell.as_vec2(), rank.range, geo::MOST, None, now) {
+                let roll = self.blow(id, share, target, now);
+                self.schedule_hit(now, &sp, target, Some(roll));
+            }
+        }
+        self.send_me(id);
+    }
+
+    /// Monk `by` struck one more while in Oblivion.
+    fn count_blow(&mut self, by: u32, now: f64) {
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
+        let most = p.known(OBLIVION_ID).map_or(0, |(.., rank)| rank.times);
+        let mut buffs = p.fight.status.buffs.iter_mut();
+        let on = buffs.find(|b| b.0 == OBLIVION_ID && now < b.2 && b.1 < most);
+        if let Some(on) = on {
+            on.1 += 1;
+            self.send_me(by);
+        }
+    }
+
+    /// Hero `by` felled one: if it is Superman, it stays so longer.
+    fn feed_superman(&mut self, by: u32, now: f64) {
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
+        let Some((.., rank)) = p.known(SUPERMAN) else {
+            return;
+        };
+        let whole = f64::from(rank.step_secs) * 1000.0 * p.gifts().buff_scale();
+        let st = &mut p.fight.status;
+        let on = |ult: &Ult| ult.id == SUPERMAN && now < ult.until;
+        let Some(ult) = st.ult.filter(on) else {
+            return;
+        };
+        let last = ult.start + whole * SUPERMAN_MOST;
+        let until = (ult.until + SUPERMAN_KILL_MS).min(last).max(ult.until);
+        st.turn_on(Ult { until, ..ult });
+        if let Some(strength) = &mut st.strength {
+            strength.1 = until;
+        }
+        self.send_me(by);
+    }
+
     /// What a spell aimed at none or the caster does to the caster.
     fn on_caster(&mut self, sp: &Spell, s: &data::Skill, rank: &data::Rank, now: f64) {
         let (by, id) = (sp.by, sp.id);
-        let share = rank.weapon_share();
         let step = f64::from(rank.step_secs) * 1000.0;
         let p = self.player(by);
         let scale = p.gifts().buff_scale();
         let st = &mut p.fight.status;
         match s.sort {
             STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
-            STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
                 let shield = p.helped(p.stats().magic(rank.power), true, now);
@@ -3961,6 +4029,16 @@ impl World {
         p.dirty = true;
         if frees(s) {
             self.put_out(by);
+        }
+        if s.sort == SERENITY {
+            let at = self.players[&by].cell().as_vec2();
+            for target in self.around(by, at, rank.distance, geo::MOST, None, now) {
+                if !self.flies(target, now) {
+                    let share = rank.weapon_share().unwrap_or(100);
+                    let roll = self.blow(by, share, target, now);
+                    self.schedule_hit(now, sp, target, Some(roll));
+                }
+            }
         }
     }
 
@@ -4026,7 +4104,7 @@ impl World {
             },
             STATUS if !hero => return,
             HEAL if hero => SkillImpact::Heal(self.players[&by].stats().magic(power)),
-            SERENITY if hero => SkillImpact::Cleanse,
+            SERENITY if hero && !self.hostile(by, target, now) => SkillImpact::Cleanse,
             STATUS if id == AZURE_SHIELD => SkillImpact::Buff {
                 share: self.players[&by].stats().magic(power),
                 secs,
@@ -4104,9 +4182,15 @@ impl World {
         if id == SNARE {
             self.hold(by, target, (id, sp.level), secs, false, now);
         }
+        if s.sort == KRAKENS_REVENGE {
+            self.hold(by, target, (id, sp.level), KRAKEN_HOLDS, false, now);
+        }
         let mut dealt = false;
         if let SkillImpact::Damage(damage) = impact {
             dealt = true;
+            if id != OBLIVION_ID {
+                self.count_blow(by, now);
+            }
             if let Target::Monster(m) = target {
                 let turns = share.is_some() || rank.trace.is_some();
                 let from = turns.then_some(sp.stood());
@@ -4195,6 +4279,11 @@ impl World {
         let (here, map) = (p.cell(), p.hero.map);
         match s.sort {
             DANCE => self.displace(by, target, cell, Displacement::Knockup, spell, now),
+            _ if id == EARTH_SPLITTER => {
+                if sp.held {
+                    self.displace(by, target, cell, Displacement::Knockup, spell, now);
+                }
+            }
             _ if id == TIDE => {
                 let way = self.aim_point(by, sp.aim).unwrap_or(sp.from) - sp.from;
                 let to = self.walkable_line(map, cell, way, TIDE_PUSH);
@@ -4244,7 +4333,8 @@ impl World {
                     self.send_me(by);
                 }
             }
-            WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM => {
+            SERENITY if !dealt => {}
+            WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM | SERENITY => {
                 self.hurl(by, target, cell, (id, sp.level), s, now)
             }
             BLADE_TEMPEST => {
@@ -4307,7 +4397,7 @@ impl World {
                     (met.into_iter()).find(|m| m.0 != target && m.1 > 0.0 && !self.flies(m.0, now));
                 (to, Displacement::Drag, met.map(|m| m.0), false)
             }
-            LEAP_KICK => {
+            LEAP_KICK | SERENITY => {
                 let away = (cell - here).as_vec2();
                 let end = self.walkable_line(map, cell, away, KICK_PUSH);
                 // It flies into the nearest that stands about where it is kicked.
@@ -4547,6 +4637,10 @@ impl World {
         self.pk_tick(id, now);
         self.come_down(id, now);
         self.pay_debt(id, now);
+        let ult = self.players[&id].fight.status.ult;
+        if ult.is_some_and(|ult| ult.id == OBLIVION_ID && now >= ult.until) {
+            self.let_go(id, now);
+        }
         let p = self.player(id);
         p.fade_shadow(now);
         p.fight.praying &= p.gesture != 0;
@@ -4598,7 +4692,6 @@ impl World {
         if st.ult.is_some_and(|ult| now >= ult.until) {
             look |= st.epic.take().is_some();
             match st.ult.take().unwrap().id {
-                OBLIVION_ID => st.oblivion_until = 0.0,
                 SHURIKEN_VORTEX => st.vortex_until = 0.0,
                 FATAL_STRIKE => st.fatal_strike_until = 0.0,
                 _ => {}

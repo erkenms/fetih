@@ -1750,9 +1750,9 @@ fn skills_move_whom_they_strike_and_their_caster() {
 }
 
 #[test]
-fn reflect_sends_back_and_azure_shield_absorbs() {
+fn azure_shield_absorbs() {
     use rules::skill::*;
-    let Some((mut world, one, _)) = duel(1, &[REFLECT_ID, AZURE_SHIELD], &[]) else {
+    let Some((mut world, ..)) = duel(1, &[AZURE_SHIELD], &[]) else {
         return;
     };
     cast_at_two(&mut world, AZURE_SHIELD);
@@ -1763,20 +1763,6 @@ fn reflect_sends_back_and_azure_shield_absorbs() {
     world.take_blow(2, Target::Hero(1), 100, now);
     let p = &world.players[&2];
     assert_eq!((p.hero.hp, p.fight.status.barrier(now)), (life, Some(300)));
-    whole(&mut world);
-    world.player(2).fight.status.reflect = Some((20, now + 9000.0));
-    let life = world.hero(1).hp;
-    one.forget();
-    world.hurt_hero(1, 2, 100, true, false, now);
-    let hurt = one
-        .try_iter()
-        .find_map(|msg| match msg {
-            Down::Struck { id: 2, damage, .. } => Some(damage),
-            _ => None,
-        })
-        .unwrap();
-    assert!(hurt > 5);
-    assert_eq!(world.hero(1).hp, life - hurt / 5);
 }
 
 #[test]

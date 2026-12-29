@@ -9,6 +9,7 @@ His plain blows are the rapier's within its reach. Farther off he shoots, up to 
 **What makes it special**
 
 - **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. That shot uses the spot up: one spot, one free shot. Who prepares well shoots three or four times without waiting, then must prepare again.
+- **Six rounds.** The cylinder beside his life shows them: it turns with each shot, throws out the empty cases and takes the new rounds one by one.
 - Killing an innocent gives a pirate only half the PK points.
 
 ## Skills
@@ -20,7 +21,7 @@ His plain blows are the rapier's within its reach. Farther off he shoots, up to 
 | E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. A pirate who knows BlackSpot puts a Black Spot on each of them. | 11-8 s |
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
 | R | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
-| D | Kraken'sRevenge | Puts a Black Spot on all enemies within 5 paces of where you aim, for 8-12 seconds. | 18-14 s |
+| D | Kraken'sRevenge | Tentacles hold all enemies within 5 paces of where you aim for a second, and leave a Black Spot on them for 8-12 seconds. | 18-14 s |
 | F | PowderKeg | Sets down a keg for 25 seconds; three may stand. Shoot it: it blasts all enemies within 4 paces for 220-300% damage, throws them back and sets off the kegs its blast touches, a quarter second later. A chain strikes each enemy once. EagleEye is then ready again. | 8-6 s |
 
 **By themselves**
