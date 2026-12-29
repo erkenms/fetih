@@ -1745,3 +1745,20 @@ caravan = [
     "turtle_shell",
     "sun_flower",
 ]
+
+# What the arena gives for honor, and nobody sells.
+honors = [
+    "golden_dragon_hammer",
+    "cloud_dragon",
+    "dragon_bone",
+    "conqueror_bow",
+    "arcane_shield",
+    "warrior_armor",
+    "fighter_armor",
+    "samurai_legacy",
+    "sober_dark",
+    "holy_armor",
+    "armorof_holy_light",
+    "blood_thirst",
+    "winner_take_all",
+]

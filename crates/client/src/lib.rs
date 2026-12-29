@@ -9618,6 +9618,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             gift_day: 0,
             tower: Default::default(),
             tower_at: 0,
+            honor_spent: 0,
             market_from: None,
             bank: Default::default(),
             name: "Hero".into(),

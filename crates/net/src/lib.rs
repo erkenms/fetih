@@ -388,6 +388,9 @@ pub struct Hero {
     /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
     #[serde(skip)]
     pub tower_at: u64,
+    /// Of the honor it earned in the arena.
+    #[serde(skip)]
+    pub honor_spent: u32,
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
@@ -895,7 +898,7 @@ pub struct ArenaRow {
 pub struct ArenaToday {
     pub wins: u32,
     pub fights: u32,
-    /// All the honor it ever earned.
+    /// The honor it has left, of both modes.
     pub honor: u32,
 }
 
@@ -1624,6 +1627,8 @@ pub enum Down {
     Thieves(u32),
     /// The hero's solo wins in the arena today.
     ArenaWins(u32),
+    /// The honor the hero has left to spend.
+    Honor(u32),
     /// The hero won a floor of the tower.
     Tower(Tower),
     /// Where the thief is, of whom only a glint is seen.

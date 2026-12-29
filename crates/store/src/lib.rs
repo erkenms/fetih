@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 23;
+const SCHEMA: i64 = 24;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -34,6 +34,7 @@ const STEPS: &[&str] = &[
      ALTER TABLE hero ADD COLUMN tower_left INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_day INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_at INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hero ADD COLUMN honor_spent INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -178,7 +179,9 @@ CREATE TABLE hero (
     tower INTEGER NOT NULL DEFAULT 0,
     tower_left INTEGER NOT NULL DEFAULT 0,
     tower_day INTEGER NOT NULL DEFAULT 0,
-    tower_at INTEGER NOT NULL DEFAULT 0
+    tower_at INTEGER NOT NULL DEFAULT 0,
+    -- Of the honor its arena rows say it earned.
+    honor_spent INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

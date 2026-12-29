@@ -462,6 +462,19 @@ impl World {
         }
     }
 
+    /// The honor hero `p` has left of what it earned.
+    pub(super) fn honor(&self, p: &Player) -> u32 {
+        let earned = (self.arena.records.iter())
+            .filter_map(|records| Some(records.get(&p.hero.name)?.honor))
+            .fold(0, u32::saturating_add);
+        earned.saturating_sub(p.hero.honor_spent)
+    }
+
+    pub(super) fn send_honor(&self, id: u32) {
+        let p = &self.players[&id];
+        p.tell(Down::Honor(self.honor(p)));
+    }
+
     fn send_board(&self, id: u32, mode: Mode) {
         let p = &self.players[&id];
         let arena = &self.arena;
@@ -510,7 +523,7 @@ impl World {
             today: net::ArenaToday {
                 wins: me.today_wins,
                 fights: me.today_fights,
-                honor: me.honor,
+                honor: self.honor(p),
             },
             top,
             fights,
@@ -592,7 +605,7 @@ impl World {
         }
     }
 
-    /// Ranks the day that ended, pays its honor and starts the new one.
+    /// Ranks the day that ended and starts the new one.
     fn end_day(&mut self, day: u32) {
         self.arena.day = day;
         self.arena.beaten.clear();
@@ -613,7 +626,6 @@ impl World {
                     .copied()
                     .filter(|_| r.today_fights > 0)
                     .unwrap_or(0);
-                r.honor = (r.honor).saturating_add(arena::honor(mode, rank, r.today_wins));
                 (r.last_rank, r.last_points) = (rank, r.points);
                 (r.last_wins, r.last_losses) = (r.today_wins, r.today_fights - r.today_wins);
                 (r.day, r.today_wins, r.today_fights) = (day, 0, 0);
@@ -963,7 +975,7 @@ impl World {
         let counts = winner.is_none_or(|won| self.win_counts(room, won));
         let m = &self.arena.matches[&room];
         let records = &mut self.arena.records[m.mode as usize];
-        let mut changed = Vec::new();
+        let (mut changed, mut honored) = (Vec::new(), Vec::new());
         for (i, side) in m.sides.iter().enumerate() {
             let won = winner == Some(i);
             let stake = arena::stake(side.points, m.sides[1 - i].points, won);
@@ -972,14 +984,19 @@ impl World {
                     continue;
                 };
                 let before = r.points;
+                let mut honor = 0;
                 if !drawn && counts {
                     r.points = r.points.saturating_add_signed(stake);
                     r.wins += u32::from(won);
                     r.losses += u32::from(!won);
                     r.today_wins += u32::from(won);
                     r.today_fights += 1;
+                    if won && r.today_wins <= arena::HONOR_WINS {
+                        honor = arena::honor(m.mode, r.points);
+                        r.honor = r.honor.saturating_add(honor);
+                    }
                 }
-                if let Some(p) = self.players.values().find(|p| p.hero.name == *name) {
+                if let Some((&id, p)) = self.players.iter().find(|(_, p)| p.hero.name == *name) {
                     p.tell(Down::ArenaResult {
                         won,
                         drawn,
@@ -991,15 +1008,20 @@ impl World {
                     }
                     if !counts {
                         p.notice("arena_friendly");
-                    } else if won && r.today_wins <= arena::HONOR_WINS {
+                    } else if honor > 0 {
                         let line = net::Line::new("arena_honor_win");
-                        p.tell(Down::Notice(line.with(net::Arg::Number(r.today_wins))));
+                        let line = line.with(net::Arg::Number(r.today_wins));
+                        p.tell(Down::Notice(line.with(net::Arg::Number(honor))));
+                        honored.push(id);
                     }
                 }
                 changed.push((m.mode, name.clone(), r.clone()));
             }
         }
         self.save_arena(&changed);
+        for id in honored {
+            self.send_honor(id);
+        }
     }
 
     /// Everyone still there goes home.

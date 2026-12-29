@@ -1533,6 +1533,14 @@ impl ShopTab {
     }
 }
 
+/// Whether it is worn for its look alone.
+fn is_look(id: u32) -> bool {
+    matches!(
+        Gear::of(id),
+        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory)
+    )
+}
+
 fn shop_category(id: u32) -> ShopTab {
     let item = data::get().item(id);
     if let Some(i) = item
@@ -1548,7 +1556,7 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
-        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory) => "shop_looks",
+        Some(_) if is_look(id) => "shop_looks",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
             Some(i) if i.firework.is_some() => "shop_fireworks",
@@ -2208,6 +2216,8 @@ pub struct Ui {
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
     pub(crate) hunts: u32,
+    /// The arena honor it can spend.
+    pub(crate) honor: u32,
     pub(crate) thieves: u32,
     pub(crate) arena_wins: u32,
     /// What a hero of a level hunts, for the Quest window.
@@ -2353,6 +2363,8 @@ pub struct Ui {
     losing: Option<(usize, Stack, Option<u32>)>,
     /// A dye about to be used.
     dyeing: Option<(usize, Stack)>,
+    /// The garment or weapon look it is asked about before it is bought, and the shop.
+    buying: Option<(u32, u32)>,
     pub marry_acts: Vec<(u32, bool)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
@@ -2569,6 +2581,7 @@ impl Ui {
             choice: [None; QUICK],
             exp_shown: 0.0,
             hunts: 0,
+            honor: 0,
             thieves: 0,
             arena_wins: 0,
             prey: None,
@@ -2685,6 +2698,7 @@ impl Ui {
             bank_locks: Vec::new(),
             losing: None,
             dyeing: None,
+            buying: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
@@ -4030,6 +4044,7 @@ impl Ui {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
+            .or_else(|| self.buying.map(|(item, _)| (5, item)))
             .or_else(|| self.marry_requests.first().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
@@ -5348,10 +5363,9 @@ impl Ui {
 
     /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
     pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
-        let id = self.hovered_goods()?;
-        let gear = Gear::of(id)?;
-        let looks = [Gear::Garment, Gear::RightAccessory, Gear::LeftAccessory];
-        (looks.contains(&gear) && rules::gear::cut_for(id, body)).then_some((gear, id))
+        let asked = self.buying.map(|(item, _)| item);
+        let id = asked.or_else(|| self.hovered_goods())?;
+        (is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
     }
 
     /// A dye awaiting confirmation takes precedence over what the mouse passes over.
@@ -5692,6 +5706,7 @@ impl Ui {
         });
         self.dyeing
             .take_if(|(slot, stack)| self.inv.bag[*slot] != Some(*stack));
+        self.buying.take_if(|(_, npc)| Some(*npc) != shop);
         let asked = if let Some((_, stack, shop)) = &self.losing {
             let ask = match shop {
                 Some(_) => "ask_sell",
@@ -5701,6 +5716,8 @@ impl Ui {
             Some((stack_name(*stack), ask))
         } else if let Some((_, stack)) = &self.dyeing {
             Some((stack_name(*stack), "ask_dye"))
+        } else if let Some((item, _)) = self.buying {
+            Some((stack_name(Stack::new(item, 1)), "ask_buy"))
         } else if let Some((_, name)) = self.marry_requests.first() {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
@@ -7297,8 +7314,20 @@ impl Ui {
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
-            let stack = [item.id, item.stack, 0].into();
-            (stack, (item.price > 0).then(|| price(item.price)))
+            let stack = Stack {
+                bound: item.honor > 0,
+                ..Stack::new(item.id, item.stack)
+            };
+            let honor = || {
+                let color = if self.honor >= item.honor { MSG_BODY } else { RED };
+                let line = data::text("tip_honor").replacen("%s", &data::number(item.honor), 1);
+                (line.replacen("%s", &data::number(self.honor), 1), color)
+            };
+            let cost = match item.honor {
+                0 => (item.price > 0).then(|| price(item.price)),
+                _ => Some(honor()),
+            };
+            (stack, cost)
         } else {
             let Some(spot) = self.spot_at(self.mouse) else {
                 return;
@@ -7905,12 +7934,12 @@ impl Ui {
         };
         // What is bought next must not be sold by the click that takes it.
         shop.selling = false;
-        let item = shop.items.get(idx);
-        let buy = item.map(|&item| ShopAct::Buy {
-            npc: shop.npc,
-            item,
-        });
-        self.shop_acts.extend(buy);
+        let (npc, item) = (shop.npc, shop.items.get(idx).copied());
+        match item {
+            // Days of silver or weeks of honor: not by a slip of the hand.
+            Some(item) if is_look(item) => self.buying = Some((item, npc)),
+            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy { npc, item })),
+        }
         item.is_some()
     }
 
@@ -8172,6 +8201,10 @@ impl Ui {
                 } else if let Some((slot, _)) = self.dyeing.take() {
                     if yes {
                         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
+                    }
+                } else if let Some((item, npc)) = self.buying.take() {
+                    if yes {
+                        self.shop_acts.push(ShopAct::Buy { npc, item });
                     }
                 } else if !self.marry_requests.is_empty() {
                     let (id, _) = self.marry_requests.remove(0);

@@ -174,11 +174,12 @@ impl Npc {
         }
     }
 
-    /// What its shop sells on `day`.
+    /// What it sells on `day`, for silver or honor.
     pub fn goods(&self, day: i64) -> Vec<u32> {
-        match self.daily {
-            Some(daily) => data::goods_of(&self.shop, daily, day),
-            None => self.shop.clone(),
+        match (self.job, self.daily) {
+            (Some(Job::Teleports(spec)), _) => spec.honors.clone(),
+            (_, Some(daily)) => data::goods_of(&self.shop, daily, day),
+            _ => self.shop.clone(),
         }
     }
 
@@ -310,10 +311,16 @@ fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
         for (id, (to, _)) in (1..).zip(&spec.destinations) {
             dialog = dialog.option(id, to.as_str());
         }
+        if !spec.honors.is_empty() {
+            dialog = dialog.option(spec.destinations.len() as u8 + 1, "honors_show");
+        }
         return Reply::Show(dialog.close(spec.leave.as_str()).build());
     };
     let Some((_, to)) = spec.destinations.get(chosen) else {
-        return Reply::Close;
+        return match spec.honors.is_empty() {
+            true => Reply::Close,
+            false => Reply::OpenShop,
+        };
     };
     if let Some(limit) = limit {
         return Reply::Show(told(pk_too_high(hero, limit)));

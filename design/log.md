@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Honor buys something
+
+- Honor was a number that nothing asked for, and with few players it was given away: of ten who fought, the last was paid as the tenth of thousands. Now each of a day's first five wins pays at once, by arena points: 1,000 at the start, up to 3,000 for the best.
+- The ArenaGuard gives 13 looks for it that nobody sells, from a GoldenDragonHammer for five good days to Winner-take-all for forty. They are bound: who wears HolyArmor won fights for it.
+- The arena's window shows the honor that is left. What a look costs and what one has stand on its tip. Before any look is bought, for honor or silver, the hero is asked, because a slip of the hand would cost weeks.
+- Played by scripts: two wins paid 1,032 and 1,062, the third over the same player nothing. A look was refused without the honor, bought with it, bound, not sold back, and still there after a restart. A database of the last release was brought to the new form.
+- Nobody saw the window, the question or the looks worn.
+
 ## 2026-12-29: A trader with other goods each day
 
 - No shop had anything special, and 280 garments and 170 weapon looks lay in the game that no player could ever get. A CaravanTrader in the market now shows 8 of the 176 that fit this world each day, others after midnight. Beach suits, police uniforms and tennis rackets stay out.

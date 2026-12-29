@@ -1373,14 +1373,17 @@ impl World {
 
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
-            let is_shop = npcs.get(&npc_id).is_some_and(|n| {
+            let npc = npcs.get(&npc_id);
+            let is_shop = npc.is_some_and(|n| {
                 matches!(n.job, Some(Job::Bank | Job::Blesses | Job::Breeds)) || !n.shop.is_empty()
             });
-            p.tell(if is_shop {
-                Down::ShopClose
-            } else {
-                Down::NpcDialogClose
-            });
+            let honors = |n: &Npc| matches!(n.job, Some(Job::Teleports(t)) if !t.honors.is_empty());
+            if is_shop || npc.is_some_and(honors) {
+                p.tell(Down::ShopClose);
+            }
+            if !is_shop {
+                p.tell(Down::NpcDialogClose);
+            }
         }
     }
 
@@ -1605,6 +1608,7 @@ impl World {
         player.tell(Down::Hunt(hunts));
         player.tell(Down::Thieves(self.saddles[&account].left));
         player.tell(Down::ArenaWins(self.arena.solo_wins(&player.hero.name)));
+        player.tell(Down::Honor(self.honor(&player)));
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         if returned {
@@ -3596,8 +3600,15 @@ impl World {
             }
             return;
         }
-        let price = data::get().item(type_id).map_or(0, |i| i.price);
-        if price == 0 {
+        let Some(item) = data::get().item(type_id) else {
+            return;
+        };
+        let (price, honor) = (item.price, item.honor);
+        if honor > self.honor(p) {
+            p.notice("no_honor");
+            return;
+        }
+        if price == 0 && honor == 0 {
             return;
         }
         if p.purse() < price {
@@ -3608,8 +3619,15 @@ impl World {
             p.bag_full(type_id);
             return;
         };
-        let stack = [type_id, rules::gear::bundle(type_id), 0];
-        self.pay(conn, price, |hero| hero.bag[slot] = Some(stack));
+        let bound = if honor > 0 { rules::gear::BOUND } else { 0 };
+        let stack = [type_id, rules::gear::bundle(type_id), bound];
+        let paid = self.pay(conn, price, |hero| {
+            hero.honor_spent += honor;
+            hero.bag[slot] = Some(stack);
+        });
+        if paid && honor > 0 {
+            self.send_honor(conn);
+        }
     }
 
     fn shop_sell(&mut self, conn: u32, npc_id: u32, slot: usize) {
@@ -3617,7 +3635,8 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || npc.shop.is_empty() || !npc.in_view(p.hero.map, p.cell()) {
+        let sells = !npc.goods(npc::day(self.now())).is_empty();
+        if p.dead() || !sells || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
         if p.trade.is_some() {

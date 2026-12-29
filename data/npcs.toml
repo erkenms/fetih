@@ -16,7 +16,8 @@
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
-#   What is said is named by its key in `text.toml`.
+#   What is said is named by its key in `text.toml`. It may also give a stock of shops.toml for
+#   arena honor (`honors`).
 # The game master panel's NPC tab moves and changes them here.
 
 [twin_city_conductor]
@@ -115,6 +116,7 @@ destinations = [
     { text = "arena_enter", map = "arena", at = [51, 71] },
 ]
 leave = "passing_by"
+honors = "honors"
 
 [arena_doorman]
 look = 26
@@ -127,6 +129,7 @@ destinations = [
     { text = "to_twin_city", map = "twin_city", at = [328, 194] },
 ]
 leave = "arena_remain"
+honors = "honors"
 
 [twin_city_captain]
 look = 174

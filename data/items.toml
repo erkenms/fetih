@@ -7,7 +7,7 @@
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
 # higher rank of its class; `sex`, `male` or `female`, whom a garment is cut for; `hair`, the hair
 # it puts on the hero while worn; `present`, what it is when given to another hero;
-# `firework`, the effect it goes off with.
+# `firework`, the effect it goes off with; `honor`, what it costs in arena honor instead of silver.
 
 [iron_helmet]
 type = 111003
@@ -14751,6 +14751,7 @@ price = 250000
 [samurai_legacy]
 type = 183315
 kind = "garment"
+honor = 60000
 
 [dusk_romance]
 type = 183325
@@ -15048,14 +15049,17 @@ price = 100
 [armorof_holy_light]
 type = 187405
 kind = "garment"
+honor = 120000
 
 [warrior_armor]
 type = 187415
 kind = "garment"
+honor = 60000
 
 [fighter_armor]
 type = 187425
 kind = "garment"
+honor = 60000
 
 [ancient_beauty]
 type = 187455
@@ -15072,6 +15076,7 @@ price = 250000
 [blood_thirst]
 type = 187475
 kind = "garment"
+honor = 120000
 [anniversary_suit_female]
 type = 187575
 kind = "garment"
@@ -15093,6 +15098,7 @@ price = 100
 [sober_dark]
 type = 187665
 kind = "garment"
+honor = 60000
 
 [cherry_rose]
 type = 187675
@@ -15223,6 +15229,7 @@ kind = "garment"
 [holy_armor]
 type = 188085
 kind = "garment"
+honor = 120000
 
 [warrior_armor_2]
 type = 188095
@@ -15511,7 +15518,7 @@ price = 250000
 [winner_take_all]
 type = 192635
 kind = "garment"
-price = 100
+honor = 200000
 
 [wizard_robe_4]
 type = 192645
@@ -15542,6 +15549,7 @@ price = 100000
 [dragon_bone]
 type = 350004
 kind = "two_handed_accessory"
+honor = 25000
 
 [oar]
 type = 350005
@@ -16029,6 +16037,7 @@ kind = "one_handed_accessory"
 [cloud_dragon]
 type = 360092
 kind = "one_handed_accessory"
+honor = 25000
 
 [love_confession]
 type = 360101
@@ -16045,6 +16054,7 @@ kind = "one_handed_accessory"
 [golden_dragon_hammer]
 type = 360144
 kind = "one_handed_accessory"
+honor = 25000
 
 [rodof_roses_2]
 type = 360149
@@ -16096,6 +16106,7 @@ kind = "bow_accessory"
 [conqueror_bow]
 type = 370007
 kind = "bow_accessory"
+honor = 25000
 
 [wooden_bow_2]
 type = 370011
@@ -16198,6 +16209,7 @@ kind = "shield_accessory"
 [arcane_shield]
 type = 380016
 kind = "shield_accessory"
+honor = 25000
 
 [turtle_shell_3]
 type = 380017

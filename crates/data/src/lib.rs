@@ -549,6 +549,8 @@ pub struct Teleporter {
     pub text: Vec<String>,
     pub destinations: Vec<(String, Place)>,
     pub leave: String,
+    /// What it gives for honor.
+    pub honors: Vec<u32>,
 }
 
 /// An item as one of its numbers has it: its grade's stats, and its text.
@@ -566,6 +568,8 @@ pub struct Item {
     /// Whom a garment is cut for; anyone if not said.
     pub sex: Option<Sex>,
     pub price: u32,
+    /// What it costs in honor, where that is what one pays; it is bound then.
+    pub honor: u32,
     /// How many one place in the bag holds; sold and given together.
     pub stack: u32,
     pub min_attack: u32,
@@ -743,6 +747,8 @@ struct RawItem {
     sex: Option<Sex>,
     #[serde(default)]
     price: u32,
+    #[serde(default)]
+    honor: u32,
     #[serde(default = "one")]
     stack: u32,
     attack: Option<Graded<[u32; 2]>>,
@@ -922,6 +928,7 @@ fn load_items(
                 sex: r.sex,
                 stack: r.stack,
                 price: r.price,
+                honor: r.honor,
                 min_attack,
                 max_attack,
                 defense: Graded::at(&r.defense, grade),
@@ -2127,6 +2134,7 @@ struct RawNpc {
     #[serde(default)]
     destinations: Vec<RawDestination>,
     leave: Option<String>,
+    honors: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -2479,10 +2487,20 @@ fn load(lang: Lang) -> Result<Data, String> {
     let words = Words::load(lang, "npcs.toml")?;
     let mut npcs = Vec::new();
     if let Some(free) = (stocks.values().flatten())
-        .find(|&i| items.get(i).is_some_and(|id| item_types[id].price == 0))
+        .find(|&i| {
+            let item = items.get(i).map(|id| &item_types[id]);
+            item.is_some_and(|i| i.price == 0 && i.honor == 0)
+        })
     {
         return Err(format!("shops.toml: {free} has no price"));
     }
+    let stock = |file: &str, name: &str| {
+        let list = stocks
+            .get(name)
+            .ok_or_else(|| format!("{file}: no stock {name} in shops.toml"))?;
+        let sold = list.iter().map(|i| item("shops.toml", i));
+        sold.collect::<Result<Vec<_>, String>>()
+    };
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         if let Some(line) = (n.text.iter().chain(&n.leave))
@@ -2529,18 +2547,15 @@ fn load(lang: Lang) -> Result<Data, String> {
             jobs.push(Job::Marriage { divorce: true });
         }
         jobs.extend(n.booth.map(Job::Booth));
-        if let Some(stock) = n.sells {
+        if let Some(name) = n.sells {
             if n.face.is_some() {
                 return Err(format!("{file}: a shop has no `face`"));
             }
-            let list = stocks
-                .get(&stock)
-                .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
+            let list = stock(&file, &name)?;
             if n.daily.is_some_and(|daily| daily == 0 || daily > list.len()) {
                 return Err(format!("{file}: `daily` is 1 to {}", list.len()));
             }
-            let sold = list.iter().map(|i| item("shops.toml", i));
-            jobs.push(Job::Sells(sold.collect::<Result<_, _>>()?));
+            jobs.push(Job::Sells(list));
         }
         if !n.destinations.is_empty() {
             let to = n.destinations.into_iter().map(|d| {
@@ -2555,6 +2570,10 @@ fn load(lang: Lang) -> Result<Data, String> {
                 leave: n
                     .leave
                     .ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
+                honors: match n.honors {
+                    Some(name) => stock(&file, &name)?,
+                    None => Vec::new(),
+                },
             }));
         }
         if jobs.len() > 1 {
