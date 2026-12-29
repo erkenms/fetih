@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use anyhow::Result;
 use data::Data;
@@ -21,6 +22,38 @@ fn ranked(by_tower: bool) -> String {
     FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2 {only}
 )"
     )
+}
+
+/// A hero's line in the rankings.
+pub struct Ranked {
+    name: String,
+    profession: u8,
+    level: u32,
+    place: usize,
+    face: u16,
+    floor: u32,
+}
+
+/// Everybody in the rankings, the first first.
+pub fn everybody(c: &Connection, by_tower: bool) -> Result<Vec<Ranked>> {
+    let mut stmt = c.prepare(&format!(
+        "{} SELECT name,profession,level,place,body,face,tower FROM ranked ORDER BY place",
+        ranked(by_tower)
+    ))?;
+    let rows = stmt.query_map(
+        params![Role::Player.number(), Role::Moderator.number()],
+        |row| {
+            Ok(Ranked {
+                name: row.get(0)?,
+                profession: row.get(1)?,
+                level: row.get(2)?,
+                place: row.get(3)?,
+                face: Look::resolved_face(row.get(4)?, row.get(5)?),
+                floor: row.get(6)?,
+            })
+        },
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Guilds by what they hunted this week, and which of them won the last one.
@@ -62,7 +95,13 @@ fn profession(data: &Data, id: u8) -> &str {
     data.profession(id).map_or("", |p| &p.name)
 }
 
-pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
+/// The rankings that `query` asks for, out of what `all` gives by level or by tower.
+pub fn rankings(
+    c: &Connection,
+    data: &Data,
+    query: &str,
+    all: impl FnOnce(bool) -> Result<Arc<Vec<Ranked>>>,
+) -> Result<Value> {
     const PAGE: usize = 20;
     let fields = form_urlencoded::parse(query.as_bytes()).collect::<BTreeMap<_, _>>();
     let get = |key: &str, old: &str| {
@@ -85,27 +124,17 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
     }
     let mut ranks = Vec::new();
     let mut count = 0;
-    let mut stmt = c.prepare(&format!(
-        "{} SELECT name,profession,level,place,body,face,tower FROM ranked ORDER BY place",
-        ranked(by_tower)
-    ))?;
-    let mut rows = stmt.query(params![Role::Player.number(), Role::Moderator.number()])?;
-    while let Some(row) = rows.next()? {
-        let id = row.get(1)?;
-        if !class.is_empty() && data.class(id).key != class {
+    for hero in all(by_tower)?.iter() {
+        if !class.is_empty() && data.class(hero.profession).key != class {
             continue;
         }
-        let name: String = row.get(0)?;
-        if !needle.is_empty() && !store::fold(&name).contains(&needle) {
+        if !needle.is_empty() && !store::fold(&hero.name).contains(&needle) {
             continue;
         }
         if count >= start && ranks.len() < PAGE {
             ranks.push(context! {
-                name, profession => profession(data, id),
-                level => row.get::<_, u32>(2)?,
-                place => row.get::<_, usize>(3)?,
-                face => Look::resolved_face(row.get(4)?, row.get(5)?),
-                floor => row.get::<_, u32>(6)?,
+                name => hero.name, profession => profession(data, hero.profession),
+                level => hero.level, place => hero.place, face => hero.face, floor => hero.floor,
             });
         }
         count += 1;
@@ -228,7 +257,9 @@ mod tests {
             INSERT INTO item(hero,worn,slot,type,amount) VALUES
             ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
         )?;
-        let board = rankings(&c, data::get(), "search=ipek&class=trojan")?;
+        let board = rankings(&c, data::get(), "search=ipek&class=trojan", |tower| {
+            Ok(Arc::new(everybody(&c, tower)?))
+        })?;
         assert_eq!(board.get_attr("count")?, Value::from(1));
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
         assert_eq!(first.get_attr("place")?, Value::from(2));

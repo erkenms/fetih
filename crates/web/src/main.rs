@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -42,6 +42,8 @@ struct Site {
     db: PathBuf,
     files: files::Files,
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    /// Everybody by level and by tower, as last read.
+    ranked: Mutex<[Option<(Instant, Arc<Vec<characters::Ranked>>)>; 2]>,
     hashing: Mutex<()>,
     queued: AtomicUsize,
     sending: AtomicUsize,
@@ -66,6 +68,7 @@ fn main() -> Result<()> {
         db: store::DEFAULT_DB.into(),
         files: files::Files::default(),
         tries: Mutex::default(),
+        ranked: Mutex::default(),
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
         sending: AtomicUsize::new(0),
@@ -589,6 +592,21 @@ impl Site {
         Ok(redirect("/").with_header(cookie(req, "session", &token, age)))
     }
 
+    /// Everybody in the rankings, read again only after a minute.
+    fn ranked(&self, c: &Connection, by_tower: bool) -> Result<Arc<Vec<characters::Ranked>>> {
+        const KEPT: std::time::Duration = std::time::Duration::from_secs(60);
+        let mut kept = self.ranked.lock().unwrap_or_else(|e| e.into_inner());
+        let kept = &mut kept[usize::from(by_tower)];
+        if let Some((read, all)) = kept
+            && read.elapsed() < KEPT
+        {
+            return Ok(all.clone());
+        }
+        let all = Arc::new(characters::everybody(c, by_tower)?);
+        *kept = Some((Instant::now(), all.clone()));
+        Ok(all)
+    }
+
     fn render(
         &self,
         c: &Connection,
@@ -631,7 +649,7 @@ impl Site {
             file = self.root.join("pages/not-found.html");
         }
         let board = matches!(path, "/" | "/rankings")
-            .then(|| characters::rankings(c, data::of(lang), query))
+            .then(|| characters::rankings(c, data::of(lang), query, |tower| self.ranked(c, tower)))
             .transpose()?;
         let mut env = Environment::new();
         env.set_undefined_behavior(UndefinedBehavior::Strict);
@@ -723,6 +741,7 @@ mod tests {
                     db,
                     files: files::Files::default(),
                     tries: Mutex::default(),
+                    ranked: Mutex::default(),
                     hashing: Mutex::default(),
                     queued: AtomicUsize::new(0),
                     sending: AtomicUsize::new(0),
