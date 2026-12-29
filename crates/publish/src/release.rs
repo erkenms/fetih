@@ -138,6 +138,10 @@ fn put(store: &Store, key: &SigningKey, manifest: &Manifest) -> Result<()> {
         ensure!(held.get(name) == Some(packed), "part {name} isn't there");
     }
     let sealed = manifest.seal(key);
+    ensure!(
+        sealed.len() <= launcher::manifest::MAX_MANIFEST,
+        "manifest exceeds launcher download limit"
+    );
     open(&sealed, key).context("players couldn't read it")?;
     store.put(&version_key(manifest.version), &sealed, FRESH)?;
     store.put("manifest", &sealed, FRESH)

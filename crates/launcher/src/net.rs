@@ -64,7 +64,7 @@ impl Source {
             .call()
             .map_err(|_| Problem::Offline)?
             .into_reader()
-            .take(32 << 20)
+            .take(crate::manifest::MAX_MANIFEST as u64)
             .read_to_end(&mut sealed)
             .map_err(|_| Problem::Offline)?;
         let manifest = Manifest::open(&sealed, &self.keys).map_err(|e| {

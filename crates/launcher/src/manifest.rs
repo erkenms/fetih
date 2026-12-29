@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 /// Raise it when an older launcher would install the manifest wrongly. Such a launcher only
 /// updates itself from it, so `launcher` must keep its shape for ever.
 pub const FORMAT: u32 = 1;
+pub const MAX_MANIFEST: usize = 32 << 20;
 /// No part is bigger than this.
 pub const MAX_PART: u32 = 16 << 20;
 
