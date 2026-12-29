@@ -60,7 +60,7 @@ reach = 2
 attack = 21
 spread = 50
 [kinds.prayer_beads]
-attack = 20
+attack = 26
 spread = 20
 [kinds.backsword]
 reach = 2

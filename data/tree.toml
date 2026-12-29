@@ -289,13 +289,13 @@ at = [-632, 569]
 links = ["taoist_in5"]
 
 [monk_in1]
-give = { immunity = 1 }
+give = { max_life = 40 }
 at = [-1978, -643]
 links = ["monk"]
 
 [monk_in2]
 kind = "notable"
-give = { max_life = 60, immunity = 4 }
+give = { max_life = 60, life_percent = 4 }
 at = [-1797, -584]
 links = ["monk_in1"]
 
@@ -305,7 +305,7 @@ at = [-1607, -522]
 links = ["monk_in2"]
 
 [monk_mid]
-give = { magic_defense_percent = 2 }
+give = { life_percent = 2 }
 at = [-1408, -457]
 links = ["monk_in3"]
 
@@ -315,7 +315,7 @@ at = [-1208, -392]
 links = ["monk_mid"]
 
 [monk_in5]
-give = { healing_power = 2 }
+give = { life_percent = 2 }
 at = [-1008, -328]
 links = ["monk_in4"]
 
@@ -1022,7 +1022,7 @@ at = [-1475, 116]
 links = ["taoist_monk_mid4"]
 
 [taoist_monk_mid6]
-give = { healing_power = 2 }
+give = { life_percent = 2 }
 at = [-1478, -77]
 links = ["taoist_monk_mid5"]
 
@@ -1131,7 +1131,7 @@ at = [-1150, -1992]
 links = ["monk_archer_6", "archer"]
 
 [monk_archer_mid1]
-give = { healing_power = 2 }
+give = { physical_attack = 6 }
 at = [-1330, -649]
 links = ["monk_mid"]
 
@@ -1886,7 +1886,7 @@ links = ["taoist_monk_3"]
 
 [monk_w1]
 ranks = 2
-give = { immunity = 1 }
+give = { max_life = 40 }
 at = [-1824, -357]
 links = ["monk_w2", "monk_in2"]
 
@@ -1904,13 +1904,13 @@ links = ["monk_w4", "taoist_monk_8"]
 
 [monk_w4]
 ranks = 2
-give = { magic_defense_percent = 2 }
+give = { defense = 12 }
 at = [-1938, -5]
 links = ["monk_w5"]
 
 [monk_w5]
 kind = "notable"
-give = { life_regen = 15, mana_regen = 10 }
+give = { life_regen = 15, life_percent = 6 }
 at = [-1758, -44]
 links = ["monk_w6", "taoist_monk_mid6"]
 
@@ -1923,7 +1923,7 @@ links = ["monk_w1"]
 [monk_mastery_w]
 weapons = ["prayer_beads"]
 ranks = 5
-give = { immunity = 2, healing_power = 2 }
+give = { critical_strike = 1, critical_damage = 4 }
 at = [-1881, -181]
 links = ["monk_w2", "monk_w6"]
 
@@ -1941,7 +1941,7 @@ links = ["taoist_monk_7"]
 
 [monk_e1]
 ranks = 2
-give = { healing_power = 2 }
+give = { physical_attack = 6 }
 at = [-1686, -783]
 links = ["monk_e2", "monk_in2"]
 
@@ -1965,7 +1965,7 @@ links = ["monk_e5"]
 
 [monk_e5]
 kind = "notable"
-give = { buff_duration = 10, healing_power = 6 }
+give = { buff_duration = 10, life_percent = 5 }
 at = [-1448, -998]
 links = ["monk_e6", "monk_archer_mid2"]
 
@@ -1978,7 +1978,7 @@ links = ["monk_e1"]
 [monk_mastery_e]
 weapons = ["scepter"]
 ranks = 5
-give = { healing_power = 3, magic_attack_percent = 2 }
+give = { physical_attack_percent = 1, stun = 1 }
 at = [-1628, -959]
 links = ["monk_e2", "monk_e6"]
 
@@ -1990,7 +1990,7 @@ links = ["monk_archer_2"]
 
 [monk_leaf_e2]
 kind = "notable"
-give = { damage_reduction = 2, immunity = 4 }
+give = { defense_percent = 8, damage_reduction = 2 }
 at = [-2014, -1464]
 links = ["monk_archer_3"]
 
@@ -3203,7 +3203,7 @@ links = ["flying_kick"]
 [monk_mercy]
 for = "intern_monk"
 kind = "notable"
-give = { healing_power = 10, buff_duration = 6 }
+give = { damage_reduction = 3, buff_duration = 6 }
 at = [-2772, -1073]
 links = ["flying_kick", "serenity"]
 

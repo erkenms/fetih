@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A monk who can stand
+
+- Eight places near the monk in the tree sold healing power, from the days when he healed. He has no heal left, so they gave him nothing, and one of them stood among his own keys. These and seven more now give life, armor and attack. His beads reach one cell, the least of all, and also struck weakest; their attack goes from 20 to 26.
+- Of scripted duels against the eight others, each with its points spent as well as they can be, he won 6% at level 40, 14% at 70 and 33% at 120; now 20%, 28% and 66%. A pack of seven with its aide falls to him in 9 seconds, 12 before. At 40 he is still among the weakest alone.
+
 ## 2026-12-29: A water taoist can be beaten
 
 - Cure gives up to 1,500 life every 12 seconds, AzureShield takes 1,400, rain and wave 1,600 more, and a hero of level 70 has 1,300 to 2,600. Alone against each other class she won all 96 scripted duels, most with nearly full life. Who met her could only leave.
