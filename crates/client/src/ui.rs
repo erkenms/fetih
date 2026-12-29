@@ -7231,6 +7231,16 @@ impl Ui {
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, under the mouse.
+    /// Whether the count over the mana orb is of the day's kills left, not of kills made.
+    fn hunts_shown(&self, hero: &Hero) -> bool {
+        hero.level >= rules::hunt::FROM_LEVEL
+    }
+
+    fn over_kills(&self) -> bool {
+        let (at, size) = crate::zoomnum::kill_box(self.screen);
+        kit::inside(self.mouse, at, size)
+    }
+
     fn text_tip(&self, pen: &mut Pen, lines: &[String]) {
         let titled = lines.len() > 1;
         let mut rows = Vec::new();
@@ -7331,6 +7341,13 @@ impl Ui {
                         &format!("{} / {}", data::number(now), data::number(most)),
                     )
                 }
+                (_, None) if self.hunts_shown(hero) && self.over_kills() => {
+                    let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
+                    Some(vec![
+                        data::text("tip_hunts").replace("%s", &left),
+                        data::text("tip_hunts_day").replace("%s", &rules::hunt::DAILY.to_string()),
+                    ])
+                }
                 (_, Some(view::BTN_KEY)) => says("view_equip", ""),
                 (_, Some("booth-reopen")) => says("booth_tip_open", ""),
                 (_, Some("booth-quit")) => says("booth_tip_end", ""),
@@ -7342,9 +7359,7 @@ impl Ui {
                     } else {
                         data::text("tip_exp").replace("%s", &exp_percent(hero))
                     };
-                    let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
-                    let hunts = data::text("tip_hunts").replace("%s", &left);
-                    Some(vec![level, second, hunts])
+                    Some(vec![level, second])
                 }
                 (_, Some("arrows")) => {
                     let reserve = self.arrow_reserve(hero);

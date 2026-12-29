@@ -35,6 +35,12 @@ impl Pool {
     }
 }
 
+/// Whether a common monster is beneath a hero of level `hero`: it gives nothing and takes nothing
+/// from the pool. Heroes above `top` count as that high, as in `exp_for`.
+pub fn beneath(hero: u32, top: u32, monster: u32) -> bool {
+    hero.min(top) > monster + 10
+}
+
 /// How much more experience, in percent, a kill gives each of so many teammates who fight side
 /// by side.
 pub fn company(fighters: usize) -> u32 {

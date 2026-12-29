@@ -319,6 +319,13 @@ const KILL_RIGHT: f32 = 26.0;
 const KILL_BOTTOM: f32 = crate::kit::ORB_SHOWN.y - 2.0;
 const TURN_MS: f64 = 100.0;
 
+/// Where three digits and the mark stand.
+pub fn kill_box(screen: Vec2) -> (Vec2, Vec2) {
+    let size = Vec2::new(KILL_RIGHT + KILL_STEP * 3.5 + KILL_GAP, KILL_STEP * 1.4);
+    let bottom = screen.y - KILL_BOTTOM - KILL_STEP * 0.3;
+    (Vec2::new(screen.x - size.x, bottom - size.y), size)
+}
+
 impl KillCount {
     pub fn new() -> Self {
         Self {

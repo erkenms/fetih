@@ -53,16 +53,16 @@ The game does this now:
 - It fills by 300 at midnight in Istanbul and holds 900. A new account starts with it full.
 - Only a paid kill gives experience, silver or drops, and takes 1 from the pool. With an empty pool, monsters fight as before and give nothing.
 - While hero and monster are both below level 40, kills are always paid and the pool is not touched: the first evenings are free. A low hero that kills higher monsters pays like all others.
+- A common monster more than 10 levels below the hero gives nothing and takes nothing: clear your way as you like. Kings and bosses always count.
 - It belongs to the account, so more heroes do not mean more hunting.
 - **A team pays for a kill together.** Two friends who share its experience take half a kill each from their pools, so 300 kills' worth is the same day alone or with friends. A friend with an empty pool gets nothing and costs nothing; one below level 40 gets a share of low monsters and costs the others nothing.
 - The drops of a shared kill belong to one of those it paid, by chance, a new player too. So nobody hurries to strike last, and idle second accounts bring the killer no more meteors.
 - **Company pays.** Friends who fight side by side each get 10 to 25% more experience from a kill, by their number. A second account that only stands there brings nothing.
-- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. The experience bar's tip says it at every level.
+- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. With the mouse on it, it says what it is: the **hunting spirit**. The original's counter counted kills up; ours counts the day down, a clear goal for each evening.
 - Kills are counted, not minutes. Who fights well is done sooner.
 
 Weak:
 
-- A weak monster takes as much from the pool as a strong one, so a kill on the road wastes a little of the day.
 - In shop gear, a script fells 17 to 41 a minute from level 47 to 102, three at a time, so 300 kills are 8 to 17 minutes of fighting, and about twice that with the ways and rests between.
 
 ### How long it takes

@@ -2530,7 +2530,7 @@ impl World {
     /// Pays for monster `id`, which `killer` killed: its experience, silver by
     /// its level and its drops. Teammates by its side share the experience, and the silver if
     /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
-    /// one with an empty pool gets nothing and has no part. The drops are for one of them, by chance.
+    /// one with an empty pool, or whom the monster is beneath, gets nothing and has no part. The drops are for one of them, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
@@ -2548,6 +2548,7 @@ impl World {
                 let mate = team.is_some() && p.team == team;
                 let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
                 (hero == killer || !p.dead() && mate && near)
+                    && (kind.boss || !rules::hunt::beneath(p.hero.level, top, level))
                     && (free(p) || self.hunts[&p.account].left > 0)
             })
             .map(|(&hero, p)| (hero, free(p)))
