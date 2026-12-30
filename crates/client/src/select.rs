@@ -62,9 +62,10 @@ const MENU_SHEET: Vec2 = Vec2::new(256.0, 32.0);
 const MENU_SIDE: f32 = 34.0;
 const MENU_LEAST: f32 = 32.0;
 const MENU_PX: f32 = 12.0;
-/// A hero the mouse comes onto nods: how far, in radians, and for how long.
-const NOD: f32 = 0.34;
-const NOD_MS: f64 = 520.0;
+/// A hero looks up at the player while the mouse is on it: how far its head goes up, in
+/// radians, and how long that takes, and as long back.
+const LOOK_UP: f32 = 0.6;
+const LOOK_MS: f32 = 420.0;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -248,9 +249,9 @@ pub struct Select {
     chosen: usize,
     /// The chosen hero's menu, and where it hangs from.
     menu: Option<Vec2>,
-    /// The hero the mouse is on, and when each platform's last began to nod.
-    greeted: Option<usize>,
-    nods: [f64; FEET.len()],
+    /// How far each has raised its head, 0 to 1, and when that was last stepped.
+    looks: [f32; FEET.len()],
+    looked: f64,
     question: Option<Question>,
     /// The question is whether to delete the hero.
     deleting: bool,
@@ -303,8 +304,8 @@ impl Select {
             slots: 0,
             chosen: 0,
             menu: None,
-            greeted: None,
-            nods: [f64::NEG_INFINITY; FEET.len()],
+            looks: [0.0; FEET.len()],
+            looked: now,
             question: None,
             deleting: false,
             answer: None,
@@ -1020,19 +1021,12 @@ impl Select {
         let going_in = self.going.as_ref().map(|_| self.chosen);
         // Held, the platform it would land on is lit, its own if none.
         let lit = |i: usize| going_in.or(over).or(held) == Some(i);
-        // Landed, not in the air: a hero put down nods once it stands.
-        let greets = over.filter(|&i| {
-            held.is_none()
-                && going_in.is_none()
-                && self.hero(i).is_some()
-                && self.place(i, now).2.is_none()
-        });
-        if let Some(i) = greets.filter(|_| greets != self.greeted)
-            && now >= self.nods[i] + NOD_MS
-        {
-            self.nods[i] = now;
+        let step = (now - self.looked).max(0.0) as f32 / LOOK_MS;
+        self.looked = now;
+        for (i, look) in self.looks.iter_mut().enumerate() {
+            let up = held.is_none() && over == Some(i);
+            *look = (*look + if up { step } else { -step }).clamp(0.0, 1.0);
         }
-        self.greeted = greets;
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
             let shade = match going_in {
@@ -1077,8 +1071,8 @@ impl Select {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
-                let t = ((now - self.nods[i]) / NOD_MS).min(1.0);
-                model.nod = NOD * (std::f64::consts::PI * t).sin().powi(2) as f32;
+                let look = self.looks[i];
+                model.look_up = LOOK_UP * look * look * (3.0 - 2.0 * look);
                 let (action, frame, facing_deg) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing)

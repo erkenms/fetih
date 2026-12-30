@@ -378,8 +378,8 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
-    /// How far the head is bowed, in radians.
-    pub nod: f32,
+    /// How far the head is raised toward the viewer, in radians.
+    pub look_up: f32,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -1106,11 +1106,11 @@ impl Model {
                     *at = at.map(|at| turns[bone] * at);
                 }
             }
-        } else if self.nod != 0.0
+        } else if self.look_up != 0.0
             && let Some((i, sm)) = trunk
         {
             sample_skin(sm, motion(i), frame, bones);
-            dangling = nod_pose(sm, bones, self.nod);
+            dangling = look_up_pose(sm, bones, self.look_up);
             if let Some((rig, turns)) = &dangling {
                 for (sm, at) in self.body.iter().zip(&mut marks) {
                     if sm.lower == "v_armet" {
@@ -2802,33 +2802,22 @@ fn dangle_pose(
     Some((rig, turns))
 }
 
-/// The head bowed by `angle`, part of it at the neck; all else as it is.
-fn nod_pose(sm: &SubMesh, bones: &[Mat4], angle: f32) -> Option<(&'static Rig, Vec<Mat4>)> {
+/// The head raised toward the viewer by `angle`; all else as it is.
+fn look_up_pose(sm: &SubMesh, bones: &[Mat4], angle: f32) -> Option<(&'static Rig, Vec<Mat4>)> {
     let rig = Rig::of(bones.len())?;
-    // The middle of the vertices two bones share.
-    let link = |a: usize, b: usize| {
-        let shared = sm.mesh.vertices.iter().filter(|v| {
-            let [x, y] = v.bones.map(|b| b as usize);
-            v.weights[1] > 0.0 && (x.min(y), x.max(y)) == (a.min(b), a.max(b))
-        });
-        let (sum, count) = shared.fold((Vec3::ZERO, 0.0), |(sum, count), v| {
-            (
-                sum + Vec3::from(skin(bones, sm.mesh.initial, v)),
-                count + 1.0,
-            )
-        });
-        (count > 0.0).then(|| sum / count)
-    };
-    let shoulder = |i: usize| {
-        let upper = rig.arms[i].start + UPPER_ARM;
-        link(rig.chest, upper).or_else(|| link(upper - 1, upper))
-    };
-    let side = (shoulder(0)? - shoulder(1)?).with_z(0.0).try_normalize()?;
-    let head = link(rig.neck, rig.head).or_else(|| link(rig.chest, rig.head))?;
-    let neck = link(rig.chest, rig.neck).unwrap_or(head);
+    let (mut sum, mut n, mut chin) = (Vec3::ZERO, 0.0, f32::MIN);
+    for v in &sm.mesh.vertices {
+        if v.bones[0] as usize == rig.head {
+            let p = Vec3::from(skin(bones, sm.mesh.initial, v));
+            (sum, n, chin) = (sum + p, n + 1.0, chin.max(p.z));
+        }
+    }
+    if n == 0.0 {
+        return None;
+    }
+    // About the screen's axis, not the shoulders': in a turned stance the head still faces us.
     let mut turns = vec![Mat4::IDENTITY; bones.len()];
-    turns[rig.neck] = rot_around(neck, side, -angle * 0.35);
-    turns[rig.head] = turns[rig.neck] * rot_around(head, side, -angle * 0.65);
+    turns[rig.head] = rot_around((sum / n).with_z(chin), Vec3::X, angle);
     Some((rig, turns))
 }
 
