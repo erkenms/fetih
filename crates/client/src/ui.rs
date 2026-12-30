@@ -7072,7 +7072,8 @@ impl Ui {
     }
 
     pub fn role_name_width(&self, text: &str, px: f32) -> f32 {
-        self.font.width(text, px)
+        // Measured at one size: a zoom goes through hundreds.
+        self.font.width(text, PX) * px / PX
     }
 
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
@@ -7088,7 +7089,7 @@ impl Ui {
         dpi: f32,
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
-        let half = pen.snap(self.font.width(text, px) / 2.0);
+        let half = pen.snap(self.role_name_width(text, px) / 2.0);
         let at = Vec2::new(top.x - half, top.y);
         if color[..3] == BLACK[..3] {
             // A light edge all round, or a dark wall would hide it.
@@ -7120,7 +7121,7 @@ impl Ui {
         if pen.gfx.texture_size(&path).is_none() {
             return 0.0;
         }
-        let half = pen.snap(self.font.width(text, px) / 2.0);
+        let half = pen.snap(self.role_name_width(text, px) / 2.0);
         let side = pen.snap(32.0 * px / PX);
         let gap = pen.snap(4.0 * px / PX);
         let out = (half + left).max(pen.snap(under.x)) + gap + side;

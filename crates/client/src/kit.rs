@@ -56,8 +56,11 @@ impl<'a> Pen<'a> {
         Self { gfx, f, dpi }
     }
 
-    /// `v` on a whole pixel.
+    /// `v` on a whole pixel, unless all slides.
     pub fn snap(&self, v: f32) -> f32 {
+        if self.f.sliding {
+            return v;
+        }
         (v * self.dpi).round() / self.dpi
     }
 

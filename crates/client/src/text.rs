@@ -11,6 +11,10 @@ use crate::gfx::{Frame, GLYPH_ATLAS, Gfx};
 /// Text size, the client's (`ini/Font.ini`: Arial 12).
 pub const PX: f32 = 12.0;
 
+/// What a sliding frame's letters are drawn from, smaller: names at their largest. Each size on
+/// the way would fill the glyph atlas, and every word be rasterized anew.
+const SLIDING_PX: f32 = 21.0;
+
 /// Where the client's own font is: part of the system, not ours to ship.
 #[cfg(windows)]
 const ARIAL: &str = r"C:\Windows\Fonts\arial.ttf";
@@ -352,15 +356,23 @@ impl Font {
         color: [f32; 4],
         dpi: f32,
     ) {
-        let px = size * dpi;
+        let slides = f.sliding && size <= SLIDING_PX;
+        let px = if slides { SLIDING_PX } else { size } * dpi;
+        let shrunk = size * dpi / px;
         let ascent = self
             .face
             .0
             .horizontal_line_metrics(px)
             .map_or(px, |m| m.ascent);
         // Whole pixels: between two, a thin stem fades.
-        let mut x = (pos.x * dpi).round();
-        let baseline = (f.snap_point(pos).y * dpi).round() + ascent.round();
+        let whole = |v: f32| if slides { v } else { v.round() };
+        let from = if slides {
+            pos * dpi
+        } else {
+            (Vec2::new(pos.x, f.snap_point(pos).y) * dpi).round()
+        };
+        let mut x = 0.0;
+        let baseline = whole(ascent);
         self.run(s, px, |run| {
             let atlas = Some(gfx.glyph_atlas());
             if run.atlas != atlas {
@@ -376,10 +388,10 @@ impl Font {
             }
             let quads = run.glyphs.iter().filter_map(|g| {
                 x += g.kern;
-                let at = Vec2::new(x.round() + g.left, baseline + g.top);
+                let at = from + Vec2::new(whole(x) + g.left, baseline + g.top) * shrunk;
                 x += g.advance;
                 let shown = g.size.min_element() > 0.0;
-                shown.then(|| (crate::gfx::corners(at / dpi, g.size / dpi), g.uv))
+                shown.then(|| (crate::gfx::corners(at / dpi, g.size * shrunk / dpi), g.uv))
             });
             f.quad_list(GLYPH_ATLAS, quads, color);
         });

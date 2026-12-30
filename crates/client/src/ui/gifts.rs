@@ -324,7 +324,7 @@ impl Ui {
         };
         let (side, gap) = (32.0 * px / PX, 6.0 * px / PX);
         let snap = |v: f32| pen.snap(v);
-        let half_w = snap(self.font.width(name, px) / 2.0);
+        let half_w = snap(self.role_name_width(name, px) / 2.0);
         let at = Vec2::new(
             top.x - half_w - snap(side + gap + left),
             top.y - snap((side - px) / 2.0),

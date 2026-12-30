@@ -152,7 +152,7 @@ impl Ui {
         if i > 0 {
             let (side, gap) = (24. * px / crate::text::PX, 4. * px / crate::text::PX);
             let snap = |v: f32| pen.snap(v);
-            let half_w = snap(self.font.width(name, px) / 2.0);
+            let half_w = snap(self.role_name_width(name, px) / 2.0);
             let at = Vec2::new(
                 top.x - half_w - snap(side + gap),
                 top.y - snap((side - px) / 2.0),

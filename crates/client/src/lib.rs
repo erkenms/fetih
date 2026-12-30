@@ -4729,6 +4729,18 @@ impl Game {
         }
     }
 
+    /// Whether the view is growing or shrinking.
+    fn zooms(&self) -> bool {
+        let turned = self.face_off.0;
+        let turns = turned > 0.0 && turned < 1.0;
+        !self.editing() && (self.glide.is_some() || turns || self.zoom != self.ui.prefs.zoom)
+    }
+
+    fn zoom_by(&mut self, nearer: f32) {
+        let zoom = &mut self.ui.prefs.zoom;
+        *zoom = (*zoom * (1.0 + nearer)).clamp(settings::FARTHEST, settings::NEAREST);
+    }
+
     fn camera(&self, size: (u32, u32)) -> Camera {
         if self.editing() {
             return self.editor_camera(size);
@@ -4755,9 +4767,9 @@ impl Game {
         let ground_min = w.tile_origin;
         let ground_max = ground_min + Vec2::new(w.tiles_w as f32, w.tiles_h as f32) * w.tile_px;
         let clamp = |at: Vec2| {
-            // Whole pixels, but on the glide they would shake a slow zoom.
+            // Whole pixels, but they would shake a zoom.
             let at = at * scale;
-            let at = if glide.is_some() { at } else { at.round() };
+            let at = if self.zooms() { at } else { at.round() };
             at.min(((ground_max - view) * scale).floor())
                 .max((ground_min * scale).ceil())
                 / scale
@@ -6327,7 +6339,7 @@ impl Game {
         if self.editing() {
             self.ui.clear(&mut self.hud_frame, screen, dpi);
             self.ui_frame.clear();
-            self.ui_frame.snap = dpi;
+            (self.ui_frame.snap, self.ui_frame.sliding) = (dpi, false);
             self.draw_editor(gfx, camera, screen, dpi);
             self.build_gm(gfx, screen, dpi, now);
             return;
@@ -6351,6 +6363,7 @@ impl Game {
             Some((skill.id, lack))
         });
         self.ui.lacks = lacks.collect();
+        let sliding = self.zooms();
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model, peer_model) =
@@ -6400,17 +6413,24 @@ impl Game {
             view_figure,
         );
         self.ui_frame.clear();
-        self.ui_frame.snap = dpi;
+        self.ui_frame.sliding = sliding;
+        self.ui_frame.snap = if sliding { 0.0 } else { dpi };
         if let Some(front) = &self.front {
             front.draw(gfx, &mut self.ui_frame, screen, dpi, now);
         }
-        let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
-        let snap = |v: f32| v.round() / dpi;
+        let to_screen = |p: Vec2| {
+            if sliding {
+                (p - camera.origin) * camera.scale / dpi
+            } else {
+                world_to_ui(p, camera, dpi)
+            }
+        };
+        let whole = |v: f32| if sliding { v } else { v.round() };
+        let snap = |v: f32| whole(v) / dpi;
         let line = snap(text::PX * dpi);
         // What hangs over a head grows as one when the camera nears, but slower than the figure.
         let near = (camera.scale * WORLD_HEIGHT / (screen.y * dpi)).max(1.0);
         let grown = near.sqrt();
-        // Whole pixels, or every step of a zoom would rasterize the letters anew.
         let tag_px = snap(text::PX * grown * dpi);
         let name_top = |head: Vec2| Vec2::new(head.x, head.y - snap(4.0 * grown * dpi) - tag_px);
         let on_screen = |head: Vec2| {
@@ -6420,7 +6440,7 @@ impl Game {
                 && head.y <= screen.y + 40.0
         };
         // `ShowLife`'s bar of 50 × 4 px, zoomed: how much of it, and where it hangs under a head.
-        let bar = (Vec2::new(50.0, 4.0) * camera.scale * grown / near).round() / dpi;
+        let bar = (Vec2::new(50.0, 4.0) * camera.scale * grown / near).map(whole) / dpi;
         let part = |share: f32| Vec2::new(snap(bar.x * dpi * share), bar.y);
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
         if let Some((at, size)) = self.settings.bounds(screen) {
@@ -9571,8 +9591,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 // Wheel movement in lines (up is positive).
                 "scroll" => {
                     let lines = target.x as f32;
-                    if !game.gm_scroll(lines, None, false) && !game.ui.scroll_shop(lines) {
-                        game.ui.scroll_tree(lines);
+                    if !game.gm_scroll(lines, None, false)
+                        && !game.ui.scroll_shop(lines)
+                        && !game.ui.scroll_tree(lines)
+                    {
+                        game.zoom_by(lines * 0.1);
                     }
                 }
                 "rdown" => {
@@ -10183,8 +10206,7 @@ impl ApplicationHandler for App {
                 {
                     return;
                 }
-                let zoom = &mut self.game.ui.prefs.zoom;
-                *zoom = (*zoom * (1.0 + nearer)).clamp(settings::FARTHEST, settings::NEAREST);
+                self.game.zoom_by(nearer);
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 let code = match event.physical_key {

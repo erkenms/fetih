@@ -269,6 +269,8 @@ pub struct Frame {
     pub glow: f32,
     /// Pixels to a unit, if quads are to start and end on whole pixels.
     pub snap: f32,
+    /// Whether it follows a view that zooms: words stand and grow between pixels.
+    pub sliding: bool,
     /// Active window origin `(logical, physical)`. Rounding relative to it keeps
     /// internal cell sizes, borders, and item boxes constant while dragging.
     snap_origin: Option<(Vec2, Vec2)>,
