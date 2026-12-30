@@ -242,6 +242,23 @@ struct Overlay {
     aim: f32,
 }
 
+/// The most a frame of a swing takes once it has struck: slower, it looks like slow motion.
+const SLOWEST_MS: f32 = 45.0;
+
+/// Three blows in a row, under way.
+struct Combo {
+    /// The clip of the one that shows, and when it lands.
+    action: u32,
+    hit: f64,
+    /// When the rest land, the last first.
+    lands: Vec<f64>,
+    /// When they let the hero go, and when its next swing is due.
+    free: f64,
+    next: f64,
+    /// How many cells away the foe is.
+    far: f32,
+}
+
 /// How a clip is played: to frame `strike` in `ms`, then a frame each `after` ms.
 #[derive(Clone, Copy)]
 struct Pace {
@@ -550,8 +567,9 @@ pub struct Hero {
     /// How far off its feet a lunge has its body drawn, in world pixels.
     lean: Vec2,
     chain: Option<Chain>,
-    /// When the first of three blows lands, its clip, and how far apart they are.
-    combo: Option<(f64, u32, f64)>,
+    /// How far off the foe of its last swing was, in cells, and when its next was due after it.
+    swung: (f32, f64),
+    combo: Option<Combo>,
     last_attack: Option<(f64, u32)>,
     last_battle: Option<f64>,
     /// A walk order not yet routed: a point, and how many cells short of it will do.
@@ -1400,17 +1418,22 @@ impl Hero {
         model: &mut Model,
         rng: &mut Rng,
         pistol: bool,
+        beats: Option<[f64; 2]>,
     ) -> (u32, f64, f64) {
+        let beads = matches!(model.stance(), 610 | 673);
         let action = match self.last_attack {
             _ if pistol => rules::gear::PISTOL_CLIP,
+            // The clips of three blows go into each other.
+            _ if beats.is_some() && beads => 401 + 3 * rng.below(3),
+            _ if beats.is_some() => rules::gear::thrust(model.stance()),
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
                 500 | 511 | 676 | 677 => 401 + (action - 400) % 3,
                 rules::gear::PISTOL_STANCE => {
                     rules::gear::PISTOL_BLOWS + (action - rules::gear::PISTOL_CLIP) % 3
                 }
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
-                610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
-                610 | 673 => 401 + 3 * rng.below(3),
+                _ if beads && now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
+                _ if beads => 401 + 3 * rng.below(3),
                 _ => 401 + (action - 400) % 4,
             },
             _ => rules::gear::thrust(model.stance()),
@@ -1422,7 +1445,10 @@ impl Hero {
             facing(target - self.pos)
         };
         let far = cells_between(self.pos, target);
-        let (hit, free) = self.swing(now, action, (aim, far), gap, db, model);
+        let (hit, mut free) = self.swing(now, action, (aim, far), gap, db, model);
+        if let Some((_, last)) = beats.and_then(|beats| self.triple(now, beats)) {
+            free = last;
+        }
         (action, hit, free)
     }
 
@@ -1484,6 +1510,7 @@ impl Hero {
         self.settle = way;
         self.face(aim);
         self.last_battle = Some(now);
+        self.swung = (far, gap);
         let shot = |strike, ms| {
             let ms = rules::skill::hit_ms(ms, gap) as f32;
             let pace = Pace {
@@ -1532,7 +1559,7 @@ impl Hero {
         let frames = model.frames(&db.vfs, db, action) as f32;
         let strike = pace.strike.min(frames - 1.0);
         let left = frames - strike;
-        let after = ((gap as f32 - pace.ms) / left).clamp(24.0, 60.0);
+        let after = ((gap as f32 - pace.ms) / left).clamp(24.0, SLOWEST_MS);
         let pace = Pace {
             strike,
             after,
@@ -2466,20 +2493,108 @@ impl Hero {
         }
     }
 
-    /// Two more blows follow the one under way. Returns when that lands.
-    pub fn triple_hit(&mut self, extra_ms: f64) -> Option<f64> {
+    /// Two more blows follow the one under way, `beats` ms after it lands, and the hero stays for
+    /// them. Returns when the first lands and when they let it go, from now.
+    pub fn triple(&mut self, now: f64, beats: [f64; 2]) -> Option<(f64, f64)> {
         let Act::Attack {
             action: action @ 401..=409,
             start,
+            ms,
+            hold,
             pace,
             ..
-        } = self.act
+        } = &mut self.act
         else {
             return None;
         };
-        let hit = start + f64::from(pace.touch);
-        self.combo = Some((hit, action, extra_ms / 2.0));
-        Some(hit)
+        let (far, gap) = self.swung;
+        let hit = *start + f64::from(pace.touch);
+        let free = hit + beats[1] + rules::stroke::THROUGH_MS;
+        *hold = (free - *start) as f32;
+        *ms = ms.max(*hold);
+        self.combo = Some(Combo {
+            action: *action,
+            hit,
+            lands: beats.iter().rev().map(|beat| hit + beat).collect(),
+            free,
+            next: *start + gap,
+            far,
+        });
+        Some((hit - now, free - now))
+    }
+
+    /// Something stops it: no more blows follow.
+    pub fn break_off(&mut self, now: f64) {
+        if self.combo.take().is_some()
+            && let Act::Attack { start, hold, .. } = &mut self.act
+        {
+            *hold = (now - *start) as f32;
+        }
+    }
+
+    /// Goes from one of three blows into the next. Returns how the last one left it.
+    pub fn strike_again(&mut self, now: f64, db: &RoleDb, model: &mut Model) -> Option<Pose> {
+        let combo = self.combo.as_ref()?;
+        let Act::Attack { action, .. } = self.act else {
+            self.combo = None;
+            return None;
+        };
+        let Some(&land) = combo.lands.last().filter(|_| action == combo.action) else {
+            self.combo = None;
+            return None;
+        };
+        if now < combo.hit + ((land - combo.hit) * 0.3).min(rules::stroke::THROUGH_MS) {
+            return None;
+        }
+        let left = self.pose(now, model, db);
+        let combo = self.combo.as_mut()?;
+        combo.lands.pop();
+        combo.hit = land;
+        let stance = model.stance();
+        let first = match stance {
+            610 | 673 => action - (action - 401) % 3,
+            _ => rules::gear::thrust(stance),
+        };
+        let action = first + (action - 400) % 3;
+        combo.action = action;
+        let (last, free, next, far) = (combo.lands.is_empty(), combo.free, combo.next, combo.far);
+        if let Some((_, was)) = &mut self.last_attack {
+            *was = action;
+        }
+        let stroke = rules::stroke::of(stance, model.look(), action);
+        let met = stroke.meet(far, rules::skill::SWING_MS);
+        let touch = (land - now).max(1.0) as f32;
+        let windup = touch * 0.4;
+        let ms = if last {
+            (free - now) as f32
+        } else {
+            touch + 40.0
+        };
+        let frames = model.frames(&db.vfs, db, action) as f32;
+        let strike = (stroke.strike + 1.0).min(frames - 1.0);
+        let after = (((next - now) as f32 - ms) / (frames - strike)).clamp(24.0, SLOWEST_MS);
+        let (lunge, _) = self.lunge(stroke, (self.facing, far), stance);
+        self.act = Act::Attack {
+            action,
+            start: now,
+            ms: ms + (frames - strike) * after,
+            hold: (free - now) as f32,
+            pace: Pace {
+                first: [
+                    (0.0, (stroke.start - windup / 22.0).max(0.0)),
+                    (windup, stroke.start),
+                    (touch, met.frame),
+                    (touch + 30.0, stroke.strike),
+                ],
+                strike,
+                ms,
+                after,
+                touch,
+            },
+            lunge,
+        };
+        self.note_clip(now, db, model);
+        Some(left)
     }
 
     pub fn pose(&self, now: f64, model: &mut Model, db: &RoleDb) -> Pose {
@@ -2489,7 +2604,7 @@ impl Hero {
         let mut upper = None;
         let mut mount_pose = None;
         let mut facing_deg = self.facing;
-        let (mut action, mut frame) = if !self.fly_from_jump
+        let (action, frame) = if !self.fly_from_jump
             && self.fly_height > 0.0
             && self.fly_height < FLY_HEIGHT
             && matches!(
@@ -2657,19 +2772,6 @@ impl Hero {
                 high: Some(role::CHEST_HIGH),
             })
         });
-        // The two follow-up motions straddle the server hits. They must not extend the attack lock.
-        if let Some((hit, first, gap)) = self.combo
-            && (matches!(self.act, Act::Stand { .. })
-                || matches!(self.act, Act::Attack { start, pace, .. }
-                    if start + f64::from(pace.touch) == hit))
-            && let phase = (now - hit) / gap - 0.5
-            && (0.0..2.0).contains(&phase)
-        {
-            let group = first - (first - 401) % 3;
-            action = group + (first - group + 1 + phase as u32) % 3;
-            let last = model.frames(&db.vfs, db, action).saturating_sub(1);
-            frame = phase.fract() as f32 * last as f32;
-        }
         for action in [Some(action), mount_pose.map(|(a, _)| a)]
             .into_iter()
             .flatten()

@@ -119,6 +119,22 @@ impl C3 {
 }
 
 impl Motion {
+    /// One bone's, a frame each.
+    pub fn of_bone(at: impl Iterator<Item = Mat4>) -> Self {
+        let keys: Vec<Key> = (at.enumerate())
+            .map(|(i, at)| Key {
+                frame: i as f32,
+                bones: vec![at],
+            })
+            .collect();
+        Self {
+            bones: 1,
+            frames: keys.len() as u32,
+            keys,
+            skewed: false,
+        }
+    }
+
     /// Spreads the keys over `frames` frames.
     pub fn stretch(&mut self, frames: u32) {
         if self.frames > 1 && frames != self.frames {

@@ -36,7 +36,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **By themselves**
 
-- **Windstorm**: With a rapier: every third plain blow strikes 3 times in a row.
+- **Windstorm**: With a rapier: every third plain blow strikes 3 times in a row. He cannot leave before the third.
 
 ## Want
 

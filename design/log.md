@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Three blows one can see
+
+TripleAttack and Windstorm squeezed two whole motions into a third of a second and then fell back into the first; one could also walk off while the blows still landed. Now each blow is a strike of its own, the three go into each other as the original's clips do, and they land on the beats of their sound. The hero stays until the third has landed; a stun stops the rest. One of the monk's plain blows hurt before its palm was out, and blows drew back at half speed: both mended. The pirate's pistol no longer hangs from his hand while the rapier strikes: it stays in line with his arm.
+
+- From Conquer, three attacks one after another, each leaving a fading still; its clips made to follow one another.
+
+A scripted monk and pirate fought a practice target and tried to jump away in the middle. No person has played it or heard it.
+
 ## 2026-12-30: The original's sounds again
 
 Since 28 December every blow and skill that landed also rang like metal, by one of three sounds at random, even a monk's RadiantPalm. That is gone, with the thump under each death and the changed sound of a pair of swords. Skills, swings and cries sound as in the original; only a swing differs a little each time.

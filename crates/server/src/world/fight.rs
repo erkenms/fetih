@@ -138,6 +138,8 @@ pub(super) enum Pending {
         from: IVec2,
         reach: i32,
         knife: bool,
+        /// One of three in a row, but not the first: it doesn't come from one held by then.
+        follows: bool,
     },
     /// A rope thrown from `from` along `way` has flown so many cells.
     Rope {
@@ -274,9 +276,8 @@ pub(super) struct Fighter {
     pub front: f32,
     /// `Status::wounded_until` has not come.
     wounded: bool,
-    /// Its blows since its last Sweep, and since its last three in a row.
+    /// Its blows since its last Sweep.
     swept: u32,
-    tripled: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
@@ -372,7 +373,6 @@ impl Fighter {
             front: 0.0,
             wounded: false,
             swept: 0,
-            tripled: 0,
             potions: [None; 2],
             steady_at: 0.0,
             pierced: Vec::new(),
@@ -2650,6 +2650,19 @@ impl World {
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
         }
+        let combo = (!shoots).then(|| {
+            let p = &self.players[&id];
+            (p.hero.skills.iter().copied()).find(|&(kind, _)| {
+                skill(kind).is_some_and(|s| s.sort == TRIPLE_HIT && held(s.weapon, p.hands()))
+            })
+        });
+        let combo = combo
+            .flatten()
+            .filter(|_| self.player(id).fight.status.triples());
+        let free = match combo {
+            Some((kind, _)) => hit + beats(kind)[1] + rules::stroke::THROUGH_MS,
+            None => free,
+        };
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, free);
@@ -2675,6 +2688,9 @@ impl World {
                 shot: shot_with.map(|gear| (target, gear)),
             },
         );
+        if let Some((kind, level)) = combo {
+            self.tell_watchers(id, cast_told(id, kind, level, Aim::Role(target)));
+        }
         let damage = if shoots {
             let mut roll = match pistol {
                 true => self.blow_of(id, 100, last, target, now),
@@ -2685,7 +2701,7 @@ impl World {
         } else {
             Blow::Melee(scale)
         };
-        let blow = || Pending::Blow {
+        let blow = |follows| Pending::Blow {
             by: id,
             target,
             damage,
@@ -2696,14 +2712,14 @@ impl World {
                 range + SLACK_CELLS
             },
             knife: knife.is_some(),
+            follows,
         };
         if shoots {
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
-            return self.schedule(now + hit + flight, blow());
+            return self.schedule(now + hit + flight, blow(false));
         }
         let p = &self.players[&id];
         let hands = p.hands();
-        let mut combo = None;
         let mut procs = [(0u32, 0usize, 0u32); 4];
         let mut proc_len = 0;
         let mut extra_procs = Vec::new();
@@ -2714,9 +2730,6 @@ impl World {
             };
             if !held(s.weapon, hands.clone()) {
                 continue;
-            }
-            if s.sort == TRIPLE_HIT {
-                combo = Some((kind, level));
             }
             if replaces_blow(s) {
                 let entry = (kind, level, rank.percent);
@@ -2739,14 +2752,9 @@ impl World {
         let spell = instead.and_then(|(kind, level, s, rank)| {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
-        self.schedule(now + hit, spell.unwrap_or_else(blow));
-        let Some((kind, level)) = combo else { return };
-        let tripled = &mut self.player(id).fight.tripled;
-        *tripled = (*tripled + 1) % TRIPLE_EVERY;
-        if *tripled == 0 {
-            self.tell_near(id, cast_told(id, kind, level, Aim::Role(target)));
-            self.schedule(now + hit + 150.0, blow());
-            self.schedule(now + hit + 300.0, blow());
+        self.schedule(now + hit, spell.unwrap_or_else(|| blow(false)));
+        for beat in combo.map(|(kind, _)| beats(kind)).into_iter().flatten() {
+            self.schedule(now + hit + beat, blow(true));
         }
     }
 
@@ -4628,7 +4636,12 @@ impl World {
                     from,
                     reach,
                     knife,
+                    follows,
                 } => {
+                    let held = |p: &Player| p.fight.status.held(now);
+                    if follows && self.players.get(&by).is_some_and(held) {
+                        continue;
+                    }
                     self.land_blow(by, target, damage, from, reach, knife, false, now);
                 }
                 Pending::Rope {

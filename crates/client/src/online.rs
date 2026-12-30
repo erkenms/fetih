@@ -828,6 +828,12 @@ impl Game {
         }
         for p in &mut self.online.peers {
             p.numbers.retain(|n| !n.done(now));
+            if p.hero.effects.stunned {
+                p.hero.break_off(now);
+            }
+            let left = p.hero.strike_again(now, &self.db, &mut p.model);
+            self.combo_images
+                .extend(left.map(|pose| (p.id, pose, now, crate::TRIPLE_IMAGE_MS, false)));
             p.hero
                 .update(now, &self.world, None, &self.db, &mut p.model);
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
@@ -1156,18 +1162,13 @@ impl Game {
             }
             (left.0, left.1, facing)
         };
-        if magic.sort == skill::TRIPLE_HIT && art.extra_command > 0.0 {
-            let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
-                return;
-            };
-            let hit = hero.triple_hit(art.extra_command);
-            let hit = hit.unwrap_or(now + rules::skill::BLOW_MS);
-            for beat in [0.5, 1.0] {
-                let at = hit + (beat - 0.25) * art.extra_command;
-                let pose = hero.pose(at - art.extra_command * 0.25, model, &self.db);
-                self.combo_images
-                    .push((by, pose, at, art.trace_lifetime, false));
+        if magic.sort == skill::TRIPLE_HIT {
+            if let Some(p) = self.online.peer_mut(by)
+                && let Some((hit, _)) = p.hero.triple(now, skill::beats(skill))
+            {
+                self.sound.triple(&self.vfs, &art.caster_sound, hit, true);
             }
+            return;
         }
         if leg.is_none() {
             let sound = if thrust {

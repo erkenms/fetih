@@ -330,6 +330,18 @@ impl Sound {
         self.play(vfs, path);
     }
 
+    /// The sound of a hero's three blows, the first of which lands in `hit` ms.
+    pub fn triple(&mut self, vfs: &Vfs, path: &str, hit: f64, remote: bool) {
+        // How far into each its first blow is.
+        let first = match path.to_ascii_lowercase().ends_with("threehit.wav") {
+            true => 45.0,
+            false => 10.0,
+        };
+        let share = if remote { 0.24 } else { 1. };
+        let delay = (hit - first).max(0.0) as u64;
+        self.effect(vfs, path, Self::gain(path), share, 1., delay);
+    }
+
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
         if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {

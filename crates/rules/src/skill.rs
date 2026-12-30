@@ -70,6 +70,16 @@ pub const WHIRLWIND_KICK: u32 = 54;
 pub const TRIPLE_HIT: u32 = 55;
 /// Which of a hero's plain blows TripleAttack or Windstorm makes three.
 pub const TRIPLE_EVERY: u32 = 3;
+pub const TRIPLE_ATTACK: u32 = 10490;
+pub const WINDSTORM: u32 = 11140;
+
+/// How long after the first of its three blows the others land: as its sound has them.
+pub fn beats(id: u32) -> [f64; 2] {
+    match id {
+        WINDSTORM => [180.0, 300.0],
+        _ => [140.0, 250.0],
+    }
+}
 /// Pirate skill sorts.
 pub const CANNON_BARRAGE: u32 = 57;
 pub const GALE_BOMB: u32 = 60;

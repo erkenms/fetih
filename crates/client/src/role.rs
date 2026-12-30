@@ -778,7 +778,10 @@ impl Model {
             .chain(stand_in)
             .chain([(0, action), (0, partner)])
             .find_map(|(s, a)| motions(vfs, db.motion_path(look, s, a, mount_id)?));
-        let tracks = tracks?;
+        let mut tracks = tracks?;
+        if stance == rules::gear::PISTOL_STANCE && (404..=406).contains(&action) {
+            self.grip_pistol(vfs, db, mount_id, &mut tracks);
+        }
         let mount = mount_id.and_then(|id| {
             let order: &[u32] = match action {
                 // Mounts lack a rush clip for Blade Tempest (928 maps to standing attack 401).
@@ -824,6 +827,43 @@ impl Model {
             clip.all().for_each(Motion::close_loop);
         }
         Some(clip)
+    }
+
+    /// The rapier's own clips know no pistol: the left hand holds it as when it aims.
+    fn grip_pistol(&self, vfs: &Vfs, db: &RoleDb, mount: Option<u32>, tracks: &mut [Motion]) {
+        const AIMS: f32 = 6.0;
+        let aim = db
+            .motion_path(
+                self.look.body,
+                rules::gear::PISTOL_STANCE,
+                rules::gear::PISTOL_CLIP,
+                mount,
+            )
+            .and_then(|path| motions(vfs, path));
+        let trunk = self.body.iter().position(|sm| !sm.dummy);
+        let grip = self.body.iter().position(|sm| sm.lower == "v_l_weapon");
+        let (Some(aim), Some(trunk), Some(grip)) = (aim, trunk, grip) else {
+            return;
+        };
+        let mut bones = Vec::new();
+        let mut hand = |motion: Option<&Motion>, frame| {
+            sample_skin(&self.body[trunk], motion, frame, &mut bones);
+            let rig = Rig::of(bones.len())?;
+            bones.get(rig.arms[0].start + HAND).copied()
+        };
+        let Some(aiming) = hand(aim.get(trunk), AIMS) else {
+            return;
+        };
+        let held = aiming.inverse() * first_bone(aim.get(grip), AIMS, &mut Vec::new());
+        let Some(swing) = tracks.get(trunk) else {
+            return;
+        };
+        let at: Option<Vec<Mat4>> = (0..swing.frames)
+            .map(|frame| Some(hand(Some(swing), frame as f32)? * held))
+            .collect();
+        if let Some((at, track)) = at.zip(tracks.get_mut(grip)) {
+            *track = Motion::of_bone(at.into_iter());
+        }
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {

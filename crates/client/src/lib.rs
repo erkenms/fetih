@@ -3716,10 +3716,19 @@ impl Game {
         }
         let speed = self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
         let (gap, _) = skill::swing_timing(speed, now < self.hero.haste_until);
+        let triple = [skill::TRIPLE_ATTACK, skill::WINDSTORM]
+            .into_iter()
+            .filter(|_| !pistol && bow.is_none())
+            .find(|&id| {
+                let known = self.spell_rank(id);
+                known.is_some_and(|(_, magic, _)| magic.held(self.hands()))
+            })
+            .filter(|_| self.status.triples());
+        let beats = triple.map(skill::beats);
         let (model, rng) = (&mut self.model, &mut self.rng);
         let (action, hit, free) = self
             .hero
-            .attack(now, pos, gap, &self.db, model, rng, pistol);
+            .attack(now, pos, gap, &self.db, model, rng, pistol, beats);
         self.send_swing(target, action);
         self.next_swing = now + gap;
         self.ui.fought_at = now;
@@ -3742,8 +3751,13 @@ impl Game {
             return;
         }
         self.status.cylinder.hold(now, now + gap);
-        self.sound
-            .action(&self.vfs, self.hero.body, self.model.stance(), action);
+        if let Some(id) = triple {
+            let sound = &self.ui.magics[&id].ranks[0].art.caster_sound;
+            self.sound.triple(&self.vfs, sound, hit, false);
+        } else {
+            self.sound
+                .action(&self.vfs, self.hero.body, self.model.stance(), action);
+        }
         if let Some((bow, ammo)) = bow.zip(ammo) {
             let knife = !is_arrow(ammo.id);
             if !knife {
@@ -3754,12 +3768,14 @@ impl Game {
             let arrow = self.arrow(target, (bow, ammo.id), origin, release, action);
             self.arrows.push(arrow);
         } else {
-            self.strikes.push(PendingStrike {
-                at: now + hit,
-                target,
-                from: self.hero.pos,
-                range: blade,
-            });
+            for beat in [0.0].into_iter().chain(beats.into_iter().flatten()) {
+                self.strikes.push(PendingStrike {
+                    at: now + hit + beat,
+                    target,
+                    from: self.hero.pos,
+                    range: blade,
+                });
+            }
         }
     }
 
@@ -3890,7 +3906,9 @@ impl Game {
         let (gap, _) = skill::swing_timing(gifts.swing_scale(), now < self.hero.haste_until);
         let at = self.world.cell_to_world(cell);
         let (model, rng) = (&mut self.model, &mut self.rng);
-        let (_, hit, free) = self.hero.attack(now, at, gap, &self.db, model, rng, true);
+        let (_, hit, free) = self
+            .hero
+            .attack(now, at, gap, &self.db, model, rng, true, None);
         self.send_synced(net::Up::ShootKeg(id));
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
@@ -4127,6 +4145,12 @@ impl Game {
         self.fill_bodies(now);
         self.hero.seed = self.online.id;
         let (world, db) = (&self.world, &self.db);
+        if self.status.held(now) {
+            self.hero.break_off(now);
+        }
+        let left = self.hero.strike_again(now, db, &mut self.model);
+        self.combo_images
+            .extend(left.map(|pose| (self.online.id, pose, now, TRIPLE_IMAGE_MS, false)));
         let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
         if let Some(action) = jumped {
             self.sound
@@ -8004,6 +8028,8 @@ const SMOKE: &str = "replaceappear";
 /// A Shield Wall's shields, held before they flare up.
 const SHIELD: &str = "zs_dpgd_dong";
 const SHIELD_HELD_MS: f64 = 85.0;
+/// How long the still of each of three blows fades (`TraceEffectAliveTime`).
+const TRIPLE_IMAGE_MS: f64 = 300.0;
 /// How long Shadow Step's shadow stands, and marks its still among `combo_images`.
 const SHADOW_MS: f64 = 4000.0;
 const SHADOW_TINT: [f32; 4] = [0.25, 0.22, 0.4, 0.75];

@@ -172,6 +172,8 @@ pub struct Status {
     pub winded: bool,
     /// Its pistol's rounds.
     pub cylinder: crate::gear::Cylinder,
+    /// Its plain blows since its last three in a row.
+    pub tripled: u32,
     /// When each skill may be cast again, by magic type.
     pub cooldowns: Vec<(u32, f64)>,
 }
@@ -205,6 +207,7 @@ impl Default for Status {
             unwarded: (0, 0.0),
             wounded_until: 0.0,
             cylinder: Default::default(),
+            tripled: 0,
             shackled_until: 0.0,
             protected_until: 0.0,
             barrier: None,
@@ -230,6 +233,12 @@ pub fn tamed(dared: Option<(u32, u32, f64)>, _id: u32, now: f64) -> u32 {
 }
 
 impl Status {
+    /// Strikes a plain blow. Whether it is one that TripleAttack or Windstorm makes three.
+    pub fn triples(&mut self) -> bool {
+        self.tripled = (self.tripled + 1) % crate::skill::TRIPLE_EVERY;
+        self.tripled == 0
+    }
+
     /// The same, its times moved by `by` ms: what's left of each, from another clock's now.
     pub fn shifted(&self, by: f64) -> Self {
         let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
@@ -271,6 +280,7 @@ impl Status {
             unwarded: (self.unwarded.0, t(self.unwarded.1)),
             wounded_until: t(self.wounded_until),
             cylinder: self.cylinder.shifted(by),
+            tripled: self.tripled,
             shackled_until: t(self.shackled_until),
             protected_until: t(self.protected_until),
             barrier: timed(self.barrier),

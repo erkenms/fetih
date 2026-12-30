@@ -38,7 +38,7 @@ const LUNGE: f32 = 1.75;
 /// How near a clip's step may bring two bodies.
 const APART: f32 = 1.0;
 /// Leave the contact visible before an order can cut the swing short.
-const THROUGH_MS: f64 = 50.0;
+pub const THROUGH_MS: f64 = 50.0;
 /// How far into a body a blade is seen to touch it.
 const BITE: f32 = 0.35;
 /// A blade touches no sooner than this share of its way out: until then it has no weight.
@@ -49,7 +49,7 @@ type Clips = &'static [[f32; 5]];
 
 const BEADS: Clips = &[
     [1.0, 1.0, 6.0, 2.3, 0.0],
-    [0.5, 1.1, 3.0, 1.8, 0.0],
+    [4.5, 1.1, 6.0, 2.1, 0.0],
     [1.0, 0.9, 4.0, 1.9, 0.0],
     [4.0, 1.1, 6.0, 1.6, 0.0],
     [0.5, 1.6, 3.5, 2.5, 0.0],
