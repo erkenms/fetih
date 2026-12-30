@@ -1408,11 +1408,7 @@ impl Model {
                     .filter(|_| hold.is_none())
                     .and_then(|c| c.held[hand].get(i))
                     .or(own);
-                // The scythe's chain folds to nothing in most motions but blows, and has no shape
-                // between.
-                let from = fade
-                    .filter(|_| self.look.stance != SCYTHE || swift)
-                    .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
+                let from = fade.and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
                         sm,
@@ -1454,9 +1450,14 @@ impl Model {
         world.clear();
         // Where the hand and the blade are as a swing's clip has it touch.
         let mut touching = None;
-        let sample = if swift { sample_whole } else { sample_skin };
         for s in &skins {
             let (sm, initial) = (s.sm, s.sm.mesh.initial);
+            let slack = !swift && self.look.stance == SCYTHE && s.of == Of::Held;
+            let sample = match (swift, slack) {
+                (true, _) => sample_whole,
+                (_, true) => sample_links,
+                _ => sample_skin,
+            };
             sample(sm, s.motion, s.frame, bones);
             if let Some((i, grip)) = chain_hand.filter(|_| s.of == Of::Held && s.parent == right) {
                 let local = right.inverse() * body_root;
@@ -1511,7 +1512,11 @@ impl Model {
                         sample(sm, s.motion, frame, starts);
                         &starts[..]
                     });
-                carry_bones(&sm.joints, bones, start, others, w);
+                if slack {
+                    blend_links(&sm.joints, bones, others, w);
+                } else {
+                    carry_bones(&sm.joints, bones, start, others, w);
+                }
             }
             if s.of == Of::Body
                 && let Some(m) = drop.filter(|m| m.bend > 0.0)
@@ -2305,6 +2310,27 @@ fn sample_whole(sm: &SubMesh, motion: Option<&Motion>, frame: f32, out: &mut Vec
         .filter(|j| whole.get(j.bone) == Some(&true))
     {
         out[j.bone] = to[j.bone];
+    }
+}
+
+/// `sample_skin` for a scythe's chain when it isn't swung. Its links turn half round from one
+/// frame to the next: their matrices would shrink them, and turns added up would fling its blade.
+fn sample_links(sm: &SubMesh, motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
+    let Some((a, b, t)) = motion.and_then(|m| m.between(frame)) else {
+        return sample_skin(sm, motion, frame, out);
+    };
+    let mut from = Vec::new();
+    sample_skin(sm, motion, a, &mut from);
+    sample_skin(sm, motion, b, out);
+    blend_links(&sm.joints, out, &from, 1.0 - t);
+}
+
+/// Fades each link towards `from` by `w` on its own: its joint goes straight there as it turns.
+fn blend_links(joints: &[Joint], links: &mut [Mat4], from: &[Mat4], w: f32) {
+    for j in joints {
+        if let (Some(link), Some(from)) = (links.get_mut(j.bone), from.get(j.bone)) {
+            *link = blend_mat(*link, *from, w, Some(j.at));
+        }
     }
 }
 
