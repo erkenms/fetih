@@ -918,12 +918,22 @@ impl Game {
         self.strikes_critically(by, net::Target::Hero(id), now)
     }
 
-    fn peer_hit(&mut self, id: u32, by: net::Target, damage: u32, absorbed: u32, now: f64) {
-        let mine = by == net::Target::Hero(self.online.id);
+    fn peer_hit(
+        &mut self,
+        id: u32,
+        by: net::Target,
+        (damage, poison): (u32, bool),
+        absorbed: u32,
+        now: f64,
+    ) {
         let critical = self.struck_critically(id, by, now);
         let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
-            let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
+            let color = if poison {
+                zoomnum::POISON
+            } else {
+                zoomnum::BLOW
+            };
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
                 p.numbers.push(if critical {
                     ZoomNum::critical(damage, now)
@@ -1688,9 +1698,10 @@ impl Game {
                 damage,
                 absorbed,
                 hp,
+                poison,
             } if id == o.id => {
                 let critical = self.struck_critically(id, by, now);
-                self.struck((damage, critical), absorbed, hp, now);
+                self.struck((damage, critical, poison), absorbed, hp, now);
             }
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
@@ -2122,9 +2133,10 @@ impl Game {
                 by,
                 damage,
                 absorbed,
+                poison,
                 ..
             } => {
-                self.peer_hit(id, by, damage, absorbed, now);
+                self.peer_hit(id, by, (damage, poison), absorbed, now);
             }
             Down::Died(id) => {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
@@ -2358,7 +2370,9 @@ impl Game {
                 if poison {
                     self.monsters[i].hp = hp;
                     if mine {
-                        self.monster_number(i, dealt, false, now);
+                        let dx = zoomnum::aside(&mut self.rng);
+                        let number = ZoomNum::new(dealt, now, dx, zoomnum::POISON);
+                        self.monsters[i].numbers.push(number);
                     }
                     return;
                 }
@@ -2649,6 +2663,7 @@ mod tests {
                 damage: 7,
                 absorbed: 0,
                 hp: 5,
+                poison: false,
             },
             3200.0,
         );

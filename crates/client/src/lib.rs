@@ -1552,7 +1552,7 @@ impl Game {
     /// The server says the hero took `damage`, leaving it `hp`.
     pub(crate) fn struck(
         &mut self,
-        (damage, critical): (u32, bool),
+        (damage, critical, poison): (u32, bool, bool),
         absorbed: u32,
         hp: u32,
         now: f64,
@@ -1573,7 +1573,12 @@ impl Game {
             if critical {
                 numbers.push(ZoomNum::critical(damage, now));
             } else {
-                zoomnum::wound(numbers, damage, dx, zoomnum::HERO_HURT, now);
+                let color = if poison {
+                    zoomnum::POISON
+                } else {
+                    zoomnum::HERO_HURT
+                };
+                zoomnum::wound(numbers, damage, dx, color, now);
             }
         }
         if hp > 0 {
@@ -1647,7 +1652,7 @@ impl Game {
             let number = if critical {
                 ZoomNum::critical(value, start)
             } else {
-                ZoomNum::new(value, start, dx, zoomnum::HERO_BLOW)
+                ZoomNum::new(value, start, dx, zoomnum::BLOW)
             };
             self.monsters[i].numbers.push(number);
         }
@@ -12026,12 +12031,12 @@ fn a_struck_hero_strikes_back_at_once() {
     let Some(mut game) = test_game() else { return };
     place(&mut game, &[(1, 0)]);
     game.update(0.0);
-    game.struck((1, false), 0, 100, 10.0);
+    game.struck((1, false, false), 0, 100, 10.0);
     assert!(game.attack_nearest(10.0));
     game.update(10.0);
     assert_eq!(game.strikes.len(), 1);
     // Nor does a blow break a swing.
-    game.struck((1, false), 0, 99, 50.0);
+    game.struck((1, false, false), 0, 99, 50.0);
     let pose = game.hero.pose(60.0, &mut game.model, &game.db);
     assert_eq!(pose.action, 401);
 }

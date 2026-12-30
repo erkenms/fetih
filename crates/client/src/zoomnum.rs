@@ -33,13 +33,24 @@ pub fn aside(rng: &mut crate::Rng) -> f32 {
 }
 /// `CPlayer::Show` hangs a role's numbers this far above its feet, in world pixels.
 pub const ABOVE_FEET: f32 = 100.0;
-/// `CMsgInteract::Process`: the hero's own blows are `0xffff00`, everyone else's white.
-pub const HERO_BLOW: [f32; 3] = [1.0, 1.0, 0.0];
+/// A blow on anyone but the hero.
+pub const BLOW: [f32; 3] = [1.0; 3];
 /// What the hero loses.
 pub const HERO_HURT: [f32; 3] = [1.0, 0.03, 0.02];
 /// What a shield takes of a blow.
 pub const ABSORBED: [f32; 3] = [0.1, 0.62, 1.0];
-pub const HEAL: [f32; 3] = [0.1, 1.0, 0.1];
+pub const HEAL: [f32; 3] = [0.25, 1.0, 0.35];
+/// Toxic Fog's green; its numbers rise in the fog's smoke.
+pub const POISON: [f32; 3] = [0.4, 1.0, 0.08];
+
+/// Toxic Fog's puff, forming and thinning out in 4 x 4 frames.
+const SMOKE: &str = "c3/effect/skill/poisonattack02/1.dds";
+const SMOKE_FRAMES: u32 = 16;
+/// How large a puff is beside a digit, and how much of it shows.
+const SMOKE_SIZE: f32 = 3.0;
+const SMOKE_ALPHA: f32 = 0.9;
+/// The fog's art is dark, made to lie thick on the ground.
+const SMOKE_LIGHT: f32 = 1.5;
 
 pub struct ZoomNum {
     pub value: u32,
@@ -204,7 +215,7 @@ impl ZoomNum {
     pub fn critical(value: u32, start: f64) -> Self {
         Self {
             critical: true,
-            ..Self::new(value, start, 0.0, [1.0; 3])
+            ..Self::new(value, start, 0.0, BLOW)
         }
     }
 
@@ -245,6 +256,10 @@ impl ZoomNum {
         let anchor = anchor - Vec2::Y * self.raised.unwrap_or(0.0);
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
         let [r, g, b] = self.color;
+        if self.color == POISON {
+            let middle = Vec2::new(anchor.x + self.dx - TALL * 0.5, anchor.y - rise(e));
+            smoke(gfx, f, middle, len, e / (POP_MS + RISE_MS));
+        }
         if e <= POP_MS {
             let t = (e / POP_MS) as f32;
             let s = BIG - (BIG - SMALL) * t;
@@ -301,6 +316,26 @@ impl ZoomNum {
         let words = at - Vec2::X * CRITICAL_WORDS * s;
         effects.draw_screen(vfs, gfx, f, "forceletter", words, s, e, false);
         string(effects, gfx, f, text, at, s * 0.5, [1.0; 4]);
+    }
+}
+
+/// A puff behind every other digit of a number round `middle`, `age` from 0 to 1.
+fn smoke(gfx: &mut Gfx, f: &mut Frame, middle: Vec2, len: f32, age: f64) {
+    if gfx.texture_size(SMOKE).is_none() {
+        return;
+    }
+    let puffs = (len / 2.0).ceil();
+    let size = Vec2::splat(TALL * SMOKE_SIZE);
+    for i in 0..puffs as u32 {
+        let x = (i as f32 - (puffs - 1.0) / 2.0) * TALL * 2.0;
+        // Each a little behind the one before, or they would move as one.
+        let frame = (age * f64::from(SMOKE_FRAMES)) as u32;
+        let frame = frame.saturating_sub(i).min(SMOKE_FRAMES - 1);
+        let (u, v) = ((frame % 4) as f32 / 4.0, (frame / 4) as f32 / 4.0);
+        let at = middle + Vec2::X * x - size / 2.0;
+        let uv = [u, v, u + 0.25, v + 0.25];
+        let l = SMOKE_LIGHT;
+        f.quad(SMOKE, at, size, uv, [l, l, l, SMOKE_ALPHA]);
     }
 }
 

@@ -1472,6 +1472,7 @@ pub enum Down {
         damage: u32,
         absorbed: u32,
         hp: u32,
+        poison: bool,
     },
     Died(u32),
     /// Hero `id` lives again.

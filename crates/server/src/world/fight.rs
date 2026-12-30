@@ -1853,6 +1853,10 @@ impl World {
 
     /// A blow of `damage` lands on hero `id`: Shuriken Vortex takes all but a point.
     pub(super) fn take_blow(&mut self, id: u32, by: Target, damage: u32, now: f64) {
+        self.take_harm(id, by, damage, false, now);
+    }
+
+    fn take_harm(&mut self, id: u32, by: Target, damage: u32, poison: bool, now: f64) {
         let duels = match by {
             Target::Hero(by) => by != id,
             Target::Monster(m) => self.monsters.get(&m).is_some_and(|m| m.kind.guard),
@@ -1923,6 +1927,7 @@ impl World {
             damage,
             absorbed,
             hp,
+            poison,
         };
         self.tell_near(id, struck);
         if saved {
@@ -4829,20 +4834,20 @@ impl World {
         let bled = Bleed::tick(&mut p.fight.bleed, now);
         let bled = bled.map(|(bite, by)| {
             let bite = reduce(bite, AMONG_HEROES);
-            (p.fight.shock(by, bite, max.max_hp, now), by)
+            (p.fight.shock(by, bite, max.max_hp, now), by, false)
         });
         let poisoned = bite.map(|bite| match p.fight.poisoner {
-            Some(by) if by != id => (reduce(bite, AMONG_HEROES), by),
-            _ => (bite, id),
+            Some(by) if by != id => (reduce(bite, AMONG_HEROES), by, true),
+            _ => (bite, id, true),
         });
-        for (bite, by) in poisoned.into_iter().chain(bled) {
+        for (bite, by, poison) in poisoned.into_iter().chain(bled) {
             // One who is gone can't be blamed.
             let by = if self.players.contains_key(&by) {
                 by
             } else {
                 id
             };
-            self.take_blow(id, Target::Hero(by), bite, now);
+            self.take_harm(id, Target::Hero(by), bite, poison, now);
         }
         if look {
             self.refresh_look(id);

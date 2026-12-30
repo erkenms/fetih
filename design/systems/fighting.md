@@ -24,6 +24,16 @@ T is free. Every skill has a cooldown; there is no stamina.
 
 Everyone near sees a critical strike on whom it hit, as in the original: a flash, "Critical Strike" in red and a large white number. It has no sound of its own.
 
+| Number over a head | Colour |
+| --- | --- |
+| A blow on another | White, whoever struck |
+| A blow on you | Red |
+| Poison, on anyone | ToxicFog's green, in a thin puff of its smoke |
+| Life given | Light green |
+| What a shield took | Blue |
+
+The blows of others on monsters show no number, unless critical: a full camp would hide your own.
+
 | Defense | 0 | 25 | 50 | 100 | 200 | 300 |
 |---|---:|---:|---:|---:|---:|---:|
 | Comes through | 100% | 80% | 67% | 50% | 33% | 25% |

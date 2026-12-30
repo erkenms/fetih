@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The colour of a number says what it is
+
+Your own blows were yellow; now they are white. Poison is green and rises in a thin puff of ToxicFog's smoke, on heroes and monsters. Life given is a lighter green.
+
+- From Conquer, where a blow on another is white: ours had it the wrong way round. The greens are the owner's idea.
+
+A scripted ninja, trojan and taoist were filmed. No person has played it.
+
 ## 2026-12-30: The pistol is loaded by hand
 
 The pistol's cylinder looked like a phone game's: big, of smooth steel, with falling cases. It is now as small as the steed's button, of the same old bronze and jade as the ring round his life, and only turns and fills. (The pistol's own icon stood there first, with rounds under it: the owner liked the cylinder, and that looked like any other button.) A jump or a blow no longer begins the loading anew, so its sound and motion no longer come again and again. The original has no motion for loading; ours is made from how he stands in a fight, and others see it too. A plain shot had the sound of a bullet that lands, and loading that of an item dropped: both now have the original pirate's own.
