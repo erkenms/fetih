@@ -225,7 +225,13 @@ CREATE TABLE hero (
     lessons_left INTEGER NOT NULL DEFAULT 0,
     lessons_day INTEGER NOT NULL DEFAULT 0,
     -- One more than the horses it brought back to the trainer; 0 if it isn't after them.
-    horses INTEGER NOT NULL DEFAULT 0
+    horses INTEGER NOT NULL DEFAULT 0,
+    -- rules::hunt::Jar.
+    jar_prey INTEGER NOT NULL DEFAULT 0,
+    jar_souls INTEGER NOT NULL DEFAULT 0,
+    jar_holds INTEGER NOT NULL DEFAULT 0,
+    -- rules::errand's number; 0 once all are done.
+    errand INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
