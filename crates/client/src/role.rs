@@ -378,8 +378,8 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
-    /// How far the head is raised toward the viewer, in radians.
-    pub look_up: f32,
+    /// How far the head is raised toward the viewer, and turned to the screen's right, in radians.
+    pub glance: Vec2,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -1106,11 +1106,11 @@ impl Model {
                     *at = at.map(|at| turns[bone] * at);
                 }
             }
-        } else if self.look_up != 0.0
+        } else if self.glance != Vec2::ZERO
             && let Some((i, sm)) = trunk
         {
             sample_skin(sm, motion(i), frame, bones);
-            dangling = look_up_pose(sm, bones, self.look_up);
+            dangling = glance_pose(sm, bones, self.glance);
             if let Some((rig, turns)) = &dangling {
                 for (sm, at) in self.body.iter().zip(&mut marks) {
                     if sm.lower == "v_armet" {
@@ -2802,8 +2802,8 @@ fn dangle_pose(
     Some((rig, turns))
 }
 
-/// The head raised toward the viewer by `angle`; all else as it is.
-fn look_up_pose(sm: &SubMesh, bones: &[Mat4], angle: f32) -> Option<(&'static Rig, Vec<Mat4>)> {
+/// The head turned by `Model::glance`; all else as it is.
+fn glance_pose(sm: &SubMesh, bones: &[Mat4], glance: Vec2) -> Option<(&'static Rig, Vec<Mat4>)> {
     let rig = Rig::of(bones.len())?;
     let (mut sum, mut n, mut chin) = (Vec3::ZERO, 0.0, f32::MIN);
     for v in &sm.mesh.vertices {
@@ -2817,7 +2817,8 @@ fn look_up_pose(sm: &SubMesh, bones: &[Mat4], angle: f32) -> Option<(&'static Ri
     }
     // About the screen's axis, not the shoulders': in a turned stance the head still faces us.
     let mut turns = vec![Mat4::IDENTITY; bones.len()];
-    turns[rig.head] = rot_around((sum / n).with_z(chin), Vec3::X, angle);
+    let neck = (sum / n).with_z(chin);
+    turns[rig.head] = rot_around(neck, Vec3::X, glance.x) * rot_around(neck, Vec3::Z, glance.y);
     Some((rig, turns))
 }
 

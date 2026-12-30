@@ -63,9 +63,14 @@ const MENU_SIDE: f32 = 34.0;
 const MENU_LEAST: f32 = 32.0;
 const MENU_PX: f32 = 12.0;
 /// A hero looks up at the player while the mouse is on it: how far its head goes up, in
-/// radians, and how long that takes, and as long back.
-const LOOK_UP: f32 = 0.6;
+/// radians, and how long each turn of it takes.
+const LOOK_UP: f32 = 0.4;
 const LOOK_MS: f32 = 420.0;
+/// The mouse gone, it first looks after it: how far aside, how long, and how much of the way
+/// up its head stays meanwhile.
+const ASIDE: f32 = 0.55;
+const ASIDE_MS: f64 = 650.0;
+const ASIDE_UP: f32 = 0.7;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -201,6 +206,48 @@ impl Held {
     }
 }
 
+/// How a hero holds its head: up and to the right, as shares of `LOOK_UP` and `ASIDE`.
+#[derive(Clone, Copy, Default)]
+struct Gaze {
+    at: Vec2,
+    speed: Vec2,
+    /// The mouse is on it.
+    met: bool,
+    /// Where it looks after the mouse, and until when.
+    after: f32,
+    until: f64,
+}
+
+impl Gaze {
+    /// `dt` ms on, the mouse on the hero or `aside` of it.
+    fn step(&mut self, met: bool, aside: f32, now: f64, dt: f32) {
+        if self.met && !met {
+            // Only one that had looked up: a mouse passing by turns no heads.
+            let looks = self.at.x > 0.5;
+            self.after = aside.signum();
+            self.until = if looks { now + ASIDE_MS } else { now };
+        }
+        self.met = met;
+        let to = if met {
+            Vec2::X
+        } else if now < self.until {
+            Vec2::new(ASIDE_UP, self.after)
+        } else {
+            Vec2::ZERO
+        };
+        // A spring that never overshoots, nearly there after `LOOK_MS`.
+        let rate = 4.0 / LOOK_MS;
+        let off = self.at - to;
+        let pull = self.speed + off * rate;
+        let fade = (-rate * dt).exp();
+        self.at = to + (off + pull * dt) * fade;
+        self.speed = (self.speed - pull * rate * dt) * fade;
+        if to == Vec2::ZERO && self.at.abs().max_element() < 0.002 {
+            (self.at, self.speed) = (Vec2::ZERO, Vec2::ZERO);
+        }
+    }
+}
+
 /// A hero jumping onto its platform: from where, since when, for how long and how high.
 struct Hop {
     from: Vec2,
@@ -249,9 +296,9 @@ pub struct Select {
     chosen: usize,
     /// The chosen hero's menu, and where it hangs from.
     menu: Option<Vec2>,
-    /// How far each has raised its head, 0 to 1, and when that was last stepped.
-    looks: [f32; FEET.len()],
-    looked: f64,
+    /// Where each looks, and when that was last stepped.
+    gazes: [Gaze; FEET.len()],
+    gazed: f64,
     question: Option<Question>,
     /// The question is whether to delete the hero.
     deleting: bool,
@@ -304,8 +351,8 @@ impl Select {
             slots: 0,
             chosen: 0,
             menu: None,
-            looks: [0.0; FEET.len()],
-            looked: now,
+            gazes: Default::default(),
+            gazed: now,
             question: None,
             deleting: false,
             answer: None,
@@ -1021,11 +1068,11 @@ impl Select {
         let going_in = self.going.as_ref().map(|_| self.chosen);
         // Held, the platform it would land on is lit, its own if none.
         let lit = |i: usize| going_in.or(over).or(held) == Some(i);
-        let step = (now - self.looked).max(0.0) as f32 / LOOK_MS;
-        self.looked = now;
-        for (i, look) in self.looks.iter_mut().enumerate() {
-            let up = held.is_none() && over == Some(i);
-            *look = (*look + if up { step } else { -step }).clamp(0.0, 1.0);
+        let dt = (now - self.gazed).max(0.0) as f32;
+        self.gazed = now;
+        for (i, gaze) in self.gazes.iter_mut().enumerate() {
+            let met = held.is_none() && over == Some(i);
+            gaze.step(met, self.mouse.x - FEET[i].x, now, dt);
         }
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
@@ -1071,8 +1118,7 @@ impl Select {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
-                let look = self.looks[i];
-                model.look_up = LOOK_UP * look * look * (3.0 - 2.0 * look);
+                model.glance = self.gazes[i].at * Vec2::new(LOOK_UP, ASIDE);
                 let (action, frame, facing_deg) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing)
