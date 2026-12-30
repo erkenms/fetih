@@ -1047,7 +1047,7 @@ fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
 
     world.player(2).fight.status.invisible_until = now + 5000.0;
     world.handle(1, Up::ViewEquip { hero: 2 });
-    assert!(one.hears(|m| matches!(m, Down::Notice(line) if line.key == "cannot_view_equip")));
+    assert!(one.hears(|m| matches!(m, Down::Refuse(line) if line.key == "cannot_view_equip")));
 
     // It sees the set that is worn.
     world.player(2).fight.status.invisible_until = 0.0;
@@ -2240,7 +2240,7 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     world.says(1, net::WHISPER_CHAT, "GhostNobody", "hello");
     let d = details(&alice).unwrap();
     assert!(d.name == "GhostNobody" && !d.online);
-    assert!(alice.hears(|m| matches!(m, Down::Notice(line) if line.key == "whisper_unknown")));
+    assert!(alice.hears(|m| matches!(m, Down::Refuse(line) if line.key == "whisper_unknown")));
 
     // One online hears it, and each learns who the other is.
     world.says(1, net::WHISPER_CHAT, "bob", "hi");
@@ -2544,7 +2544,7 @@ fn npc_dialog_visibility_branching_input_and_range() {
         assert_eq!(inbox.hears(|m| matches!(m, Down::NpcDialogClose)), !talks);
         assert_eq!(world.players[&1].talking_npc, talks.then_some(9001));
         world.handle(1, Up::NpcTalk(9001));
-        let refused = |m: Down| matches!(m, Down::Notice(line) if line == "need_nearer".into());
+        let refused = |m: Down| matches!(m, Down::Refuse(line) if line == "need_nearer".into());
         assert_eq!(inbox.hears(refused), !talks);
         assert_eq!(world.players[&1].talking_npc, talks.then_some(9001));
     }
@@ -3231,7 +3231,7 @@ fn shop_npcs_open_buy_sell_and_complete_counterparts() {
 
     let buy = |world: &mut World, item| world.handle(1, Up::ShopBuy { npc, item });
     buy(&mut world, arrows);
-    assert!(matches!(hear(), Down::Notice(line) if line.key == NO_SILVER));
+    assert!(matches!(hear(), Down::Refuse(line) if line.key == NO_SILVER));
     let price = |item| data::get().item(item).unwrap().price;
     world.player(1).hero.silver = price(arrows) + price(blade);
     buy(&mut world, arrows);
@@ -4152,7 +4152,7 @@ fn broadcast_rejects_empty_too_long_and_poor() {
         assert_eq!(world.broadcasts.page(0, None).1, 0);
         assert_eq!(world.hero(1).silver, silver);
     }
-    assert!(rx.hears(|m| matches!(m, Down::Notice(_))));
+    assert!(rx.hears(|m| matches!(m, Down::Refuse(_))));
 }
 
 fn qualify(world: &mut World, n: u32) -> Vec<Inbox> {

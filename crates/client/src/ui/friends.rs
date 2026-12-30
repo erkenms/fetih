@@ -154,7 +154,7 @@ impl Ui {
                 self.befriend(d.name.clone(), Some(d.online), d.level, d.body, d.face);
             } else {
                 let line = net::Line::new("whisper_unknown");
-                self.notice(line.with(net::Arg::Name(d.name.clone())));
+                self.refuse(line.with(net::Arg::Name(d.name.clone())));
             }
             return;
         }

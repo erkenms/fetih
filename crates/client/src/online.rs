@@ -1592,15 +1592,17 @@ impl Game {
                             .or(Some(winit::window::UserAttentionType::Informational));
                     }
                     "booth_bought" => self.ui.sounds.push("sound/Sell.wav"),
-                    "whisper_unknown" => {
-                        if let [net::Arg::Name(name)] = &line.with[..] {
-                            self.ui.whisper_unknown(name);
-                        }
-                    }
                     _ => {}
                 }
-                self.ui.refuse(line.clone());
                 self.ui.notice(line);
+            }
+            Down::Refuse(line) => {
+                if line.key == "whisper_unknown"
+                    && let [net::Arg::Name(name)] = &line.with[..]
+                {
+                    self.ui.whisper_unknown(name);
+                }
+                self.ui.refuse(line);
             }
             Down::KingCame { king, cell } => {
                 let line = net::Line::new("king_came")
@@ -1650,7 +1652,6 @@ impl Game {
             Down::TradeClosed => self.ui.close_trade(),
             Down::TradeDone => {
                 self.ui.close_trade();
-                self.ui.refuse("trade_done");
                 self.ui.notice("trade_done");
                 self.ui.sounds.push("sound/Sell.wav");
             }

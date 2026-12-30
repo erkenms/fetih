@@ -1459,7 +1459,10 @@ pub enum Down {
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
+    /// A system line for the chat log.
     Notice(Line),
+    /// Why an action couldn't be done, shown over the bars.
+    Refuse(Line),
     /// King `king` came to the hero's map, there.
     KingCame {
         king: String,

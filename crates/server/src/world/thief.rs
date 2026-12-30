@@ -519,7 +519,7 @@ impl World {
                 true
             });
             if !given {
-                return self.players[&id].notice(super::BAG_FULL);
+                return self.players[&id].refuse(super::BAG_FULL);
             }
             return self.npc_says(id, npc_id, told("horses_done"));
         }

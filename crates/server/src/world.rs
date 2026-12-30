@@ -716,6 +716,10 @@ impl Player {
         self.tell(Down::Notice(key.into()));
     }
 
+    fn refuse(&self, line: impl Into<Line>) {
+        self.tell(Down::Refuse(line.into()));
+    }
+
     fn bag_full(&self, id: u32) {
         let line = match self.inv().needed_space(id) {
             Some((w, h)) => Line::new("bag_needs_space")
@@ -723,7 +727,7 @@ impl Player {
                 .with(Arg::Number(h)),
             None => Line::new(BAG_FULL),
         };
-        self.tell(Down::Notice(line));
+        self.refuse(line);
     }
 
     /// Its client may think it elsewhere.
@@ -1470,7 +1474,7 @@ impl World {
     fn pay(&mut self, id: u32, price: u32, edit: impl FnOnce(&mut net::Hero)) -> bool {
         let p = &self.players[&id];
         if p.purse() < price {
-            p.notice(NO_SILVER);
+            p.refuse(NO_SILVER);
             return false;
         }
         self.edit_items(id, |hero| {
@@ -2471,13 +2475,13 @@ impl World {
                 owner != p.hero.name && !self.shares_loot(p, owner, item.stack)
             })
         {
-            p.notice("loot_not_yours");
+            p.refuse("loot_not_yours");
             return;
         }
         let stack = item.stack;
         if is_coins(stack) {
             let Some(silver) = p.hero.silver.checked_add(stack[1]) else {
-                p.notice("silver_full");
+                p.refuse("silver_full");
                 return;
             };
             if !self.edit_items(id, |hero| {
@@ -2665,7 +2669,7 @@ impl World {
         };
         let silver = rules::hunt::jar_silver(level, holds);
         let Some(all) = p.hero.silver.checked_add(silver) else {
-            p.notice("silver_full");
+            p.refuse("silver_full");
             return None;
         };
         p.hero.silver = all;
@@ -2947,11 +2951,11 @@ impl World {
             return;
         }
         if p.trade.is_some() {
-            p.notice("trade_first");
+            p.refuse("trade_first");
             return;
         }
         if amount < net::MIN_DONATION {
-            p.notice("donation_min");
+            p.refuse("donation_min");
             return;
         }
         let previous = (p.hero.donated > 0).then(|| self.donor_index(&p.hero));
@@ -3105,13 +3109,13 @@ impl World {
                     | TeamAction::Accept(_)
             )
         {
-            p.notice("no_team_in_jail");
+            p.refuse("no_team_in_jail");
             return;
         }
         if self.arena_called(id)
             && !matches!(action, TeamAction::Decline(_) | TeamAction::Toggle(_))
         {
-            p.notice("arena_team_stays");
+            p.refuse("arena_team_stays");
             return;
         }
         match action {
@@ -3185,12 +3189,12 @@ impl World {
                     _ => return,
                 };
                 if !self.players[&leader].team_rules.recruiting {
-                    p.notice("team_shut");
+                    p.refuse("team_shut");
                     return;
                 }
                 let size = self.team_members(leader).len();
                 if size >= TEAM_SIZE {
-                    p.notice("team_full");
+                    p.refuse("team_full");
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
@@ -3254,7 +3258,7 @@ impl World {
             (Err(Some(full)), _) | (_, Err(Some(full))) => {
                 let line = Line::new("trade_full").with(Arg::Name(full));
                 for id in [a, b] {
-                    self.players[&id].tell(Down::Notice(line.clone()));
+                    self.players[&id].refuse(line.clone());
                 }
                 let amount = self.players[&a].trade.as_ref().map_or(0, |t| t.silver);
                 return self.revise_trade(a, |mine, revision| Down::TradeSilver {
@@ -3462,7 +3466,7 @@ impl World {
                     (map, cell)
                 };
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
-                    self.players[&conn].notice("no_way_there");
+                    self.players[&conn].refuse("no_way_there");
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
@@ -3592,7 +3596,7 @@ impl World {
             return;
         }
         if Look::resolved_hair(p.hero.hair) == hair {
-            p.notice("hair_same");
+            p.refuse("hair_same");
             return;
         }
         if !self.pay(conn, Look::HAIR_PRICE, |hero| hero.hair = hair) {
@@ -3781,13 +3785,13 @@ impl World {
         if self.asked.iter().any(|(a, n, _)| (a, n) == (&ask, &names)) {
             let [_, name] = names;
             let line = Line::new("asked_lately").with(Arg::Name(name));
-            self.players[&from].tell(Down::Notice(line));
+            self.players[&from].refuse(line);
             return false;
         }
         if matches!(request, Down::TeamRequest { invite: true, .. }) {
             let leader = &self.players[&from];
             if leader.requests[ask as usize].len() >= TEAM_SIZE - 1 {
-                leader.notice("team_invites_pending");
+                leader.refuse("team_invites_pending");
                 return false;
             }
         } else {
@@ -3824,8 +3828,8 @@ impl World {
             return;
         }
         if now >= until || !npc.is_some_and(|npc| self.can_marry_pair(from, conn, npc)) {
-            self.players[&from].notice("marry_failed");
-            self.players[&conn].notice("marry_failed");
+            self.players[&from].refuse("marry_failed");
+            self.players[&conn].refuse("marry_failed");
             return;
         }
         let [mut a, mut b] = [from, conn].map(|id| self.players[&id].hero.clone());
@@ -3859,14 +3863,14 @@ impl World {
         };
         let (price, honor) = (item.price, item.honor);
         if honor > self.honor(p) {
-            p.notice("no_honor");
+            p.refuse("no_honor");
             return;
         }
         if price == 0 && honor == 0 {
             return;
         }
         if p.purse() < price {
-            p.notice(NO_SILVER);
+            p.refuse(NO_SILVER);
             return;
         }
         let Some(slot) = p.inv().free_spot(type_id) else {
@@ -3894,7 +3898,7 @@ impl World {
             return;
         }
         if p.trade.is_some() {
-            p.notice("trade_first");
+            p.refuse("trade_first");
             return;
         }
         let Some(stack) = p.hero.bag.get(slot).and_then(|s| *s) else {
@@ -3905,11 +3909,11 @@ impl World {
         }
         let price = rules::gear::sale(stack.into());
         if price == 0 {
-            p.notice("no_sale");
+            p.refuse("no_sale");
             return;
         }
         let Some(silver) = p.hero.silver.checked_add(price) else {
-            p.notice("silver_full");
+            p.refuse("silver_full");
             return;
         };
         self.edit_items(conn, |hero| {
@@ -4160,14 +4164,14 @@ impl World {
                 if channel == net::WHISPER_CHAT
                     && to.eq_ignore_ascii_case(&self.players[&conn].hero.name)
                 {
-                    self.players[&conn].notice("whisper_self");
+                    self.players[&conn].refuse("whisper_self");
                     return;
                 }
                 let now = self.now();
                 let p = self.player(conn);
                 let until = p.said_until.max(now) + SAY_MS;
                 if until > now + SAY_DEBT_MS {
-                    p.notice("chat_too_fast");
+                    p.refuse("chat_too_fast");
                     if channel == net::WHISPER_CHAT && !to.is_empty() {
                         p.tell(Down::WhisperFailed { to, seq });
                     }
@@ -4223,7 +4227,7 @@ impl World {
                                     seq,
                                 });
                             }
-                            p.tell(Down::Notice(Line::new(key).with(Arg::Name(to))));
+                            p.refuse(Line::new(key).with(Arg::Name(to)));
                         }
                     }
                     net::WORLD_CHAT => {
@@ -4255,11 +4259,11 @@ impl World {
                     return;
                 }
                 if !npc.in_view(p.hero.map, p.cell()) {
-                    p.notice("need_nearer");
+                    p.refuse("need_nearer");
                     return;
                 }
                 if p.bout.is_some() {
-                    p.notice("arena_in_match");
+                    p.refuse("arena_in_match");
                     return;
                 }
                 if let Some(Job::Booth(_)) = npc.job {
@@ -4313,20 +4317,20 @@ impl World {
                     return undo(p);
                 }
                 if self.bank_action_locked(conn, &action) {
-                    p.notice("booth_locked");
+                    p.refuse("booth_locked");
                     return undo(p);
                 }
                 if matches!(action, net::BankAction::Buy { .. })
                     && p.hero.silver < net::TAB_PRICE
                     && p.hero.bank.silver < u64::from(net::TAB_PRICE)
                 {
-                    p.notice(NO_SILVER);
+                    p.refuse(NO_SILVER);
                     return;
                 }
                 if let net::BankAction::Withdraw(amount) = action
                     && p.hero.silver.checked_add(amount).is_none()
                 {
-                    p.notice("silver_full");
+                    p.refuse("silver_full");
                     return;
                 }
                 let mut hero = p.hero.clone();
@@ -4399,7 +4403,7 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 if p.fight.status.shackled(now) {
-                    p.notice("cant_revive");
+                    p.refuse("cant_revive");
                     return;
                 }
                 if !p.dead()
@@ -4443,7 +4447,7 @@ impl World {
                     return;
                 }
                 if now < q.fight.status.invisible_until {
-                    p.notice("cannot_view_equip");
+                    p.refuse("cannot_view_equip");
                     return;
                 }
                 let inv = rules::gear::Inventory::from_stacks(
@@ -4486,7 +4490,7 @@ impl World {
                 if let Up::TradeReply { accept, .. } = msg {
                     if !pending {
                         if accept {
-                            p.notice("trade_gone");
+                            p.refuse("trade_gone");
                         }
                         return;
                     }
@@ -4499,18 +4503,18 @@ impl World {
                 }
                 let Some(q) = other else { return };
                 if p.trade.is_some() || p.booth.is_some() || p.bout.is_some() {
-                    p.notice("trade_busy");
+                    p.refuse("trade_busy");
                     return;
                 }
                 if hero == conn || p.dead() || q.dead() || q.hero.map != p.hero.map {
                     return;
                 }
                 if q.trade.is_some() || q.booth.is_some() {
-                    p.notice("trade_other_busy");
+                    p.refuse("trade_other_busy");
                     return;
                 }
                 if far(q.cell(), p.cell()) > VIEW {
-                    p.notice("trade_far");
+                    p.refuse("trade_far");
                     return;
                 }
                 if !pending {
@@ -4587,7 +4591,7 @@ impl World {
                 let (had, agreed, revision) = (trade.silver, trade.agreed, trade.revision);
                 let short = amount != had && amount > p.hero.silver;
                 if short {
-                    p.notice(NO_SILVER);
+                    p.refuse(NO_SILVER);
                 }
                 // The same amount again takes back the hero's word.
                 if short || amount == had && !agreed {
@@ -4724,7 +4728,7 @@ impl World {
         if let Some(city) = item.and_then(|item| item.teleport) {
             if p.jailed() || p.bout.is_some() || p.fight.status.stunned(now) {
                 p.inventory();
-                p.notice("cannot_use");
+                p.refuse("cannot_use");
                 return;
             }
             let Some(data::Place { map, at }) = self.map_revives[&city] else {
@@ -4750,7 +4754,7 @@ impl World {
             let hair = color * 100 + (current % 100);
             if hair == current || !Look::valid_hair(hair) {
                 p.inventory();
-                p.notice("dye_same");
+                p.refuse("dye_same");
                 return;
             }
             let p = self.player(id);
@@ -4873,7 +4877,7 @@ impl World {
             return self.npc_says(id, npc_id, npc::told("trade_first"));
         }
         if p.bout.is_some() || self.now() < p.fight.fights_until {
-            return p.notice("not_in_fight");
+            return p.refuse("not_in_fight");
         }
         let mut skills = p.hero.skills.clone();
         skills.retain(|&(kind, _)| {
@@ -4906,7 +4910,7 @@ impl World {
         {
             inv.perseveres = false;
             if !inv.part_shields() {
-                p.notice("bag_full");
+                p.refuse("bag_full");
                 return;
             }
             p.apply_inv(&inv);

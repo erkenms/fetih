@@ -270,7 +270,7 @@ impl World {
             }
             ArenaAct::SignUp(mode) => {
                 if let Err(why) = self.sign_up(id, mode) {
-                    self.players[&id].notice(why);
+                    self.players[&id].refuse(why);
                 }
             }
             ArenaAct::Accept => {
@@ -284,7 +284,7 @@ impl World {
                     return;
                 }
                 if !fit {
-                    self.players[&id].notice("arena_unfit");
+                    self.players[&id].refuse("arena_unfit");
                     return;
                 }
                 m.sides[side].accepted = true;
@@ -300,7 +300,7 @@ impl World {
                 if self.arena.queue.iter().any(|e| e.leader == id) {
                     self.arena_withdraw(id);
                 } else if self.arena.queue.iter().any(|e| e.heroes.contains(&id)) {
-                    self.players[&id].notice("arena_need_leader");
+                    self.players[&id].refuse("arena_need_leader");
                 }
             }
             ArenaAct::Leave => self.leave_match(id),

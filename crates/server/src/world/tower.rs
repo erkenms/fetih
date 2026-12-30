@@ -106,9 +106,9 @@ impl World {
         let p = &self.players[&id];
         let room = p.hero.map;
         if self.monsters.values().any(|m| m.map == room && m.hp > 0) {
-            p.notice("tower_sealed");
+            p.refuse("tower_sealed");
         } else if p.hero.tower.left == 0 {
-            p.notice("tower_tomorrow");
+            p.refuse("tower_tomorrow");
         } else {
             self.climb(id);
         }

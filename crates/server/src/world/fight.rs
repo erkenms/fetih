@@ -3420,7 +3420,7 @@ impl World {
             return;
         }
         if p.worn().steed().is_none() {
-            p.notice("need_steed");
+            p.refuse("need_steed");
             return;
         }
         if p.hero.mp < mana || st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
@@ -3454,7 +3454,7 @@ impl World {
             return;
         };
         if !p.fight.status.mounted {
-            p.notice("need_mounted");
+            p.refuse("need_mounted");
             return;
         }
         if !p.fight.ready(skill_id, now) {
@@ -3488,7 +3488,7 @@ impl World {
         };
         scared.retain(|q| self.players[q].fight.status.mounted);
         if scared.is_empty() {
-            p.notice("no_rider");
+            p.refuse("no_rider");
             return;
         }
         let p = self.player(id);

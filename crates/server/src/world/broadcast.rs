@@ -126,11 +126,11 @@ impl World {
             BroadcastAct::Send { body } => {
                 let text = typed(&body, usize::MAX).trim().to_string();
                 if text.is_empty() {
-                    p.notice("broadcast_empty");
+                    p.refuse("broadcast_empty");
                     return;
                 }
                 if text.chars().count() > BROADCAST_MAX_CHARS {
-                    p.notice("broadcast_too_long");
+                    p.refuse("broadcast_too_long");
                     return;
                 }
                 let sender = p.hero.name.clone();
@@ -151,7 +151,7 @@ impl World {
                 let index = match self.broadcasts.check_promote(id, &p.hero.name) {
                     Ok(i) => i,
                     Err(key) => {
-                        p.notice(key);
+                        p.refuse(key);
                         return;
                     }
                 };

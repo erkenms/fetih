@@ -4767,7 +4767,6 @@ impl Ui {
                     || (!self.me.is_empty() && name.eq_ignore_ascii_case(&self.me))
                 {
                     self.refuse("whisper_self");
-                    self.notice("whisper_self");
                     return false;
                 }
                 let (name, said) = (name.to_string(), said.trim().to_string());

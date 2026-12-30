@@ -203,7 +203,7 @@ impl World {
             if booth.npc == npc_id {
                 self.show_booth(conn, conn);
             } else {
-                p.notice("booth_vending");
+                p.refuse("booth_vending");
             }
             return;
         }
@@ -222,7 +222,7 @@ impl World {
         }
         let sits = |p: &Player| p.booth.is_some() && p.hero.map == map && p.cell() == seat;
         if !self.heroes_where(sits).is_empty() {
-            self.players[&conn].notice("booth_taken");
+            self.players[&conn].refuse("booth_taken");
             return;
         }
         self.clear_requests(conn, super::Ask::Trade);
@@ -314,7 +314,7 @@ impl World {
                     return;
                 }
                 if self.locked(conn, source) {
-                    p.notice("booth_locked");
+                    p.refuse("booth_locked");
                     return;
                 }
                 if slot_get(&p.hero, source) != Some(stack) || rules::gear::is_bound(stack) {
@@ -362,7 +362,7 @@ impl World {
                 };
                 let (still, moved) = self.restorable(conn, booth);
                 if still.is_empty() && moved.is_empty() {
-                    p.notice("booth_none_to_restore");
+                    p.refuse("booth_none_to_restore");
                     return self.broadcast_booth_view(conn);
                 }
                 if !still.is_empty() {
@@ -452,19 +452,19 @@ impl World {
         }
         let sold = |e: &BoothEntry| e.cell == cell && e.stack == stack && e.price == price;
         let Some(&entry) = booth.items.iter().find(|e| sold(e)) else {
-            buyer.notice("booth_changed");
+            buyer.refuse("booth_changed");
             return;
         };
         if slot_get(&owner.hero, entry.source) != Some(stack) {
             return;
         }
         if buyer.hero.silver < price {
-            buyer.notice(NO_SILVER);
+            buyer.refuse(NO_SILVER);
             return;
         }
         let earned = price - (u64::from(price) * u64::from(net::BOOTH_SHARE) / 100) as u32;
         let Some(seller_silver) = owner.hero.silver.checked_add(earned) else {
-            buyer.notice("booth_seller_full");
+            buyer.refuse("booth_seller_full");
             return;
         };
         let Some(free_cell) = buyer.inv().free_spot(stack[0]) else {
