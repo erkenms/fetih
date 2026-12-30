@@ -113,18 +113,26 @@ const CLOSE_MS: f64 = 350.0;
 const BARS: f32 = 0.8;
 /// Where the upper bar's solid part ends; its shadow falls below.
 pub(crate) const BAR_FOOT: f32 = 90.0 * BARS;
-/// One of the movie's frames, in ms.
-const TICK: f64 = 1000.0 / 30.0;
+/// How long the bars take from one of these to the next, in ms: half the movie's speed.
+const PART_MS: f64 = 1000.0 / 15.0;
 /// The bars' frames 24 to 26 of the movie's sprite 25, after they start shut: how far the
 /// upper one is below its place and the lower one above it, one frame apart.
 const PART: [(f32, f32); 3] = [(232.9, -151.1), (112.4, -43.7), (0.0, 0.0)];
-/// The movie's opening, a frame a tick before the bars part: its frames, as `pack` decodes
-/// them, and where its last one has the upper bar's dragon.
+/// The movie's opening before the bars part: its frames, as `pack` decodes them, how many of
+/// the first have in-betweens after them, how many of those, and how long a frame shows, in ms
+/// (the movie's 33 are a blur on a whole screen).
 const OPENING: usize = 24;
+const OPENING_FAST: usize = 14;
+const OPENING_BETWEEN: usize = 3;
+const OPENING_TICK: f64 = 48.0;
+/// The frames' time in which its last glow leaves the bars, and how long it all takes.
+const OPENING_COOLS: usize = 5;
+const OPENING_MS: f64 = (OPENING - 1 + OPENING_COOLS) as f64 * OPENING_TICK;
+/// Where its last frame has the upper bar's dragon.
 const OPENING_DRAGON: Vec2 = Vec2::new(258.0, 326.0);
 /// The frames over which it draws back from filling the screen, and the bars light up.
-const OPENING_BACK: [usize; 2] = [7, 15];
-const OPENING_BARS: [usize; 2] = [15, 20];
+const OPENING_BACK: [f32; 2] = [4.0, 17.0];
+const OPENING_BARS: [f32; 2] = [15.0, 20.0];
 /// The largest it's drawn, so a very wide screen doesn't cut the dragons off, and how much of
 /// an edge inside the screen fades out.
 const OPENING_MOST: f32 = 1.4;
@@ -363,7 +371,7 @@ impl Select {
             question: None,
             deleting: false,
             answer: None,
-            opened: now + OPENING as f64 * TICK,
+            opened: now + OPENING_MS,
             opening: true,
             playing: false,
             born: now,
@@ -939,7 +947,7 @@ impl Select {
 
     /// Shut first, then the movie's three frames.
     fn parting(&self, now: f64) -> (f32, f32) {
-        let t = ((now - self.opened) / TICK).max(0.0) as f32;
+        let t = ((now - self.opened) / PART_MS).max(0.0) as f32;
         let at = |i: usize| match i {
             0 => SHUT,
             _ => PART[(i - 1).min(PART.len() - 1)],
@@ -949,38 +957,39 @@ impl Select {
         (a.0 + (b.0 - a.0) * f, a.1 + (b.1 - a.1) * f)
     }
 
-    /// The opening's frame at `now`, once all of them are loaded; till then the opening waits.
-    fn opening_frame(&mut self, pen: &mut Pen, now: f64) -> Option<(usize, String)> {
+    /// How far the opening is at `now`, in frames, once all of them are loaded; till then it
+    /// waits, before its first.
+    fn opening_at(&mut self, pen: &mut Pen, now: f64) -> Option<f32> {
         if !self.opening(now) {
             self.opening = false;
             return None;
         }
-        let frames = (0..OPENING).map(|i| format!("data/login/flash/opening/{i:02}.png"));
         // The bars come on as it ends, the sky and heroes as they part.
         let bars = [BAR_UP, BAR_DOWN, DRAGON_ART, crate::login::PANEL_ART].map(String::from);
         let mut asked = true;
-        for picture in frames.clone().chain(bars) {
+        for picture in opening_pictures().chain(bars) {
             asked &= pen.size(&picture).is_some();
         }
         let ready = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
-        match opening_index(&mut self.opened, &mut self.playing, ready, now) {
-            Some(i) => frames.into_iter().nth(i).map(|frame| (i, frame)),
-            None => Some((0, String::new())),
-        }
+        Some(opening_time(&mut self.opened, &mut self.playing, ready, now).unwrap_or(-1.0))
     }
 
-    /// Frame `i` of the opening. It fills the screen while the dragons fly in, then draws back
+    /// The opening `at` frames in. It fills the screen while the dragons fly in, then draws back
     /// till its dragon is on the shut bars', which light up past its sides.
-    fn draw_opening(pen: &mut Pen, i: usize, frame: &str, [left, right]: [f32; 2]) {
+    fn draw_opening(pen: &mut Pen, at: f32, [left, right]: [f32; 2]) {
         let width = right - left;
         let dark = [left, -BEYOND, width, 768.0 + 2.0 * BEYOND];
-        let Some((size, [u0, v0, u1, v1])) = pen.gfx.ground_tile(frame) else {
+        let last = (OPENING - 1) as f32;
+        let fast = (OPENING_BETWEEN * OPENING_FAST) as f32;
+        let along = at.min(last) + (at * OPENING_BETWEEN as f32).min(fast);
+        let picture = |n: usize| opening_pictures().nth(n);
+        let shown = picture(along as usize).filter(|_| at >= 0.0);
+        let Some((size, _)) = shown.as_ref().and_then(|p| pen.gfx.ground_tile(p)) else {
             pen.stretch("", dark, 1.0);
             return;
         };
-        let part = |[from, to]: [usize; 2]| {
-            let t = (i as f32 - from as f32) / (to - from) as f32;
-            let t = t.clamp(0.0, 1.0);
+        let part = |[from, to]: [f32; 2]| {
+            let t = ((at - from) / (to - from)).clamp(0.0, 1.0);
             t * t * (3.0 - 2.0 * t)
         };
         let lit = part(OPENING_BARS);
@@ -988,11 +997,15 @@ impl Select {
             draw_bars(pen, [left, right], SHUT.0, SHUT.1);
         }
         pen.stretch("", dark, 1.0 - lit);
+        let glow = 1.0 - part([last, last + OPENING_COOLS as f32]);
+        if glow < 1.0 {
+            draw_dragon(pen, SHUT.0);
+        }
         let back = part(OPENING_BACK);
         let full = size * (width / size.x).clamp(1.0, OPENING_MOST);
-        let shown = full.lerp(size * BARS, back);
+        let area = full.lerp(size * BARS, back);
         let rest = dragon(SHUT.0) - OPENING_DRAGON * BARS;
-        let at = ((STAGE - full) / 2.0).lerp(rest, back);
+        let corner = ((STAGE - full) / 2.0).lerp(rest, back);
         // An edge inside the screen fades out. A narrow screen shows more above and below.
         let over = if width > STAGE.x { 0.0 } else { BEYOND };
         const STEPS: u32 = 8;
@@ -1008,19 +1021,30 @@ impl Select {
             let t = n as f32 / STEPS as f32;
             (edge + inward * t * inside.clamp(0.0, OPENING_FADE), t)
         };
-        pen.f.soft_grid(frame, LAST, LAST, |x, y| {
-            let (x, across) = line(x, at.x, shown.x, left, right);
-            let (y, down) = line(y, at.y, shown.y, -over, STAGE.y + over);
-            let p = Vec2::new(x, y);
-            let t = (p - at) / shown;
-            let left = across * down;
-            crate::gfx::Vertex {
-                pos: p.extend(0.0).into(),
-                uv: [u0 + (u1 - u0) * t.x, v0 + (v1 - v0) * t.y],
-                // Fire goes out through red; yellow only dimmed is green.
-                color: [1.0, left, left, left * left],
-            }
-        });
+        // The next picture comes on over this one.
+        for (picture, alpha) in [
+            (shown, glow),
+            (picture(along as usize + 1), glow * along.fract()),
+        ] {
+            let Some((picture, (_, [u0, v0, u1, v1]))) =
+                picture.and_then(|p| pen.gfx.ground_tile(&p).map(|tile| (p, tile)))
+            else {
+                continue;
+            };
+            pen.f.soft_grid(&picture, LAST, LAST, |x, y| {
+                let (x, across) = line(x, corner.x, area.x, left, right);
+                let (y, down) = line(y, corner.y, area.y, -over, STAGE.y + over);
+                let p = Vec2::new(x, y);
+                let t = (p - corner) / area;
+                let left = across * down;
+                crate::gfx::Vertex {
+                    pos: p.extend(0.0).into(),
+                    uv: [u0 + (u1 - u0) * t.x, v0 + (v1 - v0) * t.y],
+                    // Fire goes out through red; yellow only dimmed is green.
+                    color: [1.0, left, left, left * left * alpha],
+                }
+            });
+        }
     }
 
     /// Draws the screen: `span` is the stage's left and right edge on screen, `dpi` its
@@ -1044,8 +1068,8 @@ impl Select {
                 // Under the opening too, so they're loaded when the bars part.
                 Self::draw_sky(&mut pen, span);
                 self.draw_heroes(&mut pen, now);
-                if let Some((i, frame)) = self.opening_frame(&mut pen, now) {
-                    Self::draw_opening(&mut pen, i, &frame, span);
+                if let Some(at) = self.opening_at(&mut pen, now) {
+                    Self::draw_opening(&mut pen, at, span);
                     self.sizes = sizes;
                     return;
                 }
@@ -1309,19 +1333,30 @@ fn plus_rect(feet: Vec2, crop: [f32; 4]) -> (Vec2, Vec2) {
 /// (past each gold border is a soft shadow: 25 px under the upper bar, 32 above the lower).
 const SHUT: (f32, f32) = (384.0 / BARS - 91.0, -(384.0 / BARS - 108.0));
 
-/// The opening's frame at `now`, `None` while it waits, dark, for the first screen to load:
-/// till then it starts over each frame, `opened` a whole opening on. `pen.gfx.loading()`
-/// counts every texture, the sky's and heroes' under the opening too, so once its frames have
-/// begun `playing` holds and it plays on to its end, else a texture asked for halfway would
-/// start it again.
-fn opening_index(opened: &mut f64, playing: &mut bool, ready: bool, now: f64) -> Option<usize> {
+/// The opening's pictures in order: its frames, the fast ones with their in-betweens.
+fn opening_pictures() -> impl Iterator<Item = String> {
+    (0..OPENING).flat_map(|i| {
+        let between = if i < OPENING_FAST { OPENING_BETWEEN } else { 0 };
+        let frame = format!("data/login/flash/opening/{i:02}.png");
+        let between =
+            (1..=between).map(move |n| format!("data/login/flash/opening/{i:02}_{n}.png"));
+        std::iter::once(frame).chain(between)
+    })
+}
+
+/// How many frames into the opening `now` is, `None` while it waits, dark, for the first screen
+/// to load: till then it starts over each frame, `opened` a whole opening on.
+/// `pen.gfx.loading()` counts every texture, the sky's and heroes' under the opening too, so once
+/// its frames have begun `playing` holds and it plays on to its end, else a texture asked for
+/// halfway would start it again.
+fn opening_time(opened: &mut f64, playing: &mut bool, ready: bool, now: f64) -> Option<f32> {
     *playing |= ready;
-    let start = *opened - OPENING as f64 * TICK;
+    let start = *opened - OPENING_MS;
     if !*playing && now >= start {
-        *opened = now + OPENING as f64 * TICK;
+        *opened = now + OPENING_MS;
         return None;
     }
-    Some((((now - start) / TICK).max(0.0) as usize).min(OPENING - 1))
+    Some(((now - start) / OPENING_TICK).max(0.0) as f32)
 }
 
 /// Where the upper bar's dragon is, the bar `up` from its place.
@@ -1527,32 +1562,22 @@ mod tests {
 
     #[test]
     fn the_opening_plays_once_whatever_loads_after_it_begins() {
-        let (mut opened, mut playing) = (OPENING as f64 * TICK, false);
+        let (mut opened, mut playing) = (OPENING_MS, false);
         // Waiting, dark, for its frames: it starts over each time.
-        assert_eq!(opening_index(&mut opened, &mut playing, false, 0.0), None);
-        assert_eq!(opening_index(&mut opened, &mut playing, false, 100.0), None);
+        assert_eq!(opening_time(&mut opened, &mut playing, false, 0.0), None);
+        assert_eq!(opening_time(&mut opened, &mut playing, false, 100.0), None);
         // Loaded: it plays from where the last wait left it.
-        let start = 100.0;
         assert_eq!(
-            opening_index(&mut opened, &mut playing, true, 110.0),
-            Some(0)
-        );
-        let half = start + (OPENING / 2) as f64 * TICK + 1.0;
-        assert_eq!(
-            opening_index(&mut opened, &mut playing, true, half),
-            Some(OPENING / 2)
+            opening_time(&mut opened, &mut playing, true, 100.0),
+            Some(0.0)
         );
         // A hero's or the sky's texture asked for halfway: it plays on, not from the start.
-        let later = half + TICK;
+        let half = 100.0 + 12.0 * OPENING_TICK;
         assert_eq!(
-            opening_index(&mut opened, &mut playing, false, later),
-            Some(OPENING / 2 + 1)
+            opening_time(&mut opened, &mut playing, false, half),
+            Some(12.0)
         );
-        assert_eq!(
-            opened,
-            start + OPENING as f64 * TICK,
-            "the bars part when it ends"
-        );
+        assert_eq!(opened, 100.0 + OPENING_MS, "the bars part when it ends");
     }
 
     #[test]
