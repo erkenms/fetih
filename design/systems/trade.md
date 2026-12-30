@@ -48,5 +48,5 @@ Trade stays free. We limit what a hero can take in, never what may be sold (`../
 ## Weak
 
 - Nobody has traded for real yet.
-- Since upgraded gear is free, a seller of silver can sell a finished hero's gear too. What holds this is that the gap is small: super and +9 make a piece 1.5 times a plain one.
+- Since upgraded gear is free, a seller of silver can sell a finished hero's gear too. What holds this is that the gap is small: super and +12 make a piece 1.6 times a plain one.
 - Silver has no end once a hero has its gear, but for looks: all 176 cost 5.9 million. Houses could take more.

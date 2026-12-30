@@ -20,7 +20,7 @@ fn meteors(level: u32) -> u32 {
 }
 
 /// The highest plus. What each needs and gives in points is as for a steed's lineage.
-pub const MAX_PLUS: u32 = 9;
+pub const MAX_PLUS: u32 = 12;
 
 /// Percent of its strength that each plus adds to a piece, and the life to one that isn't a weapon.
 const PLUS_PERCENT: u32 = 3;
@@ -199,7 +199,15 @@ mod tests {
         own = join(join(own, one).unwrap(), piece("plus_stone_1")).unwrap();
         for plus in 1..MAX_PLUS {
             assert_eq!((own.plus, own.points), (plus, 0));
-            own = join(join(own, own).unwrap(), own).unwrap();
+            // From +9 on a piece can't be the Minor.
+            let minor = Stack {
+                plus: plus.min(8),
+                ..own
+            };
+            while own.plus == plus {
+                own = join(own, minor).unwrap();
+            }
+            own.points = 0;
             assert_eq!(Stack::from(<[u32; 3]>::from(own)), own);
             assert!(strong(own).unwrap().hp > strong(one).unwrap().hp);
         }

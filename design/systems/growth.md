@@ -34,7 +34,7 @@ As in a MOBA:
 
 | System | Built | May add |
 |---|---|---|
-| The plus | Yes | About a fifth more harm at +9 (an estimate; not in the table above) |
+| The plus | Yes | About a fifth more harm at +9, a quarter at +12 (an estimate; not in the table above) |
 | Sockets, weapon soul, life on gear | No | Little strength, mostly other things: a gem that changes a skill, mana, faster steps |
 
 All together no more than a quarter more harm and life. If more is needed, take it from the blessings, the largest part of the last column.

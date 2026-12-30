@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Gear to +12
+
+Gear stopped at +9, where Conquer first stopped too; its later versions go to +12, and so do our steeds. Now gear does as well, for the same points.
+
+- From Conquer, its last three steps; from Lineage and Silkroad, a high plus as the mark of an old hero.
+
 ## 2026-12-30: The first errands, and one jar a day
 
 A new hero stood among pheasants with a jar in hand, knew nobody, and went back to the captain nine times on the first evening. Now it stands before him at Twin City's gate, and he sends it to the smith, the pharmacist, the bank and its master. After that he has one jar a day, whose experience comes soul by soul and not in lumps of several levels.
@@ -70,18 +76,9 @@ Scripted heroes played ten floors and the ten kings. No person has.
 
 The owner took guilds out for good: they bring more drama than play. Their people, channel, names over heads and board on the website are gone. Two sides with a battle of three lanes are the idea that may follow (`systems/sides.md`), when there are players to fill it. Until then every new player's experience comes first.
 
-## 2026-12-30: Six weak skills, and a cylinder of six rounds
-
-The owner found many skills empty, and the pirate's rounds a bare number beside a gun.
-
-- EarthSplitter takes Reflect's place (Earthquake in Path of Exile strikes twice so), FireWall FireofHell's (Diablo 2). A kill lengthens Superman, as in Conquer. Serenity throws back who stands close, Oblivion ends in a burst fed by its blows, Kraken'sRevenge holds.
-- The pistol's cylinder stands in the number's place, as Jhin's four shots do in League of Legends.
-- A bullet always points where it flies: its art is two crossed sheets, which from their end looked like a star. The normal shots of other heroes are seen now, arrows too; before, they hurt out of nothing.
-
-We filmed each of them with scripted heroes. No person has played them.
-
 ## Older
 
+- 2026-12-30: Six weak skills, and a cylinder of six rounds.
 - 2026-12-29: A rope, six rounds and a finisher.
 - 2026-12-29: Monsters leave gear.
 - 2026-12-29: Ready for a crowd.

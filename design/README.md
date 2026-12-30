@@ -43,8 +43,8 @@ Do not change a rule that works because another seems cleverer. An example of wh
 | Who plays, a player's day, bots, trade | `game.md` |
 | **Experience for each level,** points, ranks, subclasses | `systems/hero.md` |
 | **Attack, defense and life of each class,** its six keys | `classes/README.md` |
-| All about one class | `classes/NAME.md` |
-| How strong gear is, the forge, the plus, what is bound | `systems/gear.md` |
+| All about one class, **its skills and passives** | `classes/NAME.md` |
+| How strong gear is, **what each weapon does by itself,** the forge, the plus, what is bound | `systems/gear.md` |
 | What monsters leave, and how often | `systems/loot.md` |
 | Prices | `systems/shops.md` |
 | Silver, trading, booths | `systems/trade.md` |

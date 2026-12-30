@@ -14,10 +14,15 @@ Where it comes from: `shops.md` and `loot.md`. What each class wears: `../classe
 |---|---:|---:|---:|---:|---:|
 | Strength | 100% | 105% | 110% | 115% | 120% |
 
-| Plus | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Strength | 103% | 106% | 109% | 112% | 115% | 118% | 121% | 124% | 127% |
-| Life, but for weapons | 4 | 8 | 12 | 16 | 20 | 24 | 28 | 32 | 36 |
+| Plus | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 | +11 | +12 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Strength | 103% | 106% | 109% | 112% | 115% | 118% | 121% | 124% | 127% | 130% | 133% | 136% |
+| HP added | 4 | 8 | 12 | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 |
+
+- **Strength** multiplies every number the piece has.
+- **HP added** is plain hit points on top, not a percent. Every piece but the weapon gives it: a +12 hat adds 48 HP to its hero.
+
+Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 attack.
 
 ## Numbers at level 1
 
@@ -48,6 +53,35 @@ Where it comes from: `shops.md` and `loot.md`. What each class wears: `../classe
 | Bracelet, taoist's bag | | | 4 magic attack |
 | Boots | | | 4% dodge |
 
+## What a weapon does by itself
+
+Only weapons have a passive; armor and jewellery have none. It is a skill of the class, taken in the passive tree, and works only with that weapon in hand. The chances and damage are on the class's page, under "By themselves".
+
+| Weapon | Passive | Its blows sometimes | Class |
+|---|---|---|---|
+| Sword | Phoenix | Strike harder, most of all monsters | Trojan |
+| Club | Rage | Strike all around | Trojan |
+| Axe | Earthquake | Keep the enemy from attacking | Trojan |
+| Hook | Seizer | Strike harder, often | Trojan |
+| Dagger | Penetration | Strike much harder, seldom | Trojan |
+| Spear | SpeedGun | Strike all in a line | Warrior |
+| Glaive | WideStrike | Strike all in front | Warrior |
+| Halbert | StrandedMonster | Strike all in front | Warrior |
+| Poleaxe | Boreas | Strike all in front | Warrior |
+| Long hammer | Halt | Strike all in front | Warrior |
+| Bow | PoisonousArrows | Poison | Archer |
+| Throwing knife | KineticSpark | Leap to more enemies | Archer |
+| Prayer beads | TripleAttack | Strike three times | Monk |
+| Scepter | Celestial | Strike harder | Monk |
+| Rapier | Windstorm | Strike three times | Pirate |
+| Pistol | BlackSpot | Mark the enemy | Pirate |
+| Whip | Roamer | Strike all in front | Pirate |
+| Hammer | Boom | Stun | Pirate |
+| Wand | Snow | Strike all around | Taoist |
+| Ninja's katana, scythe | GapingWounds | Take a part of the enemy's HP after a ShadowStep | Ninja |
+
+The blade and the backsword have none.
+
 ## The forge
 
 ArtisanWind in the market works for a hero of any level, as often as asked. **He never fails.**
@@ -69,13 +103,15 @@ Gear above level 121 comes only from here. The riding crop takes Dragon Balls to
 
 **The plus.** Two pieces of one type are joined. The Major stays; the Minor is used up and gives its points. What is over counts for the next plus.
 
-| Plus | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Needs for the next | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 |
-| Gives as a Minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 |
-| That is, in pieces +1 | | 1 | 4 | 12 | 36 | 108 | 324 | 972 | 2,916 |
+| Plus | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 | +11 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Needs for the next | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 | 2,700 | 5,500 | 9,000 |
+| Gives as a Minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 |  |  |  |
+| That is, in pieces +1 | | 1 | 4 | 12 | 36 | 108 | 324 | 972 | 2,916 |  |  |  |
 
-So a Major takes two Minors of its own plus for the next one. A plain piece can only be the Major.
+- Up to +9 a Major takes two Minors of its own plus for the next one.
+- From +9 a piece can only be the Major. The last three steps take 17,200 points together, less than a third of the step to +9; the numbers are the original's.
+- A plain piece can only be the Major.
 
 | One type is | |
 |---|---|

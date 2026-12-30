@@ -64,7 +64,7 @@ A script in shop gear fells 17 to 41 a minute, so 300 kills are 8 to 17 minutes 
 | Level 40 | A week |
 | Level 140 | A hundred days more, about one level a day |
 | All of the tower | 11 months |
-| Super, +9, blessing, a +9 steed, subclasses | A year and more |
+| Super, +12, blessing, a +9 steed, subclasses | A year and more |
 
 ## Bots
 
