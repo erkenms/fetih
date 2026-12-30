@@ -447,6 +447,8 @@ struct Monster {
     /// The heroes who struck it, if it is a boss, and so make it bigger: see
     /// `World::meets_team`.
     foes: Vec<u32>,
+    /// The heroes who struck it.
+    struck: Vec<u32>,
     home: IVec2,
     cell: IVec2,
     /// The cell it last stepped from, and when: its client draws it walking between them.
@@ -488,6 +490,7 @@ impl Monster {
             life: place.kind.life,
             hp: place.kind.life,
             foes: Vec::new(),
+            struck: Vec::new(),
             home,
             cell: home,
             left: home,
@@ -864,10 +867,8 @@ pub struct World {
     map_revives: IdMap<MapId, Option<data::Place>>,
     maps: IdMap<MapId, Option<Map>>,
     players: IdMap<u32, Player>,
-    /// The hunting pools of accounts seen since the start, and those not saved yet.
+    /// The jars the captain has for accounts seen since the start, and those not saved yet.
     hunts: HashMap<i64, rules::hunt::Pool>,
-    /// The day an account last hunted below `hunt::FROM_LEVEL`, and its kills there that day.
-    early: HashMap<i64, (i64, u32)>,
     /// When the server stops, once it was told to.
     closes: Option<f64>,
     hunted: HashSet<i64>,
@@ -984,7 +985,6 @@ impl World {
             players: IdMap::default(),
             closes: None,
             hunts: HashMap::new(),
-            early: HashMap::new(),
             hunted: HashSet::new(),
             saddles: HashMap::new(),
             thieves: Vec::new(),
@@ -1515,7 +1515,7 @@ impl World {
             match self.db.hunt(account) {
                 Ok(pool) => self.hunts.insert(account, pool),
                 Err(e) => {
-                    eprintln!("loading the hunting pool of {name}: {e:#}");
+                    eprintln!("loading the jars of {name}: {e:#}");
                     out.tell(&Down::Refused("cant_load_hero".into()));
                     return;
                 }
@@ -1534,7 +1534,7 @@ impl World {
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
-        let hunts = pool.left;
+        let jars = pool.left;
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
@@ -1667,7 +1667,7 @@ impl World {
         self.tell_map(&player);
         self.send_nobility(&player);
         self.send_gifts(&player);
-        player.tell(Down::Hunt(hunts));
+        player.tell(Down::Jar(jars, player.hero.jar));
         player.tell(Down::Thieves(self.saddles[&account].left));
         player.tell(Down::ArenaWins(self.arena.wins(&player.hero.name)));
         player.tell(Down::Honor(self.honor(&player)));
@@ -2072,7 +2072,9 @@ impl World {
         (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
-        self.monster(id).foes.clear();
+        let m = self.monster(id);
+        m.foes.clear();
+        m.struck.clear();
         self.move_monster(id, home, Gait::Born);
         self.shrinks(id);
     }
@@ -2533,81 +2535,137 @@ impl World {
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
     }
 
-    /// Pays for monster `id`, which `killer` killed: it counts as a kill for each of its team
-    /// nearby. One with an empty pool, or whom the monster is beneath, gets nothing. What it
-    /// leaves is for one of those paid, by chance.
-    fn reward(&mut self, id: u32, killer: u32, now: f64) {
-        let m = &self.monsters[&id];
-        let (map, cell, kind) = (m.map, m.cell, m.kind);
+    /// Pays hero `by` for a blow that took `dealt` life from monster `id`.
+    fn pay_blow(&mut self, id: u32, by: u32, dealt: u32) {
         let top = data::get().top_ground();
-        let team = self.players[&killer].team;
-        let free = |p: &Player| p.hero.level < rules::hunt::FROM_LEVEL;
-        let paid: Vec<(u32, bool)> = (self.players.iter())
-            .filter(|&(&hero, p)| {
-                let mate = team.is_some() && p.team == team;
-                let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-                (hero == killer || !p.dead() && mate && near)
-                    && !rules::hunt::beneath(p.hero.level, top, kind.level)
-                    && (free(p) || self.hunts[&p.account].left > 0)
-            })
-            .map(|(&hero, p)| (hero, free(p)))
-            .collect();
-        if paid.is_empty() {
-            return;
+        let m = self.monster(id);
+        if !m.struck.contains(&by) {
+            m.struck.push(by);
         }
-        for &(hero, free) in &paid {
-            if !free {
-                self.spend_hunt(self.players[&hero].account);
-            }
-            self.earn(hero, u64::from(kind.exp));
+        let kind = m.kind;
+        let level = self.players[&by].hero.level;
+        let whole = rules::hunt::exp_for(level, top, kind.level, kind.exp);
+        let exp = (whole * f64::from(dealt) / f64::from(kind.life)) as u64;
+        if exp > 0 {
+            self.earn(by, exp);
         }
-        let (owner, _) = paid[self.below(paid.len() as u32) as usize];
-        self.monster_loot(id, owner, now);
     }
 
-    /// Those of the killer's team who strike or heal near where it killed: a second account that
-    /// only stands there, struck or not, is none of them.
-    fn fighting(&self, killer: u32, (map, cell): (MapId, IVec2), now: f64) -> Vec<u32> {
-        let team = self.players[&killer].team;
+    /// Monster `id` fell to `killer`: its soul goes into the jar of each who struck it and of
+    /// their teams nearby. What it leaves is for one whose jar took it, by chance; a boss's for
+    /// any of them.
+    fn reward(&mut self, id: u32, killer: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (kind, place) = (m.kind, (m.map, m.cell));
+        let mut near = self.with_team(killer, place);
+        for &hero in &m.struck {
+            if self.players.contains_key(&hero) {
+                near.extend(self.with_team(hero, place));
+            }
+        }
+        near.sort_unstable();
+        near.dedup();
+        let mut took = near.clone();
+        took.retain(|hero| self.players[hero].hero.jar.wants(kind.level));
+        for &hero in &took {
+            let p = self.player(hero);
+            p.hero.jar.souls += 1;
+            p.dirty = true;
+            if p.hero.jar.full() {
+                p.notice("jar_full");
+            }
+            self.tell_jar(hero);
+        }
+        let all = kind.boss || !took.is_empty();
+        let heirs = if took.is_empty() { near } else { took };
+        let owner = heirs[self.below(heirs.len() as u32) as usize];
+        self.monster_loot(id, owner, all, now);
+    }
+
+    /// `hero`, and the living of its team near `cell`.
+    fn with_team(&self, hero: u32, (map, cell): (MapId, IVec2)) -> Vec<u32> {
+        let team = self.players[&hero].team;
         let mut mates = team.map_or(Vec::new(), |leader| self.team_members(leader));
-        mates.retain(|hero| {
-            let p = &self.players[hero];
-            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-            near && !p.dead() && now < p.fight.strikes_until
+        mates.retain(|mate| {
+            let p = &self.players[mate];
+            *mate != hero && p.hero.map == map && far(p.cell(), cell) <= VIEW && !p.dead()
         });
+        mates.push(hero);
         mates
     }
 
-    fn spend_hunt(&mut self, account: i64) {
-        let pool = self.hunts.get_mut(&account).unwrap();
-        // Two heroes of one account may share its last kill.
-        pool.left = pool.left.saturating_sub(1);
-        let left = pool.left;
-        self.hunted.insert(account);
-        self.tell_hunt(account, left);
+    fn tell_jar(&self, id: u32) {
+        let p = &self.players[&id];
+        p.tell(Down::Jar(self.hunts[&p.account].left, p.hero.jar));
     }
 
-    fn tell_hunt(&self, account: i64, left: u32) {
-        for p in self.players.values().filter(|p| p.account == account) {
-            p.tell(Down::Hunt(left));
-            if left == 0 {
-                p.notice("hunt_over");
-            }
-        }
-    }
-
-    /// A new day adds to the hunting pools.
+    /// A new day adds to the captain's jars.
     fn tick_hunts(&mut self, now: f64) {
         let day = npc::day(now);
-        let mut filled = Vec::new();
+        let mut filled = HashSet::new();
         for (&account, pool) in &mut self.hunts {
             if pool.day < day {
                 pool.fill(day);
-                filled.push((account, pool.left));
+                filled.insert(account);
             }
         }
-        for (account, left) in filled {
-            self.tell_hunt(account, left);
+        for id in self.heroes_where(|p| filled.contains(&p.account)) {
+            self.tell_jar(id);
+        }
+    }
+
+    /// The captain takes a full jar, and has another while the account's last.
+    fn captain(&mut self, id: u32, npc_id: u32, option: u8) {
+        let mut dialog = npc::DialogBuilder::new();
+        let p = self.player(id);
+        let (level, account, jar) = (p.hero.level, p.account, p.hero.jar);
+        let kinds = data::get().hunts();
+        let levels: Vec<u32> = kinds.iter().map(|(_, m)| m.level).collect();
+        let named = |key: &str, prey| {
+            let kind = kinds.iter().find(|(_, m)| m.level == prey);
+            net::Line::new(key).with(Arg::Monster(
+                kind.map_or(String::new(), |k| k.1.key.clone()),
+            ))
+        };
+        if jar.full() {
+            let silver = rules::hunt::jar_silver(level);
+            let Some(silver_now) = p.hero.silver.checked_add(silver) else {
+                return p.notice("silver_full");
+            };
+            p.hero.silver = silver_now;
+            p.hero.jar = Default::default();
+            self.earn(id, rules::hunt::jar_exp(level));
+            self.tell_near(id, Down::Rose(id));
+            self.save_jar(id);
+            dialog = dialog.text(net::Line::new("jar_done").with(Arg::Number(silver)));
+        } else if levels.contains(&jar.prey) {
+            let dialog = dialog.text(named("jar_wait", jar.prey)).close("jar_go");
+            return self.npc_says(id, npc_id, dialog.build());
+        }
+        let left = self.hunts[&account].left;
+        if left == 0 {
+            let dialog = dialog.text("jar_none").close("understood");
+            return self.npc_says(id, npc_id, dialog.build());
+        }
+        let prey = rules::hunt::next_prey(&levels, self.players[&id].hero.level, left);
+        if option == 1 {
+            self.hunts.get_mut(&account).unwrap().left -= 1;
+            self.player(id).hero.jar = rules::hunt::Jar { prey, souls: 0 };
+            self.save_jar(id);
+            return Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
+        }
+        let dialog = dialog.text(named("jar_story", prey)).option(1, "jar_yes");
+        self.npc_says(id, npc_id, dialog.close("not_yet").build());
+    }
+
+    /// Tells and soon saves hero `id`'s jar and how many its account has left.
+    fn save_jar(&mut self, id: u32) {
+        let p = self.player(id);
+        p.dirty = true;
+        let account = p.account;
+        self.hunted.insert(account);
+        for id in self.heroes_where(|p| p.account == account) {
+            self.tell_jar(id);
         }
     }
 
@@ -2637,7 +2695,8 @@ impl World {
         self.send_me(id);
     }
 
-    fn monster_loot(&mut self, id: u32, owner: u32, now: f64) {
+    /// What monster `id` leaves for `owner`: only what a promotion asks for, unless `all`.
+    fn monster_loot(&mut self, id: u32, owner: u32, all: bool, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let kind = m.kind;
@@ -2645,21 +2704,11 @@ impl World {
         let owner = Some(p.hero.name.clone());
         let fortune = p.gift(data::Gift::Fortune);
         let fortune = (100 + fortune).max(0) as u32;
-        let below = rules::hunt::FROM_LEVEL;
-        // These kills cost no spirit: only so many a day leave a material, or bots would live on them.
-        let spent = p.hero.level < below && {
-            let today = npc::day(now);
-            let (day, kills) = self.early.entry(p.account).or_default();
-            if *day != today {
-                (*day, *kills) = (today, 0);
-            }
-            *kills += 1;
-            *kills > rules::hunt::DAILY
-        };
-        let items = &data::get().items;
-        let materials = [items["meteor"], items["dragon_ball"]];
+        let ranks = &data::get().promotions.ranks;
+        let meteor = data::get().items["meteor"];
         for drop in &kind.drops {
-            if spent && materials.contains(&drop.item) {
+            let asked = drop.item != meteor && ranks.iter().any(|r| r.item == Some(drop.item));
+            if !all && !asked {
                 continue;
             }
             if self.below(drop.denominator.saturating_mul(100))
@@ -2668,6 +2717,9 @@ impl World {
             {
                 self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), now);
             }
+        }
+        if !all {
+            return;
         }
         if let Some(silver) = self.purse_left(kind).and_then(coins)
             && let Some(at) = self.ground_cell(map, cell)
@@ -3309,6 +3361,7 @@ impl World {
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::Saddles(option) => self.mount_officer(conn, npc_id, option),
             Reply::Horses(option) => self.horse_trainer(conn, npc_id, option),
+            Reply::Jars(option) => self.captain(conn, npc_id, option),
             Reply::Temper(gear) => self.forge(conn, npc_id, gear, false),
             Reply::Raise(gear) => self.forge(conn, npc_id, gear, true),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
@@ -3444,15 +3497,11 @@ impl World {
         p.tell(Down::Lessons(p.hero.lessons, 0));
     }
 
-    /// The kill of `monster` counts for the day's lesson of `killer` and of who fights beside it.
+    /// The kill of `monster` counts for the day's lesson of `killer` and of its team nearby.
     fn teach(&mut self, monster: u32, killer: u32, now: f64) {
         let m = &self.monsters[&monster];
         let kind = m.kind;
-        let mut heroes = self.fighting(killer, (m.map, m.cell), now);
-        if !heroes.contains(&killer) {
-            heroes.push(killer);
-        }
-        for hero in heroes {
+        for hero in self.with_team(killer, (m.map, m.cell)) {
             self.learn(hero, kind, now);
         }
     }

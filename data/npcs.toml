@@ -12,6 +12,7 @@
 # - `sells`, a stock in shops.toml (a shop has no face), all of it or `daily` things each day;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `horses`, gives a riding crop for the horses that broke out;
+# - `jars`, gives jars to fill with the souls of monsters;
 # - `tower`, takes heroes into the tower (tower.toml);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
@@ -93,6 +94,46 @@ destinations = [
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
+
+[twin_city_captain]
+look = 39
+map = "twin_city"
+at = [311, 340]
+dir = 0
+face = 41
+jars = true
+
+[phoenix_castle_captain]
+look = 39
+map = "phoenix_castle"
+at = [231, 256]
+dir = 0
+face = 41
+jars = true
+
+[ape_city_captain]
+look = 39
+map = "ape_city"
+at = [570, 622]
+dir = 1
+face = 41
+jars = true
+
+[desert_city_captain]
+look = 39
+map = "desert_city"
+at = [481, 631]
+dir = 7
+face = 41
+jars = true
+
+[bird_island_captain]
+look = 39
+map = "bird_island"
+at = [793, 566]
+dir = 0
+face = 41
+jars = true
 
 [tower_keeper]
 look = 39

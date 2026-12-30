@@ -15,7 +15,7 @@ As in a MOBA:
 
 | | Before | Now |
 |---|---|---|
-| Level 5 | After 45 seconds | After about 8 minutes |
+| Level 5 | After 45 seconds | After two or three jars |
 | A level at the end | A week | About a day, as at 40 |
 | Harm of a full hero, times a new one's (no grades, blessing) | 17 | 5 |
 | Life and defense, the same way | 55 | 9 |

@@ -7,7 +7,8 @@
 | Size | 5 |
 | Invitations | Up to four at once, 30 seconds to answer; the first to accept get the places |
 | Asking a team | One at a time. After no answer, again after 30 seconds |
-| A kill | Counts whole for each of the team nearby (`hero.md`, "Levels") |
+| A soul | Goes into the jar of each of the team nearby (`hero.md`, "Levels") |
+| Experience of blows | Shared with nobody |
 | To fight is | To strike, or to heal one who does |
 | Silver and things | The leader decides whether they are shared |
 | Meteors, Dragon Balls | Never shared |

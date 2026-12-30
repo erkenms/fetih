@@ -587,6 +587,8 @@ pub enum Job {
     Saddles,
     /// Wants its horses back, for a riding crop.
     Horses,
+    /// Gives jars to fill with the souls of monsters.
+    Jars,
     /// Takes heroes into the tower.
     Tower,
     /// Makes gear finer for meteors, and raises its level.
@@ -2172,6 +2174,8 @@ struct RawNpc {
     #[serde(default)]
     horses: bool,
     #[serde(default)]
+    jars: bool,
+    #[serde(default)]
     tower: bool,
     #[serde(default)]
     forges: bool,
@@ -2592,6 +2596,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.horses {
             jobs.push(Job::Horses);
+        }
+        if n.jars {
+            jobs.push(Job::Jars);
         }
         if n.tower {
             jobs.push(Job::Tower);

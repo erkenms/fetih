@@ -33,37 +33,26 @@ A player comes back because the world is worth it. The game never says what wait
 
 | | Each day | Time | Gives what nothing else gives |
 |---|---|---|---|
-| Hunting | 300 paid kills, about 30 camps | 30 min | Experience, silver, meteors |
+| Hunting | 3 of the captain's jars, 100 souls each | 30 min | Experience, silver, meteors |
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for looks that nobody sells |
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
 | Forge | What the hunt left | 2 min | Better gear |
 | Lesson | 1, while hunting, from level 70 | 0 | Study points for subclasses |
 
-- The Quest window lists what is left of the day, and the way to each. Below level 40 kills are free, so none are counted.
+- The Quest window lists what is left of the day, and the way to each.
 - The first 40 minutes give 70-80% of what a day can give.
 - The arena calls a hero from anywhere, so its queue runs while they hunt or travel. About 10 matches make 5 wins.
 - What is not used waits, up to 3 days' worth. A busy day costs nothing; a lost week costs something.
 - After the day's work the game goes on, but not the growth: friends, the market, the arena for rank, PK, houses, looks. **Looks never give power.** Houses to furnish and raise and armor for the steed belong here.
 
-### The hunting pool
+### The captain's jars
 
-Only a paid kill gives experience, silver or drops.
+The day's hunt: a jar for the souls of one kind of monster. The numbers are in `systems/hero.md`, "Levels".
 
-| | |
-|---|---|
-| Fills | By 300 at midnight in Istanbul |
-| Holds | 900; a new account starts full |
-| Belongs to | The account, not the hero |
-| A paid kill | Takes 1 |
-| Empty | Monsters fight as before and give nothing |
-| Hero below level 40 | Always paid, the pool is not touched |
-| A monster more than 10 levels lower | Gives nothing, takes nothing |
-| A kill of the team | A whole kill for each of it nearby |
-| A friend with an empty pool | Gets nothing, costs nothing |
-| What a shared kill leaves | Belongs to one of those it paid, by chance |
-
-The counter over the mana orb shows from level 40 what is left. With the mouse on it, it says what it is: the **hunting spirit**.
+- Who has filled the day's jars has done the day, and knows it. Who likes hunting hunts on, for a little.
+- Only a monster whose soul goes into a jar leaves anything, but for bosses and what a promotion asks for.
+- The counter over the mana orb counts the souls up. With the mouse on it, it says whose and how many the jar holds.
 
 A script in shop gear fells 17 to 41 a minute, so 300 kills are 8 to 17 minutes of fighting, and about twice that with the ways between.
 
@@ -72,7 +61,7 @@ A script in shop gear fells 17 to 41 a minute, so 300 kills are 8 to 17 minutes 
 | | |
 |---|---|
 | Level 15 | About an hour |
-| Level 40 | The first week or two |
+| Level 40 | A week |
 | Level 140 | A hundred days more, about one level a day |
 | All of the tower | 11 months |
 | Super, +9, blessing, a +9 steed, subclasses | A year and more |
@@ -83,7 +72,7 @@ We do not win by catching bots. We win when a bot gains little.
 
 | What holds them | How |
 |---|---|
-| A day has an end | A bot that plays 24 hours gets what a person gets in one |
+| Jars, not kills | A bot that kills for 24 hours gains about two levels and nothing to sell |
 | Movement | A stone on the attack key dies in camps and on tower floors |
 | Time cannot be bought | A thousand floors at 3 a day, for everybody |
 | A small gap | The best gear is not many times plain gear, so buying it is worth less |

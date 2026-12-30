@@ -2220,13 +2220,13 @@ pub struct Ui {
     /// The spell chosen for each key two or more are ready for.
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
-    pub(crate) hunts: u32,
+    /// How many jars the captain has left, and the one the hero carries.
+    pub(crate) jars: u32,
+    pub(crate) jar: net::Jar,
     /// The arena honor it can spend.
     pub(crate) honor: u32,
     pub(crate) thieves: u32,
     pub(crate) arena_wins: [u32; 2],
-    /// What a hero of a level hunts, for the Quest window.
-    prey: Option<(u32, [Option<quest::Prey>; 2])>,
     /// Where the thief last showed, and when.
     pub(crate) glint: Option<(Vec2, f64)>,
     /// Whether several of the hero's spells share the slot's key.
@@ -2591,11 +2591,11 @@ impl Ui {
             quick_file: None,
             choice: [None; QUICK],
             exp_shown: 0.0,
-            hunts: 0,
+            jars: 0,
+            jar: Default::default(),
             honor: 0,
             thieves: 0,
             arena_wins: [0; 2],
-            prey: None,
             glint: None,
             shared: [false; QUICK],
             chooser: None,
@@ -7226,11 +7226,6 @@ impl Ui {
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, under the mouse.
-    /// Whether the count over the mana orb is of the day's kills left, not of kills made.
-    fn hunts_shown(&self, hero: &Hero) -> bool {
-        hero.level >= rules::hunt::FROM_LEVEL
-    }
-
     fn over_kills(&self) -> bool {
         let (at, size) = crate::zoomnum::kill_box(self.screen);
         kit::inside(self.mouse, at, size)
@@ -7336,12 +7331,8 @@ impl Ui {
                         &format!("{} / {}", data::number(now), data::number(most)),
                     )
                 }
-                (_, None) if self.hunts_shown(hero) && self.over_kills() => {
-                    let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
-                    Some(vec![
-                        data::text("tip_hunts").replace("%s", &left),
-                        data::text("tip_hunts_day").replace("%s", &rules::hunt::DAILY.to_string()),
-                    ])
+                (_, None) if self.jar.prey > 0 && self.over_kills() => {
+                    Some(vec![quest::jar(self.jar).unwrap_or_default()])
                 }
                 (_, Some(view::BTN_KEY)) => says("view_equip", ""),
                 (_, Some("booth-reopen")) => says("booth_tip_open", ""),

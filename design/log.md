@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The captain's jars
+
+A countdown of 300 kills paid everything, a friend could carry a hero to 40 in an hour, and a cut at ten levels felt like a wall. Now a captain at each city's gate gives three jars a day to fill with souls, and those give nearly all the experience and some silver, by the hero's own level. Blows give a little, by the harm done and less the further apart the levels are. A team shares souls, not experience.
+
+- From Conquer, its captain's CloudSaint'sJar and experience by harm; from Path of Exile, the curve in both directions; from World of Warcraft, the same limit told as a gift and not as a loss.
+
+Scripted heroes took, filled and gave back jars, alone and as a team. No person has played it.
+
 ## 2026-12-30: Four rules for experience
 
 Seven rules decided what a kill pays, and nobody could tell them to a friend. Now stronger monsters give more, far weaker ones nothing, 300 kills a day count from level 40, and what the team kills counts whole for each. A level takes as many kills as before.
@@ -72,12 +80,9 @@ The owner found the thief joyless, the crop a purchase, Cyclone empty and the pi
 
 Scripted heroes caught thieves in 7 to 15 seconds. Two kegs went off a quarter second apart. DeathBlow killed four in a row. No person has played any of it.
 
-## 2026-12-29: Monsters leave gear
-
-Hunting gave silver, experience and a rare meteor, and never a thing to look at. Now a monster can leave a refined, unique, elite or super piece of its own level, for any class, and a king always leaves one. `systems/gear.md` has the chances. We saw them fall with the chances raised for the test; how it feels over a real day is not known.
-
 ## Older
 
+- 2026-12-29: Monsters leave gear.
 - 2026-12-29: Ready for a crowd.
 - 2026-12-29: The world stops explaining itself.
 - 2026-12-29: The quiver counts all the arrows a bow can use.

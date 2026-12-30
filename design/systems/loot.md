@@ -1,6 +1,6 @@
 # What monsters leave
 
-One rule: **everybody leaves what it could carry.** No dove leaves a sword. All of it comes only from paid kills (`../game.md`, "The hunting pool").
+One rule: **everybody leaves what it could carry.** No dove leaves a sword. All of it comes only from monsters whose soul goes into a jar, and from bosses (`../game.md`, "The captain's jars").
 
 ## Silver
 
@@ -34,9 +34,9 @@ One in so many kills:
 - A king or a boss always leaves one piece, of the grade its percents say.
 - Of the stones 80% are +1, 17% are +2 and 3% are +3.
 - A piece is for any class and slot, from 14 levels below the monster to 2 above. What one can't wear another wants.
-- Below level 40, where kills are free, only an account's first 300 kills of a day leave meteors and Dragon Balls.
+- What a promotion asks for, the emerald and the moon box, falls without a jar too.
 
-What a day of 300 common kills brings: 2 meteors, a Dragon Ball every fifth day; of bandits also 7 pieces +1 and 4 refined ones.
+What three jars of 100 bring: 2 meteors, a Dragon Ball every fifth day; of bandits also 7 pieces +1 and 4 refined ones.
 
 ## Weak
 

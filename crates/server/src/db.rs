@@ -427,8 +427,8 @@ impl Db {
         };
         let start = data::get().birthplace();
         let made = tx.execute(
-            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform)
-             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9)",
+            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform, jar_prey)
+             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9, ?10)",
             params![
                 name,
                 account,
@@ -439,6 +439,7 @@ impl Db {
                 list(rules::skill::starter()),
                 body,
                 platform,
+                rules::hunt::Jar::FIRST.prey,
             ],
         );
         Ok(match made {
@@ -481,7 +482,7 @@ impl Db {
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
                     tower, tower_left, tower_day, tower_at, honor_spent,
-                    lessons_left, lessons_day, horses
+                    lessons_left, lessons_day, horses, jar_prey, jar_souls
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -524,6 +525,10 @@ impl Db {
                         },
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
                         horses: r.get(37)?,
+                        jar: rules::hunt::Jar {
+                            prey: r.get(38)?,
+                            souls: r.get(39)?,
+                        },
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -680,7 +685,8 @@ impl Db {
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
-                lessons_left = ?33, lessons_day = ?34, horses = ?35 WHERE name = ?1",
+                lessons_left = ?33, lessons_day = ?34, horses = ?35,
+                jar_prey = ?36, jar_souls = ?37 WHERE name = ?1",
         )?;
         let saved = update.execute(params![
             hero.name,
@@ -717,7 +723,9 @@ impl Db {
             hero.honor_spent,
             hero.lessons.left,
             hero.lessons.day,
-            hero.horses
+            hero.horses,
+            hero.jar.prey,
+            hero.jar.souls
         ])?;
         if saved != 1 {
             bail!("missing hero {}", hero.name);

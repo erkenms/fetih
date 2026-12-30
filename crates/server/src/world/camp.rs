@@ -81,6 +81,7 @@ impl World {
                 m.marks = fight::Marks::default();
                 m.returning = m.cell != m.home;
                 m.foes.clear();
+                m.struck.clear();
                 self.shrinks(id);
                 let m = self.monster(id);
                 if m.hp < m.life {

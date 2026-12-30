@@ -53,6 +53,7 @@ pub use rules::day::Daily;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::in_name;
 pub use rules::hero::{Look, Subclass, Subclasses};
+pub use rules::hunt::Jar;
 pub use rules::pk::{Infamy, Mode as PkMode};
 use rules::status::Status;
 pub use rules::tower::Tower;
@@ -394,6 +395,9 @@ pub struct Hero {
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
+    /// The captain's jar it carries.
+    #[serde(skip)]
+    pub jar: Jar,
     /// One more than the horses it brought back to the trainer; 0 if it isn't after them.
     #[serde(skip)]
     pub horses: u8,
@@ -1629,8 +1633,8 @@ pub enum Down {
         level: u32,
         exp: u64,
     },
-    /// How many more kills pay the account.
-    Hunt(u32),
+    /// How many jars the captain still has for the account, and the one the hero carries.
+    Jar(u32, Jar),
     /// How many more thieves the account can catch.
     Thieves(u32),
     /// The hero's wins in the arena today, alone and in a team.

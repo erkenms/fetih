@@ -57,11 +57,7 @@ pub(crate) fn promotion_ready(profession: u8, level: u32, carries: impl Fn(u32) 
     asks.is_some_and(|asks| level >= asks.level && asks.item.is_none_or(carries))
 }
 
-pub(super) type Prey = (data::MapId, &'static data::Monster);
-
 enum Count {
-    /// Kills that take nothing from the pool.
-    Free,
     Left(u32),
     /// Nothing is left, ever.
     Done,
@@ -81,14 +77,16 @@ pub(super) fn lesson(hero: &Hero) -> Option<String> {
     })
 }
 
-/// The highest plain monster a hero of `level` hunts, the next one after it, and where.
-fn prey(level: u32) -> [Option<Prey>; 2] {
+/// The monster of `jar`, and where it lives.
+fn prey(jar: net::Jar) -> Option<(data::MapId, &'static data::Monster)> {
     let kinds = data::get().hunts();
-    let next = kinds.partition_point(|(_, m)| m.level <= level);
-    [
-        next.checked_sub(1).map(|i| kinds[i]),
-        kinds.get(next).copied(),
-    ]
+    kinds.into_iter().find(|(_, m)| m.level == jar.prey)
+}
+
+/// Whose souls are in `jar`, and how many of how many.
+pub(super) fn jar(jar: net::Jar) -> Option<String> {
+    let (_, kind) = prey(jar)?;
+    Some(format!("{}: {} / {}", kind.name, jar.souls, jar.holds()))
 }
 
 impl Ui {
@@ -175,30 +173,20 @@ impl Ui {
         }
     }
 
-    fn prey_of(&mut self, level: u32) -> [Option<Prey>; 2] {
-        match self.prey {
-            Some((of, prey)) if of == level => prey,
-            _ => self.prey.insert((level, prey(level))).1,
-        }
-    }
-
     /// What waits today, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, hunt, tower};
+        use rules::{arena, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
         pen.fill(list, Vec2::new(ROW.x, DAY * DAYS), CARD);
         let thin = pen.f.hairline();
-        let [prey, _] = self.prey_of(hero.level);
-        let prey = prey.map_or("", |(_, m)| &m.name);
+        let souls = jar(self.jar).unwrap_or_default();
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
-        let hunts = match hero.level < hunt::FROM_LEVEL {
-            true => Count::Free,
-            false => Count::Left(self.hunts),
-        };
+        // The one it carries is still to be filled.
+        let jars = Count::Left(self.jars + u32::from(self.jar.prey > 0));
         let climbs = match floors {
             0 => Count::Done,
             _ => Count::Left(hero.tower.left.min(floors)),
@@ -208,7 +196,7 @@ impl Ui {
         let lesson = lesson(hero).unwrap_or_default();
         let wins = Count::Won(self.arena_wins);
         for (i, (thing, about, count, level)) in [
-            ("hunt", prey, hunts, 0),
+            ("hunt", souls.as_str(), jars, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
             ("lesson", &lesson, lessons, rules::lesson::FROM_LEVEL),
@@ -235,7 +223,6 @@ impl Ui {
             let px = self.font.fit(about, LEVEL_X - 18.0, PX);
             pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), px, GREY);
             let (count, y, over) = match count {
-                Count::Free => (String::new(), 0.0, false),
                 Count::Done => (String::new(), 0.0, true),
                 Count::Left(now) => (now.to_string(), 12.0, now == 0),
                 Count::Won(wins) => {
@@ -274,8 +261,19 @@ impl Ui {
             Some((npc.place.map, Spot::Npc(&npc.key)))
         };
         let (map, spot) = match key {
-            "quest-hunt" | "quest-lesson" => {
-                prey(self.level)[0].map(|(map, m)| (map, Spot::Ground(&m.key)))
+            "quest-hunt" if self.jar.prey == 0 || self.jar.full() => {
+                let captains = data::get().npcs.iter();
+                let mut captains: Vec<_> = captains
+                    .filter(|n| matches!(n.job, Some(data::Job::Jars)))
+                    .collect();
+                captains.sort_by_key(|n| Some(n.place.map) != self.path.here());
+                (captains.first()).map(|n| (n.place.map, Spot::Npc(&n.key)))
+            }
+            "quest-hunt" => prey(self.jar).map(|(map, m)| (map, Spot::Ground(&m.key))),
+            "quest-lesson" => {
+                let kinds = data::get().hunts();
+                let near = kinds.iter().rev().find(|(_, m)| m.level <= self.level);
+                near.map(|(map, m)| (*map, Spot::Ground(&m.key)))
             }
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
             _ => to(|j| matches!(j, data::Job::Saddles)),

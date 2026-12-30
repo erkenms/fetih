@@ -9,7 +9,7 @@
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
 - Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
-- Play a new hero to level 15. Is a level about every two or three minutes right? Then hunt an hour at 40 and at 100: `systems/growth.md` changed every number.
+- Play a new hero through its first nine jars, to about level 15. Is the way back to the captain a rest or a chore? Then fill three at 40 and at 100.
 - Is 10% of the silver you carry a fair price for being killed?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.

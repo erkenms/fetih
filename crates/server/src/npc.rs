@@ -100,6 +100,7 @@ pub enum Reply {
     Join(&'static data::Subclass),
     Saddles(u8),
     Horses(u8),
+    Jars(u8),
     /// Takes the hero to its next floor of the tower.
     Climb,
     /// Tells who is highest in it.
@@ -288,6 +289,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Promotes(class) => promote(class, hero, option),
         Job::Saddles => Reply::Saddles(option),
         Job::Horses => Reply::Horses(option),
+        Job::Jars => Reply::Jars(option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),

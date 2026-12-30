@@ -840,8 +840,6 @@ struct Game {
     /// Asked back to its shadow while still casting: it goes once it may.
     steps_back: bool,
     hunted: u32,
-    /// How many more kills pay.
-    hunts: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
@@ -1212,7 +1210,6 @@ impl Game {
             next_cast: 0.0,
             steps_back: false,
             hunted: 0,
-            hunts: 0,
             kills: KillCount::new(),
             minimap,
             frame: Frame::default(),
@@ -1673,7 +1670,7 @@ impl Game {
         }
         if killed {
             self.hunted += 1;
-            if self.hero.level < rules::hunt::FROM_LEVEL {
+            if self.ui.jar.prey == 0 {
                 self.count_kills(self.hunted, now);
             }
         }
@@ -10213,6 +10210,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             tower: Default::default(),
             tower_at: 0,
             horses: 0,
+            jar: Default::default(),
             lessons: Default::default(),
             honor_spent: 0,
             market_from: None,

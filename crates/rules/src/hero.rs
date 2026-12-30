@@ -230,13 +230,14 @@ pub fn mitigate(damage: u32, defense: u32) -> u32 {
     (u64::from(damage) * 100 / (100 + u64::from(defense))).max(1) as u32
 }
 
-/// The experience a level takes to the next, in kills of plain monsters of that level: 30 at
-/// first, and from 40 on 330. Above the highest ground they are its.
+/// The experience a level takes to the next, in kills of plain monsters of that level: 100 at
+/// first, and from 40 on 20,000, for a bot must gain little. The captain's jars give the rest.
+/// Above the highest ground the kills are of its monsters.
 pub fn level_exp(level: u32) -> u64 {
     static TOP: LazyLock<u32> = LazyLock::new(|| data::get().top_ground());
     let level = level.max(1);
-    let kills = (30 + (level - 1) * 300 / 39).min(330);
-    u64::from(kills) * u64::from(data::tower::exp(level.min(*TOP)))
+    let kills = 100.0 * 200f64.powf((f64::from(level) - 1.0) / 39.0).min(200.0);
+    kills as u64 * u64::from(data::tower::exp(level.min(*TOP)))
 }
 
 pub const MAX_LEVEL: u32 = 140;

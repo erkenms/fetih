@@ -159,12 +159,12 @@ impl World {
         p.tell(Down::Tower(p.hero.tower));
         let stronger = p.hero.tower.power() > power;
         p.tell(Down::NoJump(false));
-        let exp = data::tower::exp(data::tower::level(floor));
         if stronger {
             self.tell_near(id, Down::Rose(id));
         }
         self.refresh(id);
-        self.earn(id, u64::from(exp * rules::tower::Tower::pays(floor)));
+        let jar = rules::hunt::jar_exp(self.players[&id].hero.level);
+        self.earn(id, jar * u64::from(rules::tower::Tower::pays(floor)) / 10);
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
     }
 

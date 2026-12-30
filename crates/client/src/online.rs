@@ -1690,15 +1690,6 @@ impl Game {
                         self.ui.notice("promote_ready");
                     }
                 }
-                let paced = |level| level >= rules::hunt::FROM_LEVEL;
-                if paced(level) != paced(self.hero.level) {
-                    let count = if paced(level) {
-                        self.hunts
-                    } else {
-                        self.hunted
-                    };
-                    self.kills.start(count);
-                }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
             Down::Glint(cell) => {
@@ -1723,15 +1714,14 @@ impl Game {
                 self.rope_leaves(by, from, at, now);
             }
             Down::Roped(held) => self.roped(held, now),
-            Down::Hunt(left) => {
-                let falls = left < self.hunts;
-                (self.hunts, self.ui.hunts) = (left, left);
-                if self.hero.level >= rules::hunt::FROM_LEVEL {
-                    if falls {
-                        self.count_kills(left, now);
-                    } else {
-                        self.kills.start(left);
-                    }
+            Down::Jar(left, jar) => {
+                let was = std::mem::replace(&mut self.ui.jar, jar);
+                self.ui.jars = left;
+                if jar.prey > 0 && was.prey == jar.prey && jar.souls > was.souls {
+                    self.count_kills(jar.souls, now);
+                } else if was != jar {
+                    self.kills
+                        .start(if jar.prey > 0 { jar.souls } else { self.hunted });
                 }
             }
             Down::Thieves(left) => self.ui.thieves = left,

@@ -40,8 +40,8 @@ impl Tower {
         self.won / STEP
     }
 
-    /// How many plain monsters of its level floor `floor` pays as much experience as.
+    /// How many tenths of a jar floor `floor` gives (`hunt::jar_exp`).
     pub fn pays(floor: u32) -> u32 {
-        if floor.is_multiple_of(STEP) { 30 } else { 10 }
+        if floor.is_multiple_of(STEP) { 3 } else { 1 }
     }
 }

@@ -1553,6 +1553,10 @@ impl World {
                 self.camps.get_mut(&camp).unwrap().foes.insert(by);
             }
         }
+        if !passive && self.players.contains_key(&by) && self.monsters[&id].map.copy_of().is_none()
+        {
+            self.pay_blow(id, by, dealt);
+        }
         if !poison {
             self.leech(by, dealt);
         }
