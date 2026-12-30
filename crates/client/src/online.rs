@@ -1769,9 +1769,6 @@ impl Game {
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,
             Down::Tower(tower) => self.hero.tower = tower,
-            Down::Lessons(lessons, kills) => {
-                (self.hero.lessons, self.hero.learning) = (lessons, kills);
-            }
             Down::Skills(skills) => {
                 let skills = skills
                     .into_iter()
@@ -2346,7 +2343,6 @@ impl Game {
             | Down::MonsterLook { id, .. }
             | Down::MonsterRest(id)
             | Down::MonsterHealed { id, .. }
-            | Down::MonsterGrew { id, .. }
             | Down::MonsterBorn { id, .. }
             | Down::MonsterGone(id) => {
                 if matches!(msg, Down::MonsterBorn { .. }) {
@@ -2363,10 +2359,6 @@ impl Game {
                     Down::MonsterLook { facing, .. } => m.look_to(facing),
                     Down::MonsterRest(_) => m.rest(now, &self.vfs, &self.db),
                     Down::MonsterHealed { hp, .. } => m.hp = hp,
-                    Down::MonsterGrew { hp, life, .. } => {
-                        m.life_shown *= life as f32 / m.kind.life as f32;
-                        (m.hp, m.kind.life) = (hp, life);
-                    }
                     Down::MonsterBorn { cell, .. } => {
                         m.born(world, cell.into(), now, &self.vfs, &self.db);
                     }

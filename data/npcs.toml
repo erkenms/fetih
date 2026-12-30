@@ -9,7 +9,7 @@
 # - `breeds`, breeds steeds;
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
-# - `sells`, a stock in shops.toml (a shop has no face), all of it or `daily` things each day;
+# - `sells`, a stock in shops.toml (a shop has no face);
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `horses`, gives a riding crop for the horses that broke out;
 # - `jars`, gives jars to fill with the souls of monsters;

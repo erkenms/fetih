@@ -182,7 +182,7 @@ impl World {
         if now - m.died >= RISES_MS {
             let cell = self.nearest_walkable(map, cell).unwrap_or(cell);
             let m = self.monster(id);
-            (m.hp, m.home, m.fought) = (m.life, cell, None);
+            (m.hp, m.home, m.fought) = (m.kind.life, cell, None);
             self.move_monster(id, cell, Gait::Born);
         }
         true

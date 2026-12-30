@@ -6,7 +6,6 @@ use net::{SubclassAct, Subclasses};
 use super::arena::{CARD_EDGE, GOLD, SMALL};
 use super::path::{Goal, Spot};
 use super::{LINE, MSG_BODY, Ui, WHITE};
-use crate::hero::Hero;
 use crate::kit::{Look, Pen};
 
 const PX: f32 = 13.0;
@@ -64,7 +63,7 @@ impl Ui {
             .quad(path, at, size, [from.x, from.y, to.x, to.y], tint);
     }
 
-    pub(super) fn subclass_window(&mut self, pen: &mut Pen, hero: &Hero) {
+    pub(super) fn subclass_window(&mut self, pen: &mut Pen) {
         if !self.subclass {
             return;
         }
@@ -81,17 +80,6 @@ impl Ui {
         Self::art(pen, "study", badge, Vec2::splat(24.0));
         let study_at = badge + Vec2::new(30.0, 5.0);
         pen.text(&self.font, &study, study_at, PX, MSG_BODY);
-        let budget = super::quest::lesson(hero).unwrap_or_default();
-        let room = (PANEL.1.x - (32.0 + self.font.width(&study, PX) + 16.0)).max(80.0);
-        let px = self.font.fit(&budget, room, PX);
-        let budget_x = at.x + PANEL.0.x + PANEL.1.x - self.font.width(&budget, px);
-        pen.text(
-            &self.font,
-            &budget,
-            Vec2::new(budget_x, study_at.y),
-            px,
-            GREY,
-        );
         let thin = pen.f.hairline();
         for col in 1..COLUMNS {
             let x = PANEL.0.x + col as f32 * (CARD.x + 1.0) - 1.0;

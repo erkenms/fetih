@@ -810,7 +810,7 @@ impl World {
     /// At its post: mends, looks at who passes, or strolls about its patrol.
     fn idle(&mut self, id: u32, now: f64) {
         let m = &self.monsters[&id];
-        let (cell, hp, life) = (m.cell, m.hp, m.life);
+        let (cell, hp, life) = (m.cell, m.hp, m.kind.life);
         let spawn = &self.spawns[m.spawn];
         let (map, at, spread) = (spawn.map, spawn.at, spawn.spread);
         if hp < life && now >= m.duty.mends {

@@ -2471,7 +2471,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 64.), Vec2::new(440., 592.)),
+            ("0-quest", 0, (292., 64.), Vec2::new(440., 516.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
@@ -3265,7 +3265,7 @@ impl Ui {
         self.layer(pen, "arena call", Self::arena_call);
         self.layer(pen, "arena result", Self::arena_result);
         self.layer(pen, "npc", Self::npc_dialog_window);
-        self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen, hero));
+        self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen));
         self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
         self.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
         self.layer(pen, "pm", Self::pm_windows);
@@ -4051,7 +4051,6 @@ impl Ui {
             || self.action_panel.take().is_some()
             || self.answer_no()
             || self.subclass_ask.take().is_some()
-            || self.close_reset_question()
             || self.pm.removing.take().is_some()
             || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
@@ -7568,10 +7567,6 @@ impl Ui {
         if let Some(edge) = item.edge {
             lines.push((rules::edge::says(edge), CYAN, 0));
         }
-        if rules::gear::potion(item.id).is_some_and(|(hp, _)| hp > 0) {
-            let most = data::percent(rules::gear::POTION_IN_DUEL);
-            lines.push((says("tip_potion_duel", &most), WHITE, 0));
-        }
         let mut horse = |key, shown: String| lines.push((says(key, &shown), CYAN, 0));
         let id = item.id;
         if rules::gear::is_steed(id) {
@@ -8410,7 +8405,7 @@ impl Ui {
                 self.quest = false;
                 self.arena.show(net::ArenaMode::Solo);
             }
-            "quest-hunt" | "quest-tower" | "quest-thieves" | "quest-forge" | "quest-lesson" => {
+            "quest-hunt" | "quest-tower" | "quest-thieves" => {
                 return self.day_goal(key).map_or(Hit::Handled, Hit::Travel);
             }
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),

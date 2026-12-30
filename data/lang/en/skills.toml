@@ -211,7 +211,7 @@ about = "Strike an enemy up to {distance} paces away. M-Attack: {power}%. Nearly
 
 [cure]
 name = "Cure"
-about = "Restores HP to you or another character within {distance} paces, {power}% of your M-Attack. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
+about = "Restores HP to you or another character within {distance} paces, {power}% of your M-Attack."
 
 [invisibility]
 name = "Invisibility"
@@ -243,7 +243,7 @@ about = "Strike all enemies within {range} paces of a spot. M-Attack: {power}%, 
 
 [azure_shield]
 name = "AzureShield"
-about = "For {secs} seconds a shield on you or another character takes damage, {power}% of your M-Attack. It also clears poison, stun and all other ailments, and can be cast while stunned. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
+about = "For {secs} seconds a shield on you or another character takes damage, {power}% of your M-Attack. It also clears poison, stun and all other ailments, and can be cast while stunned."
 
 [bless]
 name = "Bless"
@@ -263,7 +263,7 @@ about = "Causes targets in an area to dismount if their mount's Lineage is lower
 
 [healing_rain]
 name = "HealingRain"
-about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power}% of your M-Attack in HP each second. Thunder on an enemy in the water leaps to all others in it. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
+about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power}% of your M-Attack in HP each second. Thunder on an enemy in the water leaps to all others in it."
 
 [lightning]
 name = "Lightning"
@@ -323,7 +323,7 @@ about = "An enemy you kill can't move or revive for {secs} seconds."
 
 [flying_kick]
 name = "FlyingKick"
-about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack. The shield is half as strong on a friend who fights another hero."
+about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack."
 
 [powder_keg]
 name = "PowderKeg"
@@ -339,7 +339,7 @@ about = "Vanish and appear up to {distance} paces away. Where you stood burns fo
 
 [tide]
 name = "Tide"
-about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: {power}%. You and the teammates it meets recover {close}% of your M-Attack in HP. Its water stays on the ground for {times} seconds and carries Thunder. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
+about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: {power}%. You and the teammates it meets recover {close}% of your M-Attack in HP. Its water stays on the ground for {times} seconds and carries Thunder."
 
 [sweep]
 name = "Sweep"

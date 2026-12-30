@@ -82,10 +82,8 @@ impl World {
                 m.returning = m.cell != m.home;
                 m.foes.clear();
                 m.struck.clear();
-                self.shrinks(id);
-                let m = self.monster(id);
-                if m.hp < m.life {
-                    m.hp = m.life;
+                if m.hp < m.kind.life {
+                    m.hp = m.kind.life;
                     let hp = m.hp;
                     self.tell_monster_watchers(id, Down::MonsterHealed { id, hp });
                 }

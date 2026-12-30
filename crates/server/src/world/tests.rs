@@ -1438,7 +1438,7 @@ fn a_guard_strikes_down_only_the_flashing_and_returns_to_its_post() {
     // It gets its life back there.
     world.monster(guard).hp = 1;
     watch(&mut world, now, 15, |_, _| {});
-    assert_eq!(world.monsters[&guard].hp, world.monsters[&guard].life);
+    assert_eq!(world.monsters[&guard].hp, world.monsters[&guard].kind.life);
 }
 
 #[test]
@@ -1638,7 +1638,6 @@ fn whole(world: &mut World) {
         p.refit();
         p.fight.status.reset();
         p.fight.rest();
-        p.fight.steady_at = 0.0;
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
     }
@@ -1983,7 +1982,7 @@ fn practice_targets_stand_still_and_never_hit_back() {
         }
         let m = &world.monsters[&id];
         assert!(
-            m.hp < m.life && m.target.is_none() && m.cell == cell,
+            m.hp < m.kind.life && m.target.is_none() && m.cell == cell,
             "{key} stays put"
         );
         assert_eq!(

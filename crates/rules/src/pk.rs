@@ -50,13 +50,15 @@ pub const LOSES_FROM_LEVEL: u32 = 40;
 /// How long a hero that lost something loses nothing more.
 pub const SPARED_MS: f64 = 10.0 * 60_000.0;
 
-/// Percent of the silver a hero carries that it drops when another kills it, by its name then.
-pub fn silver_lost(infamy: Infamy) -> u32 {
-    match infamy {
-        _ if infamy.innocent() => 10,
-        _ if infamy.black() => 30,
-        _ => 20,
-    }
+/// The silver a hero of `level` that carries `silver` drops when another kills it, by its name
+/// then: a share, but never more than one, two or three full jars of its level pay.
+pub fn silver_lost(infamy: Infamy, level: u32, silver: u32) -> u32 {
+    let tenths = match infamy {
+        _ if infamy.innocent() => 1,
+        _ if infamy.black() => 3,
+        _ => 2,
+    };
+    (silver / 10 * tenths).min(crate::hunt::day_silver(level) * tenths)
 }
 
 /// What others know of a hero's crimes: its PK points, and whether its name is blue.

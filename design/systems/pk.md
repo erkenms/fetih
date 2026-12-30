@@ -17,12 +17,12 @@ Killing a city guard gives 5 points. A point fades every 6 minutes online; in ja
 
 Only to another hero, in the open world, from level 40. A monster, a guard, the arena, a room or the jail takes nothing.
 
-| Name of the dead | Of the silver it carries | From its bag |
-|---|---:|---|
-| White | 10% | Nothing |
-| Blue | 20% | Nothing |
-| Red | 20% | One thing |
-| Black | 30% | One thing |
+| Name of the dead | Of the silver it carries | But at most | At level 40 | At 140 | From its bag |
+|---|---:|---|---:|---:|---|
+| White | 10% | What a full jar of its level pays | 10,800 | 22,800 | Nothing |
+| Blue | 20% | Two | 21,600 | 45,600 | Nothing |
+| Red | 20% | Two | 21,600 | 45,600 | One thing, never gear |
+| Black | 30% | Three | 32,400 | 68,400 | One thing, never gear |
 
 | Always safe | |
 |---|---|
@@ -41,9 +41,8 @@ It lies where the hero fell: 20 seconds for the killer alone, then for anyone. W
 
 ## Want
 
-A long road with a full purse makes the heart beat, and a warehouse on the way is a relief. But who dies never loses what took weeks: worn gear stays.
+A long road with a full purse makes the heart beat, and a warehouse on the way is a relief. But who dies never loses what took weeks: gear stays, and a death costs a day's silver at most, or three for the worst name.
 
 ## Weak
 
-- Upgraded gear is free to trade now, so a red or black name can lose a finished piece that lies in its bag. That is the price of the name, but watch it.
-- The shares were chosen, not measured. If the strong live from the weak, lower the 10% first.
+- The shares and limits were chosen, not measured. If the strong live from the weak, lower the 10% first.

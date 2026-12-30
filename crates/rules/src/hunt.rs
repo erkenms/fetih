@@ -74,6 +74,11 @@ pub fn exp_of(level: u32, levels: f64) -> u64 {
     (crate::hero::level_exp(level) as f64 * levels) as u64
 }
 
+/// What the captain pays a hero of `level` for a full jar.
+pub fn day_silver(level: u32) -> u32 {
+    jar_silver(level, Jar::of_day(level).holds)
+}
+
 pub fn jar_silver(level: u32, holds: u32) -> u32 {
     (50 + level) * holds * 2 / 5
 }
@@ -83,9 +88,4 @@ pub fn jar_silver(level: u32, holds: u32) -> u32 {
 pub fn exp_for(hero: u32, top: u32, monster: u32, exp: u32) -> f64 {
     let apart = f64::from(hero.min(top).abs_diff(monster)) / 5.0;
     f64::from(exp) / (1.0 + apart * apart)
-}
-
-/// Whether a monster is too far below a hero for its lesson.
-pub fn beneath(hero: u32, top: u32, monster: u32) -> bool {
-    hero.min(top) > monster + 10
 }

@@ -481,7 +481,7 @@ impl Db {
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
                     tower, tower_left, tower_day, tower_at, honor_spent,
-                    lessons_left, lessons_day, horses, jar_prey, jar_souls, jar_holds, errand
+                    horses, jar_prey, jar_souls, jar_holds, errand
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -518,18 +518,14 @@ impl Db {
                         },
                         tower_at: r.get(33)?,
                         honor_spent: r.get(34)?,
-                        lessons: net::Daily {
-                            left: r.get(35)?,
-                            day: r.get(36)?,
-                        },
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
-                        horses: r.get(37)?,
+                        horses: r.get(35)?,
                         jar: rules::hunt::Jar {
-                            prey: r.get(38)?,
-                            souls: r.get(39)?,
-                            holds: r.get(40)?,
+                            prey: r.get(36)?,
+                            souls: r.get(37)?,
+                            holds: r.get(38)?,
                         },
-                        errand: r.get(41)?,
+                        errand: r.get(39)?,
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -686,8 +682,8 @@ impl Db {
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
-                lessons_left = ?33, lessons_day = ?34, horses = ?35,
-                jar_prey = ?36, jar_souls = ?37, jar_holds = ?38, errand = ?39 WHERE name = ?1",
+                horses = ?33,
+                jar_prey = ?34, jar_souls = ?35, jar_holds = ?36, errand = ?37 WHERE name = ?1",
         )?;
         let saved = update.execute(params![
             hero.name,
@@ -722,8 +718,6 @@ impl Db {
             hero.tower.day,
             hero.tower_at,
             hero.honor_spent,
-            hero.lessons.left,
-            hero.lessons.day,
             hero.horses,
             hero.jar.prey,
             hero.jar.souls,

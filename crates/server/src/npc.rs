@@ -6,7 +6,6 @@ use data::{Job, MapId};
 use glam::IVec2;
 use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
 use rules::gear::{Inventory, Stack};
-use rules::lesson::Lesson;
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
@@ -134,8 +133,6 @@ pub struct Npc {
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
-    /// How many of these it shows each day, if not all.
-    pub daily: Option<usize>,
     pub job: Option<&'static Job>,
     handler: Handler,
 }
@@ -174,17 +171,15 @@ impl Npc {
             map,
             cell,
             shop: Vec::new(),
-            daily: None,
             job: None,
             handler: Arc::new(handler),
         }
     }
 
-    /// What it sells on `day`, for silver or honor.
-    pub fn goods(&self, day: i64) -> Vec<u32> {
-        match (self.job, self.daily) {
-            (Some(Job::Teleports(spec)), _) => spec.honors.clone(),
-            (_, Some(daily)) => data::goods_of(&self.shop, daily, day),
+    /// What it sells, for silver or honor.
+    pub fn goods(&self) -> Vec<u32> {
+        match self.job {
+            Some(Job::Teleports(spec)) => spec.honors.clone(),
             _ => self.shop.clone(),
         }
     }
@@ -255,7 +250,6 @@ pub fn from_data() -> Vec<Npc> {
                 Some(Job::Sells(items)) => items.clone(),
                 _ => Vec::new(),
             },
-            daily: npc.daily,
             handler: handler(npc),
             ..Npc::new(
                 id,
@@ -577,7 +571,7 @@ pub fn highest(heroes: Vec<(String, u32)>) -> NpcDialog {
 fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     if let Some(own) = hero.subclasses.get(&sub.key) {
         let line = match own.level < data::SUBCLASS_TOP {
-            true => teaches(hero),
+            true => Line::new("join_grow"),
             false => Line::new("promote_top"),
         };
         return Reply::Show(told(line));
@@ -597,19 +591,11 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     }
     if has < cost {
         let study = Line::new("join_study").with(number(cost));
-        let dialog = dialog.text(study).text(teaches(hero));
+        let dialog = dialog.text(study).text("join_grow");
         return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");
     Reply::Show(dialog.close("promote_later").build())
-}
-
-/// The day's lesson.
-fn teaches(hero: &Hero) -> Line {
-    match hero.lessons.left {
-        0 => Line::new("teach_over"),
-        _ => Line::new(&format!("teach_{}", Lesson::of(hero.lessons.day).key())),
-    }
 }
 
 /// What a subclass master says to a hero it took on.

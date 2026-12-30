@@ -17,7 +17,7 @@ const EDGE: f32 = 16.0;
 /// A heading's line, a thing of the day's row, and where the ranks' heading is.
 const HEAD: f32 = 22.0;
 const DAY: f32 = 38.0;
-const DAYS: f32 = 6.0;
+const DAYS: f32 = 4.0;
 const RANKS: f32 = TOP + HEAD + DAY * DAYS + 8.0;
 const ROW: Vec2 = Vec2::new(408.0, 44.0);
 const ICON: f32 = 32.0;
@@ -65,18 +65,6 @@ enum Count {
     Done,
     /// Alone, and in a team.
     Won([u32; 2]),
-}
-
-/// What the day's lesson asks, and how many of its kills `hero` has made.
-pub(super) fn lesson(hero: &Hero) -> Option<String> {
-    use rules::lesson::Lesson;
-    let lesson = Lesson::of(hero.lessons.day);
-    let asks = data::text(&format!("lesson_{}", lesson.key()));
-    (hero.lessons.left > 0).then(|| match hero.learning {
-        // What a burst has made runs out by itself.
-        kills if kills == 0 || lesson == Lesson::Burst => asks.to_owned(),
-        kills => format!("{asks} ({kills} / {})", lesson.kills()),
-    })
 }
 
 /// The monster of `jar`, and where it lives.
@@ -198,14 +186,11 @@ impl Ui {
             _ => Count::Left(hero.tower.left.min(floors)),
         };
         let thieves = Count::Left(self.thieves);
-        let lessons = Count::Left(hero.lessons.left);
-        let lesson = lesson(hero).unwrap_or_default();
         let wins = Count::Won(self.arena_wins);
         for (i, (thing, about, count, level)) in [
             ("hunt", souls.as_str(), jars, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
-            ("lesson", &lesson, lessons, rules::lesson::FROM_LEVEL),
             ("arena", "", wins, arena::LEVEL),
         ]
         .into_iter()
@@ -290,11 +275,6 @@ impl Ui {
                 (captains.first()).map(|n| (n.place.map, Spot::Npc(&n.key)))
             }
             "quest-hunt" => prey(self.jar).map(|(map, m)| (map, Spot::Ground(&m.key))),
-            "quest-lesson" => {
-                let kinds = data::get().hunts();
-                let near = kinds.iter().rev().find(|(_, m)| m.level <= self.level);
-                near.map(|(map, m)| (*map, Spot::Ground(&m.key)))
-            }
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
             _ => to(|j| matches!(j, data::Job::Saddles)),
         }?;

@@ -68,6 +68,8 @@ pub struct Subclasses {
 impl Subclasses {
     /// A hero joins from this level on (`req_lv`).
     pub const LEVEL: u32 = 70;
+    /// The study points that reaching each level from `LEVEL` on gives.
+    pub const STUDY: u32 = 1000;
 
     pub fn get(&self, key: &str) -> Option<&Subclass> {
         self.joined.iter().find(|s| s.key == key)

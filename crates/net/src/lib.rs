@@ -384,8 +384,6 @@ pub struct Hero {
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
     pub tower: Tower,
-    /// Lessons it may learn.
-    pub lessons: Daily,
     /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
     #[serde(skip)]
     pub tower_at: u64,
@@ -1414,12 +1412,6 @@ pub enum Down {
         id: u32,
         hp: u32,
     },
-    /// Its whole life is this now.
-    MonsterGrew {
-        id: u32,
-        hp: u32,
-        life: u32,
-    },
     /// `by` hit it for `damage`, taking `dealt` life and leaving `hp`.
     MonsterHurt {
         id: u32,
@@ -1649,8 +1641,6 @@ pub enum Down {
     Honor(u32),
     /// The hero won a floor of the tower.
     Tower(Tower),
-    /// The lessons left, and how many kills the hero has made for the day's.
-    Lessons(Daily, u32),
     /// Where the thief is, of whom only a glint is seen.
     Glint(Cell),
     /// Hero `by` throws a rope toward a point.

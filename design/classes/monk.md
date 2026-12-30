@@ -46,7 +46,6 @@ Beads reach only the cell beside him.
 
 - **The order matters**: pull one in, kick it back into the rest, and send the palm down the line they now stand in.
 - The big ones (aides, kings) are the wall: nobody pulls or kicks them away. The pull still stuns an aide, and WhirlwindKick still lifts one.
-- **A fall is a hold.** On heroes it counts for the 3 seconds in which nothing else holds, and so do his throws, or kick, pull and fall would never end.
 - The answer to him: do not stand beside your friends or a wall; alone, jump as soon as you land.
 
 ## Weak

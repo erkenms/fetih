@@ -548,21 +548,6 @@ pub struct Npc {
     pub face: Option<u16>,
     /// None for one that only stands there.
     pub job: Option<Job>,
-    /// How many of its goods a shop shows each day, if not all.
-    pub daily: Option<usize>,
-}
-
-/// What a shop that shows only so many of its `goods` a day has on that day: all in turn.
-pub fn goods_of(goods: &[u32], daily: usize, day: i64) -> Vec<u32> {
-    let turn = day.rem_euclid(goods.len() as i64) as usize;
-    let first = turn * daily % goods.len();
-    goods
-        .iter()
-        .cycle()
-        .skip(first)
-        .take(daily)
-        .copied()
-        .collect()
 }
 
 pub enum Job {
@@ -2181,7 +2166,6 @@ struct RawNpc {
     at: Cell,
     dir: u8,
     sells: Option<String>,
-    daily: Option<usize>,
     #[serde(default)]
     bank: bool,
     #[serde(default)]
@@ -2653,13 +2637,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             if n.face.is_some() {
                 return Err(format!("{file}: a shop has no `face`"));
             }
-            let list = stock(&file, &name)?;
-            if n.daily
-                .is_some_and(|daily| daily == 0 || daily > list.len())
-            {
-                return Err(format!("{file}: `daily` is 1 to {}", list.len()));
-            }
-            jobs.push(Job::Sells(list));
+            jobs.push(Job::Sells(stock(&file, &name)?));
         }
         if !n.destinations.is_empty() {
             let to = n.destinations.into_iter().map(|d| {
@@ -2699,7 +2677,6 @@ fn load(lang: Lang) -> Result<Data, String> {
             dir: n.dir % 8,
             face: n.face,
             job: jobs.pop(),
-            daily: n.daily,
         });
     }
 

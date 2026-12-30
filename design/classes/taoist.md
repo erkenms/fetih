@@ -101,7 +101,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 - **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
 - **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
 - **Pray on the living** is her courage when alone.
-- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring. In a fight between heroes her heals and shields are weaker (`../systems/fighting.md`), or nobody could fell her alone.
+- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring.
 
 ## Weak
 

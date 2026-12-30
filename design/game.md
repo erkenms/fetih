@@ -38,7 +38,6 @@ A player comes back because the world is worth it. The game never says what wait
 | Arena | Until 5 wins | Beside the rest | Honor, for looks that nobody sells |
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
 | Forge | What the hunt left | 2 min | Better gear |
-| Lesson | 1, while hunting, from level 70 | 0 | Study points for subclasses |
 
 - The Quest window lists what is left of the day, and the way to each.
 - The first 40 minutes give 70-80% of what a day can give.

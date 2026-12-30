@@ -113,7 +113,7 @@ impl World {
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
         // Below half its life its blows come in pairs: the next follows this one.
-        m.pairs = m.hp * 2 < m.life && !m.pairs;
+        m.pairs = m.hp * 2 < m.kind.life && !m.pairs;
         if m.pairs {
             for at in &mut m.blows {
                 *at = at.min(strikes);
@@ -318,12 +318,10 @@ impl World {
         }
     }
 
-    /// What a marked blow does to hero `id` besides its harm. After it was held or thrown,
-    /// nothing holds or throws it for a while.
+    /// What a marked blow does to hero `id` besides its harm.
     fn ail(&mut self, id: u32, does: Ailment, m: &Marked, now: f64) {
         let until = |secs: u32| now + f64::from(secs) * 1000.0;
         let f = &mut self.player(id).fight;
-        let steady = now < f.steady_at;
         let clear = now < f.clear_until;
         match does {
             Ailment::Slow(_) | Ailment::Poison { .. } | Ailment::Stun(_) if clear => {}
@@ -339,10 +337,8 @@ impl World {
                     (f.status.poison, f.poisoner) = (Some(poison), None);
                 }
             }
-            _ if steady => {}
             Ailment::Stun(secs) => {
-                f.status.stunned_until = until(secs);
-                f.steady_at = until(secs) + STEADY_MS;
+                f.status.stunned_until = f.status.stunned_until.max(until(secs));
                 self.cancel_pending(id);
             }
             Ailment::Push(cells) | Ailment::Pull(cells) => {
@@ -359,8 +355,6 @@ impl World {
                 }
                 let to = self.walkable_line(m.map, cell, way, steps);
                 let to = self.landing(m.map, Target::Hero(id), cell, to).to_array();
-                let lasts = f64::from(motion.duration());
-                self.player(id).fight.steady_at = now + lasts + STEADY_MS;
                 self.throw_hero(id, to, motion, now);
                 self.tell_impact(id, 0, None, SkillImpact::Displace { cell: to, motion });
                 self.refresh(id);

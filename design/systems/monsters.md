@@ -44,8 +44,6 @@ One curve for all levels (`plain` in `crates/data/src/tower.rs`), which `data/mo
 
 The king is the kind's own, up to three levels higher. Besides these there are bosses that stand in the world.
 
-**A bigger one for a team:** a king or boss gets 60% more life with each teammate of the one who struck first, and pays as much more. When all have left it is as big as before.
-
 ## How they behave
 
 | | |
@@ -96,7 +94,6 @@ Fire on the ground strikes three or four times, a second apart.
 
 ## Keep it fair
 
-- One hard hold (stun, net, throw) at a time, then 3 seconds of none.
 - At most two marks on one hero.
 - Nothing strikes from outside the screen.
 - Every class can win at its level. Difficulty comes from tricks that meet, not from more life.

@@ -20,7 +20,6 @@ T is free. Every skill has a cooldown; there is no stamina.
 | 4 | Defense | x 100 / (100 + defense) | x 100 / (100 + magic defense) |
 | 5 | Block | Half | |
 | 6 | Blessing | Less its percent | Less its percent |
-| 7 | Against a hero | Less a quarter; poison and bleeding too | Less half |
 
 Everyone near sees a critical strike on whom it hit, as in the original: a flash, "Critical Strike" in red and a large white number. It has no sound of its own.
 
@@ -38,7 +37,7 @@ The blows of others on monsters show no number, unless critical: a full camp wou
 |---|---:|---:|---:|---:|---:|---:|
 | Comes through | 100% | 80% | 67% | 50% | 33% | 25% |
 
-*Example:* a blow of 200 on 50 defense: 133. On a hero with 10% blessing: 133 x 0.9 x 0.75 = 90.
+*Example:* a blow of 200 on 50 defense: 133. On a hero with 10% blessing: 133 x 0.9 = 120.
 
 ## Limits
 
@@ -46,11 +45,9 @@ The blows of others on monsters show no number, unless critical: a full camp wou
 |---|---|
 | Plain blow | One a second |
 | Jump | Up to 16 cells, 0.7-1.6 seconds by its length. Higher where a wall or house stands in the way, in the same time |
-| Dodge | At most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 15% |
-| Holds | After one, no skill holds that hero for 3 seconds |
-| Burst from one hero | A quarter of a full life at once, an eighth more each second. What goes beyond counts a third. Each attacker has its own quarter |
-| Potion | Heals over 5 seconds, one every 20. In a fight with a hero at most 30% of a life |
-| Heal or shield from a skill, in a fight with a hero | On oneself a third, on a friend half. BloodDebt whole |
+| Dodge | Against monsters and heroes at most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 15% |
+| Potion | Heals over 5 seconds, one every 20 |
+| Between heroes | The same as against monsters: no blow, hold, heal or potion counts less |
 | Death | Rise after 23 seconds, 5 seconds unhurt. It costs nothing, but by another hero (`pk.md`) |
 
 ## How long a duel lasts
@@ -64,7 +61,7 @@ Who stands still before an equal (shop gear, points spent well, no ultimates) fa
 | Warrior | 12-15 |
 | Water taoist | 21-29 |
 
-By scripts, before the rework of 2026-12-30.
+By scripts, and old: before the rework of 2026-12-30, and while blows between heroes still counted less. Duels are shorter now.
 
 ## Want
 
@@ -74,7 +71,7 @@ By scripts, before the rework of 2026-12-30.
 - **Alone too.** What a class does for friends is also worth its key alone in a camp.
 - **A dash on E** for all, from level 40 at the latest.
 - **Two skills on one key** are a choice before the fight. No design may need both in one.
-- **Time to answer.** Who stands still lives 8 to 12 seconds, who moves well twice that. Only an ultimate takes much more than a quarter of a life.
+- **Time to answer**, from the numbers all can see: life, defense, cooldowns. No hidden limit on what a blow does.
 - **It looks and sounds as good as it plays.** The known skills keep names, pictures and feeling.
 
 ## Weak

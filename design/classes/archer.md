@@ -19,7 +19,6 @@ The quiver counts every arrow the bow can use, spare bundles in the bag too.
 ## What makes it special
 
 - **Two classes in one.** A bow and knives have different skills on nearly every key. An archer becomes an assassin the moment they hold knives.
-- **Distance matters for a bow.** Arrows deal full damage from 8 paces on and about two thirds beside the enemy (or within 1 second of landing a jump).
 - With Fly no plain blow reaches them for 6-10 seconds; arrows, knives, pistols, spells and marked blows do, and they cannot jump in the air.
 
 ## Skills
