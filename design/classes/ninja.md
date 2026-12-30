@@ -2,9 +2,19 @@
 
 Out of nowhere, a wound, and gone.
 
-**Gear.** Two katanas, or a scythe that reaches 4 cells, the longest of all melee weapons. Light armor, 10 and 5 defense at level 1.
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Two katanas, or a scythe that reaches 4 cells |
+| Attack | 21 each (katana), 38 (scythe) |
+| Armor: defense / magic defense | 10 / 5 |
+| Hat: defense / magic defense | 5 / 1 |
+| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+
+## What makes it special
 
 - Through is deeper: a ninja who steps through an enemy opens a wound in it with her next Q. Her Q lights up while she can.
 - The wound takes a share of the life that is left, so it is worst for those with the most of it, and best struck first.
@@ -48,4 +58,4 @@ On a weak monster the two cuts of TwofoldBlades often kill before the wound open
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

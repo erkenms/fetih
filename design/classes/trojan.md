@@ -2,9 +2,19 @@
 
 Two weapons, in the middle of everything, always moving.
 
-**Gear.** Any one-handed weapon that is not another class's own, in both hands from level 40. Trojan armor and coronet, 12 and 6 defense at level 1.
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Two one-handed weapons (blade, sword, club, axe, hook, dagger); the second from level 40 |
+| Attack | 27 (blade) |
+| Armor: defense / magic defense | 12 / 6 |
+| Hat: defense / magic defense | 6 / 1 |
+| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+
+## What makes it special
 
 - His weapon decides his passive: club for many enemies, sword for monsters, dagger for one strong blow, axe to disarm.
 - **BloodDebt is the heart.** For 4 seconds he remembers the life he loses, then pays it back in damage and healing around him—winning long fights among many and losing to one great blow.
@@ -52,4 +62,4 @@ Two weapons give him two passives at once. Check that it is not worth more than 
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

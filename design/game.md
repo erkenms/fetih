@@ -48,47 +48,54 @@ A player comes back because the world is worth it. The game never says what wait
 
 ### The hunting pool
 
-The game does this now:
+Only a paid kill gives experience, silver or drops.
 
-- It fills by 300 at midnight in Istanbul and holds 900. A new account starts with it full.
-- Only a paid kill gives experience, silver or drops, and takes 1 from the pool. With an empty pool, monsters fight as before and give nothing.
-- While hero and monster are both below level 40, kills are always paid and the pool is not touched: the first evenings are free. A low hero that kills higher monsters pays like all others.
-- A common monster more than 10 levels below the hero gives nothing and takes nothing: clear your way as you like. Kings and bosses always count.
-- It belongs to the account, so more heroes do not mean more hunting.
-- **A team pays for a kill together.** Two friends who share its experience take half a kill each from their pools, so 300 kills' worth is the same day alone or with friends. A friend with an empty pool gets nothing and costs nothing; one below level 40 gets a share of low monsters and costs the others nothing.
-- The drops of a shared kill belong to one of those it paid, by chance, a new player too. So nobody hurries to strike last, and idle second accounts bring the killer no more meteors.
-- **Company pays.** Friends who fight side by side each get 10 to 25% more experience from a kill, by their number. A second account that only stands there brings nothing.
-- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. With the mouse on it, it says what it is: the **hunting spirit**. The original's counter counted kills up; ours counts the day down, a clear goal for each evening.
-- Kills are counted, not minutes. Who fights well is done sooner.
+| | |
+|---|---|
+| Fills | By 300 at midnight in Istanbul |
+| Holds | 900; a new account starts full |
+| Belongs to | The account, not the hero |
+| A paid kill | Takes 1 |
+| Empty | Monsters fight as before and give nothing |
+| Hero and monster below level 40 | Always paid, the pool is not touched |
+| A common monster more than 10 levels lower | Gives nothing, takes nothing. Kings and bosses always count |
+| Two friends who share a kill | Take half a kill each |
+| A friend with an empty pool | Gets nothing, costs nothing |
+| What a shared kill leaves | Belongs to one of those it paid, by chance |
 
-Weak:
+The counter over the mana orb shows from level 40 what is left. With the mouse on it, it says what it is: the **hunting spirit**.
 
-- In shop gear, a script fells 17 to 41 a minute from level 47 to 102, three at a time, so 300 kills are 8 to 17 minutes of fighting, and about twice that with the ways and rests between.
+A script in shop gear fells 17 to 41 a minute, so 300 kills are 8 to 17 minutes of fighting, and about twice that with the ways between.
 
 ### How long it takes
 
-A level from 40 on takes 330 plain kills, and a day pays 300. Aides, elites and kings pay more, so a day of camps is about a level: 40 after the first week or two, 140 after a hundred days more. The tower lasts 11 months, and grades, blessing, steed and what may follow go on after the last level.
+| | |
+|---|---|
+| Level 15 | About an hour |
+| Level 40 | The first week or two |
+| Level 140 | A hundred days more, about one level a day |
+| All of the tower | 11 months |
+| Super, +9, blessing, a +9 steed, subclasses | A year and more |
 
 ## Bots
 
 We do not win by catching bots. We win when a bot gains little.
 
-1. **A day has an end.** A bot that plays 24 hours gets what a person gets in one.
-2. **A stone on the attack key dies.** Camps and tower floors need movement and skills.
-3. **Time cannot be bought.** A thousand floors at 3 a day take 11 months, for everybody.
-4. **Many accounts do not add up.** See trade.
+| What holds them | How |
+|---|---|
+| A day has an end | A bot that plays 24 hours gets what a person gets in one |
+| Movement | A stone on the attack key dies in camps and on tower floors |
+| Time cannot be bought | A thousand floors at 3 a day, for everybody |
+| A small gap | The best gear is not many times plain gear, so buying it is worth less |
+| Starter gear is bound | New heroes are not made only to sell it |
 
 ## Trade
 
-Trade and risk are half of this game; daily limits must not kill them. So we limit **what a hero can take in**, not what players may trade.
+Trade and risk are half of this game. We limit **what a hero can take in**, not what players may trade.
 
-- Meteors, plain gear and silver stay free to trade.
-- A hero can use as many meteors and Dragon Balls as it has. So a hundred bots can feed one hero: what holds them is the 300 paid kills of a day, and that super and +9 are little stronger than plain.
-- An upgrade binds the thing to its hero. Nobody buys a finished weapon.
+- Free: silver, materials and all gear, upgraded too. The few bound things are listed in `systems/gear.md`.
 - What the tower gives is part of the hero and cannot be traded.
-- A killed hero may lose unbound things from its bag, never bound gear.
-
-`systems/gear.md` has the forge, and `systems/pk.md` says what death costs.
+- A hundred bots can still feed one hero with meteors and Dragon Balls. We accept that for a living market, and watch it.
 
 ## What we believe now
 

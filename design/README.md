@@ -36,21 +36,36 @@ Players of such games have been served for twenty-five years. Before you make or
 
 Do not change a rule that works because another seems cleverer. An example of what went wrong: guards hunted every black name that passed, though it did nothing. A criminal who got away got away.
 
-## The files
+## Where to find what
 
-- `game.md`: who plays, what they want, a player's day, growth, bots, trade
-- `systems/`: one page for each system
-- `classes/`: one page for each class
-- `next.md`: the work that waits, best first
-- `log.md`: what changed and why, newest first, in words anybody understands
+| Question | Page |
+|---|---|
+| Who plays, a player's day, bots, trade | `game.md` |
+| **Experience for each level,** points, ranks, subclasses | `systems/hero.md` |
+| **Attack, defense and life of each class,** its six keys | `classes/README.md` |
+| All about one class | `classes/NAME.md` |
+| How strong gear is, the forge, the plus, what is bound | `systems/gear.md` |
+| What monsters leave, and how often | `systems/loot.md` |
+| Prices | `systems/shops.md` |
+| Silver, trading, booths | `systems/trade.md` |
+| Damage, defense, dodge, potions, death | `systems/fighting.md` |
+| Life and attack of monsters, marked blows | `systems/monsters.md` |
+| Camps and where they stand | `systems/camps.md` |
+| PK, names, what the dead lose | `systems/pk.md` |
+| Tower, arena, steeds, teams and marriage, sounds | `systems/tower.md`, `arena.md`, `steeds.md`, `friends.md`, `sounds.md` |
+| Why the numbers are so | `systems/growth.md` |
+| Not built: two sides and their battle | `systems/sides.md` |
+| What waits; what changed | `next.md`, `log.md` |
 
-The pages are for the owner and for agents alike. The owner reads them in place of the code, to understand the game. So a page is short, plain and true, with the numbers that matter. It has up to three parts:
+## How a page is written
 
-- **Now**: how the game works today. Only what the code does. If it is wrong, it is a bug in the page or in the game.
-- **Want**: how it should become, and the feeling behind it.
-- **Weak**: what we doubt.
+The owner reads the pages in place of the code. So:
 
-The distance between Now and Want is the work.
+- **Numbers in a table,** a formula on its own line with an example. Never numbers in a paragraph.
+- **Rules in a list or table,** one to a line. A paragraph has three sentences at most.
+- **Each number in one page only;** others point to it.
+- Only what the code does. What is not built says so, under **Want**; what we doubt stands under **Weak**.
+- Measure by hand or script only what matters, and say when. A test's story belongs in `log.md`.
 
 ## Iterate
 

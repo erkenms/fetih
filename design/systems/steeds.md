@@ -2,65 +2,72 @@
 
 Everybody wants a finer horse. That is reason enough to come back tomorrow.
 
-## Now
-
-A steed has a **lineage** from +0 to +12. A higher one looks finer, and gives:
+## Lineage
 
 | | +0 | +6 | +12 |
-|---|---|---|---|
+|---|---:|---:|---:|
 | Life | 50 | 220 | 450 |
 | Defense | 5 | 40 | 90 |
 | Speed | +25% | +31% | +37% |
 | Breath for charges | 1,000 | 2,000 | 3,000 |
 
-**Breeding.** A minor steed is given to a major one. The major gains lineage and, if the player wants, a tenth of the minor's colour. That is how a maroon and a white make a tawny. A +0 steed, as the shops sell for 5,000 silver, gives its colour and no lineage. A +1 gives 10, a +2 gives 40.
+## Breeding
 
-**The way up:** 20, 20, 80, 240, 720, 2,160, 6,480, 19,440 and 58,320 to reach +9, then 17,200 more to +12. In all 104,680.
+The minor steed is used up for the major one, which gains its points and, if the player wants, a tenth of its colour. A maroon and a white make a tawny.
 
-**Where lineage comes from.** Saddles. Bandits have stolen them and hide in Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle says how many bandits the account can still catch. He leads heroes to the cave only while some remain, and takes saddles even after the last catch. He gives a +1 steed of a random common colour for each saddle. The saddle and the steed are bound.
+| Lineage | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 | +11 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Needs for the next | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 | 2,700 | 5,500 | 9,000 |
+| Gives as a minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 | | | |
 
-**The rope.** One rope catches thieves and horses, so class, level and weapon count for nothing. While the runner is in sight, Q throws the rope; so does a click on him.
+A shop's steed (5,000 silver) is +0: it gives its colour only. With 3 saddles a day, 30 points: +3 after 4 days, +5 after 5 weeks, +6 after 4 months.
 
-- It flies 10 cells and must be thrown ahead of one who runs. He runs a little slower than a hero, leaps away from who comes within 5 cells, and after three strides stops to look back: the moment to throw.
-- Caught, he bolts. The rope takes his strength while the hero stays within 11 cells, 4.5 seconds of it for a thief and 2.8 for a horse. Farther off it snaps. The strength he lost stays lost, so no throw is for nothing.
-- Blows do nothing to him but make him run.
+## The saddle thief
 
-**The thief.** Each hero has their own, which nobody else sees. An account can catch 3 a day, and up to 9 wait. Two heroes of one account in the cave have one thief between them.
+| | |
+|---|---|
+| Where | Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle leads there |
+| How many | 3 a day for an account, up to 9 wait |
+| Seen by | His own hero alone. The small map shows a glint every 8 seconds |
+| Hides | At least 22 cells away; again after 5 seconds at 20 cells |
+| Fights back | A net on your way that slows you for 2 seconds |
+| Leaves | **Always his saddle.** The officer gives a +1 steed of a random common colour for it. Both are bound |
 
-- He hides at least 22 cells away. The small map shows a glint where he is every 8 seconds. If he is 20 cells away for 5 seconds he hides again.
-- He throws a net where you will be on your way to him. It slows you for 2 seconds, enough to lose the rope.
-- **A caught thief always gives his saddle.** None comes while the bag is full; if it fills during the chase, the saddle falls beside the hero.
+## The rope
+
+One rope for thieves and horses: class, level and weapon count for nothing. Q or a click throws it.
+
+| | |
+|---|---|
+| Reach | 10 cells. Throw ahead of one who runs |
+| The moment | After three strides he stops to look back |
+| He leaps away | From who comes within 5 cells |
+| Caught | He bolts. Stay within 11 cells until he tires: a thief 4.5 seconds, a horse 2.8 |
+| Farther off | It snaps. The strength he lost stays lost |
 
 Scripted heroes caught him in 7 to 15 seconds, a trojan of 139 and an archer of 15 alike.
 
-**The riding crop.** No shop sells it. From level 30 the MountTrainer by the stable of Twin City sends a hero without one after his horses: they broke out and ran to the Wind Plain. Five of them, one at a time and seen by that hero alone, earn a normal crop, bound. The forge makes it finer.
+## The riding crop
+
+From level 30 the MountTrainer of Twin City sends a hero without one after five runaway horses on the Wind Plain. He gives a normal crop, bound. Dragon Balls make it finer (`gear.md`). No shop sells it.
 
 ## Want
 
-**Three caves, nine thieves, five minutes a day.** Each cave has 3 thieves a day. Bring back all 9 saddles, and the stableman gives a tenth.
+- **Three caves, nine thieves, five minutes a day.** Who brings all 9 saddles gets a tenth.
+- **A chase, not a search,** and each cave another game:
 
-**It is a chase, not a search.** Looking for a light on the map is new for three days and a chore after that. Our jumps and dashes are fun every day.
+| Cave | Its game | State |
+|---|---|---|
+| Tiger Cave, small | One thief, a plain chase | Built |
+| Dragon Cave, large | Many ride there; only the one who runs has the saddle | Waits for players' word on the first |
+| Kylin Cave | Three together who throw the saddle to one another | The same |
 
-**Each cave is another game**, so that nine are not nine times the same:
-
-- *Tiger Cave*, small: one thief at a time, a plain chase. This one is built.
-- *Dragon Cave*, large: many ride there, and only the one who runs from you has the saddle.
-- *Kylin Cave*: three together who throw the saddle to one another.
-
-**What a saddle gives.** A steed of a random colour, worth 10 lineage. So 100 a day:
-
-| +3 | +4 | +5 | +6 | +7 | +8 | +9 |
-|---|---|---|---|---|---|---|
-| 2 days | 4 | 11 | 1 month | 3 months | 10 months | 2.4 years |
-
-With Tiger Cave alone it is 30 a day, a third of that pace.
-
-Play Tiger Cave as a person before the other two are built.
+With 100 points a day: +3 in 2 days, +5 in 11, +6 in a month, +7 in 3 months, +8 in 10, +9 in 2.4 years.
 
 ## Weak
 
 - Is +9 after 2.4 years a dream or an insult? The numbers are the original's.
-- No person has played the rope yet, only scripted heroes.
+- No person has played the rope yet.
 - The net is only the red circle of every marked blow; no net is seen.
 - Two friends in the cave see each other run after nothing.
-- From the castle to the cave is a long walk each day, past snakes of level 7 to 12.
+- From the castle to the cave is a long walk each day.

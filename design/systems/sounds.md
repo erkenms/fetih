@@ -6,35 +6,23 @@ What a player hears, and what a scroll shows on landing in a city.
 
 **One ceiling.** The game measures each sound when it is first needed: its loudest 0.4 seconds, as the ear weighs them. No effect plays louder than -15 LUFS, the loudness of Volcano and Tornado, which were set by ear. Quieter sounds stay as they are. The old recordings differ by up to 25 decibels, and 10 sound about twice as loud.
 
-| The hero's own | Before | Now |
-|---|---|---|
-| EagleEye (pirate, Q) | -4 | -15 |
-| HealingRain (water taoist, W) | -6 | -15 |
-| RadiantPalm (monk, Q) | -11 | -15 |
-| Volcano (fire taoist, R) | -16 | -16 |
-| Thunder (taoist, Q), Dash (warrior, Q) | -20 | -20 |
-| FastBlade (trojan, Q) | -23 | -23 |
-
 What others cast is heard at a quarter of that. A new sound needs no number of its own, unless it should be quieter than the ceiling.
 
-**Music.** Every map plays through a map-wide fallback, with Twin City keeping its city walls (`music03` into `Centralplains`) distinct from its fields (`Shore`). Portals, landings, keepers, houses and every tower floor (mazes and burning crypts on `DeadorHealth`, blue ice and the glacier on `Snow`) now have music, and walking across a single-theme map no longer restarts the piece at old rectangle borders.
+**Music.** Every map has a piece, each leveled across its whole length to -23 LUFS at a full slider, 8 decibels under the effects. Walking across a map does not start it anew.
 
-Each of the twelve pieces is measured across its full length (EBU R 128) and leveled to -23 LUFS at a full music slider — 8 decibels under the effects ceiling — so quiet openings stay quiet while no map jumps out over another:
-
-| Piece | Used in | Whole piece (LUFS) | At old gain | Now |
-|---|---|---:|---:|---:|
-| `music` | Title and hero selection | -12.6 | -20.6 | -23.0 |
-| `WeddingMarch` | Weddings | -13.8 | -19.8 | -23.0 |
-| `music03` | Twin City intro | -14.8 | -20.8 | -23.0 |
-| `Land-loop` | Birth Village | -16.1 | -22.1 | -23.0 |
-| `Jianan` | Market, houses, garden | -16.5 | -22.5 | -23.0 |
-| `Mountain` | Ape City, Dragon Cave | -17.1 | -23.1 | -23.0 |
-| `Shore` | Twin City fields, Star Land | -17.3 | -23.3 | -23.0 |
-| `DeadorHealth` | Tiger Cave, mazes, burning crypts | -17.6 | -23.6 | -23.0 |
-| `Centralplains` | Twin City, halls | -18.1 | -24.1 | -23.0 |
-| `Snow` | Phoenix Castle, Arena, ice crypts, Glacier | -19.0 | -25.0 | -23.0 |
-| `Desert` | Desert City, Mystic Castle, Kylin Cave | -19.7 | -25.7 | -23.0 |
-| `BigMap` | Bird Island, Jail | -20.6 | -26.6 | -23.0 |
+| Piece | Where |
+|---|---|
+| `music` | Title, hero selection |
+| `WeddingMarch` | Weddings |
+| `music03`, then `Centralplains` | Twin City; halls |
+| `Shore` | Twin City's fields, Star Land |
+| `Land-loop` | Birth Village |
+| `Jianan` | Market, houses, garden |
+| `Mountain` | Ape City, Dragon Cave |
+| `DeadorHealth` | Tiger Cave, dark and burning tower floors |
+| `Snow` | Phoenix Castle, arena, icy tower floors |
+| `Desert` | Desert City, Mystic Castle, Kylin Cave |
+| `BigMap` | Bird Island, jail |
 
 **Arrivals.** A city scroll shows a flight; portals and guides do not. Each has one loud voice, within 2 decibels of the ceiling. The winds are recorded with a soft beginning, so they come in just before their loudest part. The hero can move all the while. When the last of it has passed, the city's name comes up, also after a flight within one map.
 

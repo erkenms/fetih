@@ -12,10 +12,12 @@ You do not walk through a field of monsters. You attack **a camp**, and the camp
 
 Monsters in `data/spawns.toml` that name the same `camp`:
 
-- all attack, within half a second, when one of them sees or is hit by a hero;
-- fight on while anyone who fought them is within 20 cells of the camp's rim: when one hero falls or runs, they turn on the next, or on anyone they see. With none left, all go home and heal;
-- return all at one moment, some time after the last of them fell. Those that fell in a fight you left stay down until then, so you can't run in and out to kill the aide again and again;
-- stand 40 free cells from the next camp, or the game does not start. A pair with walls between is named in the file.
+| | |
+|---|---|
+| Wake | All within half a second, when one sees or is hit by a hero |
+| Fight on | While anyone who fought them is within 20 cells of the camp's rim; then all go home and heal |
+| Return | All at once, 90 seconds after the last fell; 10 minutes for a boss's camp. Those that fell in a fight you left stay down until then |
+| Stand | 40 free cells from the next camp, or the game does not start; a pair with walls between is named in the file |
 
 In the world editor a camp has a frame, a name and a mark in its middle: drag it, and the whole camp moves. Its name is changed there for all of it.
 
@@ -41,19 +43,6 @@ Every way to a ground, with camps or without, ends 30 cells before the first of 
 | far_wood | Aide, 2 messengers, 5 | The last wood in the south |
 | clearing | Aide, messenger, 5 | A clearing at the far end of the lake |
 
-A script plays the test: `fight MS KEYS` steps out of marks 300 ms after it sees them and uses its skills in turn; without keys it only strikes. Heroes of level 32 in shop gear, their skills full, no potions, one fight in each of 10 camps (all but the chief's, the old stump and the west shore):
-
-| | Trojan | Archer | Taoist |
-|---|---|---|---|
-| Camps cleared within 42 s | 9 | 5 | 2 |
-| Seconds, when cleared | 12-28 | 19-35 | 16-17 |
-| Life left, when cleared | 26-86% | 57-83% | 74-87% |
-| Fell | 1 | 1 | 0 |
-
-The others still fought after 42 seconds, with 1 to 3 enemies left.
-
-Who only strikes falls in 8 to 12 seconds, in every class. The taoist is out of mana after five bandits: she needs one mana potion for the rest.
-
 ### The ratlings
 
 Ten camps through the autumn wood east of Phoenix Castle to the overrun village, 5 to 8 ratlings each, returning 90 seconds after the last falls (600 for the village boss). The central meadow to the southern bridge stays open. Pathfinding and the big map lead to `east_glade`.
@@ -70,17 +59,6 @@ Ten camps through the autumn wood east of Phoenix Castle to the overrun village,
 | amber_wood | Fire Rat, messenger, 4 | Yellow maples on the road to the village |
 | high_bank | Aide, 2 messengers, 5 | High bank above the south river bends |
 | overrun_village | Blue Elf, messenger, 5 | The thatched village at the far end; 10 min respawn |
-
-Tested with `fight 42000` at level 37 in shop gear, full skills, no potions, across all 9 non-boss camps:
-
-| | Trojan | Archer | Fire Taoist |
-|---|---|---|---|
-| Camps cleared within 42 s | 9 | 2 | 7 |
-| Seconds, when cleared | 7.1-22.5 | 23.8-35.1 | 7.1-24.1 |
-| Life left, when cleared | 22-93% | 4-65% | 66-100% |
-| Fell | 0 | 2 | 0 |
-
-Plain blows alone fall in 4.4 to 6.9 seconds in every class. The fire taoist finishes the last two camps with a mana potion; the `fight` script's archer still eats melee hits and the close-range bow penalty until below half life.
 
 ### The fire spirits
 
@@ -99,16 +77,17 @@ Ten camps across the southern wooden bridge along the burning shore to the Elf K
 | south_pond | 8 | Dense pack beside the southern pond, no leader |
 | elf_corner | Elf King, messenger, 5 | Southern corner ringed by maples; 10 min respawn |
 
-Tested with `fight 42000` at level 42 in shop gear, full skills, no potions, across all 9 non-boss camps:
+### How hard they are
 
-| | Trojan | Archer | Fire Taoist |
-|---|---|---|---|
-| Camps cleared within 42 s | 9 | 1 | 7 |
-| Seconds, when cleared | 6.6-23.9 | 26.1 | 12.5-28.3 |
-| Life left, when cleared | 39-99% | 57% | 50-96% |
-| Fell | 0 | 2 | 0 |
+Scripted heroes in shop gear, skills full, no potions, 42 seconds a camp, before the rework of 2026-12-30:
 
-Plain blows alone fall in 4.2 to 7.4 seconds in every class. Pathfinding from Phoenix Castle reaches `east_glade` and crosses the southern bridge to `bridge_glade` with full life.
+| Ground | Level | Trojan cleared | Archer | Taoist | Who only strikes falls after |
+|---|---:|---:|---:|---:|---:|
+| Bandits | 32 | 9 of 10 | 5 of 10 | 2 of 10 | 8-12 s |
+| Ratlings | 37 | 9 of 9 | 2 of 9 | 7 of 9 | 4-7 s |
+| Fire spirits | 42 | 9 of 9 | 1 of 9 | 7 of 9 | 4-7 s |
+
+The others mostly still fought with 1 to 3 enemies left.
 
 ## Want
 

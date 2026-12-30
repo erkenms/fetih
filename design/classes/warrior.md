@@ -2,9 +2,19 @@
 
 The wall. He goes first, stands longest and protects others.
 
-**Gear.** Any plain weapon, two-handed ones best, and a shield from level 40, which is the lowest there is. Warrior armor and helmet, 12 and 7 defense at level 1.
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Two-handed (glaive, spear, halbert, poleaxe, long hammer), or one hand and a shield from level 40 |
+| Attack | 38 (glaive) |
+| Armor: defense / magic defense | 12 / 5 |
+| Hat: defense / magic defense | 7 / 1 |
+| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+
+## What makes it special
 
 - With Perseverance he holds a two-handed weapon and a shield together.
 - Roar, Challenge and ShieldWall are for a team. No other fighter has three such keys.
@@ -46,4 +56,4 @@ His long weapons all have nearly the same passive (20-36% to strike more enemies
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

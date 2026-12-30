@@ -1,26 +1,51 @@
 # People
 
-## Now
+## Teams
 
-**Teams** of 5. The leader can invite four people at once. Each has 30 seconds to answer. The first to accept get the places, and all unanswered invitations and requests to join close when the team fills. A lone hero can ask one team at a time. Who asked somebody to team up, trade or marry, and heard no yes, can ask them the same again after 30 seconds. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. Teammates who fight near each other get more of it: 10% with one friend, 15, 20 and 25% with two, three and four. To fight is to strike, or to heal one who does. Who only stands there, struck or not, gets a share as before, and gives nobody more. The leader decides whether silver and things are shared; meteors and dragon balls never are.
+| | |
+|---|---|
+| Size | 5 |
+| Invitations | Up to four at once, 30 seconds to answer; the first to accept get the places |
+| Asking a team | One at a time. After no answer, again after 30 seconds |
+| Experience and cost of a kill | Shared among those near (`../game.md`, "The hunting pool") |
+| Extra experience for fighting side by side | 10, 15, 20 or 25% with 1, 2, 3 or 4 friends |
+| To fight is | To strike, or to heal one who does |
+| Silver and things | The leader decides whether they are shared |
+| Meteors, Dragon Balls | Never shared |
 
-**No guilds.** The owner took them out on 2026-12-30: they bring more drama than play. Do not bring them back. Two sides may come instead, once there are players (`sides.md`).
+## Marriage
 
-**Marriage** from level 20, before the matchmaker. A hero may propose to one person at a time. Proposals appear in the order they arrive. Each lasts 30 seconds from the first request, even if repeated. Marrying clears both partners’ other proposals. A divorce costs 3 meteors.
+- From level 20, before the matchmaker, one proposal at a time, 30 seconds to answer.
+- A divorce costs 3 meteors.
 
-**Nobility** for donated silver: Knight from 300,000, Baron from 1,000,000, Earl from 2,000,000. Above that, only by rank: the first 3 are Kings, to 15 Princes, to 50 Dukes. It is a title and a badge, without power.
+## Titles
 
-**Flowers and gifts.** From level 50 a hero has one free each day. The most given stand on a list and wear a mark by their name.
+Donated silver gives a title and a badge, no power.
 
-**Talk:** nearby, team, whisper, world, broadcast, and ghosts among themselves.
+| Title | For |
+|---|---|
+| Knight | 300,000 |
+| Baron | 1,000,000 |
+| Earl | 2,000,000 |
+| Duke | The first 50 of all |
+| Prince | The first 15 |
+| King | The first 3 |
 
-**Lucky Time.** Who prays gathers luck, and who stands within 3 cells gathers it too: a 5% chance to double a blow or to avoid one, for up to 2 hours.
+## Small things
+
+| | |
+|---|---|
+| Flowers, gifts | One free a day from level 50. The most given stand on a list and wear a mark |
+| Talk | Nearby, team, whisper, world, broadcast; ghosts among themselves |
+| Lucky Time | Who prays, or stands within 3 cells of one, gathers up to 2 hours: a 5% chance to double a blow or avoid one |
+
+**No guilds.** The owner took them out: more drama than play. Do not bring them back. Two sides may come instead (`sides.md`).
 
 ## Want
 
-A world in which people stay after the day's work is done: houses to furnish, raise and show; armor for the steed; evenings when everybody comes to one place. These give looks and stories, never power.
+People stay after the day's work: houses to furnish, raise and show; armor for the steed; evenings that bring everybody to one place. Looks and stories, never power.
 
 ## Weak
 
-- A water taoist who only heals does not count as fighting. She must strike too.
-- Nothing in the world yet needs a team. Bosses and kings at least grow with one (`monsters.md`); their things do not, so five still share one moon box.
+- A water taoist who only heals must strike too, or she does not count as fighting.
+- Nothing in the world needs a team yet.

@@ -2,13 +2,26 @@
 
 Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others alive.
 
-**Gear.** A backsword, with 14 attack and 32 magic attack at level 1. Robe, cap, bag and bracelet add more magic. The weakest armor: 6 and 4 defense at level 1, but 7 against magic.
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Backsword, or a wand |
+| Attack | 14 (backsword), 38 (wand) |
+| Magic attack | 32 (backsword), 26 (wand), and 6 robe, 8 cap, 8 earring, 4 bag, 4 bracelet |
+| Armor: defense / magic defense | 6 / 7 |
+| Hat: defense / magic defense | 4 / 2 |
+| Life, mana, own attack | 600, 120, 40-44, as `../systems/hero.md` says |
+
+A wand gives a little less magic attack than a backsword, for its blows are harder.
+
+## What makes it special
 
 - The only class whose skills cost much mana. The young have 3 times the mana of others, fire and water 5 to 8 times, more with each rank.
 - Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
-- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old. A wand gives a little less magic attack than a backsword, for its blows are harder.
+- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old.
 
 ## Skills of both
 
@@ -105,4 +118,4 @@ Pray costs 280 mana and she has 1,175 at level 40. The fights above were played 
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

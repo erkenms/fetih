@@ -2,9 +2,21 @@
 
 Kicks, palms, and help for a friend.
 
-**Gear.** Two sets of prayer beads, or a scepter and other plain weapons. Monk frock and headband, 11 and 7 defense at level 1. Beads reach only the cell beside him, so they strike a little harder than a sword (attack 26 to 24).
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Two sets of prayer beads (the second from level 40), or a scepter |
+| Attack | 26 (beads), 28 (scepter) |
+| Armor: defense / magic defense | 11 / 6 |
+| Hat: defense / magic defense | 7 / 1 |
+| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+
+Beads reach only the cell beside him.
+
+## What makes it special
 
 - His FlyingKick strikes an enemy or shields a friend with the same key.
 - Enemies are his weapon: a body he throws strikes those it meets, or a wall.
@@ -46,4 +58,4 @@ Kicks, palms, and help for a friend.
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

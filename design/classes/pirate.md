@@ -4,9 +4,19 @@ Rapier and pistol: one skill makes the next one ready.
 
 His plain blows are the rapier's within its reach. Farther off he shoots, up to 9 paces: six rounds, the last for half as much again, then he loads for 2.5 seconds. Five seconds without a shot load it too.
 
-**Gear.** A rapier, a pistol, or both. Pirate armor and headgear, 12 and 7 defense at level 1.
+## Base values
 
-**What makes it special**
+At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+
+| | |
+|---|---|
+| Weapons | Rapier, pistol, or both |
+| Attack | 27 (rapier), 22 (pistol) |
+| Armor: defense / magic defense | 12 / 6 |
+| Hat: defense / magic defense | 7 / 1 |
+| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+
+## What makes it special
 
 - **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. That shot uses the spot up: one spot, one free shot. Who prepares well shoots three or four times without waiting, then must prepare again.
 - **Six rounds.** The cylinder beside his life shows them: it turns with each shot, throws out the empty cases and takes the new rounds one by one.
@@ -49,4 +59,4 @@ The keg is the best idea here: something set down first and used later. The best
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.
+A range such as 150-210% is from a skill's first level to its last. Paces are cells.

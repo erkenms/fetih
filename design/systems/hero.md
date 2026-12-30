@@ -1,56 +1,118 @@
-# A hero's growth
+# A hero: levels, points, ranks
 
-## Now
+What each class has at each level is in `../classes/README.md`. Why the numbers are so is in `growth.md`.
 
-**Every class has the same body.** A class differs only by its gear, its skills and its part of the tree.
+## Levels
+
+A plain monster of any level gives **100 experience**. A level L takes:
+
+> **100 x min(330, 30 + (L - 1) x 300 / 39)**, so 30 kills at level 1, a few more each level, and 330 from level 40 to the end.
+
+| Level | Kills to the next | Experience to the next | Kills in all to get here | Paid days in all, from 40 | Tree points |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 30 | 3,000 | 0 | | 12 |
+| 2 | 37 | 3,700 | 30 | | 13 |
+| 3 | 45 | 4,500 | 67 | | 13 |
+| 5 | 60 | 6,000 | 165 | | 15 |
+| 10 | 99 | 9,900 | 543 | | 18 |
+| 15 | 137 | 13,700 | 1,114 | | 24 |
+| 20 | 176 | 17,600 | 1,877 | | 28 |
+| 30 | 253 | 25,300 | 3,980 | | 34 |
+| 40 | 330 | 33,000 | 6,852 | 0 | 44 |
+| 50 | 330 | 33,000 | 10,152 | 11 | 51 |
+| 70 | 330 | 33,000 | 16,752 | 33 | 67 |
+| 100 | 330 | 33,000 | 26,652 | 66 | 90 |
+| 120 | 330 | 33,000 | 33,252 | 88 | 106 |
+| 140 | the last | | 39,852 | 110 | 120 |
+
+A paid day is 300 plain kills (`game.md`, "The hunting pool"). Leaders and bosses give more, so it goes quicker:
+
+| Kill | Experience |
+|---|---:|
+| Plain monster | 100 |
+| Messenger | 130 |
+| Aide | 320 |
+| Elite | 370 |
+| King or boss | 1,100-2,400 |
+
+| It changes when | To |
+|---|---|
+| The monster is more than 5 levels lower | A tenth less for each level more |
+| A common one is more than 10 levels lower | Nothing, and it takes nothing from the pool |
+| A boss is lower | At least a tenth |
+| Friends fight beside you | 10, 15, 20 or 25% more with 1, 2, 3 or 4 |
+
+## The body
+
+The same for every class. Gear, tree and subclasses come on top: first the flat numbers, then the percents.
 
 | | At level 1 | Each level | At level 140 |
 |---|---|---|---|
-| Life | 600 | +5 | 1,300 |
+| Life | 600 | +5 | 1,295 |
 | Mana | 40 | +5 | 735 |
-| Attack | 40-44 | +1 in 4 levels | 75-79 |
+| Attack | 40-44 | +1 in 4 levels | 74-78 |
 
-Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
+A taoist has more mana: 3 times this until level 40, then 5 to 8 times, more with each rank.
 
-**Levels.** Every plain monster is worth 100 experience. The first level takes 30 kills, each one after it a few more, and from level 40 on every level 330: a little more than a day of paid kills. Level 5 takes 165 kills, about eight minutes; 15 about 1,100; 40 about 6,900. `growth.md` says why.
+## Ranks
 
-**Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 3 points for the tree.
+A class's master promotes a hero. Each rank gives 3 points.
 
-**The first minute.** A new hero has its own class's weapon, a ninja two, a ring, clothes, 10 potions, and an archer 200 arrows. It stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. Each empty key shows a "+" while there are points. Click the slot to mark its skills in gold. This replaces the previous search. Typing a new search shows its matches instead. In the tree, a skill’s name shows which key it will use, including any change the player made in settings. The first skill goes onto its key by itself.
+| Level | He wants |
+|---|---|
+| 15 | Nothing |
+| 40 | Nothing |
+| 70 | An emerald |
+| 100 | A meteor |
+| 110 | A moon box |
 
-**The tree.** 12 points at level 1, 2 with every three levels, and 15 from ranks: 24 at level 15, 44 at 40, 120 at 140. The six keys of a class cost 30 to 37 at their last levels. What is left is a choice: the rest goes to attack, to life or to both. A passive gives a third to a half of what it once did: their percents multiply each other, and were most of the gap between a new hero and a full one. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
+## The tree
 
-**Subclasses.** From level 70 on, a lesson each day gives 500 study points; three days wait. Levels give none. The lessons take turns and are learned while hunting, on monsters no more than 5 levels below the hero:
+- **Points:** 12 at level 1, 2 with every three levels, 3 with each rank.
+- **Costs:** a point for each level of a skill. The six keys of a class cost 30 to 37 at their last levels.
+- **What is left** goes to attack, to life or to both. Big nodes far out trade one for another, such as +25% attack for -30% life.
+- **Places:** each class begins at its own place on a ring, with its skills on its own branch. The middle is open to all.
+- A hero whose tree costs more than its level gives gets every point back, and a line at login says so.
+
+## The first minute
+
+| It has | It stands |
+|---|---|
+| Its class's weapon (a ninja two), a ring, clothes, 10 potions, an archer 200 arrows | Among the pheasants before Twin City's south door. They fight back but never begin |
+
+An empty key shows a "+" while there are points. A click on it marks its skills in gold in the tree. The first skill goes onto its key by itself.
+
+## Subclasses
+
+From level 70, one lesson a day gives 500 study points; three wait. Lessons take turns and are learned while hunting, on monsters no more than 5 levels lower. A friend's kill beside the hero counts if both fight. Who signs out begins the count anew.
 
 | Lesson | What spoils it |
 |---|---|
 | 3 kills in 5 seconds | Time |
-| 15 kills without a marked blow that hits | One hit: begin anew |
+| 15 kills without being hit by a marked blow | One hit: begin anew |
 | 15 kills without a healing potion | One sip: begin anew |
 | 5 messengers | Nothing |
 
-A friend's kill beside the hero counts too, if both fight. Three wait on the day a hero reaches level 70, so that it can join its first subclass at once. Who leaves the game begins the count anew. The Quest window shows the day's, with the kills made. A subclass has 9 levels.
+| Subclass | At its last level, 9 | Study points | Lessons |
+|---|---|---:|---:|
+| Martial Artist | 15% chance that a blow does 1.5 times | 30,800 | 62 |
+| Warlock | 15% chance that a spell does 2 times | 30,800 | 62 |
+| Chi Master | Takes 15% off an enemy's chance of these | 60,800 | 122 |
+| Sage | Spells go through 15% of magic defense | 40,800 | 82 |
+| Apothecary | 72% less poison | 16,300 | 33 |
+| Performer | +50 attack, and dances | 40,800 | 82 |
+| Wrangler | +240 life, a faster steed | 40,800 | 82 |
 
-| Subclass | At level 9 | All its study points |
-|---|---|---|
-| Martial Artist | 15% chance that a blow does 1.5 times | 30,800 |
-| Warlock | 15% chance that a spell does 2 times | 30,800 |
-| Chi Master | Takes 15% off an enemy's chance of these | 60,800 |
-| Sage | Spells go through 15% of magic defense | 40,800 |
-| Apothecary | 72% less poison | 16,300 |
-| Performer | +50 attack, and dances | 40,800 |
-| Wrangler | +240 life, a faster steed | 40,800 |
+All seven take 523 lessons, near a year and a half.
 
 ## Want
 
-**Study points come from studying,** not from levels. A level already gives enough, and a hero at the last level must still have something to learn tomorrow. A lesson asks for no extra time, but for another way to do what one does anyway. All seven subclasses take 261,300 points: 523 lessons, so near a year and a half.
+- A hero at the last level still has something to learn tomorrow.
+- A lesson asks for no extra time, only for another way to do what one does anyway.
 
 ## Weak
 
-- The first rank takes half an hour, the second about 10 hours: 5,400 kills from level 15 to 40, on plain monsters alone. Skill points still come, but nothing else is new on the way.
-- Levels 1 to 6 pass in two minutes, faster than anybody can read the tree and spend the points.
-- From level 40 four levels of five give life and little else, so they do not feel like a gift.
-- The last point is still worth as much as the first: each 25 or so make a hero twice as strong. A taoist's life is worst, for her mana shields it.
-- Four lessons come back every fourth day. More are welcome, best one that needs a friend and one away from the hunt.
-- Nobody knows yet whether every class can learn each in a few minutes.
-- A subclass at level 9 is worth 7 to 20% of what it helps, and all in about the same way. None changes how a hero plays.
+- Between level 15 and 40 lie 5,700 kills with points, but nothing else new.
+- One level in three gives only life. It does not feel like a gift.
+- Four lessons come back every fourth day. Best next: one that needs a friend, one away from the hunt.
+- A subclass changes a number, never how a hero plays.
