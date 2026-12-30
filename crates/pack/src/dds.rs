@@ -105,7 +105,8 @@ pub fn put(game: &Path, picture: &Path, path: &str) -> Result<()> {
         let file = game.join(path);
         let img = match image::image_dimensions(&file) {
             Ok((w, h)) => fit(w, h),
-            Err(_) => img,
+            Err(image::ImageError::IoError(e)) if e.kind() == std::io::ErrorKind::NotFound => img,
+            Err(e) => return Err(e).with_context(|| file.display().to_string()),
         };
         let mut data = std::io::Cursor::new(Vec::new());
         img.write_to(&mut data, image::ImageFormat::from_path(&file)?)?;
