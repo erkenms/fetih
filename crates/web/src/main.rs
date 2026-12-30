@@ -232,14 +232,26 @@ fn preference(req: &Request) -> Lang {
     }
     let mut best = Lang::En;
     let mut weight = 0.0;
+    let mut wildcard = 0.0_f32;
+    let mut listed = [false; Lang::ALL.len()];
     for (language, q) in weighted(req, "Accept-Language") {
-        let code = language.split('-').next().unwrap();
-        if q > weight
-            && let Some(lang) = Lang::by_code(&code.to_ascii_lowercase())
-        {
-            best = lang;
-            weight = q;
+        if language == "*" {
+            wildcard = wildcard.max(q);
+            continue;
         }
+        let code = language.split('-').next().unwrap();
+        if let Some(lang) = Lang::by_code(&code.to_ascii_lowercase()) {
+            listed[lang as usize] = true;
+            if q > weight {
+                best = lang;
+                weight = q;
+            }
+        }
+    }
+    if wildcard > weight
+        && let Some(lang) = Lang::ALL.into_iter().find(|&lang| !listed[lang as usize])
+    {
+        return lang;
     }
     best
 }
