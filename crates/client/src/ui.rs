@@ -1903,6 +1903,20 @@ fn opaque_share(img: &tq::tex::Rgba) -> f32 {
     solid.count() as f32 / (img.width * img.height) as f32
 }
 
+/// How much smaller than its box an item shows whose outline would take `part` of the box's
+/// sides, so that a stout one looks no larger than its slim kin.
+fn ease(id: u32, part: Vec2) -> f32 {
+    let (side, cover) = match Gear::of(id) {
+        Some(Gear::Boots) => (0.84, 0.55),
+        Some(Gear::Head) => (0.92, 0.62),
+        // Clubs, prayer beads, pistols and shields; the outline of a longer weapon is mostly
+        // the air beside it.
+        _ if matches!(id / 1000, 460 | 610 | 612 | 900) => (1.0, 0.6),
+        _ => return 1.0,
+    };
+    (cover / part.element_product()).sqrt().min(side)
+}
+
 /// The number of a control among its kind: `key` without `prefix`.
 fn index<T: std::str::FromStr>(key: &str, prefix: &str) -> Option<T> {
     key.strip_prefix(prefix)?.parse().ok()
@@ -6912,7 +6926,13 @@ impl Ui {
             let key = (id, [at.x, at.y, size.x, size.y].map(f32::to_bits));
             let built = shown.1.entry(key).or_insert_with(|| {
                 let mut b = RoleMesh::default();
-                mesh.build(at + ITEM_PAD, size - 2.0 * ITEM_PAD, &look, &mut b);
+                mesh.build(
+                    at + ITEM_PAD,
+                    size - 2.0 * ITEM_PAD,
+                    |part| ease(id, part),
+                    &look,
+                    &mut b,
+                );
                 b
             });
             for b in &built.batches {
@@ -6947,7 +6967,7 @@ impl Ui {
             let cover = share * (tex * fit[long]).element_product() / room.element_product();
             zoom.min((ARMOR_COVER / cover).sqrt())
         } else {
-            zoom
+            zoom * ease(id, picture * fit[long] / room)
         };
         let shown = picture * fit[long] * zoom;
         let mut seen = shown;

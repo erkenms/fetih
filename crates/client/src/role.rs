@@ -1863,8 +1863,16 @@ impl ItemMesh {
         })
     }
 
-    /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
-    pub fn build(&self, at: Vec2, size: Vec2, look: &Graphics, out: &mut RoleMesh) {
+    /// Builds it as large as fits in the box at `at`, times `ease` of the part of its sides it
+    /// then takes, centred, its depths around 0.
+    pub fn build(
+        &self,
+        at: Vec2,
+        size: Vec2,
+        ease: impl Fn(Vec2) -> f32,
+        look: &Graphics,
+        out: &mut RoleMesh,
+    ) {
         let fit = |tilt: f32| {
             let (sin, cos) = tilt.sin_cos();
             let lean =
@@ -1878,14 +1886,16 @@ impl ItemMesh {
                     (lo.min(lean(p)), hi.max(lean(p)))
                 });
             let span = Vec2::new(max.x - min.x, max.z - min.z).max(Vec2::splat(1e-3));
-            ((size / span).min_element(), (min + max) / 2.0, lean)
+            let scale = (size / span).min_element();
+            (scale, (min + max) / 2.0, lean, span * scale / size)
         };
         let (upright, leant) = (fit(0.0), fit((size.x / size.y).atan()));
-        let (scale, mid, lean) = if self.leans && leant.0 > upright.0 * ITEM_LEAN_GAIN {
+        let (scale, mid, lean, part) = if self.leans && leant.0 > upright.0 * ITEM_LEAN_GAIN {
             leant
         } else {
             upright
         };
+        let scale = scale * ease(part);
         let centre = at + size / 2.0;
         let mut curves = Curves::default();
         for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
