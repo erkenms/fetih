@@ -67,7 +67,7 @@ Weak:
 
 ### How long it takes
 
-Level 140 is about 90 million experience. From level 32 up every plain monster pays 850 to 920, its messenger a third more, its aide three times as much, so 300 kills give about 300,000 a day, and the kings that aides call some more: 260 to 300 days, near the length of the tower. Who always hunts with four friends needs a fifth less. Low levels go fast. When a change to monsters moves this much, move the experience back. What a monster pays (`exp`) and its life are two numbers from level 37 up: change one without the other. A monster far below the hero pays less, so tougher low camps are no road for the strong.
+A level from 40 on takes 330 plain kills, and a day pays 300. Aides, elites and kings pay more, so a day of camps is about a level: 40 after the first week or two, 140 after a hundred days more. The tower lasts 11 months, and grades, blessing, steed and what may follow go on after the last level.
 
 ## Bots
 

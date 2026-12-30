@@ -5,7 +5,7 @@
 # far as the weapon's longest swing is drawn, a cell being 64 pixels wide.
 # Items of a kind here take no stats in `items.toml`.
 
-growth = 20
+growth = 100
 spread = 15
 # Normal, refined, unique, elite, super.
 quality = [100, 105, 110, 115, 120]
@@ -194,4 +194,4 @@ magic_attack = 4
 [kinds.taoist_bag]
 magic_attack = 4
 [kinds.boots]
-dodge = 2
+dodge = 4

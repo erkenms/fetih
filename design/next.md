@@ -9,6 +9,7 @@
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
 - Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
+- Play a new hero to level 15. Is a level about every two or three minutes right? Then hunt an hour at 40 and at 100: `systems/growth.md` changed every number.
 - Is 10% of the silver you carry a fair price for being killed?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
@@ -19,10 +20,9 @@
 
 ## Before opening
 
-1. **Levels, strength and silver** [growth]: `systems/growth.md`, all of it before opening, once the owner agrees.
-2. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
-3. **The website** [web]: the first news.
-4. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
+1. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
+2. **The website** [web]: the first news.
+3. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
 
 ## After opening
 
@@ -30,4 +30,3 @@
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
 - Houses (`systems/friends.md`).
 - What the shops sell: `systems/shops.md`, "Weak".
-- Three pieces of level 100 in `items.toml`, phoenix_dress among them, have several times the defense of any other. Nobody sells or drops them; mend them before anybody does.

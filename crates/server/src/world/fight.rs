@@ -103,7 +103,7 @@ const ECHO_MS: f64 = 180.0;
 /// A last breath comes once in this long.
 const LAST_BREATH_MS: f64 = 180_000.0;
 /// The silver carried that wealth gives all of its damage for.
-const WEALTH: u32 = 10_000_000;
+const WEALTH: u32 = 1_500_000;
 /// How long a shield of healing past full life lasts.
 const OVERFLOW_MS: f64 = 10_000.0;
 /// Life and mana regeneration come this often.

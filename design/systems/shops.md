@@ -4,7 +4,7 @@ For what gear does, see `gear.md`.
 
 ## Now
 
-**Silver** comes from kills: 10 for each level of the monster, from paid kills alone. A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
+**Silver** comes from kills: 50 and 1 more for each level of the monster, from paid kills alone. A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
 
 **Who sells what.** Each city has a pharmacist, a blacksmith, an armorer and a storekeeper (rings, necklaces, earrings, boots). They sell plain gear for the levels that hunt about their city, for every class:
 
@@ -23,20 +23,24 @@ Shops group stock by class and kind. If there is a tab for your class, the shop 
 
 **Hair dye.** The Hair Dye tab at city storekeepers offers seven colors for 200 silver each. Rest the pointer on a bottle to see your own hair in that color without a helmet. Move away and the old look returns. Only using a bottle from the bag and confirming changes the color.
 
-The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells the three that heal most and two fireworks under Fireworks.
+The five pharmacists sell the same: potions from 5 to 170 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells the three that heal most and two fireworks under Fireworks.
 
-A hero has 300 life and 15 more with each level, before gear, tree and steed. The dearer of two potions that heal it whole is wasted silver, so the one to buy changes as it grows:
+A potion that heals a whole life costs about what one kill of that level pays, at every level, so drinking stays a choice. So does a scroll home (100).
 
-| Potion | Heals | Costs | Enough for a whole life to about level |
-|---|---|---|---|
-| Panacea | 800 | 240 | 30 |
-| Ginseng | 1,200 | 360 | 55 |
-| Vanilla | 2,000 | 600 | 100 |
-| LifePotion | 7,000 | 1,000 | always |
+| Potion | Heals | Costs |
+|---|---|---|
+| Stancher | 100 | 10 |
+| Resolutive | 200 | 20 |
+| Painkiller | 350 | 35 |
+| Amrita | 500 | 50 |
+| Panacea | 700 | 70 |
+| Ginseng | 900 | 90 |
+| Vanilla | 1,200 | 115 |
+| LifePotion | 2,500 | 170 |
 
-The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
+The florist has flowers and presents up to 299,700. The stable and its trainer have steeds for 5,000.
 
-**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. A look is asked about before it is bought: it costs days.
+**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 25,000 each and the 42 finer ones 60,000: the silver of one day, or of a day and a half to two. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. A look is asked about before it is bought: it costs days.
 
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
 
@@ -50,12 +54,12 @@ The florist has flowers and presents up to 999,000. The stable and its trainer h
 
 | Level | Five levels bring | A one-handed weapon | Armor |
 |---|---|---|---|
-| 15 | 21,000 | 1,400 | 2,100 |
-| 30 | 254,000 | 18,000 | 25,000 |
-| 50 | 578,000 | 40,000 | 58,000 |
-| 70 | 1,670,000 | 120,000 | 170,000 |
-| 100 | 5,070,000 | 350,000 | 510,000 |
-| 120 | 8,890,000 | 620,000 | 890,000 |
+| 15 | 35,000 | 2,500 | 3,500 |
+| 30 | 88,000 | 6,200 | 8,800 |
+| 50 | 160,000 | 11,000 | 16,000 |
+| 70 | 193,000 | 14,000 | 19,000 |
+| 100 | 243,000 | 17,000 | 24,000 |
+| 120 | 276,000 | 19,000 | 28,000 |
 
 Who buys every piece as it comes spends a quarter (taoist) to two fifths (archer, warrior with a shield) of all silver on gear. Bosses, camps and company bring more experience for the same silver, so who hunts mostly there has less to spend at each level.
 

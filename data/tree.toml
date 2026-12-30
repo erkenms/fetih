@@ -37,12 +37,10 @@
 # 5 s while sitting), fortune (likelier drops), venom (chance a blow poisons), overflow (of a heal
 # past full life made a shield).
 
-# The points a hero has at level 1; one more comes with each level until `every_level`, and then
-# one with each `later`th level. Promotions earn more (`promotions.toml`): 99 in all at level 140.
+# The points a hero has at level 1; two more come with every three levels, to the last. Promotions
+# earn more (`promotions.toml`): 120 in all at level 140.
 # Its six keys take 30 to 37 of them, so no hero has everything.
-first = 15
-every_level = 40
-later = 5
+first = 12
 
 [archer]
 class = "archer"
@@ -73,28 +71,28 @@ class = "monk"
 at = [-2187, -711]
 
 [archer_in1]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [-846, -1900]
 links = ["archer"]
 
 [archer_in2]
 kind = "notable"
-give = { dodge = 5, life_percent = 5 }
+give = { dodge = 3, life_percent = 3 }
 at = [-769, -1727]
 links = ["archer_in1"]
 
 [archer_in3]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-687, -1544]
 links = ["archer_in2"]
 
 [archer_mid]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-602, -1352]
 links = ["archer_in3"]
 
 [archer_in4]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-517, -1160]
 links = ["archer_mid"]
 
@@ -109,13 +107,13 @@ at = [-346, -777]
 links = ["archer_in5"]
 
 [ninja_in1]
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [846, -1900]
 links = ["ninja"]
 
 [ninja_in2]
 kind = "notable"
-give = { dodge = 6, critical_strike = 2 }
+give = { dodge = 3, critical_strike = 2 }
 at = [769, -1727]
 links = ["ninja_in1"]
 
@@ -145,23 +143,23 @@ at = [346, -777]
 links = ["ninja_in5"]
 
 [trojan_in1]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1978, -643]
 links = ["trojan"]
 
 [trojan_in2]
 kind = "notable"
-give = { life_percent = 5, physical_attack_percent = 4 }
+give = { life_percent = 3, physical_attack_percent = 2 }
 at = [1797, -584]
 links = ["trojan_in1"]
 
 [trojan_in3]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [1607, -522]
 links = ["trojan_in2"]
 
 [trojan_mid]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [1408, -457]
 links = ["trojan_in3"]
 
@@ -176,23 +174,23 @@ at = [1008, -328]
 links = ["trojan_in4"]
 
 [trojan_heart]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [808, -263]
 links = ["trojan_in5"]
 
 [pirate_in1]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1801, 1040]
 links = ["pirate"]
 
 [pirate_in2]
 kind = "notable"
-give = { physical_attack = 12, life_percent = 4 }
+give = { physical_attack = 4, life_percent = 2 }
 at = [1637, 945]
 links = ["pirate_in1"]
 
 [pirate_in3]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [1464, 845]
 links = ["pirate_in2"]
 
@@ -212,23 +210,23 @@ at = [918, 530]
 links = ["pirate_in4"]
 
 [pirate_heart]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [736, 425]
 links = ["pirate_in5"]
 
 [warrior_in1]
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [432, 2035]
 links = ["warrior"]
 
 [warrior_in2]
 kind = "notable"
-give = { defense_percent = 7, max_life = 60 }
+give = { defense_percent = 4, max_life = 25 }
 at = [393, 1849]
 links = ["warrior_in1"]
 
 [warrior_in3]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [351, 1653]
 links = ["warrior_in2"]
 
@@ -238,7 +236,7 @@ at = [308, 1448]
 links = ["warrior_in3"]
 
 [warrior_in4]
-give = { defense = 12 }
+give = { defense = 6 }
 at = [264, 1242]
 links = ["warrior_mid"]
 
@@ -248,23 +246,23 @@ at = [220, 1037]
 links = ["warrior_in4"]
 
 [warrior_heart]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [177, 831]
 links = ["warrior_in5"]
 
 [taoist_in1]
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-1546, 1392]
 links = ["taoist"]
 
 [taoist_in2]
 kind = "notable"
-give = { max_mana = 60, mana_percent = 8 }
+give = { max_mana = 30, mana_percent = 8 }
 at = [-1405, 1265]
 links = ["taoist_in1"]
 
 [taoist_in3]
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-1256, 1131]
 links = ["taoist_in2"]
 
@@ -289,13 +287,13 @@ at = [-632, 569]
 links = ["taoist_in5"]
 
 [monk_in1]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [-1978, -643]
 links = ["monk"]
 
 [monk_in2]
 kind = "notable"
-give = { max_life = 60, life_percent = 4 }
+give = { max_life = 25, life_percent = 2 }
 at = [-1797, -584]
 links = ["monk_in1"]
 
@@ -305,7 +303,7 @@ at = [-1607, -522]
 links = ["monk_in2"]
 
 [monk_mid]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [-1408, -457]
 links = ["monk_in3"]
 
@@ -315,38 +313,38 @@ at = [-1208, -392]
 links = ["monk_mid"]
 
 [monk_in5]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [-1008, -328]
 links = ["monk_in4"]
 
 [monk_heart]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [-808, -263]
 links = ["monk_in5"]
 
 [archer_ninja_1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-711, -2187]
 links = ["archer"]
 
 [archer_ninja_2]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-478, -2250]
 links = ["archer_ninja_1"]
 
 [archer_ninja_3]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-240, -2287]
 links = ["archer_ninja_2"]
 
 [archer_ninja_4]
 kind = "notable"
-give = { critical_strike = 3, dodge = 5 }
+give = { critical_strike = 3, dodge = 3 }
 at = [0, -2300]
 links = ["archer_ninja_3"]
 
 [archer_ninja_5]
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [240, -2287]
 links = ["archer_ninja_4"]
 
@@ -372,7 +370,7 @@ links = ["archer_ninja_mid1"]
 
 [archer_ninja_mid3]
 kind = "notable"
-give = { critical_strike = 3, breakthrough = 4, max_life = 60 }
+give = { critical_strike = 3, breakthrough = 4, max_life = 25 }
 at = [0, -1480]
 links = ["archer_ninja_mid2"]
 
@@ -387,13 +385,13 @@ at = [408, -1423]
 links = ["archer_ninja_mid4", "ninja_mid"]
 
 [archer_ninja_heart1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-177, -831]
 links = ["archer_heart"]
 
 [archer_ninja_heart2]
 kind = "notable"
-give = { life_percent = 5, max_life = 60 }
+give = { life_percent = 3, max_life = 25 }
 at = [0, -850]
 links = ["archer_ninja_heart1"]
 
@@ -445,7 +443,7 @@ at = [0, -1165]
 links = ["wheel_venom2", "wheel_venom6"]
 
 [ninja_trojan_1]
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [1150, -1992]
 links = ["ninja"]
 
@@ -461,17 +459,17 @@ links = ["ninja_trojan_2"]
 
 [ninja_trojan_4]
 kind = "notable"
-give = { physical_attack_percent = 4, life_leech = 2 }
+give = { physical_attack_percent = 2, life_leech = 2 }
 at = [1709, -1539]
 links = ["ninja_trojan_3"]
 
 [ninja_trojan_5]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [1861, -1352]
 links = ["ninja_trojan_4"]
 
 [ninja_trojan_6]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [1992, -1150]
 links = ["ninja_trojan_5"]
 
@@ -492,7 +490,7 @@ links = ["ninja_trojan_mid1"]
 
 [ninja_trojan_mid3]
 kind = "notable"
-give = { physical_attack_percent = 6, attack_speed = 4 }
+give = { physical_attack_percent = 3, attack_speed = 4 }
 at = [1100, -990]
 links = ["ninja_trojan_mid2"]
 
@@ -502,7 +500,7 @@ at = [1227, -828]
 links = ["ninja_trojan_mid3"]
 
 [ninja_trojan_mid5]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1330, -649]
 links = ["ninja_trojan_mid4", "trojan_mid"]
 
@@ -513,12 +511,12 @@ links = ["ninja_heart"]
 
 [ninja_trojan_heart2]
 kind = "notable"
-give = { physical_attack_percent = 5, critical_strike = 2 }
+give = { physical_attack_percent = 3, critical_strike = 2 }
 at = [632, -569]
 links = ["ninja_trojan_heart1"]
 
 [ninja_trojan_heart3]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [736, -425]
 links = ["ninja_trojan_heart2", "trojan_heart"]
 
@@ -565,7 +563,7 @@ at = [866, -780]
 links = ["wheel_echo2", "wheel_echo6"]
 
 [trojan_pirate_1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [2250, -478]
 links = ["trojan"]
 
@@ -581,12 +579,12 @@ links = ["trojan_pirate_2"]
 
 [trojan_pirate_4]
 kind = "notable"
-give = { physical_attack_percent = 4, critical_damage = 8 }
+give = { physical_attack_percent = 2, critical_damage = 4 }
 at = [2287, 240]
 links = ["trojan_pirate_3"]
 
 [trojan_pirate_5]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [2250, 478]
 links = ["trojan_pirate_4"]
 
@@ -601,12 +599,12 @@ at = [2101, 935]
 links = ["trojan_pirate_6", "pirate"]
 
 [trojan_pirate_mid1]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1458, -257]
 links = ["trojan_mid"]
 
 [trojan_pirate_mid2]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [1479, -52]
 links = ["trojan_pirate_mid1"]
 
@@ -622,23 +620,23 @@ at = [1436, 358]
 links = ["trojan_pirate_mid3"]
 
 [trojan_pirate_mid5]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1372, 554]
 links = ["trojan_pirate_mid4", "pirate_mid"]
 
 [trojan_pirate_heart1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [845, -89]
 links = ["trojan_heart"]
 
 [trojan_pirate_heart2]
 kind = "notable"
-give = { dodge = 6, move_speed = 4 }
+give = { dodge = 3, move_speed = 4 }
 at = [845, 89]
 links = ["trojan_pirate_heart1"]
 
 [trojan_pirate_heart3]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [808, 263]
 links = ["trojan_pirate_heart2", "pirate_heart"]
 
@@ -701,17 +699,17 @@ links = ["pirate_warrior_2"]
 
 [pirate_warrior_4]
 kind = "notable"
-give = { defense_percent = 6, physical_attack_percent = 4 }
+give = { defense_percent = 3, physical_attack_percent = 2 }
 at = [1352, 1861]
 links = ["pirate_warrior_3"]
 
 [pirate_warrior_5]
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [1150, 1992]
 links = ["pirate_warrior_4"]
 
 [pirate_warrior_6]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [935, 2101]
 links = ["pirate_warrior_5"]
 
@@ -721,12 +719,12 @@ at = [711, 2187]
 links = ["pirate_warrior_6", "warrior"]
 
 [pirate_warrior_mid1]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1166, 911]
 links = ["pirate_mid"]
 
 [pirate_warrior_mid2]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [1028, 1065]
 links = ["pirate_warrior_mid1"]
 
@@ -737,7 +735,7 @@ at = [870, 1197]
 links = ["pirate_warrior_mid2"]
 
 [pirate_warrior_mid4]
-give = { defense = 12 }
+give = { defense = 6 }
 at = [695, 1307]
 links = ["pirate_warrior_mid3"]
 
@@ -753,12 +751,12 @@ links = ["pirate_heart"]
 
 [pirate_warrior_heart2]
 kind = "notable"
-give = { defense_percent = 7, magic_defense_percent = 5 }
+give = { defense_percent = 4, magic_defense_percent = 3 }
 at = [500, 688]
 links = ["pirate_warrior_heart1"]
 
 [pirate_warrior_heart3]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [346, 777]
 links = ["pirate_warrior_heart2", "warrior_heart"]
 
@@ -805,12 +803,12 @@ at = [685, 943]
 links = ["wheel_harvest2", "wheel_harvest6"]
 
 [warrior_taoist_1]
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [240, 2287]
 links = ["warrior"]
 
 [warrior_taoist_2]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [0, 2300]
 links = ["warrior_taoist_1"]
 
@@ -821,17 +819,17 @@ links = ["warrior_taoist_2"]
 
 [warrior_taoist_4]
 kind = "notable"
-give = { immunity = 5, magic_defense_percent = 6, defense_percent = 4 }
+give = { immunity = 5, magic_defense_percent = 3, defense_percent = 2 }
 at = [-478, 2250]
 links = ["warrior_taoist_3"]
 
 [warrior_taoist_5]
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-711, 2187]
 links = ["warrior_taoist_4"]
 
 [warrior_taoist_6]
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-935, 2101]
 links = ["warrior_taoist_5"]
 
@@ -851,7 +849,7 @@ at = [-1539, 1709]
 links = ["warrior_taoist_8", "taoist"]
 
 [warrior_taoist_mid1]
-give = { defense = 12 }
+give = { defense = 6 }
 at = [116, 1475]
 links = ["warrior_mid"]
 
@@ -861,13 +859,13 @@ at = [-77, 1478]
 links = ["warrior_taoist_mid1"]
 
 [warrior_taoist_mid3]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [-270, 1455]
 links = ["warrior_taoist_mid2"]
 
 [warrior_taoist_mid4]
 kind = "notable"
-give = { magic_attack_percent = 5, defense_percent = 6 }
+give = { magic_attack_percent = 3, defense_percent = 3 }
 at = [-457, 1408]
 links = ["warrior_taoist_mid3"]
 
@@ -877,23 +875,23 @@ at = [-637, 1336]
 links = ["warrior_taoist_mid4"]
 
 [warrior_taoist_mid6]
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-806, 1241]
 links = ["warrior_taoist_mid5"]
 
 [warrior_taoist_mid7]
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-961, 1125]
 links = ["warrior_taoist_mid6", "taoist_mid"]
 
 [warrior_taoist_heart1]
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [0, 850]
 links = ["warrior_heart"]
 
 [warrior_taoist_heart2]
 kind = "notable"
-give = { magic_attack_percent = 5, skill_critical_strike = 2 }
+give = { magic_attack_percent = 3, skill_critical_strike = 2 }
 at = [-177, 831]
 links = ["warrior_taoist_heart1"]
 
@@ -927,7 +925,7 @@ links = ["wheel_wall4", "warrior_taoist_mid3"]
 
 [wheel_wall4]
 kind = "notable"
-give = { chain_lightning = 6, magic_attack_percent = 2 }
+give = { chain_lightning = 6, magic_attack_percent = 1 }
 at = [-413, 1270]
 links = ["wheel_wall5"]
 
@@ -960,12 +958,12 @@ at = [-1992, 1150]
 links = ["taoist_monk_1"]
 
 [taoist_monk_3]
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-2101, 935]
 links = ["taoist_monk_2"]
 
 [taoist_monk_4]
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-2187, 711]
 links = ["taoist_monk_3"]
 
@@ -976,7 +974,7 @@ links = ["taoist_monk_4"]
 
 [taoist_monk_6]
 kind = "notable"
-give = { mana_percent = 8, magic_defense_percent = 5, life_percent = 3 }
+give = { mana_percent = 8, magic_defense_percent = 3, life_percent = 2 }
 at = [-2287, 240]
 links = ["taoist_monk_5"]
 
@@ -991,7 +989,7 @@ at = [-2287, -240]
 links = ["taoist_monk_7"]
 
 [taoist_monk_9]
-give = { magic_defense_percent = 2 }
+give = { magic_defense_percent = 1 }
 at = [-2250, -478]
 links = ["taoist_monk_8", "monk"]
 
@@ -1012,7 +1010,7 @@ links = ["taoist_monk_mid2"]
 
 [taoist_monk_mid4]
 kind = "notable"
-give = { healing_power = 8, mana_percent = 8, life_percent = 4 }
+give = { healing_power = 8, mana_percent = 8, life_percent = 2 }
 at = [-1448, 308]
 links = ["taoist_monk_mid3"]
 
@@ -1022,12 +1020,12 @@ at = [-1475, 116]
 links = ["taoist_monk_mid4"]
 
 [taoist_monk_mid6]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [-1478, -77]
 links = ["taoist_monk_mid5"]
 
 [taoist_monk_mid7]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [-1455, -270]
 links = ["taoist_monk_mid6", "monk_mid"]
 
@@ -1100,7 +1098,7 @@ at = [-2101, -935]
 links = ["monk"]
 
 [monk_archer_2]
-give = { magic_defense_percent = 2 }
+give = { magic_defense_percent = 1 }
 at = [-1992, -1150]
 links = ["monk_archer_1"]
 
@@ -1111,17 +1109,17 @@ links = ["monk_archer_2"]
 
 [monk_archer_4]
 kind = "notable"
-give = { accuracy = 8, physical_attack_percent = 4 }
+give = { accuracy = 8, physical_attack_percent = 2 }
 at = [-1709, -1539]
 links = ["monk_archer_3"]
 
 [monk_archer_5]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-1539, -1709]
 links = ["monk_archer_4"]
 
 [monk_archer_6]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-1352, -1861]
 links = ["monk_archer_5"]
 
@@ -1131,12 +1129,12 @@ at = [-1150, -1992]
 links = ["monk_archer_6", "archer"]
 
 [monk_archer_mid1]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-1330, -649]
 links = ["monk_mid"]
 
 [monk_archer_mid2]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [-1227, -828]
 links = ["monk_archer_mid1"]
 
@@ -1147,12 +1145,12 @@ at = [-1100, -990]
 links = ["monk_archer_mid2"]
 
 [monk_archer_mid4]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-951, -1134]
 links = ["monk_archer_mid3"]
 
 [monk_archer_mid5]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-784, -1255]
 links = ["monk_archer_mid4", "archer_mid"]
 
@@ -1168,7 +1166,7 @@ at = [-632, -569]
 links = ["monk_archer_heart1"]
 
 [monk_archer_heart3]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-500, -688]
 links = ["monk_archer_heart2", "archer_heart"]
 
@@ -1216,7 +1214,7 @@ links = ["wheel_wolf2", "wheel_wolf6"]
 
 [archer_w1]
 ranks = 2
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-955, -1595]
 links = ["archer_w2", "archer_in2"]
 
@@ -1228,7 +1226,7 @@ links = ["archer_w3"]
 
 [archer_w3]
 kind = "notable"
-give = { range = 1, critical_damage = 10 }
+give = { range = 1, critical_damage = 5 }
 at = [-1274, -1628]
 links = ["archer_w4", "monk_archer_6"]
 
@@ -1240,20 +1238,20 @@ links = ["archer_w5"]
 
 [archer_w5]
 kind = "notable"
-give = { physical_attack_percent = 6, double_strike = 3 }
+give = { physical_attack_percent = 3, double_strike = 3 }
 at = [-1144, -1335]
 links = ["archer_w6", "monk_archer_mid4"]
 
 [archer_w6]
 ranks = 2
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-975, -1411]
 links = ["archer_w1"]
 
 [archer_mastery_w]
 weapons = ["bow"]
 ranks = 5
-give = { critical_damage = 4, accuracy = 2 }
+give = { critical_damage = 2, accuracy = 2 }
 at = [-1124, -1519]
 links = ["archer_w2", "archer_w6"]
 
@@ -1265,25 +1263,25 @@ links = ["monk_archer_6"]
 
 [archer_leaf_w2]
 kind = "notable"
-give = { range = 1, dodge = 3 }
+give = { range = 1, dodge = 2 }
 at = [-1666, -1850]
 links = ["monk_archer_5"]
 
 [archer_e1]
 ranks = 2
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-546, -1777]
 links = ["archer_e2", "archer_in2"]
 
 [archer_e2]
 ranks = 2
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-526, -1961]
 links = ["archer_e3"]
 
 [archer_e3]
 kind = "notable"
-give = { move_speed = 5, dodge = 6 }
+give = { move_speed = 5, dodge = 3 }
 at = [-357, -2036]
 links = ["archer_e4", "archer_ninja_2"]
 
@@ -1295,13 +1293,13 @@ links = ["archer_e5"]
 
 [archer_e5]
 kind = "notable"
-give = { ambush = 12, life_percent = 5 }
+give = { ambush = 12, life_percent = 3 }
 at = [-227, -1743]
 links = ["archer_e6", "archer_ninja_mid2"]
 
 [archer_e6]
 ranks = 2
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [-396, -1668]
 links = ["archer_e1"]
 
@@ -1320,13 +1318,13 @@ links = ["archer_ninja_2"]
 
 [archer_leaf_e2]
 kind = "notable"
-give = { critical_damage = 8, cleave = 5 }
+give = { critical_damage = 4, cleave = 5 }
 at = [-260, -2476]
 links = ["archer_ninja_3"]
 
 [ninja_w1]
 ranks = 2
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [546, -1777]
 links = ["ninja_w2", "ninja_in2"]
 
@@ -1369,13 +1367,13 @@ links = ["ninja_w2", "ninja_w6"]
 
 [ninja_leaf_w1]
 kind = "notable"
-give = { breakthrough = 4, physical_attack_percent = 3 }
+give = { breakthrough = 4, physical_attack_percent = 2 }
 at = [520, -2445]
 links = ["archer_ninja_6"]
 
 [ninja_leaf_w2]
 kind = "notable"
-give = { counter = 4, dodge = 4 }
+give = { counter = 4, dodge = 2 }
 at = [260, -2476]
 links = ["archer_ninja_5"]
 
@@ -1393,13 +1391,13 @@ links = ["ninja_e3"]
 
 [ninja_e3]
 kind = "notable"
-give = { move_speed = 4, dodge = 5 }
+give = { move_speed = 4, dodge = 3 }
 at = [1274, -1628]
 links = ["ninja_e4", "ninja_trojan_2"]
 
 [ninja_e4]
 ranks = 2
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [1293, -1444]
 links = ["ninja_e5"]
 
@@ -1424,7 +1422,7 @@ links = ["ninja_e2", "ninja_e6"]
 
 [ninja_leaf_e1]
 kind = "notable"
-give = { detoxication = 20, dodge = 3 }
+give = { detoxication = 20, dodge = 2 }
 at = [1469, -2023]
 links = ["ninja_trojan_2"]
 
@@ -1448,13 +1446,13 @@ links = ["trojan_w3"]
 
 [trojan_w3]
 kind = "notable"
-give = { critical_damage = 12, attack_speed = 4 }
+give = { critical_damage = 6, attack_speed = 4 }
 at = [1752, -1097]
 links = ["trojan_w4", "ninja_trojan_6"]
 
 [trojan_w4]
 ranks = 2
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1571, -1135]
 links = ["trojan_w5"]
 
@@ -1466,14 +1464,14 @@ links = ["trojan_w6", "ninja_trojan_mid4"]
 
 [trojan_w6]
 ranks = 2
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [1505, -822]
 links = ["trojan_w1"]
 
 [trojan_mastery_w]
 weapons = ["blade"]
 ranks = 5
-give = { critical_damage = 5, critical_strike = 1 }
+give = { critical_damage = 3, critical_strike = 1 }
 at = [1628, -959]
 links = ["trojan_w2", "trojan_w6"]
 
@@ -1487,13 +1485,13 @@ links = ["ninja_trojan_6"]
 [trojan_leaf_w2]
 weapons = ["club"]
 ranks = 5
-give = { stun = 2, defense_percent = 2 }
+give = { stun = 2, defense_percent = 1 }
 at = [2014, -1464]
 links = ["ninja_trojan_5"]
 
 [trojan_e1]
 ranks = 2
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [1824, -357]
 links = ["trojan_e2", "trojan_in2"]
 
@@ -1517,13 +1515,13 @@ links = ["trojan_e5"]
 
 [trojan_e5]
 kind = "notable"
-give = { life_percent = 8, max_life = 80 }
+give = { life_percent = 4, max_life = 30 }
 at = [1758, -44]
 links = ["trojan_e6", "trojan_pirate_mid2"]
 
 [trojan_e6]
 ranks = 2
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1700, -220]
 links = ["trojan_e1"]
 
@@ -1562,13 +1560,13 @@ links = ["pirate_w3"]
 
 [pirate_w3]
 kind = "notable"
-give = { execute = 8, critical_damage = 8 }
+give = { execute = 8, critical_damage = 4 }
 at = [1988, 568]
 links = ["pirate_w4", "trojan_pirate_6"]
 
 [pirate_w4]
 ranks = 2
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1895, 408]
 links = ["pirate_w5"]
 
@@ -1580,7 +1578,7 @@ links = ["pirate_w6", "trojan_pirate_mid4"]
 
 [pirate_w6]
 ranks = 2
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [1618, 568]
 links = ["pirate_w1"]
 
@@ -1600,7 +1598,7 @@ links = ["trojan_pirate_6"]
 
 [pirate_leaf_w2]
 kind = "notable"
-give = { physical_attack_percent = 4, critical_strike = 2 }
+give = { physical_attack_percent = 2, critical_strike = 2 }
 at = [2436, 518]
 links = ["trojan_pirate_5"]
 
@@ -1636,7 +1634,7 @@ links = ["pirate_e6", "pirate_warrior_mid2"]
 
 [pirate_e6]
 ranks = 2
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1301, 1117]
 links = ["pirate_e1"]
 
@@ -1656,13 +1654,13 @@ links = ["pirate_warrior_2"]
 
 [pirate_leaf_e2]
 kind = "notable"
-give = { defense_percent = 5, max_life = 60 }
+give = { defense_percent = 3, max_life = 25 }
 at = [1666, 1850]
 links = ["pirate_warrior_3"]
 
 [warrior_w1]
 ranks = 2
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [603, 1758]
 links = ["warrior_w2", "warrior_in2"]
 
@@ -1674,19 +1672,19 @@ links = ["warrior_w3"]
 
 [warrior_w3]
 kind = "notable"
-give = { defense_percent = 10, magic_defense_percent = 5 }
+give = { defense_percent = 5, magic_defense_percent = 3 }
 at = [908, 1857]
 links = ["warrior_w4", "pirate_warrior_6"]
 
 [warrior_w4]
 ranks = 2
-give = { defense = 12 }
+give = { defense = 6 }
 at = [965, 1681]
 links = ["warrior_w5"]
 
 [warrior_w5]
 kind = "notable"
-give = { life_percent = 8, damage_reduction = 2 }
+give = { life_percent = 4, damage_reduction = 2 }
 at = [841, 1544]
 links = ["warrior_w6", "pirate_warrior_mid4"]
 
@@ -1713,19 +1711,19 @@ links = ["pirate_warrior_6"]
 [warrior_leaf_w2]
 weapons = ["poleaxe"]
 ranks = 5
-give = { counter = 3, defense_percent = 2 }
+give = { counter = 3, defense_percent = 1 }
 at = [1245, 2156]
 links = ["pirate_warrior_5"]
 
 [warrior_e1]
 ranks = 2
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [164, 1851]
 links = ["warrior_e2", "warrior_in2"]
 
 [warrior_e2]
 ranks = 2
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [107, 2027]
 links = ["warrior_e3"]
 
@@ -1737,13 +1735,13 @@ links = ["warrior_e4", "warrior_taoist_2"]
 
 [warrior_e4]
 ranks = 2
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [-197, 1928]
 links = ["warrior_e5"]
 
 [warrior_e5]
 kind = "notable"
-give = { critical_damage = 10, stun = 3 }
+give = { critical_damage = 5, stun = 3 }
 at = [-140, 1752]
 links = ["warrior_e6", "warrior_taoist_mid2"]
 
@@ -1756,7 +1754,7 @@ links = ["warrior_e1"]
 [warrior_mastery_e]
 weapons = ["glaive"]
 ranks = 5
-give = { critical_damage = 4, physical_attack_percent = 1 }
+give = { critical_damage = 2, physical_attack_percent = 1 }
 at = [-16, 1890]
 links = ["warrior_e2", "warrior_e6"]
 
@@ -1776,19 +1774,19 @@ links = ["warrior_taoist_3"]
 
 [taoist_w1]
 ranks = 2
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-1221, 1401]
 links = ["taoist_w2", "taoist_in2"]
 
 [taoist_w2]
 ranks = 2
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-1278, 1577]
 links = ["taoist_w3"]
 
 [taoist_w3]
 kind = "notable"
-give = { magic_attack_percent = 4, healing_power = 6 }
+give = { magic_attack_percent = 2, healing_power = 6 }
 at = [-1155, 1715]
 links = ["taoist_w4", "warrior_taoist_8"]
 
@@ -1813,7 +1811,7 @@ links = ["taoist_w1"]
 [taoist_mastery_w]
 weapons = ["wand"]
 ranks = 5
-give = { magic_attack_percent = 2, skill_critical_strike = 1 }
+give = { magic_attack_percent = 1, skill_critical_strike = 1 }
 at = [-1098, 1539]
 links = ["taoist_w2", "taoist_w6"]
 
@@ -1825,7 +1823,7 @@ links = ["warrior_taoist_8"]
 
 [taoist_leaf_w2]
 kind = "notable"
-give = { magic_attack_percent = 5, berserk = 8 }
+give = { magic_attack_percent = 3, berserk = 8 }
 at = [-1245, 2156]
 links = ["warrior_taoist_7"]
 
@@ -1849,19 +1847,19 @@ links = ["taoist_e4", "taoist_monk_2"]
 
 [taoist_e4]
 ranks = 2
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-1769, 793]
 links = ["taoist_e5"]
 
 [taoist_e5]
 kind = "notable"
-give = { mana_shield = 8, max_mana = 60 }
+give = { mana_shield = 8, max_mana = 30 }
 at = [-1588, 755]
 links = ["taoist_e6", "taoist_monk_mid2"]
 
 [taoist_e6]
 ranks = 2
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-1464, 892]
 links = ["taoist_e1"]
 
@@ -1886,7 +1884,7 @@ links = ["taoist_monk_3"]
 
 [monk_w1]
 ranks = 2
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [-1824, -357]
 links = ["monk_w2", "monk_in2"]
 
@@ -1898,19 +1896,19 @@ links = ["monk_w3"]
 
 [monk_w3]
 kind = "notable"
-give = { attack_speed = 5, physical_attack_percent = 5 }
+give = { attack_speed = 5, physical_attack_percent = 3 }
 at = [-2062, -143]
 links = ["monk_w4", "taoist_monk_8"]
 
 [monk_w4]
 ranks = 2
-give = { defense = 12 }
+give = { defense = 6 }
 at = [-1938, -5]
 links = ["monk_w5"]
 
 [monk_w5]
 kind = "notable"
-give = { life_regen = 15, life_percent = 6 }
+give = { life_regen = 15, life_percent = 3 }
 at = [-1758, -44]
 links = ["monk_w6", "taoist_monk_mid6"]
 
@@ -1923,37 +1921,37 @@ links = ["monk_w1"]
 [monk_mastery_w]
 weapons = ["prayer_beads"]
 ranks = 5
-give = { critical_strike = 1, critical_damage = 4 }
+give = { critical_strike = 1, critical_damage = 2 }
 at = [-1881, -181]
 links = ["monk_w2", "monk_w6"]
 
 [monk_leaf_w1]
 kind = "notable"
-give = { physical_attack_percent = 5, stun = 2 }
+give = { physical_attack_percent = 3, stun = 2 }
 at = [-2486, -261]
 links = ["taoist_monk_8"]
 
 [monk_leaf_w2]
 kind = "notable"
-give = { dodge = 5, move_speed = 3 }
+give = { dodge = 3, move_speed = 3 }
 at = [-2490, 0]
 links = ["taoist_monk_7"]
 
 [monk_e1]
 ranks = 2
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-1686, -783]
 links = ["monk_e2", "monk_in2"]
 
 [monk_e2]
 ranks = 2
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [-1809, -921]
 links = ["monk_e3"]
 
 [monk_e3]
 kind = "notable"
-give = { detoxication = 25, magic_defense_percent = 6 }
+give = { detoxication = 25, magic_defense_percent = 3 }
 at = [-1752, -1097]
 links = ["monk_e4", "monk_archer_2"]
 
@@ -1965,7 +1963,7 @@ links = ["monk_e5"]
 
 [monk_e5]
 kind = "notable"
-give = { buff_duration = 10, life_percent = 5 }
+give = { buff_duration = 10, life_percent = 3 }
 at = [-1448, -998]
 links = ["monk_e6", "monk_archer_mid2"]
 
@@ -1990,12 +1988,12 @@ links = ["monk_archer_2"]
 
 [monk_leaf_e2]
 kind = "notable"
-give = { defense_percent = 8, damage_reduction = 2 }
+give = { defense_percent = 4, damage_reduction = 2 }
 at = [-2014, -1464]
 links = ["monk_archer_3"]
 
 [archer_ninja_wild1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [0, -2500]
 links = ["archer_ninja_4"]
 
@@ -2006,12 +2004,12 @@ links = ["archer_ninja_wild1"]
 
 [archer_ninja_wild_hub]
 kind = "notable"
-give = { dodge = 5, ambush = 8 }
+give = { dodge = 3, ambush = 8 }
 at = [0, -2880]
 links = ["archer_ninja_wild2"]
 
 [archer_ninja_wild_w1]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-200, -2753]
 links = ["archer_ninja_wild2"]
 
@@ -2022,7 +2020,7 @@ at = [-399, -2731]
 links = ["archer_ninja_wild_w1"]
 
 [archer_ninja_wild_w3]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-200, -2983]
 links = ["archer_ninja_wild_hub"]
 
@@ -2035,7 +2033,7 @@ links = ["archer_ninja_wild_w3"]
 
 [keystone_archer_ninja_wild_w]
 kind = "keystone"
-give = { critical_strike = 10, critical_damage = 20, immunity = -15 }
+give = { critical_strike = 10, critical_damage = 10, immunity = -15 }
 at = [-439, -3261]
 links = ["archer_ninja_wild_w4"]
 
@@ -2046,7 +2044,7 @@ links = ["archer_ninja_wild2"]
 
 [archer_ninja_wild_e2]
 kind = "notable"
-give = { dodge = 6, counter = 3 }
+give = { dodge = 3, counter = 3 }
 at = [399, -2731]
 links = ["archer_ninja_wild_e1"]
 
@@ -2064,12 +2062,12 @@ links = ["archer_ninja_wild_e3"]
 
 [keystone_archer_ninja_wild_e]
 kind = "keystone"
-give = { dodge = 25, move_speed = 8, life_percent = -25 }
+give = { dodge = 13, move_speed = 8, life_percent = -13 }
 at = [439, -3261]
 links = ["archer_ninja_wild_e4"]
 
 [archer_ninja_wild3]
-give = { dodge = 3 }
+give = { dodge = 2 }
 at = [0, -3090]
 links = ["archer_ninja_wild_hub"]
 
@@ -2092,7 +2090,7 @@ at = [1858, -1673]
 links = ["ninja_trojan_4"]
 
 [ninja_trojan_wild2]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [1999, -1800]
 links = ["ninja_trojan_wild1"]
 
@@ -2109,7 +2107,7 @@ links = ["ninja_trojan_wild2"]
 
 [ninja_trojan_wild_w2]
 kind = "notable"
-give = { breakthrough = 5, critical_damage = 6 }
+give = { breakthrough = 5, critical_damage = 3 }
 at = [1763, -2124]
 links = ["ninja_trojan_wild_w1"]
 
@@ -2127,12 +2125,12 @@ links = ["ninja_trojan_wild_w3"]
 
 [keystone_ninja_trojan_wild_w]
 kind = "keystone"
-give = { double_strike = 25, physical_attack_percent = -10 }
+give = { double_strike = 25, physical_attack_percent = -5 }
 at = [2130, -2508]
 links = ["ninja_trojan_wild_w4"]
 
 [ninja_trojan_wild_e1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [2179, -1693]
 links = ["ninja_trojan_wild2"]
 
@@ -2161,7 +2159,7 @@ at = [2717, -1856]
 links = ["ninja_trojan_wild_e4"]
 
 [ninja_trojan_wild3]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [2296, -2068]
 links = ["ninja_trojan_wild_hub"]
 
@@ -2174,17 +2172,17 @@ links = ["ninja_trojan_wild3"]
 
 [keystone_ninja_trojan_wild]
 kind = "keystone"
-give = { life_leech = 6, defense_percent = -25 }
+give = { life_leech = 6, defense_percent = -13 }
 at = [2579, -2322]
 links = ["ninja_trojan_wild4"]
 
 [trojan_pirate_wild1]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [2486, 261]
 links = ["trojan_pirate_4"]
 
 [trojan_pirate_wild2]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [2675, 281]
 links = ["trojan_pirate_wild1"]
 
@@ -2195,7 +2193,7 @@ at = [2864, 301]
 links = ["trojan_pirate_wild2"]
 
 [trojan_pirate_wild_w1]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [2759, 89]
 links = ["trojan_pirate_wild2"]
 
@@ -2219,7 +2217,7 @@ links = ["trojan_pirate_wild_w3"]
 
 [keystone_trojan_pirate_wild_w]
 kind = "keystone"
-give = { physical_attack_percent = 25, magic_attack_percent = 25, life_percent = -30 }
+give = { physical_attack_percent = 13, magic_attack_percent = 13, life_percent = -15 }
 at = [3289, -95]
 links = ["trojan_pirate_wild_w4"]
 
@@ -2248,41 +2246,41 @@ links = ["trojan_pirate_wild_e3"]
 
 [keystone_trojan_pirate_wild_e]
 kind = "keystone"
-give = { wealth = 30, life_percent = -10 }
+give = { wealth = 30, life_percent = -5 }
 at = [3197, 777]
 links = ["trojan_pirate_wild_e4"]
 
 [trojan_pirate_wild3]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [3073, 323]
 links = ["trojan_pirate_wild_hub"]
 
 [trojan_pirate_wild4]
 ranks = 5
 gate = true
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [3252, 342]
 links = ["trojan_pirate_wild3"]
 
 [keystone_trojan_pirate_wild]
 kind = "keystone"
-give = { gamble = 70, dodge = 8, accuracy = -15 }
+give = { gamble = 70, dodge = 4, accuracy = -15 }
 at = [3451, 363]
 links = ["trojan_pirate_wild4"]
 
 [pirate_warrior_wild1]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [1469, 2023]
 links = ["pirate_warrior_4"]
 
 [pirate_warrior_wild2]
-give = { defense = 12 }
+give = { defense = 6 }
 at = [1581, 2176]
 links = ["pirate_warrior_wild1"]
 
 [pirate_warrior_wild_hub]
 kind = "notable"
-give = { max_life = 80, thorns = 5 }
+give = { max_life = 30, thorns = 5 }
 at = [1693, 2330]
 links = ["pirate_warrior_wild2"]
 
@@ -2293,7 +2291,7 @@ links = ["pirate_warrior_wild2"]
 
 [pirate_warrior_wild_w2]
 kind = "notable"
-give = { cornered = 10, life_percent = 3 }
+give = { cornered = 10, life_percent = 2 }
 at = [1928, 1975]
 links = ["pirate_warrior_wild_w1"]
 
@@ -2311,7 +2309,7 @@ links = ["pirate_warrior_wild_w3"]
 
 [keystone_pirate_warrior_wild_w]
 kind = "keystone"
-give = { life_to_attack = 4, life_percent = 10, attack_speed = -15 }
+give = { life_to_attack = 4, life_percent = 5, attack_speed = -15 }
 at = [2271, 2380]
 links = ["pirate_warrior_wild_w4"]
 
@@ -2322,37 +2320,37 @@ links = ["pirate_warrior_wild2"]
 
 [pirate_warrior_wild_e2]
 kind = "notable"
-give = { soul_burst = 8, critical_damage = 5 }
+give = { soul_burst = 8, critical_damage = 3 }
 at = [1283, 2444]
 links = ["pirate_warrior_wild_e1"]
 
 [pirate_warrior_wild_e3]
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [1592, 2531]
 links = ["pirate_warrior_wild_hub"]
 
 [pirate_warrior_wild_e4]
 ranks = 5
 gate = true
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [1505, 2699]
 links = ["pirate_warrior_wild_e3"]
 
 [keystone_pirate_warrior_wild_e]
 kind = "keystone"
-give = { soul_burst = 30, physical_attack_percent = -10, magic_attack_percent = -10 }
+give = { soul_burst = 30, physical_attack_percent = -5, magic_attack_percent = -5 }
 at = [1562, 2896]
 links = ["pirate_warrior_wild_e4"]
 
 [pirate_warrior_wild3]
-give = { max_life = 40 }
+give = { max_life = 15 }
 at = [1816, 2500]
 links = ["pirate_warrior_wild_hub"]
 
 [pirate_warrior_wild4]
 ranks = 5
 gate = true
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [1922, 2645]
 links = ["pirate_warrior_wild3"]
 
@@ -2374,18 +2372,18 @@ links = ["warrior_taoist_wild1"]
 
 [warrior_taoist_wild_hub]
 kind = "notable"
-give = { defense_percent = 6, magic_defense_percent = 4 }
+give = { defense_percent = 3, magic_defense_percent = 2 }
 at = [-599, 2817]
 links = ["warrior_taoist_wild2"]
 
 [warrior_taoist_wild_w1]
-give = { defense = 12 }
+give = { defense = 6 }
 at = [-377, 2734]
 links = ["warrior_taoist_wild2"]
 
 [warrior_taoist_wild_w2]
 kind = "notable"
-give = { mana_shield = 6, defense_percent = 4 }
+give = { mana_shield = 6, defense_percent = 2 }
 at = [-178, 2754]
 links = ["warrior_taoist_wild_w1"]
 
@@ -2397,7 +2395,7 @@ links = ["warrior_taoist_wild_hub"]
 [warrior_taoist_wild_w4]
 ranks = 5
 gate = true
-give = { life_percent = 2 }
+give = { life_percent = 1 }
 at = [-277, 3078]
 links = ["warrior_taoist_wild_w3"]
 
@@ -2437,25 +2435,25 @@ at = [-1107, 3098]
 links = ["warrior_taoist_wild_e4"]
 
 [warrior_taoist_wild3]
-give = { magic_attack_percent = 2 }
+give = { magic_attack_percent = 1 }
 at = [-642, 3022]
 links = ["warrior_taoist_wild_hub"]
 
 [warrior_taoist_wild4]
 ranks = 5
 gate = true
-give = { defense_percent = 2 }
+give = { defense_percent = 1 }
 at = [-680, 3199]
 links = ["warrior_taoist_wild3"]
 
 [keystone_warrior_taoist_wild]
 kind = "keystone"
-give = { defense_percent = 40, damage_reduction = 8, physical_attack_percent = -20, magic_attack_percent = -20 }
+give = { defense_percent = 20, damage_reduction = 8, physical_attack_percent = -10, magic_attack_percent = -10 }
 at = [-721, 3394]
 links = ["warrior_taoist_wild4"]
 
 [taoist_monk_wild1]
-give = { max_mana = 30 }
+give = { max_mana = 15 }
 at = [-2486, 261]
 links = ["taoist_monk_6"]
 
@@ -2495,12 +2493,12 @@ links = ["taoist_monk_wild_w3"]
 
 [keystone_taoist_monk_wild_w]
 kind = "keystone"
-give = { mana_to_magic = 1, mana_percent = 40, life_percent = -15 }
+give = { mana_to_magic = 1, mana_percent = 40, life_percent = -8 }
 at = [-3197, 777]
 links = ["taoist_monk_wild_w4"]
 
 [taoist_monk_wild_e1]
-give = { magic_defense_percent = 2 }
+give = { magic_defense_percent = 1 }
 at = [-2759, 89]
 links = ["taoist_monk_wild2"]
 
@@ -2524,12 +2522,12 @@ links = ["taoist_monk_wild_e3"]
 
 [keystone_taoist_monk_wild_e]
 kind = "keystone"
-give = { healing_to_magic = 20, healing_power = 15, defense_percent = -15 }
+give = { healing_to_magic = 20, healing_power = 15, defense_percent = -8 }
 at = [-3289, -95]
 links = ["taoist_monk_wild_e4"]
 
 [taoist_monk_wild3]
-give = { physical_attack_percent = 2 }
+give = { physical_attack_percent = 1 }
 at = [-3073, 323]
 links = ["taoist_monk_wild_hub"]
 
@@ -2542,7 +2540,7 @@ links = ["taoist_monk_wild3"]
 
 [keystone_taoist_monk_wild]
 kind = "keystone"
-give = { mana_shield = 45, life_percent = -20 }
+give = { mana_shield = 45, life_percent = -10 }
 at = [-3451, 363]
 links = ["taoist_monk_wild4"]
 
@@ -2552,7 +2550,7 @@ at = [-1858, -1673]
 links = ["monk_archer_4"]
 
 [monk_archer_wild2]
-give = { critical_damage = 4 }
+give = { critical_damage = 2 }
 at = [-1999, -1800]
 links = ["monk_archer_wild1"]
 
@@ -2581,18 +2579,18 @@ links = ["monk_archer_wild_hub"]
 [monk_archer_wild_w4]
 ranks = 5
 gate = true
-give = { magic_defense_percent = 2 }
+give = { magic_defense_percent = 1 }
 at = [-2527, -1779]
 links = ["monk_archer_wild_w3"]
 
 [keystone_monk_archer_wild_w]
 kind = "keystone"
-give = { last_breath = 35, life_percent = -10 }
+give = { last_breath = 35, life_percent = -5 }
 at = [-2717, -1856]
 links = ["monk_archer_wild_w4"]
 
 [monk_archer_wild_e1]
-give = { dodge = 2 }
+give = { dodge = 1 }
 at = [-1912, -1990]
 links = ["monk_archer_wild2"]
 
@@ -2603,7 +2601,7 @@ at = [-1763, -2124]
 links = ["monk_archer_wild_e1"]
 
 [monk_archer_wild_e3]
-give = { physical_attack = 6 }
+give = { physical_attack = 2 }
 at = [-2083, -2145]
 links = ["monk_archer_wild_hub"]
 
@@ -2739,7 +2737,7 @@ links = ["kinetic_spark"]
 [archer_beyond]
 for = "intern_archer"
 kind = "notable"
-give = { critical_strike = 5, critical_damage = 25 }
+give = { critical_strike = 5, critical_damage = 13 }
 at = [-1410, -3167]
 links = ["arrow_rain", "blade_flurry"]
 
@@ -2813,14 +2811,14 @@ links = ["fatal_strike"]
 [ninja_crown]
 for = "intern_ninja"
 kind = "notable"
-give = { critical_strike = 4, physical_attack_percent = 6 }
+give = { critical_strike = 4, physical_attack_percent = 3 }
 at = [1335, -2998]
 links = ["fatal_strike", "shuriken_vortex"]
 
 [ninja_beyond]
 for = "intern_ninja"
 kind = "keystone"
-give = { dodge = 25, defense_percent = -30, magic_defense_percent = -30 }
+give = { dodge = 13, defense_percent = -15, magic_defense_percent = -15 }
 at = [1418, -3184]
 links = ["ninja_crown"]
 
@@ -2893,7 +2891,7 @@ links = ["death_blow"]
 [trojan_core]
 for = "intern_trojan"
 kind = "notable"
-give = { physical_attack_percent = 6, critical_strike = 2 }
+give = { physical_attack_percent = 3, critical_strike = 2 }
 at = [2910, -946]
 links = ["dragon_whirl", "hercules"]
 
@@ -2912,7 +2910,7 @@ links = ["trojan_core"]
 [trojan_beyond]
 for = "intern_trojan"
 kind = "keystone"
-give = { attack_speed = 15, physical_attack_percent = 15, defense_percent = -25, damage_reduction = -5 }
+give = { attack_speed = 15, physical_attack_percent = 8, defense_percent = -13, damage_reduction = -5 }
 at = [3280, -1066]
 links = ["super_cyclone"]
 
@@ -2973,7 +2971,7 @@ links = ["black_spot"]
 [pirate_powder]
 for = "intern_pirate"
 kind = "notable"
-give = { physical_attack_percent = 6, critical_strike = 2 }
+give = { physical_attack_percent = 3, critical_strike = 2 }
 at = [2682, 1548]
 links = ["gale_bomb"]
 
@@ -2992,7 +2990,7 @@ links = ["pirate_powder"]
 [pirate_beyond]
 for = "intern_pirate"
 kind = "notable"
-give = { physical_attack_percent = 10, accuracy = 10, move_speed = 5 }
+give = { physical_attack_percent = 5, accuracy = 10, move_speed = 5 }
 at = [2986, 1724]
 links = ["cannon_barrage", "blackbeards_rage"]
 
@@ -3071,7 +3069,7 @@ links = ["boreas"]
 [warrior_core]
 for = "intern_warrior"
 kind = "notable"
-give = { defense_percent = 8, block = 3 }
+give = { defense_percent = 4, block = 3 }
 at = [602, 2830]
 links = ["charging_vortex"]
 
@@ -3109,7 +3107,7 @@ links = ["challenge"]
 [warrior_beyond]
 for = "intern_warrior"
 kind = "notable"
-give = { thorns = 15, cornered = 15, max_life = 150 }
+give = { thorns = 15, cornered = 15, max_life = 60 }
 at = [721, 3391]
 links = ["superman"]
 
@@ -3172,7 +3170,7 @@ links = ["serenity"]
 [monk_blows]
 for = "intern_monk"
 kind = "notable"
-give = { attack_speed = 6, critical_damage = 8 }
+give = { attack_speed = 6, critical_damage = 4 }
 at = [-2848, -537]
 links = ["triple_attack"]
 
@@ -3210,14 +3208,14 @@ links = ["crippling_palm", "monk_mercy"]
 [monk_crown]
 for = "intern_monk"
 kind = "notable"
-give = { physical_attack_percent = 8, dodge = 6 }
+give = { physical_attack_percent = 4, dodge = 3 }
 at = [-3192, -1037]
 links = ["oblivion"]
 
 [fire_heart]
 for = "fire_taoist"
 kind = "notable"
-give = { magic_attack_percent = 8, skill_critical_strike = 3 }
+give = { magic_attack_percent = 4, skill_critical_strike = 3 }
 at = [-2341, 1558]
 links = ["thunder"]
 
@@ -3274,14 +3272,14 @@ links = ["fire_meteor", "fire_eye"]
 [fire_sky]
 for = "fire_taoist"
 kind = "notable"
-give = { magic_attack_percent = 10, soul_burst = 10 }
+give = { magic_attack_percent = 5, soul_burst = 10 }
 at = [-2765, 2027]
 links = ["volcano"]
 
 [fire_beyond]
 for = "fire_taoist"
 kind = "keystone"
-give = { magic_attack_percent = 20, skill_critical_strike = 8, healing_power = -50, magic_defense_percent = -15 }
+give = { magic_attack_percent = 10, skill_critical_strike = 8, healing_power = -50, magic_defense_percent = -8 }
 at = [-2990, 2027]
 links = ["heaven_blade", "fire_sky"]
 
@@ -3313,7 +3311,7 @@ links = ["azure_shield"]
 [water_sword]
 for = "water_taoist"
 kind = "notable"
-give = { magic_attack_percent = 6, defense_percent = 8 }
+give = { magic_attack_percent = 3, defense_percent = 4 }
 at = [-2013, 2449]
 links = ["cure", "azure_shield"]
 
@@ -3339,13 +3337,13 @@ links = ["azure_shield", "water_sword"]
 [water_spring]
 for = "water_taoist"
 kind = "notable"
-give = { healing_power = 20, max_life = 100 }
+give = { healing_power = 20, max_life = 40 }
 at = [-2305, 2538]
 links = ["healing_rain"]
 
 [water_beyond]
 for = "water_taoist"
 kind = "keystone"
-give = { healing_power = 40, overflow = 50, magic_attack_percent = -15 }
+give = { healing_power = 40, overflow = 50, magic_attack_percent = -8 }
 at = [-2328, 2762]
 links = ["pray", "water_spring"]

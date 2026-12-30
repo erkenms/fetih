@@ -1506,11 +1506,8 @@ impl Subclass {
 /// The passive tree; see `tree.toml`. Nodes are by their place in `nodes`.
 #[derive(Debug)]
 pub struct Tree {
-    /// The points of level 1, the level up to which each gives one more, and how many levels one
-    /// costs after that.
+    /// The points of level 1.
     pub first: u32,
-    pub every_level: u32,
-    pub later: u32,
     pub nodes: Vec<Node>,
     by_key: HashMap<String, usize>,
 }
@@ -1595,8 +1592,6 @@ fn load_tree(
     #[derive(Deserialize)]
     struct RawTree {
         first: u32,
-        every_level: u32,
-        later: u32,
         #[serde(flatten)]
         nodes: BTreeMap<String, RawNode>,
     }
@@ -1718,8 +1713,6 @@ fn load_tree(
     }
     Ok(Tree {
         first: raw.first,
-        every_level: raw.every_level,
-        later: raw.later,
         nodes,
         by_key,
     })
@@ -2844,14 +2837,14 @@ mod tests {
     fn gear_stats_follow_the_formula() {
         let data = of(Lang::En);
         let sword = |key: &str| &data.item_types[&data.items[key]];
-        // Level 5: 24 * (20 + 4) / 20; level 45 super: 24 * (20 + 44) / 20 * 120%.
+        // Level 5: 24 * (100 + 4) / 100; level 45 super: 24 * (100 + 44) / 100 * 120%.
         // A sword strays 20% either side of its middle.
-        assert_eq!(sword("van_sword").min_attack, 29 * 80 / 100);
-        assert_eq!(sword("van_sword").max_attack, 29 * 120 / 100);
+        assert_eq!(sword("van_sword").min_attack, 25 * 80 / 100);
+        assert_eq!(sword("van_sword").max_attack, 25 * 120 / 100);
         let peace = sword("peace_sword_super");
         assert_eq!(
             (peace.min_attack, peace.max_attack),
-            (92 * 80 / 100, 92 * 120 / 100)
+            (41 * 80 / 100, 41 * 120 / 100)
         );
     }
 

@@ -159,8 +159,7 @@ impl World {
         p.tell(Down::Tower(p.hero.tower));
         let stronger = p.hero.tower.power() > power;
         p.tell(Down::NoJump(false));
-        let level = data::tower::level(floor);
-        let exp = data::tower::exp(level);
+        let exp = data::tower::EXP;
         if stronger {
             self.tell_near(id, Down::Rose(id));
         }

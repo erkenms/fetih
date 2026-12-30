@@ -11,7 +11,7 @@
 
 A king or a boss always leaves a piece: 43% refined, 40% unique, 15% elite, 2% super; and one in 20 leaves a Super Tortoise Gem too. A piece is for any class and any slot, at most 2 levels above the monster and 14 below. So 300 kills leave about four pieces. Sold to a shop, they add near 5% to the silver of the kills at level 50 and 30% at 110.
 
-**How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 20: 6 times at level 101, 8 times at level 140.
+**How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 100: twice at level 101, 2.4 times at level 140.
 
 | Grade | Strength |
 |---|---|

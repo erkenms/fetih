@@ -6,19 +6,19 @@
 
 | | At level 1 | Each level | At level 140 |
 |---|---|---|---|
-| Life | 300 | +15 | 2,385 |
+| Life | 600 | +5 | 1,300 |
 | Mana | 40 | +5 | 735 |
-| Attack | 10-14 | +1 in 4 levels | 44-48 |
+| Attack | 40-44 | +1 in 4 levels | 75-79 |
 
 Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
 
-**Levels.** Level L needs 100 × L × L experience for the next; below 40 only (L + 20) / 60 of that. So level 15 takes about 275 kills, near half an hour of fighting. All of them to 140 need about 90 million.
+**Levels.** Every plain monster is worth 100 experience. The first level takes 30 kills, each one after it a few more, and from level 40 on every level 330: a little more than a day of paid kills. Level 5 takes 165 kills, about eight minutes; 15 about 1,100; 40 about 6,900. `growth.md` says why.
 
-**Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 5 points for the tree.
+**Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 3 points for the tree.
 
 **The first minute.** A new hero has its own class's weapon, a ninja two, a ring, clothes, 10 potions, and an archer 200 arrows. It stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. Each empty key shows a "+" while there are points. Click the slot to mark its skills in gold. This replaces the previous search. Typing a new search shows its matches instead. In the tree, a skill’s name shows which key it will use, including any change the player made in settings. The first skill goes onto its key by itself.
 
-**The tree.** 15 points at level 1, 1 more with each level until 40, then 1 with every 5th level, and 25 from ranks: 26 at level 12, 64 at 40, 99 at 140. The six keys of a class cost 30 to 37 at their last levels. What is left is a choice: at level 120 all 95 points on attack make a blow 5 to 9 times as strong, or all on life make a hero last 6 to 8 times as long, or both 3 to 4 times. Twice that many points made each of these more than 20 or 10 times, and nothing in the world could hurt a hero who had them. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
+**The tree.** 12 points at level 1, 2 with every three levels, and 15 from ranks: 24 at level 15, 44 at 40, 120 at 140. The six keys of a class cost 30 to 37 at their last levels. What is left is a choice: the rest goes to attack, to life or to both. A passive gives a third to a half of what it once did: their percents multiply each other, and were most of the gap between a new hero and a full one. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
 
 **Subclasses.** From level 70 on, a lesson each day gives 500 study points; three days wait. Levels give none. The lessons take turns and are learned while hunting, on monsters no more than 5 levels below the hero:
 

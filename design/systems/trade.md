@@ -2,9 +2,9 @@
 
 ## Now
 
-**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third, for gear from level 10 on a twentieth, of its price.
+**Silver comes** from kills (50 and 1 for each level of the monster, so 140 at level 90) and from what a shop buys back, at a third, for gear from level 10 on a twentieth, of its price.
 
-**Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (100,000 a tab) and donations.
+**Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (25,000 a tab), donations, and the 5% of each booth sale that the market keeps.
 
 **Between players:** a trade window, face to face; booths in the market, up to 96 cells of goods from the bag or the warehouse, with a cry of your own; things dropped on the ground. The market is where everybody meets.
 
@@ -14,7 +14,7 @@
 
 **The warehouse** has 8 tabs and is shared by all heroes of an account.
 
-**Broadcasts** cost 10,000 silver, 30,000 for the top, one each minute.
+**Broadcasts** cost 2,500 silver, 7,500 for the top, one each minute.
 
 **Nobody passes for the team.** A new hero cannot be called GMAli, AliGM, Adm1n or OyunYöneticisi, nor by the name of a keeper like RüzgarUsta. A trade, as Berber or Demirci, is a name like others. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
 

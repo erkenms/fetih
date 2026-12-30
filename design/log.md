@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Every level counts
+
+Level 5 took 45 seconds and the last levels a week each; a full hero beat forty new ones; a kill paid a hundred times more at the end than at the start. Now levels are nearly even, strength grows 5 to 9 times instead of 17 to 55, and silver three times. Monsters, tower and prices follow. Numbers and reasons are in `systems/growth.md`.
+
+- From League of Legends, levels of nearly the same length, each worth having; from Guild Wars, a flat top where skill and choice go on; Conquer's own curve is what this leaves behind.
+
+A script followed every class through 140 levels, and scripted heroes hunted at level 1 and 139. No person has played it.
+
 ## 2026-12-30: A thousand floors, and ten sealed kings
 
 Seventy floors were written by hand and came round again. Now a rule makes them in a hundred new rooms, with four new twists (the ward, the light, the chain, the hand), and a king by hand waits on every hundredth.
@@ -64,14 +72,9 @@ A level 139 warrior cleared three tower floors and kept earning experience in My
 
 At 40 minutes the last save showed 273 paid kills spent. A fresh trojan reached level 19 with eight deaths. These were scripted GM runs with shortcuts for travel, a preset warrior and a tower start at 60. We checked the exit in English and Turkish at 11, 101, 102 and 139. We did not play a second evening.
 
-## 2026-12-29: Glacier fights wait at the far end without spawn aggro
-
-On the compact glacier map, placing Hall 1 only 17 to 19 paces from `start` let fierce messengers and elites spot and attack an idle hero beside `TowerKeeper` within 8 to 15 seconds, while Hall 2 bled into Hall 1. Each glacier floor (61 to 70) is now a single arena at the far end of the ridge (`19,15` -> `46,40` descending, `44,45` -> `20,17` climbing, 27 to 28 paces away), and tower monster sight is capped at 16 so no pack wakes at the entrance.
-
-A scripted level 47 trojan in shop gear (no tree points or potions) stood idle for 15 seconds at the entrance of all ten glacier floors (61 to 70) at full 1110/1110 HP, cleared floor 61 in 6.0 seconds (73% life left) with a jump rejected while active and accepted (`42,40`) after winning, and beat `SnakemanKing` on floor 70 in 38.6 seconds (21% life left).
-
 ## Older
 
+- 2026-12-29: Glacier fights wait at the far end without spawn aggro.
 - 2026-12-29: Glacier floors 61 to 70 with no jumping.
 - 2026-12-29: Big-map names stay clear of the top-right controls.
 - 2026-12-29: Fairer assassin PvP damage and fixed monster shares.

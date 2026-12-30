@@ -162,21 +162,22 @@ pub fn level(floor: u32) -> u32 {
     BASE + floor / 10
 }
 
-/// The experience a plain monster of `level` gives.
-pub fn exp(level: u32) -> u32 {
-    820 + level
-}
+/// The experience a plain monster gives, of any level.
+pub const EXP: u32 = 100;
 
 /// Whether `map` is one of its rooms.
 pub fn is_room(map: MapId) -> bool {
     map.key().starts_with(KEY)
 }
 
-/// A plain monster's life and least attack in the world at `level`, from the fire spirits to the
-/// bats.
+/// A plain monster's life and least attack in the world at `level`. `monsters.toml` follows the
+/// same curve: what a hero of that level fells in five and a half seconds, quicker at first.
 fn plain(level: u32) -> (f32, f32) {
     let level = level as f32;
-    (55.0 + 22.5 * level, 1.2 * level - 2.4)
+    let early = (level / 40.0).min(1.0);
+    let harm = 62.0 + 0.62 * level + 0.0057 * level * level;
+    let body = 734.0 * (0.0155 * level).exp();
+    ((3.5 + 2.1 * early) * harm, (0.017 - 0.005 * early) * body)
 }
 
 /// The tower's own maps: their keys, art and music.

@@ -909,7 +909,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     let had = [1, 2, 3].map(|id| world.hero(id).silver);
     world.hurt_monster(1, prey, u32::MAX, None, false, false);
     let got = [1, 2, 3].map(|id| world.hero(id).silver - had[id as usize - 1]);
-    let half = kind.level * KILL_SILVER / 2;
+    let half = (KILL_SILVER + kind.level) / 2;
     assert_eq!(got, [half, half, 0]);
 
     // Only its leader kicks; distance parts nobody.
@@ -930,7 +930,7 @@ fn donations_pay_once_and_rank_offline_heroes() {
     let second = join(&mut world, 2, "Second");
     world.player(1).hero.silver = 300_000;
     world.player(2).hero.silver = 330_000;
-    for amount in [0, 29_999, 300_001] {
+    for amount in [0, net::MIN_DONATION - 1, 300_001] {
         world.handle(1, Up::Donate(amount));
     }
     assert_eq!(world.hero(1).silver, 300_000);
@@ -2825,7 +2825,7 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
             price,
         }),
     );
-    assert_eq!((w.hero(1).silver, w.hero(2).silver), (3000, 3000));
+    assert_eq!((w.hero(1).silver, w.hero(2).silver), (2900, 3000));
     assert_eq!(w.hero(1).bank.tabs[0].slots[0], None);
     assert!(w.hero(2).bag.contains(&Some(armor)));
     assert_eq!(w.players[&1].booth.as_ref().unwrap().items.len(), 1);
@@ -2885,11 +2885,11 @@ fn shared_bank_persists_and_checks_transfers() {
     w.handle(1, Up::Bank(Deposit(150_000)));
     w.handle(1, Up::Bank(Buy { number: 2 }));
     let h = w.hero(1);
-    assert_eq!((h.silver, h.bank.silver), (650_000, 150_000));
+    assert_eq!((h.silver, h.bank.silver), (725_000, 150_000));
     w.handle(1, Up::Bank(Deposit(600_000)));
     w.handle(1, Up::Bank(Buy { number: 3 }));
     let h = w.hero(1);
-    assert_eq!((h.silver, h.bank.silver), (50_000, 650_000));
+    assert_eq!((h.silver, h.bank.silver), (100_000, 750_000));
     w.handle(1, Up::Bank(Rename(1, "Armor".into())));
     w.handle(1, transfer(Bag(0), Tab(1, 79)));
     w.handle(1, transfer(Bag(0), Tab(3, 0)));
@@ -2920,7 +2920,7 @@ fn shared_bank_persists_and_checks_transfers() {
     assert_eq!(saved.bank.tabs.len(), 8);
     assert_eq!(saved.bank.tabs[1].slots[67], None);
     assert_eq!(saved.bag[0], Some(stack));
-    assert_eq!((saved.silver, saved.bank.silver), (200_000, 0));
+    assert_eq!((saved.silver, saved.bank.silver), (625_000, 100_000));
 }
 
 #[test]
@@ -4111,17 +4111,17 @@ fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
         send(&mut world, 2, &format!("Bob {i}"));
     }
     let (silver, page) = send(&mut world, 1, "Alice msg");
-    assert_eq!((silver, page.len(), page[7].position), (90_000, 8, 7));
+    assert_eq!((silver, page.len(), page[7].position), (97_500, 8, 7));
     let id = page[7].id;
     let kept = world.db.broadcasts().unwrap();
     assert_eq!((kept.len(), kept[7].body.as_str()), (8, "Alice msg"));
 
-    // Five places up for 10,000, or to the top for 30,000; only one's own.
+    // Five places up for 2,500, or to the top for 7,500; only one's own.
     let (silver, page) = act(&mut world, 1, Urgent { id });
-    assert_eq!((silver, page[2].id, page[2].addition), (80_000, id, 10_000));
+    assert_eq!((silver, page[2].id, page[2].addition), (95_000, id, 2_500));
     let (silver, page) = act(&mut world, 1, UrgentTop { id });
-    assert_eq!((silver, page[0].id, page[0].addition), (50_000, id, 40_000));
-    assert_eq!(act(&mut world, 2, UrgentTop { id }).0, 30_000);
+    assert_eq!((silver, page[0].id, page[0].addition), (87_500, id, 10_000));
+    assert_eq!(act(&mut world, 2, UrgentTop { id }).0, 75_000);
 
     // One goes out each minute, to everyone.
     world.tick_broadcasts(1_000.0);

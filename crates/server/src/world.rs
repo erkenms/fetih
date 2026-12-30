@@ -95,7 +95,7 @@ const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
 /// The silver a kill gives, for each of the monster's levels.
-const KILL_SILVER: u32 = 10;
+const KILL_SILVER: u32 = 50;
 const TEAM_SIZE: usize = 5;
 /// How long a request to team up or marry stands.
 const REQUEST_MS: f64 = 30_000.0;
@@ -869,6 +869,8 @@ pub struct World {
     players: IdMap<u32, Player>,
     /// The hunting pools of accounts seen since the start, and those not saved yet.
     hunts: HashMap<i64, rules::hunt::Pool>,
+    /// The day an account last hunted below `hunt::FROM_LEVEL`, and its kills there that day.
+    early: HashMap<i64, (i64, u32)>,
     /// When the server stops, once it was told to.
     closes: Option<f64>,
     hunted: HashSet<i64>,
@@ -985,6 +987,7 @@ impl World {
             players: IdMap::default(),
             closes: None,
             hunts: HashMap::new(),
+            early: HashMap::new(),
             hunted: HashSet::new(),
             saddles: HashMap::new(),
             thieves: Vec::new(),
@@ -2542,7 +2545,7 @@ impl World {
         let (map, cell) = (m.map, m.cell);
         let (kind, worth) = (m.kind, u64::from(m.worth));
         let level = kind.level;
-        let silver = level * KILL_SILVER;
+        let silver = KILL_SILVER + level;
         let top = data::get().top_ground();
         let team = self.players[&killer].team;
         let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
@@ -2683,7 +2686,22 @@ impl World {
         let owner = Some(p.hero.name.clone());
         let fortune = p.gift(data::Gift::Fortune);
         let fortune = (100 + fortune).max(0) as u32;
+        let below = rules::hunt::FROM_LEVEL;
+        // These kills cost no spirit: only so many a day leave a meteor, or bots would live on them.
+        let spent = kind.level < below && p.hero.level < below && {
+            let today = npc::day(now);
+            let (day, kills) = self.early.entry(p.account).or_default();
+            if *day != today {
+                (*day, *kills) = (today, 0);
+            }
+            *kills += 1;
+            *kills > rules::hunt::DAILY
+        };
+        let meteor = data::get().items["meteor"];
         for drop in &kind.drops {
+            if spent && drop.item == meteor {
+                continue;
+            }
             if self.below(drop.denominator.saturating_mul(100))
                 < drop.numerator.saturating_mul(fortune)
                 && let Some(at) = self.ground_cell(map, cell)

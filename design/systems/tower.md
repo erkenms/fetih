@@ -49,7 +49,7 @@ A rule (`crates/data/src/tower.rs`) makes every floor from a room, a company and
 - **3 new floors a day.** Unused ones wait, up to 9. All thousand take about 11 months, for everybody.
 - A lost floor costs nothing: try again at once, as often as you like. The day's three are floors won, not tries.
 - A floor takes 1-3 minutes. Its fights use everything in `monsters.md`.
-- Every floor pays experience. Every 10th gives lasting power, bound to the hero: +10 life, +1 attack and +1 magic attack. That is one step in three or four days, 1,000 life and 100 attack after a thousand floors. It is a first guess: a hero of level 140 has 2,385 life, so watch what it does to PK before anybody comes far.
+- Every floor pays experience. Every 10th gives lasting power, bound to the hero: +3 life, and +1 attack and magic attack with every 50th. After a thousand floors that is 300 life and 20 attack, beside the 1,300 life a hero of level 140 has of its own.
 - It opens at level 40, with the daily hunt.
 - **A floor has a level, the hero does not matter:** floor F has monsters of level 40 + F / 10, so floor 1,000 is for level 140. Who starts late climbs the first floors easily, three a day like all.
 - A won floor pays as much as 10 plain monsters of its level, every tenth as much as 30. It takes nothing from the hunting pool.

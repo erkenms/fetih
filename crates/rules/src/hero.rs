@@ -164,8 +164,8 @@ pub fn stats_and_gifts<'a>(
             .chain(extra.iter().copied())
     };
     let mut gifts = gifts(subclasses, tree, items());
-    gifts[Gift::MaxLife] += tower.power() as i32 * 10;
-    gifts[Gift::Attack] += tower.power() as i32;
+    gifts[Gift::MaxLife] += tower.power() as i32 * 3;
+    gifts[Gift::Attack] += tower.power() as i32 / 5;
     let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
@@ -174,10 +174,10 @@ pub fn stats_and_gifts<'a>(
         _ => 1,
     };
     let mut s = Stats {
-        max_hp: 300 + lvl * 15,
+        max_hp: 600 + lvl * 5,
         max_mp: (40 + lvl * 5) * mana_scale,
-        min_attack: 10 + lvl / 4,
-        max_attack: 14 + lvl / 4,
+        min_attack: 40 + lvl / 4,
+        max_attack: 44 + lvl / 4,
         defense: 0,
         magic_attack: 0,
         magic_defense: 0,
@@ -228,11 +228,14 @@ pub fn mitigate(damage: u32, defense: u32) -> u32 {
     (u64::from(damage) * 100 / (100 + u64::from(defense))).max(1) as u32
 }
 
-/// The experience a level takes to the next.
+/// What a plain monster of any level is worth.
+const KILL: u64 = 100;
+
+/// The experience a level takes to the next: a few minutes' hunt at first, and from 40 on a day's
+/// for every level alike.
 pub fn level_exp(level: u32) -> u64 {
     let l = level.max(1) as u64;
-    // The levels before 40 go faster: the first rank belongs to the first evening.
-    100 * l * l * (l + 20).min(60) / 60
+    KILL * (30 + (l - 1) * 300 / 39).min(330)
 }
 
 pub const MAX_LEVEL: u32 = 140;

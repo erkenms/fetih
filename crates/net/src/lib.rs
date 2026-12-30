@@ -122,7 +122,7 @@ impl Role {
 
 pub const BANK_SIDE: usize = 10;
 pub const BANK_TABS: usize = 8;
-pub const TAB_PRICE: u32 = 100_000;
+pub const TAB_PRICE: u32 = 25_000;
 pub const TAB_NAME: usize = 10;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -230,6 +230,8 @@ pub const BOOTH_ROWS: usize = 8;
 pub const BOOTH_SLOTS: usize = BOOTH_COLS * BOOTH_ROWS;
 pub const BOOTH_HAWK_LIMIT: usize = 64;
 pub const MAX_BOOTH_PRICE: u32 = 2_000_000_000;
+/// Percent of a booth sale that the market keeps, so that silver leaves the world.
+pub const BOOTH_SHARE: u32 = 5;
 
 /// One item listing in a player's booth, referencing its locked bag or bank slot.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -321,7 +323,7 @@ pub enum BoothAction {
     },
 }
 
-pub const MIN_DONATION: u32 = 30_000;
+pub const MIN_DONATION: u32 = 5_000;
 pub const TOP_DONORS: usize = 50;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -445,9 +447,9 @@ pub const GHOST_CHAT: u8 = 5;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
 /// Broadcast queue rules: silver costs, queue paging, length limit, and release interval.
-pub const BROADCAST_COST: u32 = 10_000;
-pub const BROADCAST_URGENT_COST: u32 = 10_000;
-pub const BROADCAST_TOP_COST: u32 = 30_000;
+pub const BROADCAST_COST: u32 = 2_500;
+pub const BROADCAST_URGENT_COST: u32 = 2_500;
+pub const BROADCAST_TOP_COST: u32 = 7_500;
 pub const BROADCAST_URGENT_ADVANCE: usize = 5;
 pub const BROADCAST_PAGE_SIZE: usize = 10;
 pub const BROADCAST_MAX_CHARS: usize = 80;

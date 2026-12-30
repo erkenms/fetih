@@ -462,7 +462,8 @@ impl World {
             buyer.notice(NO_SILVER);
             return;
         }
-        let Some(seller_silver) = owner.hero.silver.checked_add(price) else {
+        let earned = price - (u64::from(price) * u64::from(net::BOOTH_SHARE) / 100) as u32;
+        let Some(seller_silver) = owner.hero.silver.checked_add(earned) else {
             buyer.notice("booth_seller_full");
             return;
         };
@@ -501,7 +502,7 @@ impl World {
         }
         let (item, price) = (Arg::Item(stack[0]), Arg::Number(price));
         let sold = Line::new("booth_sold").with(buyer_name);
-        owner.tell(Down::Notice(sold.with(item.clone()).with(price.clone())));
+        owner.tell(Down::Notice(sold.with(item.clone()).with(Arg::Number(earned))));
         let bought = Line::new("booth_bought").with(item).with(price);
         self.players[&buyer_id].tell(Down::Notice(bought));
         self.broadcast_booth_view(owner_id);
