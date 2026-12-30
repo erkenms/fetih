@@ -198,6 +198,9 @@ const ENGRAVED: [f32; 4] = [0.8, 0.92, 1.0, 0.32];
 const ICON_ZOOM_FROM: f32 = 1.5;
 const ICON_CUT: f32 = 0.35;
 const ICON_FADE: f32 = 5.0;
+/// How much of its box an armor's icon may cover: without it one with no sleeves, which fits
+/// by its height, shows a far larger body than one with them.
+const ARMOR_COVER: f32 = 0.42;
 /// Arrow icons run corner to corner of a square; stretched to fill their 1 × 2 box less this
 /// much at each end, they stand nearly upright.
 const ARROW_MARGIN: f32 = 4.0;
@@ -1894,6 +1897,12 @@ pub(crate) fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
     ]
 }
 
+/// How much of an icon isn't clear.
+fn opaque_share(img: &tq::tex::Rgba) -> f32 {
+    let solid = img.pixels.iter().skip(3).step_by(4).filter(|&&a| a > 24);
+    solid.count() as f32 / (img.width * img.height) as f32
+}
+
 /// The number of a control among its kind: `key` without `prefix`.
 fn index<T: std::str::FromStr>(key: &str, prefix: &str) -> Option<T> {
     key.strip_prefix(prefix)?.parse().ok()
@@ -2262,8 +2271,8 @@ pub struct Ui {
     clock: f64,
     /// The last thing that couldn't be done and why, and when it was said.
     refused: Option<(String, f64)>,
-    /// The part of each icon its picture takes, as texture coordinates.
-    icon_crops: HashMap<String, [f32; 4]>,
+    /// Each icon's `opaque_bounds` and `opaque_share`.
+    icon_crops: HashMap<String, ([f32; 4], f32)>,
     /// The bag grid's top left, as last drawn.
     grid_at: Vec2,
     /// Where each worn/alternate item sits inside its slot grid (col, row), indexed by `Gear`.
@@ -6542,10 +6551,13 @@ impl Ui {
                 && let Some(path) = self.icon(id).map(str::to_owned)
             {
                 let vfs = models.0;
-                let crop = |path: &String| vfs.picture(path).map(|img| opaque_bounds(&img));
+                let crop = |path: &String| {
+                    let img = vfs.picture(path)?;
+                    Some((opaque_bounds(&img), opaque_share(&img)))
+                };
                 self.icon_crops
                     .entry(path)
-                    .or_insert_with_key(|path| crop(path).unwrap_or(kit::WHOLE));
+                    .or_insert_with_key(|path| crop(path).unwrap_or((kit::WHOLE, 1.0)));
             }
             self.item_meshes.insert(id, mesh);
             let Some((_, _, ani)) = quality(id) else {
@@ -6912,7 +6924,7 @@ impl Ui {
         let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
-        let uv = *self.icon_crops.get(path).unwrap_or(&kit::WHOLE);
+        let (uv, share) = *self.icon_crops.get(path).unwrap_or(&(kit::WHOLE, 1.0));
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
         let room = size - 2.0 * ITEM_PAD;
         if is_arrow(id) {
@@ -6929,6 +6941,12 @@ impl Ui {
             mismatch.min(1.0 / (1.0 - ICON_CUT))
         } else {
             1.0
+        };
+        let zoom = if Gear::of(id) == Some(Gear::Body) {
+            let cover = share * (tex * fit[long]).element_product() / room.element_product();
+            zoom.min((ARMOR_COVER / cover).sqrt())
+        } else {
+            zoom
         };
         let shown = picture * fit[long] * zoom;
         let mut seen = shown;
