@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-30: The pirate's two weapons
 
-Windstorm is back: the rapier strikes three times in a row, now on every third plain blow and not by chance. The pistol stays down in it. Only the sixth round is critical, and its bullet glows. He loads on his feet, not while he fights or jumps, so an empty pistol sends him to the rapier or away. An enemy one step out of the rapier's reach is stepped up to, not shot.
+Windstorm is back: the rapier strikes three times in a row, now on every third plain blow and not by chance. The pistol stays down in it. Of his plain shots only the sixth is critical, and its bullet glows. He loads on his feet, not while he fights or jumps, so an empty pistol sends him to the rapier or away. An enemy one step out of the rapier's reach is stepped up to, not shot.
 
 - From Conquer, Windstorm and its three blows.
 

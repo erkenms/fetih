@@ -1110,7 +1110,7 @@ impl World {
         self.blow_of(by, share, critical, target, now)
     }
 
-    /// A blow that is `critical` or not whatever its luck, as a pistol's is.
+    /// A blow that is `critical` or not whatever its luck, as a pistol's plain shot is.
     fn blow_of(&mut self, by: u32, share: u32, critical: bool, target: Target, now: f64) -> Roll {
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
@@ -3323,13 +3323,6 @@ impl World {
             spell.dest = Some(self.walkable_line(map, cell, from - spot, DRAG_PACES));
         }
 
-        if skill_id == EAGLE_EYE
-            && !thrust
-            && let Aim::Role(target) = aim
-        {
-            spell.settled = Some(self.blow_of(id, share, false, target, now));
-        }
-
         // Arrows and knives fly one by one; a volley shares one blow.
         if ranged {
             let volley = s.represent == VOLLEY;
@@ -3398,7 +3391,7 @@ impl World {
             let others = self.around(id, spot, rank.range, count - 1, Some(first), now);
             let chain = std::iter::once(first).chain(others);
             self.schedule_chain(&spell, LIGHT_CHAIN, rank, chain, now, |w, target| {
-                w.blow_of(id, share, false, target, now)
+                w.blow(id, share, target, now)
             });
             return;
         }

@@ -19,7 +19,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 ## What makes it special
 
 - **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. That shot uses the spot up: one spot, one free shot. Who prepares well shoots three or four times without waiting, then must prepare again.
-- **Six rounds.** The sixth is always critical, and its bullet glows. No other shot of the pistol ever is, a skill's neither.
+- **Six rounds.** The sixth is always critical, and its bullet glows. No other plain shot ever is; skills keep their own chance.
 - **Loading.** Empty, he loads for 2.5 seconds, standing, walking or running. A blow, a skill or a jump stops it, and it begins again. Five quiet seconds fill a half empty pistol too. The cylinder beside his life shows it all: it turns with each shot, throws out the empty cases and takes the new rounds one by one.
 - Killing an innocent gives a pirate only half the PK points.
 
