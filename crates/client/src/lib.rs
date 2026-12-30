@@ -2279,10 +2279,8 @@ impl Game {
         if peer.is_none() {
             self.online.stands(cell);
         }
-        let sound = &self.ui.magics[&skill::SHADOW_STEP].ranks[0]
-            .art
-            .caster_sound;
-        self.sound.play(&self.vfs, sound);
+        self.sound
+            .spell(&self.vfs, skill::STEP_BACK_SOUND, now, peer.is_some());
     }
 
     /// Where Mortal Drag or a step aimed at `p` on the screen goes, in cells: to the feet of a foe there.
@@ -7204,9 +7202,15 @@ impl Game {
         })
     }
 
+    /// Whether spell `id` is now the way back to Shadow Step's shadow, which needs no aim.
+    fn goes_back(&self, id: u32, now: f64) -> bool {
+        id == skill::SHADOW_STEP && self.status.shadow(now).is_some()
+    }
+
     /// A spell's key pressed with the mouse at `p`: aimed while held if it is to be, else cast.
     fn spell_key(&mut self, id: u32, button: Button, p: Vec2, now: f64) -> bool {
-        if self.ui.prefs.hold_aim && self.reach_shape(id).is_some() {
+        let aimed = !self.goes_back(id, now) && self.reach_shape(id).is_some();
+        if self.ui.prefs.hold_aim && aimed {
             self.aiming = Some((id, button));
             return false;
         }
@@ -7329,6 +7333,9 @@ impl Game {
             Some((id, _)) => (id, Some(mouse?)),
             None => (self.ui.hovered_spell()?, None),
         };
+        if self.goes_back(id, now) {
+            return None;
+        }
         let shape = self.reach_shape(id)?;
         let (skill, magic, rank) = self.spell_rank(id)?;
         let target = mouse

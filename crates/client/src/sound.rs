@@ -258,6 +258,15 @@ impl Sound {
         }
     }
 
+    /// The ms of silence some begin with, too long for what they are played at.
+    fn silence(path: &str) -> u64 {
+        match path {
+            "sound/ninjamagic-03ain.wav" => 165,
+            crate::skill::STEP_BACK_SOUND => 120,
+            _ => 0,
+        }
+    }
+
     /// `share` is how much of it is heard from where it plays.
     fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, share: f32, speed: f32, delay_ms: u64) {
         if self.sink.is_none() {
@@ -269,6 +278,7 @@ impl Sound {
         let gain = gain.min(gain_of(LOUDEST - loud)) * share;
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
             let source = source
+                .skip_duration(std::time::Duration::from_millis(Self::silence(path)))
                 .speed(speed)
                 .amplify(gain)
                 .delay(std::time::Duration::from_millis(delay_ms));

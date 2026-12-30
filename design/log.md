@@ -15,6 +15,7 @@ A scripted pirate was filmed standing, sitting, running, riding and jumping. No 
 The ninja goes low into a lunge, blades back, with dark shades behind on the way. What stays is a soft, dark shade, no longer a see-through statue. The way back is open for 8 seconds, not 4, and from anywhere on the map. It opens after 1.5 seconds, so that a key pressed twice in haste does not take you back. The wait is 25 seconds at every rank, before 14-10.
 
 - The owner's wish. The lunge is the original's own (motion 913); the one before had no ninja's version, so the ninja stood still.
+- It sounded like ToxicFog. Now the dash and the way back each have their own, the pair the original made for a ninja who vanishes and comes out again.
 
 A scripted ninja was filmed, and went back from 36 paces away. No person has played it.
 
