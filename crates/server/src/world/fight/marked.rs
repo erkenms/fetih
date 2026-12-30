@@ -1,6 +1,6 @@
 //! Monsters' marked blows: shown on the ground first, then striking whoever stands there.
 
-use data::{Ailment, Area};
+use data::{Ailment, Area, Hall};
 
 use super::*;
 use crate::world::{VIEW, far};
@@ -62,18 +62,33 @@ impl World {
         }
         let marks = self.pending.iter().filter(|(_, what)| {
             matches!(what, Pending::Marked(m) if m.map == map
-                && (m.hero == hero && m.struck == 0 && !m.blow.falls && !m.blow.rim
-                    || !m.blow.rim && geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
+                && (m.hero == hero && m.struck == 0 && !m.blow.falls && m.blow.hall.is_none()
+                    || m.blow.hall.is_none() && geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
         });
         if marks.count() >= MOST_MARKS {
             return false;
         }
         let toward = (to - from).as_vec2().normalize_or(Vec2::X);
+        let left = m.left_percent();
+        let tied = kind.blows.iter().any(|b| b.kin);
+        let brother = (self.monsters.iter())
+            .filter(|&(&o, other)| tied && o != id && other.map == map && other.hp > 0)
+            .filter(|(_, other)| {
+                other.kind.key == kind.key || kind.raised_by.as_ref() == Some(&other.kind.key)
+            })
+            .map(|(_, other)| other.cell)
+            .filter(|&at| at != from)
+            .min_by_key(|&at| (far(from, at), at.x, at.y));
         let ready = kind.blows.iter().zip(&m.blows).position(|(blow, &at)| {
             now >= at
                 && !blow.falls
-                && !blow.rim
+                && blow.hall.is_none()
+                && blow.life.0 < left
+                && left <= blow.life.1
                 && match blow.area {
+                    Area::Line { length, .. } if blow.kin => {
+                        brother.is_some_and(|b| far(from, b) as f32 <= length)
+                    }
                     Area::Circle { .. } if kind.boss => far(from, to) <= BOSS_THROWS,
                     Area::Circle { .. } => far(from, to) <= kind.reach,
                     area => geo::in_area(area, from.as_vec2(), toward, to.as_vec2()),
@@ -90,6 +105,10 @@ impl World {
             }
             Area::Circle { .. } => to.as_vec2(),
             _ => from.as_vec2(),
+        };
+        let toward = match brother {
+            Some(b) if blow.kin => (b - from).as_vec2().normalize_or(Vec2::X),
+            _ => toward,
         };
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
@@ -117,31 +136,40 @@ impl World {
         true
     }
 
-    /// Ignites the next stage of a hall's burning rim while its pack fights `hero`.
-    pub(in crate::world) fn marks_rim(&mut self, id: u32, hero: u32, now: f64) {
+    /// The next blow of a whole hall, once the last is over, while its pack fights `hero`.
+    pub(in crate::world) fn marks_hall(&mut self, id: u32, hero: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, kind, hall) = (m.map, m.kind, self.spawns[m.spawn].at);
-        let rim_blows: Vec<usize> = kind
-            .blows
-            .iter()
-            .enumerate()
-            .filter_map(|(i, b)| b.rim.then_some(i))
+        let left = m.left_percent();
+        let of_hall = |b: &data::Blow| b.hall.is_some() && b.life.0 < left && left <= b.life.1;
+        let blows: Vec<usize> = (0..kind.blows.len())
+            .filter(|&i| of_hall(&kind.blows[i]))
             .collect();
-        if rim_blows.is_empty() {
+        if blows.is_empty() {
             return;
         }
-        let at = hall.as_vec2();
-        let active = self.pending.iter().any(|(_, what)| {
-            matches!(what, Pending::Marked(pm) if pm.map == map && pm.blow.rim && pm.at == at)
+        let burns = self.pending.iter().any(|(_, what)| {
+            matches!(what, Pending::Marked(pm)
+                if pm.map == map && pm.blow.hall.is_some() && pm.hall == hall)
         });
-        if active {
+        if burns {
             return;
         }
-        let stage = self.rim_stage.entry((map, hall)).or_insert(0);
-        let n = rim_blows[(*stage).min(rim_blows.len() - 1)];
-        *stage = (*stage + 1).min(rim_blows.len() - 1);
+        let (first, stage) = (self.hall_stage.entry((map, hall))).or_insert((blows[0], 0));
+        if *first != blows[0] {
+            (*first, *stage) = (blows[0], 0);
+        }
+        let n = blows[(*stage).min(blows.len() - 1)];
+        let round = |degrees: f32| Vec2::from_angle((*stage as f32 * degrees).to_radians());
+        let (at, toward) = match kind.blows[n].hall {
+            Some(Hall::Turn(degrees)) => (hall.as_vec2(), round(degrees)),
+            // Never where it was, and never round in a circle one could learn at once.
+            Some(Hall::Wander(cells)) => ((hall.as_vec2() + round(140.0) * cells).round(), Vec2::X),
+            _ => (hall.as_vec2(), Vec2::X),
+        };
+        *stage += 1;
         let strikes = now + f64::from(kind.blows[n].warn);
-        self.puts(id, n, hero, (at, Vec2::X), strikes);
+        self.puts(id, n, hero, (at, toward), strikes);
     }
 
     /// Shows blow `n` of monster `id` on the ground, to strike there at `strikes`.
@@ -154,7 +182,7 @@ impl World {
             at: at.to_array(),
             toward: toward.to_array(),
         };
-        if kind.blows[n].rim {
+        if kind.blows[n].hall.is_some() {
             if let Some(p) = self.players.get(&hero) {
                 p.tell(told);
             }
@@ -201,7 +229,7 @@ impl World {
                     what,
                     Pending::Marked(pm)
                         if pm.map == map
-                            && (pm.blow.rim && pm.hall == hall
+                            && (pm.blow.hall.is_some() && pm.hall == hall
                                 || pm.blow.falls && (pm.hall == hall || room_empty))
                 )
             };
@@ -211,7 +239,7 @@ impl World {
                 .collect();
             for (_, what) in out {
                 if let Pending::Marked(pm) = what {
-                    if pm.blow.rim {
+                    if pm.blow.hall.is_some() {
                         if let Some(p) = self.players.get(&hero) {
                             p.tell(Down::Unmarked(pm.monster));
                         }
@@ -220,7 +248,7 @@ impl World {
                     }
                 }
             }
-            self.rim_stage.remove(&(map, hall));
+            self.hall_stage.remove(&(map, hall));
             return;
         }
         let Some(n) = m.kind.blows.iter().position(|b| b.falls) else {
@@ -245,7 +273,7 @@ impl World {
     pub(in crate::world) fn unmark(&mut self, id: u32) {
         let gone = self.pending.extract_if(
             ..,
-            |(_, what)| matches!(what, Pending::Marked(m) if m.monster == id && m.struck == 0 && !m.blow.rim),
+            |(_, what)| matches!(what, Pending::Marked(m) if m.monster == id && m.struck == 0 && m.blow.hall.is_none()),
         );
         if let Some((_, Pending::Marked(m))) = gone.last() {
             self.tell_ground(m.map, m.at, Down::Unmarked(id));
@@ -255,14 +283,18 @@ impl World {
     pub(super) fn land_marked(&mut self, mut m: Marked, due: f64, now: f64) {
         let dared = match self.monsters.get(&m.monster) {
             Some(monster) => monster.marks.dared,
-            None if m.blow.rim => None,
+            None if m.blow.hall.is_some() => None,
             None => return,
         };
-        if m.blow.rim && !self.hall_stands(m.map, m.at.as_ivec2()) {
+        if m.blow.hall.is_some() && !self.hall_stands(m.map, m.hall) {
             return;
         }
         let reach = match m.blow.area {
-            Area::Ring { outer, .. } if m.blow.rim => outer + 2,
+            Area::Ring { outer: far, .. } | Area::Fan { reach: far, .. }
+                if m.blow.hall.is_some() =>
+            {
+                far + 2
+            }
             _ => VIEW,
         };
         let near = self.player_blocks.near(m.map, m.at.as_ivec2(), reach);

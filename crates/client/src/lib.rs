@@ -7188,7 +7188,7 @@ impl Game {
             .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
     }
 
-    /// The traps, kegs and walls about.
+    /// The traps, kegs, walls and wards about.
     fn standing(&self, now: f64) -> Vec<reach::Standing> {
         let shown = self.placed.iter().filter_map(|placed| {
             let own = placed.by == self.online.id;
@@ -7210,6 +7210,7 @@ impl Game {
                 radius,
                 toward: placed.toward,
                 ours: own || self.ui.teammate(placed.by),
+                ward: false,
                 left: if own {
                     1.0 - gone.clamp(0.0, 1.0) as f32
                 } else {
@@ -7217,7 +7218,18 @@ impl Game {
                 },
             })
         });
-        shown.collect()
+        let wards = self.monsters.iter().filter(|m| m.alive());
+        let wards = wards.filter_map(|m| {
+            Some(reach::Standing {
+                at: self.world.cell_at(m.pos),
+                radius: Some(m.kind.ward?),
+                toward: Vec2::ZERO,
+                ours: false,
+                ward: true,
+                left: 1.0,
+            })
+        });
+        shown.chain(wards).collect()
     }
 
     /// The reach to draw: the spell aimed, else the one whose key is under the mouse.
@@ -9511,7 +9523,23 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         && game.spell.is_none()
                         && !(frail && !keys.is_empty())
                     {
-                        game.target = game.nearest_monster();
+                        // First who keeps the others alive.
+                        let foes = || game.monsters.iter().filter(|m| m.alive());
+                        let keeps = |m: &Monster| {
+                            m.kind.ward.is_some()
+                                || foes().any(|o| {
+                                    o.kind.key != m.kind.key
+                                        && o.kind.raised_by.as_ref() == Some(&m.kind.key)
+                                })
+                        };
+                        let away = |m: &Monster| rules::geo::paces(m.cell, cell);
+                        let keeper = (0..game.monsters.len())
+                            .filter(|&i| {
+                                let m = &game.monsters[i];
+                                m.alive() && away(m) < 16 && keeps(m)
+                            })
+                            .min_by_key(|&i| away(&game.monsters[i]));
+                        game.target = keeper.or_else(|| game.nearest_monster());
                     }
                     let key = (!keys.is_empty()).then(|| keys.remove(0).to_string());
                     let turned = keys

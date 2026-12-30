@@ -2,13 +2,7 @@
 
 use super::*;
 
-/// How far a floor's monsters stand from the middle of their hall.
-const SPREAD: i32 = 4;
-
-/// How far behind the last fight the gate to the next floor stands, where there is room.
-const BEHIND: i32 = 6;
-
-/// How long one of twins lies before the other has it up again.
+/// How long one lies before another has it up again.
 const RISES_MS: f64 = 8_000.0;
 
 fn keeper() -> &'static data::Npc {
@@ -40,16 +34,15 @@ impl World {
             return;
         }
         self.hang_gates(room, floor);
-        for (kind, amount, at) in &floor.foes {
-            let kind = &data::get().monsters[kind];
-            let spread = if *amount == 1 { 0 } else { SPREAD };
-            let place = Spawn::once(room, IVec2::from_array(*at), spread, kind);
+        for foe in &floor.foes {
+            let kind = &data::get().monsters[&foe.monster];
+            let place = Spawn::once(room, IVec2::from_array(foe.at), foe.spread, kind);
             // One of a room that is gone, if any.
             let slot = (self.spawns.iter())
                 .position(|s| s.once && s.amount == 0 && s.map.copy_of().is_some())
                 .unwrap_or(self.spawns.len());
             self.set_spawn(slot, place);
-            for _ in 0..*amount {
+            for _ in 0..foe.amount {
                 self.add_monster(slot, now);
             }
         }
@@ -64,17 +57,18 @@ impl World {
     /// The gate back to the city, behind who comes in, and the one up, behind the last fight.
     fn hang_gates(&mut self, room: MapId, floor: &data::tower::Floor) {
         let start = IVec2::from_array(floor.start);
-        let mut halls = floor.foes.iter().map(|(.., at)| IVec2::from_array(*at));
-        let last = halls.next_back().unwrap_or(start);
-        let before = halls.rfind(|&h| h != last).unwrap_or(start);
-        let up = self.open_way(room, last, last - before, BEHIND);
-        let back = self.open_way(room, start, IVec2::NEG_ONE, 3);
+        let ahead = floor
+            .foes
+            .first()
+            .map_or(start, |f| IVec2::from_array(f.at));
+        let back = self.open_way(room, start, start - ahead, 4);
         let gate = |at: IVec2, to, land| data::Exit {
             at: at.to_array(),
             to,
             land,
         };
         let out = keeper().place;
+        let up = IVec2::from_array(floor.end);
         let gates = vec![gate(up, room, floor.start), gate(back, out.map, out.at)];
         self.exits.insert(room, gates);
     }
@@ -138,7 +132,7 @@ impl World {
         }
         self.pending
             .retain(|(_, what)| !matches!(what, fight::Pending::Marked(m) if m.map == room));
-        self.rim_stage.retain(|&(m, _), _| m != room);
+        self.hall_stage.retain(|&(m, _), _| m != room);
         self.no_jump.remove(&room);
         self.exits.remove(&room);
     }
@@ -175,11 +169,12 @@ impl World {
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
     }
 
-    /// The fallen `id` waits for its twin to have it up, and then rises where it lies.
-    pub(super) fn twin_waits(&mut self, id: u32, now: f64) -> bool {
+    /// The fallen `id` waits for another to have it up, and then rises where it lies.
+    pub(super) fn waits_to_rise(&mut self, id: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        if !m.kind.twins || !self.living_kind(map, &m.kind.key) {
+        let by = m.kind.raised_by.as_ref();
+        if !by.is_some_and(|by| self.living_kind(map, by)) {
             return false;
         }
         if now - m.died >= RISES_MS {
@@ -189,6 +184,15 @@ impl World {
             self.move_monster(id, cell, Gait::Born);
         }
         true
+    }
+
+    /// Whether one of its floor's warders keeps monster `id` from harm.
+    pub(super) fn warded(&self, id: u32) -> bool {
+        let m = &self.monsters[&id];
+        let near = |w: &Monster| {
+            w.map == m.map && w.hp > 0 && w.kind.ward.is_some_and(|r| far(w.cell, m.cell) <= r)
+        };
+        m.kind.ward.is_none() && m.map.copy_of().is_some() && self.monsters.values().any(near)
     }
 
     /// Where a hero saved on `map` comes back, if that was in the tower.

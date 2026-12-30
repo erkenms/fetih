@@ -891,7 +891,8 @@ impl Game {
             }
             mark.struck += 1;
             let by = self.online.monsters.get(&mark.monster);
-            let bolt = !mark.blow.rim && by.is_some_and(|&i| self.monsters[i].kind.messenger);
+            let bolt =
+                mark.blow.hall.is_none() && by.is_some_and(|&i| self.monsters[i].kind.messenger);
             if mark.at.distance(self.hero.cell.as_vec2()) <= HEARD {
                 let sound = if bolt { BOLT_SOUND } else { GROUND_SOUND };
                 self.sound.impact(&self.vfs, sound, now);
@@ -899,7 +900,7 @@ impl Game {
             if bolt {
                 self.puffs.push((BOLT, self.world.point_at(mark.at), now));
             } else if let data::Area::Ring { inner, .. } = mark.blow.area
-                && mark.blow.rim
+                && mark.blow.hall == Some(data::Hall::Rim)
             {
                 let hero = self.hero.cell.as_vec2();
                 for cell in mark.cells() {
@@ -2092,7 +2093,7 @@ impl Game {
                     _ => at + toward,
                 };
                 let aim = self.world.point_at(aim);
-                if !blow.rim {
+                if blow.hall.is_none() {
                     m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
                     if m.kind.messenger {
                         self.hit_fx
@@ -2112,8 +2113,8 @@ impl Game {
                 let alive = o.monster(id).is_some_and(|i| self.monsters[i].alive());
                 self.marks.retain(|m| {
                     m.monster != id
-                        || (m.blow.rim && alive)
-                        || (m.struck > 0 && !m.blow.falls && !m.blow.rim)
+                        || (m.blow.hall.is_some() && alive)
+                        || (m.struck > 0 && !m.blow.falls && m.blow.hall.is_none())
                 });
             }
             Down::Flames { by, on, count } => {

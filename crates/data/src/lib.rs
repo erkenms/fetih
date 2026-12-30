@@ -14,13 +14,17 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub mod tower;
 
-const FILES: [(&str, &str); 13] = [
+const FILES: [(&str, &str); 14] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("gear.toml", include_str!("../../../data/gear.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
     ("spawns.toml", include_str!("../../../data/spawns.toml")),
     ("tower.toml", include_str!("../../../data/tower.toml")),
+    (
+        "tower_rooms.toml",
+        include_str!("../../../data/tower_rooms.toml"),
+    ),
     ("shops.toml", include_str!("../../../data/shops.toml")),
     ("npcs.toml", include_str!("../../../data/npcs.toml")),
     ("skills.toml", include_str!("../../../data/skills.toml")),
@@ -319,8 +323,11 @@ pub struct Monster {
     pub messenger: bool,
     /// Whose aide it is: that king comes when enough of them have fallen.
     pub king: Option<String>,
-    /// They fall for good only together: one rises again while another of its kind stands.
-    pub twins: bool,
+    /// The kind that has it up again when it falls, for as long as one of that kind stands: its
+    /// own for twins.
+    pub raised_by: Option<String>,
+    /// Cells round it within which nothing hurts another monster while it stands.
+    pub ward: Option<i32>,
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
@@ -353,9 +360,30 @@ pub struct Blow {
     /// It marks this only when it falls, where it falls.
     #[serde(default)]
     pub falls: bool,
-    /// Closes in around a hall's center while its pack stands, and goes out when the hall clears.
+    /// It comes again and again over a whole hall while its pack stands, and goes out with it.
+    pub hall: Option<Hall>,
+    /// From it to another of its kind, wherever the hero is.
     #[serde(default)]
-    pub rim: bool,
+    pub kin: bool,
+    /// The life it has left while it marks this, in percent: more than the first.
+    #[serde(skip, default = "whole")]
+    pub life: (u32, u32),
+}
+
+/// How the blows of a hall follow each other.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Hall {
+    /// The first, then the next, and the last on and on, burning inward from the hall's edge.
+    Rim,
+    /// Each so many degrees farther round the hall's middle.
+    Turn(f32),
+    /// Round a point so many cells from the middle, each time another.
+    Wander(f32),
+}
+
+fn whole() -> (u32, u32) {
+    (0, 100)
 }
 
 /// The ground a marked blow strikes, in cells.
@@ -2212,7 +2240,15 @@ pub fn map_cells(text: &str) -> Result<HashMap<MapId, BTreeMap<Cell, bool>>, Str
 }
 
 fn load(lang: Lang) -> Result<Data, String> {
-    let raw: RawMaps = parse("maps.toml")?;
+    let mut raw: RawMaps = parse("maps.toml")?;
+    for (key, art, music) in tower::maps()? {
+        let map = format!(
+            "art = '{art}'\ntitles = [{{ place = 'seal_tower' }}]\n\
+             music = [{{ tracks = [{{ track = '{music}', duration = 83 }}], delay = 5 }}]"
+        );
+        let map = toml::from_str(&map).map_err(|e| format!("{key}: {e}"))?;
+        raw.maps.insert(key, map);
+    }
     let by_key: HashMap<String, MapId> = raw
         .maps
         .keys()
@@ -2265,7 +2301,10 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         maps.push(Map {
             key: key.clone(),
-            name: words.get(key)?,
+            name: match key.starts_with(tower::KEY) {
+                true => words.get("seal_tower")?,
+                false => words.get(key)?,
+            },
             art: m.art.clone(),
             peaceful: m.peaceful,
             clouds: m.clouds,
@@ -2415,7 +2454,8 @@ fn load(lang: Lang) -> Result<Data, String> {
                 thief: m.thief,
                 steed: m.steed,
                 messenger: m.messenger,
-                twins: false,
+                raised_by: None,
+                ward: None,
                 king: m.king,
                 size: m.size,
                 attack: m.attack,
@@ -2429,7 +2469,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             },
         );
     }
-    let tower = tower::load(&mut monsters, &map)?;
+    let tower = tower::load(&mut monsters, &words, map)?;
     let monster = |file: &str, key: &str| {
         monsters
             .contains_key(key)

@@ -152,6 +152,8 @@ pub struct Standing {
     pub toward: Vec2,
     /// The hero's own or a teammate's.
     pub ours: bool,
+    /// The circle of a monster within which nothing hurts the others.
+    pub ward: bool,
     /// How much of its time is left, where the hero knows.
     pub left: f32,
 }
@@ -694,7 +696,11 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
     let mut pen = Pen::new(gfx, world, f64::MIN, now);
     pen.strength = 0.6;
     for it in all {
-        let tone = if it.ours { ICE } else { RED };
+        let tone = match it.ours {
+            _ if it.ward => GOLD,
+            true => ICE,
+            false => RED,
+        };
         let Some(radius) = it.radius else {
             pen.wall(it.at, it.toward, tone, it.left);
             continue;
@@ -707,7 +713,7 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
         let middle = it.at + it.toward / 2.0;
         let ink = Ink {
             tone,
-            fill: (0.0, 0.0),
+            fill: if it.ward { (0.0, 0.16) } else { (0.0, 0.0) },
             ..COVER
         };
         pen.figure((middle, it.at), &ring, ink, |c| {
@@ -801,7 +807,7 @@ impl Mark {
                     fill: (ink.fill.0 * trail, ink.fill.1),
                     ..ink
                 };
-                let (from, to) = if self.blow.rim {
+                let (from, to) = if self.blow.hall == Some(data::Hall::Rim) {
                     (outer - (outer - inner) * part, outer)
                 } else {
                     (inner, inner + (outer - inner) * part)

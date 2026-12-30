@@ -1,12 +1,10 @@
 # The tower: a hero's own fights, floor after floor, each in a room of its own.
 #
-# `rooms` take turns, from the floor `from` until others begin. A hero comes in at `start`; the
-# `halls` follow in the order one comes to them, at most 60 cells' walk from one to the next.
-#
-# `floors`, from the first: who stands in which hall. Floor F is level 40 + F / 10, and every
-# monster there is as strong for that level as it is out in the world for its own. Only a floor's
-# own `blows` are marked, by those they are given to; `life` and `strength` are in percent of a
-# plain monster's, for the strong ones. `twins` fall only together: see `design/systems/tower.md`.
+# `crates/data/src/tower.rs` makes floor F by a rule from what stands here: the room F modulo 100
+# of `tower_rooms.toml`, a company of `kinds` and a twist. Every tenth has one of the `strong`,
+# and floors 100, 200 ... 1,000 are the `kings`, by hand. Floor F is level 40 + F / 10, and every
+# monster there is as strong for that level as it is out in the world for its own. `life` and
+# `strength` are in percent of a plain monster's. See `design/systems/tower.md`.
 
 [blows]
 # From afar, under the hero.
@@ -24,384 +22,302 @@ quake = { area = { circle = { radius = 4 } }, warn = 1200, every = 9000, harm = 
 wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, harm = 350 }
 # Where it falls: it burns 3 times, but where another burns already, or for the last of the floor.
 ember = { area = { circle = { radius = 3 } }, warn = 1000, every = 5000, harm = 200, times = 3, falls = true }
-# From a hall's rim: closes inward while its pack stands, and goes out when the hall is clear.
-rim_outer = { area = { ring = { inner = 10, outer = 22 } }, warn = 1500, every = 7000, harm = 180, times = 5, rim = true }
-rim_mid = { area = { ring = { inner = 8, outer = 22 } }, warn = 1500, every = 7000, harm = 200, times = 5, rim = true }
-rim_tight = { area = { ring = { inner = 6, outer = 22 } }, warn = 1500, every = 7000, harm = 220, times = 5, rim = true }
+# Of a whole hall, from its middle, while its pack fights: see `Hall` in `crates/data/src/lib.rs`.
+rim_outer = { area = { ring = { inner = 10, outer = 22 } }, warn = 1500, every = 7000, harm = 180, times = 5, hall = "rim" }
+rim_mid = { area = { ring = { inner = 8, outer = 22 } }, warn = 1500, every = 7000, harm = 200, times = 5, hall = "rim" }
+rim_tight = { area = { ring = { inner = 6, outer = 22 } }, warn = 1500, every = 7000, harm = 220, times = 5, hall = "rim" }
+hand = { area = { fan = { reach = 22, half = 45 } }, warn = 1400, every = 2000, harm = 220, times = 2, hall = { turn = 75 } }
+light = { area = { ring = { inner = 6, outer = 26 } }, warn = 1900, every = 5000, harm = 180, times = 4, hall = { wander = 5 } }
+# From one of a pair to the other, wherever the hero stands.
+chain = { area = { line = { length = 13, width = 1.2 } }, warn = 900, every = 5000, harm = 160, times = 3, kin = true }
+# The sealed kings' own.
+flood = { area = { fan = { reach = 24, half = 90 } }, warn = 1800, every = 4000, harm = 160, times = 3, does = { slow = 1 }, hall = { turn = 180 } }
+gale = { area = { fan = { reach = 24, half = 40 } }, warn = 1300, every = 3000, harm = 120, does = { push = 7 }, hall = { turn = 80 } }
+bolts = { area = { circle = { radius = 3 } }, warn = 1000, every = 4000, harm = 260, times = 3 }
+near_ice = { area = { circle = { radius = 4 } }, warn = 1100, every = 9000, harm = 260, does = { slow = 2 } }
+mid_ice = { area = { ring = { inner = 3, outer = 8 } }, warn = 900, every = 9000, harm = 260, does = { slow = 2 } }
+far_ice = { area = { ring = { inner = 7, outer = 12 } }, warn = 900, every = 9000, harm = 260, does = { slow = 2 } }
 
-[[rooms]]
-map = "maze_4"
-start = [102, 46]
-halls = [[132, 78], [156, 88], [94, 86]]
+# Who waits alone in the last hall of every tenth floor, and what it marks.
+[strong]
+ghost_king = ["quake", "wave", "frost"]
+bandit_king = ["lance", "sweep", "fire"]
+monkey_king = ["quake", "wave", "hook"]
+rat_king = ["fire", "sweep", "quake"]
+smart_monkey = ["shove", "stone", "wave"]
+winged_snake_king = ["venom", "sweep", "hook"]
+eidolon_king = ["quake", "wave", "fire"]
+snow_ape = ["quake", "frost", "shove"]
+thunder_ape_king = ["shove", "quake", "wave"]
+snakeman_king = ["frost", "hook", "wave"]
+elf_king = ["fire", "wave", "stone"]
+sand_devil = ["hook", "quake", "sweep"]
+hill_monster_king = ["wave", "quake", "stone"]
+crazy_snake = ["venom", "lance", "wave"]
+blade_ghost_king = ["lance", "sweep", "frost"]
+stone_monster = ["quake", "wave", "stone"]
+birdman_king = ["shove", "lance", "stone"]
+blade_monster = ["sweep", "lance", "quake"]
+hawk_boss = ["shove", "wave", "stone"]
+robber_king = ["lance", "shove", "fire"]
+giant_ape_king = ["shove", "quake", "stone"]
+sand_monster_king = ["hook", "sweep", "quake"]
+bird_king = ["shove", "lance", "frost"]
+rock_monster_king = ["quake", "wave", "shove"]
+bat_king = ["venom", "quake", "frost"]
+silver_hawk = ["lance", "shove", "wave"]
+cateran_boss = ["sweep", "lance", "hook"]
+fire_snake = ["fire", "lance", "venom"]
+roaring_ape = ["shove", "stone", "quake"]
+mount_monster = ["wave", "stone", "sweep"]
 
-[[rooms]]
-map = "maze_9"
-start = [100, 52]
-halls = [[128, 80], [112, 106], [122, 128]]
+# Who can stand on a floor, and what each may mark.
+[[kinds]]
+plain = "poltergeist"
+messenger = "human_messenger"
+elite = "heavy_ghost"
+plain_blows = ["sweep"]
+messenger_blows = ["frost"]
+elite_blows = ["wave", "frost"]
 
-[[rooms]]
-map = "maze_3"
-start = [140, 62]
-halls = [[160, 96], [128, 108], [128, 134]]
+[[kinds]]
+plain = "winged_snake"
+messenger = "winged_snake_messenger"
+elite = "winged_snake_elite"
+plain_blows = ["hook"]
+messenger_blows = ["venom"]
+elite_blows = ["sweep", "venom"]
 
-[[rooms]]
-map = "maze_8"
-start = [100, 52]
-halls = [[134, 80], [116, 94], [74, 94]]
+[[kinds]]
+plain = "bandit"
+messenger = "bandit_messenger"
+elite = "bandit_elite"
+plain_blows = ["lance"]
+messenger_blows = ["stone", "fire"]
+elite_blows = ["lance", "shove"]
 
-[[rooms]]
-map = "maze_5"
-start = [102, 46]
-halls = [[132, 76], [156, 88], [140, 116]]
+[[kinds]]
+plain = "ratling"
+messenger = "ratling_messenger"
+elite = "fire_rat"
+plain_blows = ["sweep"]
+messenger_blows = ["fire"]
+elite_blows = ["fire", "sweep"]
 
-[[rooms]]
-map = "maze_7"
-start = [128, 68]
-halls = [[164, 92], [188, 112], [230, 140]]
+[[kinds]]
+plain = "fire_spirit"
+messenger = "eidolon_messenger"
+elite = "fire_spirit_elite"
+plain_blows = ["quake"]
+messenger_blows = ["fire"]
+elite_blows = ["fire", "wave"]
 
-[[rooms]]
-map = "maze_2"
-start = [140, 62]
-halls = [[160, 96], [128, 134], [144, 154]]
+[[kinds]]
+plain = "macaque"
+messenger = "macaque_messenger"
+elite = "macaque_elite"
+plain_blows = ["shove"]
+messenger_blows = ["frost", "stone"]
+elite_blows = ["quake", "wave"]
 
-[[rooms]]
-map = "ice_crypt_1"
-from = 31
-start = [280, 231]
-halls = [[244, 223], [243, 183], [216, 144]]
+[[kinds]]
+plain = "giant_ape"
+messenger = "giant_ape_messenger"
+elite = "giant_ape_elite"
+plain_blows = ["shove"]
+messenger_blows = ["stone"]
+elite_blows = ["shove", "quake"]
 
-[[rooms]]
-map = "ice_crypt_2"
-from = 31
-start = [292, 482]
-halls = [[334, 459], [316, 418], [275, 417]]
+[[kinds]]
+plain = "thunder_ape"
+messenger = "thunder_ape_messenger"
+elite = "thunder_ape_elite"
+plain_blows = ["shove"]
+messenger_blows = ["fire", "stone"]
+elite_blows = ["wave", "quake"]
 
-[[rooms]]
-map = "ice_crypt_1"
-from = 31
-start = [84, 276]
-halls = [[74, 318], [111, 330], [125, 369]]
+[[kinds]]
+plain = "snakeman"
+messenger = "snakeman_messenger"
+elite = "snakeman_elite"
+plain_blows = ["hook"]
+messenger_blows = ["venom"]
+elite_blows = ["wave", "hook"]
 
-[[rooms]]
-map = "ice_crypt_2"
-from = 31
-start = [236, 311]
-halls = [[259, 272], [224, 270], [191, 309]]
+[[kinds]]
+plain = "sand_monster"
+messenger = "sand_monster_messenger"
+elite = "sand_monster_elite"
+plain_blows = ["hook"]
+messenger_blows = ["stone"]
+elite_blows = ["hook", "quake"]
 
-[[rooms]]
-map = "ice_crypt_1"
-from = 31
-start = [532, 493]
-halls = [[499, 458], [473, 424], [511, 383]]
+[[kinds]]
+plain = "hill_monster"
+messenger = "hill_monster_messenger"
+elite = "hill_monster_elite"
+plain_blows = ["quake"]
+messenger_blows = ["stone"]
+elite_blows = ["wave", "quake"]
 
-[[rooms]]
-map = "ice_crypt_2"
-from = 31
-start = [465, 292]
-halls = [[504, 326], [466, 330], [494, 365]]
+[[kinds]]
+plain = "rock_monster"
+messenger = "rock_monster_messenger"
+elite = "rock_monster_elite"
+plain_blows = ["quake"]
+messenger_blows = ["stone"]
+elite_blows = ["quake", "wave"]
 
-[[rooms]]
-map = "ice_crypt_3"
-from = 41
-start = [445, 680]
-halls = [[449, 645], [488, 645]]
+[[kinds]]
+plain = "blade_ghost"
+messenger = "blade_ghost_messenger"
+elite = "blade_ghost_elite"
+plain_blows = ["sweep"]
+messenger_blows = ["frost"]
+elite_blows = ["lance", "sweep"]
 
-[[rooms]]
-map = "ice_crypt_4"
-from = 41
-start = [269, 272]
-halls = [[230, 247], [215, 282]]
+[[kinds]]
+plain = "birdman"
+messenger = "birdman_messenger"
+elite = "birdman_elite"
+plain_blows = ["shove"]
+messenger_blows = ["frost"]
+elite_blows = ["shove", "lance"]
 
-[[rooms]]
-map = "ice_crypt_3"
-from = 41
-start = [145, 345]
-halls = [[172, 380], [211, 399]]
+[[kinds]]
+plain = "hawk_king"
+messenger = "hawk_messenger"
+elite = "hawk_king_elite"
+plain_blows = ["lance"]
+messenger_blows = ["stone"]
+elite_blows = ["shove", "quake"]
 
-[[rooms]]
-map = "ice_crypt_4"
-from = 41
-start = [413, 229]
-halls = [[452, 229], [470, 264]]
+[[kinds]]
+plain = "robber"
+messenger = "robber_messenger"
+elite = "robber_elite"
+plain_blows = ["lance"]
+messenger_blows = ["stone", "fire"]
+elite_blows = ["lance", "sweep"]
 
-[[rooms]]
-map = "ice_crypt_3"
-from = 41
-start = [497, 296]
-halls = [[533, 286], [555, 322]]
+[[kinds]]
+plain = "tomb_bat"
+messenger = "bat_messenger"
+elite = "tomb_bat_elite"
+plain_blows = ["sweep"]
+messenger_blows = ["venom"]
+elite_blows = ["frost", "quake"]
 
-[[rooms]]
-map = "ice_crypt_4"
-from = 41
-start = [402, 398]
-halls = [[437, 386], [470, 400]]
+# The sealed kings, on floors 100, 200 ... 1,000. In `foes`, `raised_by` is the number of the one
+# that has these up again for as long as it stands. A king's `phases` begin when it has so much
+# of its life left, in percent.
 
-[[rooms]]
-map = "ice_crypt_3"
-from = 41
-start = [523, 543]
-halls = [[487, 570], [452, 602]]
+# The dead of his house get up for as long as he stands.
+[[kings]]
+art = "mine"
+music = "DeadorHealth"
+start = [24, 38]
+end = [68, 74]
+foes = [
+    { monster = "ghost_king", name = "hollow_king", at = [52, 54], life = 1000, strength = 125, blows = ["quake", "wave"] },
+    { monster = "heavy_ghost", amount = 2, at = [52, 54], blows = ["sweep"], raised_by = 1 },
+    { monster = "poltergeist", amount = 4, at = [52, 54], raised_by = 1 },
+]
 
-[[rooms]]
-map = "ice_crypt_4"
-from = 41
-start = [216, 331]
-halls = [[212, 296], [185, 261]]
+# Two brothers under one tree, a burning chain between them: they fall only together.
+[[kings]]
+art = "flower"
+music = "Jianan"
+start = [100, 118]
+end = [109, 80]
+foes = [
+    { monster = "giant_ape_king", name = "elder_brother", at = [104, 90], life = 650, strength = 125, blows = ["chain", "shove", "quake"], raised_by = 2 },
+    { monster = "monkey_king", name = "younger_brother", at = [92, 92], life = 650, strength = 115, blows = ["chain", "hook", "stone"], raised_by = 1 },
+]
 
-[[rooms]]
-map = "ice_crypt_3"
-from = 41
-start = [240, 358]
-halls = [[250, 393], [289, 432]]
+# The water comes over one half of his cave, and then over the other.
+[[kings]]
+art = "qiling"
+music = "DeadorHealth"
+start = [36, 56]
+end = [30, 29]
+foes = [
+    { monster = "snakeman_king", name = "drowned_king", at = [47, 38], life = 1100, strength = 125, blows = ["flood", "venom", "hook"] },
+]
 
-[[rooms]]
-map = "ice_crypt_4"
-from = 41
-start = [312, 489]
-halls = [[351, 493]]
-
-[[rooms]]
-map = "ice_crypt_5"
-from = 51
-start = [383, 511]
-halls = [[416, 512], [453, 536]]
-
-[[rooms]]
-map = "ice_crypt_6"
-from = 51
-start = [550, 362]
-halls = [[576, 400], [563, 434]]
-
-[[rooms]]
-map = "ice_crypt_5"
-from = 51
-start = [270, 228]
-halls = [[232, 216], [240, 182]]
-
-[[rooms]]
-map = "ice_crypt_6"
-from = 51
-start = [254, 327]
-halls = [[248, 360], [287, 377]]
-
-[[rooms]]
-map = "ice_crypt_5"
-from = 51
-start = [256, 332]
-halls = [[256, 368], [290, 378]]
-
-[[rooms]]
-map = "ice_crypt_6"
-from = 51
-start = [425, 622]
-halls = [[448, 584], [454, 550]]
-
-[[rooms]]
-map = "ice_crypt_5"
-from = 51
-start = [530, 378]
-halls = [[512, 416], [551, 425]]
-
-[[rooms]]
-map = "ice_crypt_6"
-from = 51
-start = [246, 225]
-halls = [[208, 216], [174, 193]]
-
-[[rooms]]
-map = "ice_crypt_5"
-from = 51
-start = [427, 619]
-halls = [[448, 584], [449, 550]]
-
-[[rooms]]
-map = "ice_crypt_6"
-from = 51
-start = [383, 516]
-halls = [[416, 512]]
-
-[[rooms]]
-map = "glacier"
-from = 61
+# Nobody jumps on his ice, and it breaks from his feet outward.
+[[kings]]
+art = "jokul01"
+music = "Snow"
 start = [19, 15]
-halls = [[46, 40]]
+end = [43, 47]
+no_jump = true
+foes = [
+    { monster = "snow_ape", name = "white_king", at = [44, 40], life = 1100, strength = 125, blows = ["near_ice", "mid_ice", "far_ice"] },
+]
 
-[[rooms]]
-map = "glacier"
-from = 61
-start = [44, 45]
-halls = [[20, 17]]
+# Thunder where one stood; when he is hurt, the storm goes round with him.
+[[kings]]
+art = "tiger"
+music = "DeadorHealth"
+start = [51, 80]
+end = [40, 27]
+foes = [
+    { monster = "thunder_ape_king", name = "thunder_king", at = [48, 48], life = 1200, strength = 125, blows = ["bolts", "wave"], phases = [{ from = 60, blows = ["hand"] }] },
+]
 
-# One trick a floor.
-[[floors]]
-foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling", amount = 5, hall = 2 }]
-[[floors]]
-foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling_messenger", amount = 2, hall = 2, blows = ["stone"] }, { monster = "ratling", amount = 3, hall = 2 }]
-[[floors]]
-foes = [{ monster = "bandit", amount = 3, hall = 1, blows = ["lance"] }, { monster = "bandit", amount = 4, hall = 2, blows = ["lance"] }]
-[[floors]]
-foes = [{ monster = "fire_spirit", amount = 4, hall = 1 }, { monster = "fire_spirit_elite", amount = 1, hall = 2, blows = ["fire"] }, { monster = "fire_spirit", amount = 3, hall = 2 }]
-[[floors]]
-foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { monster = "giant_ape", amount = 4, hall = 2, blows = ["shove"] }]
-[[floors]]
-foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "winged_snake", amount = 4, hall = 2 }]
-[[floors]]
-foes = [{ monster = "macaque", amount = 3, hall = 1 }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "macaque", amount = 2, hall = 2 }]
-[[floors]]
-foes = [{ monster = "poltergeist", amount = 5, hall = 1 }, { monster = "human_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "poltergeist", amount = 4, hall = 2 }]
-[[floors]]
-foes = [{ monster = "snakeman", amount = 4, hall = 1 }, { monster = "snakeman_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "snakeman", amount = 3, hall = 2 }]
-[[floors]]
-foes = [{ monster = "ghost_king", amount = 1, hall = 1, life = 630, strength = 110, blows = ["quake", "wave"] }]
+# Four jailers hold him, and nothing hurts him within their circles.
+[[kings]]
+art = "prison"
+music = "DeadorHealth"
+start = [100, 145]
+end = [100, 70]
+foes = [
+    { monster = "rock_monster_king", name = "chained_king", at = [100, 100], life = 1000, strength = 130, blows = ["quake", "wave", "hook"] },
+    { monster = "blade_ghost_elite", name = "jailer", at = [95, 100], life = 230, blows = ["sweep"], ward = 7 },
+    { monster = "blade_ghost_elite", name = "jailer", at = [105, 100], life = 230, blows = ["sweep"], ward = 7 },
+    { monster = "blade_ghost_elite", name = "jailer", at = [100, 95], life = 230, blows = ["lance"], ward = 7 },
+    { monster = "blade_ghost_elite", name = "jailer", at = [100, 105], life = 230, blows = ["lance"], ward = 7 },
+]
 
-# Two.
-[[floors]]
-foes = [{ monster = "bandit", amount = 3, hall = 1, blows = ["lance"] }, { monster = "bandit_messenger", amount = 2, hall = 2, blows = ["fire"] }, { monster = "bandit", amount = 3, hall = 2, blows = ["lance"] }]
-[[floors]]
-foes = [{ monster = "ratling", amount = 5, hall = 1 }, { monster = "fire_rat", amount = 2, hall = 2, blows = ["sweep"] }, { monster = "ratling", amount = 4, hall = 3 }]
-[[floors]]
-foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "hill_monster", amount = 3, hall = 1, blows = ["hook"] }, { monster = "hill_monster", amount = 3, hall = 2, blows = ["hook"] }, { monster = "fire_spirit_elite", amount = 1, hall = 2, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "winged_snake", amount = 6, hall = 1 }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "winged_snake_elite", amount = 2, hall = 2, blows = ["sweep"] }]
-[[floors]]
-foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { monster = "giant_ape_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "giant_ape", amount = 3, hall = 2, blows = ["shove"] }]
-[[floors]]
-foes = [{ monster = "heavy_ghost", amount = 3, hall = 1, blows = ["sweep"] }, { monster = "human_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "poltergeist", amount = 5, hall = 2 }]
-[[floors]]
-foes = [{ monster = "thunder_ape", amount = 4, hall = 1 }, { monster = "thunder_ape_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "thunder_ape_elite", amount = 1, hall = 3, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "snakeman", amount = 4, hall = 1, blows = ["hook"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
-[[floors]]
-foes = [{ monster = "bandit_king", amount = 1, hall = 1, life = 770, strength = 115, blows = ["lance", "sweep", "fire"] }]
+# Four of him: the false ones get up again, and never mark the ground.
+[[kings]]
+art = "house03"
+music = "Jianan"
+start = [35, 33]
+end = [57, 81]
+foes = [
+    { monster = "robber_king", name = "many_faced_king", at = [50, 58], spread = 6, life = 900, strength = 125, blows = ["lance", "sweep", "stone"] },
+    { monster = "robber_king", name = "many_faced_king", amount = 3, at = [50, 58], spread = 6, life = 220, strength = 60, raised_by = 1 },
+]
 
-# Two together, and more of them.
-[[floors]]
-foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "sand_monster", amount = 4, hall = 2, blows = ["hook"] }]
-[[floors]]
-foes = [{ monster = "bandit", amount = 4, hall = 1, blows = ["lance"] }, { monster = "bandit_elite", amount = 1, hall = 2, blows = ["lance", "shove"] }, { monster = "bandit_messenger", amount = 2, hall = 2, blows = ["stone"] }]
-[[floors]]
-foes = [{ monster = "macaque", amount = 6, hall = 1 }, { monster = "macaque_elite", amount = 2, hall = 2, blows = ["wave"] }, { monster = "macaque_messenger", amount = 2, hall = 3, blows = ["fire"] }]
-[[floors]]
-foes = [{ monster = "blade_ghost", amount = 3, hall = 1, blows = ["sweep"] }, { monster = "blade_ghost", amount = 3, hall = 2, blows = ["sweep"] }, { monster = "human_messenger", amount = 3, hall = 2, blows = ["frost"] }]
-[[floors]]
-foes = [{ monster = "fire_spirit", amount = 5, hall = 1 }, { monster = "fire_spirit_elite", amount = 2, hall = 2, blows = ["fire", "sweep"] }]
-[[floors]]
-foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake"] }, { monster = "rock_monster", amount = 4, hall = 2, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "winged_snake", amount = 6, hall = 1 }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["hook"] }]
-[[floors]]
-foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "thunder_ape_messenger", amount = 3, hall = 2, blows = ["fire"] }, { monster = "thunder_ape", amount = 3, hall = 2, blows = ["shove"] }]
-[[floors]]
-foes = [{ monster = "robber", amount = 3, hall = 1, blows = ["lance"] }, { monster = "robber_elite", amount = 1, hall = 2, blows = ["lance", "wave"] }, { monster = "robber_messenger", amount = 2, hall = 2, blows = ["stone"] }]
-[[floors]]
-foes = [{ monster = "monkey_king", amount = 1, hall = 1, life = 910, strength = 120, blows = ["quake", "wave", "hook"] }]
+# His wind goes round the shore and throws whoever it finds.
+[[kings]]
+art = "dragon"
+music = "DeadorHealth"
+start = [100, 120]
+end = [146, 78]
+foes = [
+    { monster = "birdman_king", name = "storm_king", at = [122, 86], life = 1250, strength = 130, blows = ["gale", "lance", "quake"] },
+]
 
-# On the ice: twins, by themselves first, and what slows between them.
-[[floors]]
-foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_elite", amount = 2, hall = 2, twins = true, life = 200 }]
-[[floors]]
-foes = [{ monster = "human_messenger", amount = 3, hall = 1, blows = ["frost"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["hook"] }]
-[[floors]]
-foes = [{ monster = "giant_ape", amount = 4, hall = 1 }, { monster = "giant_ape_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["shove"] }]
-[[floors]]
-foes = [{ monster = "blade_ghost", amount = 4, hall = 1, blows = ["sweep"] }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2 }]
-[[floors]]
-foes = [{ monster = "robber_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["lance"] }, { monster = "robber", amount = 5, hall = 2 }]
-[[floors]]
-foes = [{ monster = "rock_monster", amount = 3, hall = 1, blows = ["quake"] }, { monster = "rock_monster_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "rock_monster", amount = 2, hall = 2, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 180, blows = ["wave"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
-[[floors]]
-foes = [{ monster = "sand_monster", amount = 5, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake", "frost"] }, { monster = "sand_monster", amount = 3, hall = 2, blows = ["hook"] }]
-[[floors]]
-foes = [{ monster = "thunder_ape_elite", amount = 2, hall = 1, twins = true, life = 180, blows = ["wave"] }, { monster = "hill_monster_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["quake"] }]
-[[floors]]
-foes = [{ monster = "snow_ape", amount = 2, hall = 2, twins = true, life = 700, strength = 120, blows = ["quake", "frost"] }]
+# All burns but where his lantern shines; below half his life the fire closes in.
+[[kings]]
+art = "icecrypt-lev5"
+music = "DeadorHealth"
+start = [416, 512]
+end = [470, 560]
+foes = [
+    { monster = "eidolon_king", name = "lantern_king", at = [453, 536], life = 1300, strength = 130, blows = ["fire"], phases = [{ from = 100, blows = ["light"] }, { from = 50, blows = ["rim_outer", "rim_mid", "rim_tight", "wave"] }] },
+    { monster = "fire_spirit", amount = 3, at = [453, 536], blows = ["ember"] },
+]
 
-# What falls burns: where do you fell it, and who stands beside it?
-[[floors]]
-foes = [{ monster = "ratling", amount = 5, hall = 1, blows = ["ember"] }, { monster = "ratling", amount = 6, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "macaque", amount = 5, hall = 1, blows = ["ember"] }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "bandit", amount = 4, hall = 1, blows = ["ember"] }, { monster = "bandit_elite", amount = 1, hall = 2, blows = ["lance", "sweep"] }, { monster = "bandit", amount = 5, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["hook", "quake"] }, { monster = "fire_spirit", amount = 5, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["ember"] }, { monster = "thunder_ape_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["shove", "ember"] }]
-[[floors]]
-foes = [{ monster = "winged_snake", amount = 6, hall = 1, blows = ["ember"] }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "blade_ghost", amount = 4, hall = 1, blows = ["sweep", "ember"] }, { monster = "robber_elite", amount = 2, hall = 2, twins = true, life = 220, blows = ["lance"] }, { monster = "robber", amount = 3, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "ember"] }, { monster = "rock_monster_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "rock_monster", amount = 3, hall = 2, blows = ["quake", "ember"] }]
-[[floors]]
-foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["wave", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "snakeman", amount = 6, hall = 2, blows = ["ember"] }]
-[[floors]]
-foes = [{ monster = "eidolon_king", amount = 1, hall = 1, life = 1000, strength = 125, blows = ["quake", "wave", "fire"] }, { monster = "fire_spirit", amount = 4, hall = 1, blows = ["ember"] }]
-
-# Dark red crypts: each hall burns inward from the rim until its pack falls.
-[[floors]]
-rim = true
-foes = [{ monster = "bandit", amount = 5, hall = 1 }, { monster = "bandit", amount = 6, hall = 2 }]
-[[floors]]
-rim = true
-foes = [{ monster = "giant_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "giant_ape", amount = 5, hall = 2, blows = ["shove"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "macaque", amount = 5, hall = 1 }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2 }]
-[[floors]]
-rim = true
-foes = [{ monster = "fire_spirit", amount = 5, hall = 1, blows = ["ember"] }, { monster = "fire_spirit", amount = 6, hall = 2, blows = ["ember"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "sand_monster", amount = 4, hall = 2, blows = ["hook"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "robber", amount = 5, hall = 1 }, { monster = "robber_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["lance"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "thunder_ape_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "thunder_ape", amount = 4, hall = 2, blows = ["shove"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "blade_ghost", amount = 2, hall = 2, blows = ["sweep"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "ember"] }, { monster = "hill_monster_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["hook", "ember"] }]
-[[floors]]
-rim = true
-foes = [{ monster = "thunder_ape_king", amount = 1, hall = 1, life = 1050, strength = 125, blows = ["shove", "quake", "wave"] }]
-
-# On the glacier: slick ice forbids jumping; dodge on foot or with dashes.
-[[floors]]
-no_jump = true
-foes = [{ monster = "macaque", amount = 4, hall = 1, blows = ["sweep"] }, { monster = "macaque_messenger", amount = 2, hall = 1, blows = ["frost"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "robber", amount = 4, hall = 1, blows = ["lance"] }, { monster = "robber_elite", amount = 1, hall = 1, blows = ["lance", "wave"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { monster = "rock_monster", amount = 3, hall = 1, blows = ["quake"] }, { monster = "rock_monster_messenger", amount = 1, hall = 1, blows = ["stone"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "thunder_ape_elite", amount = 1, hall = 1, blows = ["wave"] }, { monster = "fire_spirit", amount = 5, hall = 1, blows = ["ember"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "snow_ape", amount = 2, hall = 1, twins = true, life = 220, blows = ["frost", "quake"] }, { monster = "blade_ghost", amount = 2, hall = 1, blows = ["sweep"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "winged_snake", amount = 3, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 1, blows = ["venom"] }, { monster = "human_messenger", amount = 2, hall = 1, blows = ["frost"] }, { monster = "snakeman", amount = 2, hall = 1, blows = ["hook"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "sand_monster", amount = 2, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 1, blows = ["hook", "quake"] }, { monster = "ratling", amount = 4, hall = 1, blows = ["ember"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "bandit_elite", amount = 2, hall = 1, twins = true, life = 220, blows = ["lance", "shove"] }, { monster = "bandit_messenger", amount = 2, hall = 1, blows = ["stone"] }, { monster = "macaque_messenger", amount = 2, hall = 1, blows = ["frost"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 210, blows = ["wave", "ember"] }, { monster = "thunder_ape", amount = 3, hall = 1, blows = ["shove", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 1, blows = ["venom"] }]
-[[floors]]
-no_jump = true
-foes = [{ monster = "snakeman_king", amount = 1, hall = 1, life = 1100, strength = 125, blows = ["frost", "hook", "wave"] }]
+# The first of them all, in his own palace: he has the tricks of the others, one after another.
+[[kings]]
+art = "family"
+music = "Jianan"
+start = [80, 120]
+end = [119, 76]
+foes = [
+    { monster = "blade_monster", name = "first_king", at = [113, 112], life = 1600, strength = 135, blows = ["lance"], phases = [{ from = 100, blows = ["quake", "wave"] }, { from = 75, blows = ["flood", "sweep"] }, { from = 50, blows = ["light", "stone"] }, { from = 25, blows = ["hand", "sweep", "quake"] }] },
+]

@@ -479,6 +479,11 @@ struct Monster {
 }
 
 impl Monster {
+    /// How much of its life is left, in percent, rounded up.
+    fn left_percent(&self) -> u32 {
+        (u64::from(self.hp) * 100).div_ceil(u64::from(self.life)) as u32
+    }
+
     fn new(spawn: usize, place: &Spawn, home: IVec2, next_wander: f64) -> Self {
         Self {
             map: place.map,
@@ -897,8 +902,8 @@ pub struct World {
     rng: u32,
     /// Blows and spells on their way, and when they land.
     pending: Vec<(f64, fight::Pending)>,
-    /// Next closing-rim stage for a tower hall `(map, hall_center)`.
-    rim_stage: HashMap<(MapId, IVec2), usize>,
+    /// The blows of the whole hall in one of the tower's, `(map, middle)`: the first, and how many came.
+    hall_stage: HashMap<(MapId, IVec2), (usize, usize)>,
     /// Active tower rooms whose floor forbids jumping.
     no_jump: HashSet<MapId>,
     /// What skills left on the ground.
@@ -1004,7 +1009,7 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             pending: Vec::new(),
-            rim_stage: HashMap::new(),
+            hall_stage: HashMap::new(),
             no_jump: HashSet::new(),
             placed: Vec::new(),
             fires: Vec::new(),
@@ -2033,7 +2038,7 @@ impl World {
             return;
         }
         if m.hp == 0 {
-            if self.twin_waits(id, now) {
+            if self.waits_to_rise(id, now) {
                 return;
             }
             let m = &self.monsters[&id];
@@ -2198,7 +2203,7 @@ impl World {
         let p = &self.players[&hero];
         let (at, flying) = (p.cell(), p.fight.status.flying(now));
         let (swings, steps) = (now >= m.next_swing, now >= m.next_step);
-        self.marks_rim(id, hero, now);
+        self.marks_hall(id, hero, now);
         if swings && self.marks_blow(id, hero, now) {
             if kind.messenger {
                 self.send_one(id, hero, now);

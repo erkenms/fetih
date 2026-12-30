@@ -1505,7 +1505,7 @@ impl World {
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
-        if damage == 0 || self.monsters[&id].hp == 0 {
+        if damage == 0 || self.monsters[&id].hp == 0 || self.warded(id) {
             return;
         }
         self.meets_team(id, by);
