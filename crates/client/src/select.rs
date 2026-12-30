@@ -43,7 +43,7 @@ const DIM: f32 = 0.45;
 const IDLE: f32 = 0.8;
 /// The game shows `WORLD_HEIGHT` world pixels top to bottom, the stage at least 768 units: a
 /// hero is never bigger here than in the game.
-const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
+pub(crate) const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
 /// A standing hero's height at its own size, measured.
 const HERO_HEIGHT: f32 = 170.0;
 /// A ghost's, by the taller of the two.
@@ -1205,6 +1205,11 @@ impl Curtain {
     /// Whether the game shows between the bars.
     pub fn open(&self) -> bool {
         self.select.revealed.is_some()
+    }
+
+    /// Whether the hidden game scene was never built.
+    pub fn cold(&self) -> bool {
+        self.warm == 0
     }
 
     /// Whether the hidden game scene and audio should run their one-frame pre-warm behind the

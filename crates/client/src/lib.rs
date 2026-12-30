@@ -911,18 +911,23 @@ const UI_MIN_WIDTH: f32 = 850.0;
 const WORLD_HEIGHT: f32 = 900.0;
 
 /// The camera's way from where the hero stood on its platform to the hero: a brief hold as the
-/// bars begin to part, then a smooth pan at the game's own zoom.
+/// bars begin to part, then a smooth pan with the hero as big as it stood there, which eases
+/// into the player's own zoom as it ends.
 struct Glide {
     /// Where the hero stood on the first screen's stage.
     feet: Vec2,
     /// When the bars started to part.
     since: Option<f64>,
-    /// How far along, eased.
+    /// How far along the pan and the zoom are, eased.
     done: f32,
+    zoomed: f32,
 }
 
 const GLIDE_HOLD_MS: f64 = 200.0;
 const GLIDE_MS: f64 = 1200.0;
+/// The zoom starts as the pan slows, so the two are one move.
+const GLIDE_ZOOM_AT_MS: f64 = 950.0;
+const GLIDE_ZOOM_MS: f64 = 1300.0;
 
 fn ui_scale((width, height): (u32, u32), percent: u8) -> f32 {
     let tall = (height as f32 / UI_HEIGHT * f32::from(percent) / 5.0).round();
@@ -4601,9 +4606,13 @@ impl Game {
             return;
         }
         let since = *g.since.get_or_insert(now);
-        let t = ((now - since - GLIDE_HOLD_MS) / GLIDE_MS).clamp(0.0, 1.0) as f32;
-        g.done = t * t * t * (t * (6.0 * t - 15.0) + 10.0);
-        if t >= 1.0 {
+        let eased = |from: f64, ms: f64| {
+            let t = ((now - since - from) / ms).clamp(0.0, 1.0) as f32;
+            t * t * t * (t * (6.0 * t - 15.0) + 10.0)
+        };
+        g.done = eased(GLIDE_HOLD_MS, GLIDE_MS);
+        g.zoomed = eased(GLIDE_ZOOM_AT_MS, GLIDE_ZOOM_MS);
+        if now - since >= GLIDE_ZOOM_AT_MS + GLIDE_ZOOM_MS {
             self.glide = None;
         }
     }
@@ -4685,7 +4694,15 @@ impl Game {
         if self.editing() {
             return self.editor_camera(size);
         }
+        // The bars' first look behind them is at the way's end, so what only it shows loads too.
+        let cold = self.curtain.as_ref().is_some_and(select::Curtain::cold);
+        let glide = self.glide.as_ref().filter(|_| !cold);
+        let (stage, _) = create::Creation::view(size);
         let mut scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
+        if let Some(g) = glide {
+            let stood = stage.scale * select::HERO_SCALE / role::ROLE_SCALE;
+            scale = stood * (scale / stood).powf(g.zoomed);
+        }
         let (turned, way) = self.face_off;
         if turned > 0.0 {
             // As near as leaves both sides room to stand in.
@@ -4699,19 +4716,19 @@ impl Game {
         let ground_min = w.tile_origin;
         let ground_max = ground_min + Vec2::new(w.tiles_w as f32, w.tiles_h as f32) * w.tile_px;
         let clamp = |at: Vec2| {
-            (at * scale)
-                .round()
-                .min(((ground_max - view) * scale).floor())
+            // Whole pixels, but on the glide they would shake a slow zoom.
+            let at = at * scale;
+            let at = if glide.is_some() { at } else { at.round() };
+            at.min(((ground_max - view) * scale).floor())
                 .max((ground_min * scale).ceil())
                 / scale
         };
         let focus = self.hero.pos + way * turned / 2.0;
         let origin = clamp(focus - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0);
-        let Some(g) = &self.glide else {
+        let Some(g) = glide else {
             return Camera { origin, scale };
         };
-        // Pan from where the hero's feet stood on its platform, keeping the game's own zoom.
-        let (stage, _) = create::Creation::view(size);
+        // Pan from where the hero's feet stood on its platform.
         let from_feet = (g.feet - stage.origin) * stage.scale;
         let from = clamp(self.hero.pos - from_feet / scale);
         let origin = clamp(from.lerp(origin, g.done));
@@ -8766,6 +8783,7 @@ impl Front {
                     feet,
                     since: None,
                     done: 0.0,
+                    zoomed: 0.0,
                 });
                 game.curtain = Some(select::Curtain::new(select, now));
                 return Ok(Some(*game));
@@ -9232,9 +9250,9 @@ fn icns(png: &[u8]) -> Result<Vec<u8>> {
 fn the_camera_glides_to_the_zoom_asked_for() {
     let Some(mut game) = alone() else { return };
     game.update(0.0);
-    assert_eq!(game.zoom, 1.0);
+    assert_eq!(game.zoom, settings::USUAL);
     game.ui.prefs.zoom = 2.0;
-    let mut last = 1.0;
+    let mut last = game.zoom;
     for i in 1..=60 {
         game.update(i as f64 * 1000.0 / 60.0);
         assert!(game.zoom >= last && game.zoom <= 2.0);

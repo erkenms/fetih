@@ -235,6 +235,8 @@ const SIZES: [(u8, &str); 3] = [
 /// How far the wheel takes the camera.
 pub(crate) const FARTHEST: f32 = 0.5;
 pub(crate) const NEAREST: f32 = 3.0;
+/// A hero takes a ninth of the screen's height, as in a MOBA.
+pub(crate) const USUAL: f32 = 0.8;
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
@@ -266,7 +268,7 @@ impl Default for Preferences {
             background: true,
             fullscreen: false,
             interface: 100,
-            zoom: 1.0,
+            zoom: USUAL,
             shake: true,
             players: true,
             monsters: true,
