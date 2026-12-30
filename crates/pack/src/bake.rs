@@ -109,6 +109,9 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, root: &P
                 .save(input.join(&name))?;
             jobs.push((path, img, margin, name));
         }
+        if jobs.is_empty() {
+            continue;
+        }
         let queue: String = jobs.iter().map(|(.., name)| format!("{name}\n")).collect();
         std::fs::write(cache.join("queue.txt"), queue)?;
         let python = root.join("build/tools/venv/bin/python");
