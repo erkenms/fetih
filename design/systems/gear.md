@@ -2,14 +2,14 @@
 
 ## Now
 
-**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. They sell plain gear up to level 121. Finer gear comes from monsters, as in Conquer, and may be traded.
+**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. They sell plain gear up to level 121. Finer gear comes only from who could carry it, bandits and robbers, and from kings and bosses, and may be traded. No dove leaves a sword.
 
 | Of so many paid kills, one leaves | Refined | Unique | Elite | Super |
 |---|---|---|---|---|
-| A common monster | 100 | 400 | 1,800 | 9,000 |
-| An aide or a messenger | 33 | 133 | 600 | 3,000 |
+| A bandit or robber | 100 | 400 | 1,800 | 9,000 |
+| Their aides, messengers and elites | 33 | 133 | 600 | 3,000 |
 
-A king or a boss always leaves a piece: 43% refined, 40% unique, 15% elite, 2% super; and one in 20 leaves a Super Tortoise Gem too. A piece is for any class and any slot, at most 2 levels above the monster and 14 below. So 300 kills leave about four pieces. Sold to a shop, they add near 5% to the silver of the kills at level 50 and 30% at 110.
+A king or a boss always leaves a piece: 43% refined, 40% unique, 15% elite, 2% super; and one in 20 leaves a Super Tortoise Gem too. A piece is for any class and any slot, at most 2 levels above the monster and 14 below. So 300 kills of bandits leave about four pieces, and of beasts none but their king's.
 
 **How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 100: twice at level 101, 2.4 times at level 140.
 
@@ -44,7 +44,11 @@ It never fails. The piece is bound from the first touch. A set of seven takes 70
 
 Better gear is a long road with a step nearly every day, and a piece one has worn for a year has a history. No luck in it: a step that can fail is a day that can be lost.
 
+**Idea, not decided:** the shop sells it plain, the hero makes it great. Up to super by meteors as now, then past it by deeds (a king felled with it, a hundredth floor climbed in it), so that a piece has a history no market sells.
+
 ## Weak
+
+- Between levels 37 and 92 nobody but kings and bosses leaves gear, so there the forge is the road. It opens at level 50 only.
 
 - The first meteor makes a piece 5% better and the tenth makes it 20%: the tenth takes four days and feels like the first.
 - Who raises a piece at every level from 121 to 140 pays 2.4 times what one pays who waits till the end, and nothing says so.

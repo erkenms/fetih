@@ -12,7 +12,24 @@ As in a MOBA: every level is worth having, and nobody is worth nothing. A level 
 
 - **Levels:** 30 kills for the first, 330 for each from 40 on (`level_exp`). Two of three levels give a point for the tree. New weapons come every 5 levels to 120.
 - **Strength:** without grades and blessings a full hero has 5 times the harm of a new one and 9 times the life. It was 17 and 55.
-- **Silver:** a kill pays 51 to 152. It was 10 to 1,020. Prices follow by the shares in `shops.md`. Meteors fall at every level, so a new hero has something an old one buys. The market keeps 5% of each booth sale.
+- **Silver:** a kill is worth 51 to 152 on the average. It was 10 to 1,020. Prices follow by the shares in `shops.md`. Meteors fall at every level, so a new hero has something an old one buys. The market keeps 5% of each booth sale.
+
+**No kill pays silver by itself.** A small sum with every kill is soon not seen at all.
+
+| Who | Leaves | Worth |
+|---|---|---|
+| Bandits, robbers and theirs | One in 4 a purse on the ground | 2 to 6 kills, never the same |
+| Their kings and bosses | Always a purse | 5 to 15 kills |
+| Beasts and spirits | One in 10 a thing of its own: an egg, a feather, a fang, ore | 10 kills, from any shop |
+| Their kings and bosses | Always that thing | 10 kills |
+
+So the average is as before, the hunt has finds, and the way back to the city has a reason. Things of beasts may be traded. The team's silver rule says who may take a purse.
+
+What research says, and how far we trust it:
+
+- Uncertain rewards hold attention more than even ones (Fiorillo, Tobler and Schultz 2003, on dopamine neurons in monkeys). It is no study of games. We use small finds for it, never a loss, a paid draw or a near miss.
+- People stay for a game in which they feel able, free, and close to others (Ryan, Rigby and Przybylski 2006). Rewards alone do not hold them. So luck decides when silver comes, and never whether a hero gets on.
+- Effort grows as a goal comes near (Kivetz, Urminsky and Zheng 2006). So levels and the forge show their next step, and both are sure.
 
 How many weaker heroes one level 140 beats if they come together, by plain blows alone, the mean of the seven classes:
 

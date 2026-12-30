@@ -94,8 +94,6 @@ const KING_COMES_MS: f64 = 2500.0;
 const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
-/// The silver a kill gives, for each of the monster's levels.
-const KILL_SILVER: u32 = 50;
 const TEAM_SIZE: usize = 5;
 /// How long a request to team up or marry stands.
 const REQUEST_MS: f64 = 30_000.0;
@@ -2536,19 +2534,16 @@ impl World {
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
     }
 
-    /// Pays for monster `id`, which `killer` killed: its experience, silver by
-    /// its level and its drops. Teammates by its side share the experience, and the silver if
-    /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
+    /// Pays for monster `id`, which `killer` killed: its experience and what it leaves.
+    /// Teammates by its side share the experience. The kill comes out of the hunting pools of those paid, in equal parts;
     /// one with an empty pool, or whom the monster is beneath, gets nothing and has no part. The drops are for one of them, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let (kind, worth) = (m.kind, u64::from(m.worth));
         let level = kind.level;
-        let silver = KILL_SILVER + level;
         let top = data::get().top_ground();
         let team = self.players[&killer].team;
-        let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
         // Else a hero kept below that level could hunt the higher monsters without end.
         let easy = m.kind.level < rules::hunt::FROM_LEVEL;
         let free = |p: &Player| easy && p.hero.level < rules::hunt::FROM_LEVEL;
@@ -2562,17 +2557,12 @@ impl World {
             })
             .map(|(&hero, p)| (hero, free(p)))
             .collect();
-        let Some(&(first, _)) = paid.first() else {
+        if paid.is_empty() {
             return;
-        };
+        }
         // What a boss grew by is paid to those who are still there for it.
         let worth = worth.min(fight::grown(kind, paid.len()));
         let exp = (u64::from(kind.exp) * worth / u64::from(kind.life)) as u32;
-        // Silver the team doesn't share is the killer's, or another's if it isn't paid.
-        let taker = match paid.iter().any(|&(hero, _)| hero == killer) {
-            true => killer,
-            false => first,
-        };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
         let mates = self.fighting(killer, (map, cell), now);
         for &(hero, free) in &paid {
@@ -2581,19 +2571,7 @@ impl World {
             if !free {
                 self.spend_hunt(self.players[&hero].account, n);
             }
-            let p = self.player(hero);
-            let silver = match shares {
-                true => silver / n,
-                false if hero == taker => silver,
-                false => 0,
-            };
-            let before = p.hero.silver;
-            p.hero.silver = p.hero.silver.saturating_add(silver);
-            p.dirty = true;
-            if p.hero.silver != before {
-                p.inventory();
-            }
-            let exp = rules::hunt::exp_for(p.hero.level, top, level, exp);
+            let exp = rules::hunt::exp_for(self.players[&hero].hero.level, top, level, exp);
             let more = match mates.contains(&hero) {
                 true => rules::hunt::company(mates.len()),
                 false => 0,
@@ -2708,6 +2686,11 @@ impl World {
             {
                 self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), now);
             }
+        }
+        if let Some(silver) = self.purse_left(kind).and_then(coins)
+            && let Some(at) = self.ground_cell(map, cell)
+        {
+            self.put_ground(map, at, silver, owner.clone(), now);
         }
         for item in self.gear_left(kind, fortune) {
             if let Some(at) = self.ground_cell(map, cell) {

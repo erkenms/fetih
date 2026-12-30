@@ -5399,6 +5399,63 @@ about = "Use it to dye your hair white"
 name = "DragonBall"
 about = "A rare treasure that players trade. A shop pays silver for it."
 
+[pheasant_egg]
+name = "PheasantEgg"
+
+[turtledove_egg]
+name = "TurtledoveEgg"
+
+[robin_feather]
+name = "RobinFeather"
+
+[soul_stone]
+name = "SoulStone"
+
+[soul_bead]
+name = "SoulBead"
+
+[snake_scale]
+name = "SnakeScale"
+
+[ratling_fur]
+name = "RatlingFur"
+
+[fire_crystal]
+name = "FireCrystal"
+
+[ape_bone]
+name = "ApeBone"
+
+[ape_claw]
+name = "ApeClaw"
+
+[ape_skin]
+name = "ApeSkin"
+
+[snake_fang]
+name = "SnakeFang"
+
+[sand_essence]
+name = "SandEssence"
+
+[iron_ore]
+name = "IronOre"
+
+[euxenite_ore]
+name = "EuxeniteOre"
+
+[ghost_crystal]
+name = "GhostCrystal"
+
+[birdman_feather]
+name = "BirdmanFeather"
+
+[hawk_claw]
+name = "HawkClaw"
+
+[bat_wing]
+name = "BatWing"
+
 [emerald]
 name = "Emerald"
 about = "[Lv.70 Promotion] This item is required to get promoted when you reach Level 70. Collect it from the Hill Monsters in Desert."

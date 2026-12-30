@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: A dove has no purse
+
+Every kill paid silver, and doves left swords. Now bandits and robbers leave a purse now and then, beasts something of their own that a shop buys, and gear comes only from who could carry it. The average silver is the same.
+
+- From Conquer's own quest things, the eggs, feathers and fangs; from Guild Wars, trophies for the merchant; research in `systems/growth.md`.
+
+Scripted heroes hunted pheasants and one bandit camp. No person has played it.
+
 ## 2026-12-30: Every level counts
 
 Level 5 took 45 seconds and the last levels a week each; a full hero beat forty new ones; a kill paid a hundred times more at the end than at the start. Now levels are nearly even, strength grows 5 to 9 times instead of 17 to 55, and silver three times. Monsters, tower and prices follow. Numbers and reasons are in `systems/growth.md`.
@@ -66,14 +74,9 @@ On floor 60 an archer spent 159 arrows. The quiver showed 100 at the start both 
 
 A scripted archer saw 400 with three spare bundles and 300 with only those spares. Five shots across a reload took 301 to 296. Arrows above the hero’s level added nothing. We checked empty and five-digit counts, but did not offer arrows in a trade.
 
-## 2026-12-29: A hunt for tomorrow at the last ground
-
-A level 139 warrior cleared three tower floors and kept earning experience in Mystic Castle. On leaving, the game counted tomorrow’s paid kills but lost the hunting ground as soon as there was no higher prey. From level 102 it now names TombBat and Mystic Castle. Below that it still names the next prey and level.
-
-At 40 minutes the last save showed 273 paid kills spent. A fresh trojan reached level 19 with eight deaths. These were scripted GM runs with shortcuts for travel, a preset warrior and a tower start at 60. We checked the exit in English and Turkish at 11, 101, 102 and 139. We did not play a second evening.
-
 ## Older
 
+- 2026-12-29: A hunt for tomorrow at the last ground.
 - 2026-12-29: Glacier fights wait at the far end without spawn aggro.
 - 2026-12-29: Glacier floors 61 to 70 with no jumping.
 - 2026-12-29: Big-map names stay clear of the top-right controls.

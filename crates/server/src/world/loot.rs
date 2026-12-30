@@ -50,10 +50,33 @@ fn pieces() -> &'static [(Gear, u32, &'static str, u32)] {
     })
 }
 
+/// One in so many people leaves its purse.
+const PURSE_IN: u32 = 4;
+
+/// What a kill at `level` is worth in silver, on the average of many: `items.toml` prices what
+/// beasts leave by the same rule.
+fn worth(level: u32) -> u32 {
+    50 + level
+}
+
 impl World {
+    /// The silver a monster of `kind` leaves: now and then, half as much or half as much again.
+    /// A king of theirs always leaves that of ten kills.
+    pub(super) fn purse_left(&mut self, kind: &Monster) -> Option<u32> {
+        if !kind.purse || !kind.boss && self.below(PURSE_IN) != 0 {
+            return None;
+        }
+        let kills = if kind.boss { 10 } else { PURSE_IN };
+        Some(worth(kind.level) * kills * (50 + self.below(101)) / 100)
+    }
+
     /// What a monster of `kind` leaves for a hero with `fortune` percent of the common luck.
     pub(super) fn gear_left(&mut self, kind: &Monster, fortune: u32) -> Vec<u32> {
         let mut left = Vec::new();
+        // No dove has a sword on it.
+        if !kind.purse && !kind.boss {
+            return left;
+        }
         let grade = if kind.boss {
             if self.below(GEM * 100) < fortune {
                 left.push(data::get().items["super_tortoise_gem"]);

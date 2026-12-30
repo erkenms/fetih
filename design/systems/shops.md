@@ -4,7 +4,7 @@ For what gear does, see `gear.md`.
 
 ## Now
 
-**Silver** comes from kills: 50 and 1 more for each level of the monster, from paid kills alone. A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
+**Silver** comes from what monsters leave, from paid kills alone: `growth.md`, "Silver". A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
 
 **Who sells what.** Each city has a pharmacist, a blacksmith, an armorer and a storekeeper (rings, necklaces, earrings, boots). They sell plain gear for the levels that hunt about their city, for every class:
 

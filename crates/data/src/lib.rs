@@ -314,6 +314,8 @@ pub struct Monster {
     /// Hunts monsters and flashing heroes, and keeps a post: stands at it, or with a spread,
     /// patrols it.
     pub guard: bool,
+    /// Carries silver, being a person.
+    pub purse: bool,
     /// Hides from the one hero it is there for and runs from it, until a rope holds it for its
     /// life, in tenths of a second.
     pub thief: bool,
@@ -2099,6 +2101,8 @@ struct RawMonster {
     #[serde(default)]
     guard: bool,
     #[serde(default)]
+    purse: bool,
+    #[serde(default)]
     thief: bool,
     #[serde(default)]
     steed: bool,
@@ -2441,6 +2445,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 passive: m.passive,
                 guard: m.guard,
                 thief: m.thief,
+                purse: m.purse,
                 steed: m.steed,
                 messenger: m.messenger,
                 raised_by: None,

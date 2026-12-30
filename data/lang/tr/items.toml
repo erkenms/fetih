@@ -5399,6 +5399,63 @@ about = "Saçlarını beyaza boyamak için kullan"
 name = "EjderTopu"
 about = "Oyuncuların takas ettiği nadir bir hazine. Dükkânlar onu gümüşle satın alır."
 
+[pheasant_egg]
+name = "SülünYumurtası"
+
+[turtledove_egg]
+name = "ÜveyikYumurtası"
+
+[robin_feather]
+name = "KızılgerdanTüyü"
+
+[soul_stone]
+name = "RuhTaşı"
+
+[soul_bead]
+name = "RuhBoncuğu"
+
+[snake_scale]
+name = "YılanPulu"
+
+[ratling_fur]
+name = "SıçanKürkü"
+
+[fire_crystal]
+name = "AteşKristali"
+
+[ape_bone]
+name = "MaymunKemiği"
+
+[ape_claw]
+name = "MaymunPençesi"
+
+[ape_skin]
+name = "MaymunDerisi"
+
+[snake_fang]
+name = "YılanDişi"
+
+[sand_essence]
+name = "KumÖzü"
+
+[iron_ore]
+name = "DemirCevheri"
+
+[euxenite_ore]
+name = "ÖksenitCevheri"
+
+[ghost_crystal]
+name = "HayaletKristali"
+
+[birdman_feather]
+name = "KuşAdamTüyü"
+
+[hawk_claw]
+name = "DoğanPençesi"
+
+[bat_wing]
+name = "YarasaKanadı"
+
 [emerald]
 name = "Zümrüt"
 about = "[Sv. 70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gerekir. Çöldeki Dağ Canavarlarından topla."

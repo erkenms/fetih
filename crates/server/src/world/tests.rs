@@ -903,14 +903,12 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     world.says(1, net::TEAM_CHAT, "", "Ready");
     assert!(said(&member) && !said(&bystander));
     let prey = prey(&world, |m| m.map == start().map);
-    let kind = world.monsters[&prey].kind;
     let near = world.monsters[&prey].cell;
     world.relocate(2, start().map, near.to_array());
-    let had = [1, 2, 3].map(|id| world.hero(id).silver);
+    let had = [1, 2, 3].map(|id| world.hero(id).exp);
     world.hurt_monster(1, prey, u32::MAX, None, false, false);
-    let got = [1, 2, 3].map(|id| world.hero(id).silver - had[id as usize - 1]);
-    let half = (KILL_SILVER + kind.level) / 2;
-    assert_eq!(got, [half, half, 0]);
+    let got = [1, 2, 3].map(|id| world.hero(id).exp - had[id as usize - 1]);
+    assert!(got[0] > 0 && got[0] == got[1] && got[2] == 0, "{got:?}");
 
     // Only its leader kicks; distance parts nobody.
     team(&mut world, 2, Kick(1));
