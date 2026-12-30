@@ -864,8 +864,8 @@ struct Game {
     online: online::Online,
     /// Numbers over the hero: what it took.
     hero_numbers: Vec<ZoomNum>,
-    /// On whom the server says the hero's next blow is critical, and when it said so.
-    critical: Option<(net::Target, f64)>,
+    /// Whose next blow the server says is critical, on whom, and when it said so.
+    critical: Option<(u32, net::Target, f64)>,
     /// The hero just got on or off its steed: when to go by what the server says of it again,
     /// and whether it has said otherwise since.
     ride_due: Option<(f64, bool)>,
@@ -1550,7 +1550,13 @@ impl Game {
     }
 
     /// The server says the hero took `damage`, leaving it `hp`.
-    pub(crate) fn struck(&mut self, damage: u32, absorbed: u32, hp: u32, now: f64) {
+    pub(crate) fn struck(
+        &mut self,
+        (damage, critical): (u32, bool),
+        absorbed: u32,
+        hp: u32,
+        now: f64,
+    ) {
         if self.hero.dead() {
             return;
         }
@@ -1564,7 +1570,11 @@ impl Game {
         let dx = zoomnum::aside(&mut self.rng);
         let numbers = &mut self.hero_numbers;
         if let Some(dx) = zoomnum::absorb(numbers, absorbed, damage, dx, now) {
-            zoomnum::wound(numbers, damage, dx, zoomnum::HERO_HURT, now);
+            if critical {
+                numbers.push(ZoomNum::critical(damage, now));
+            } else {
+                zoomnum::wound(numbers, damage, dx, zoomnum::HERO_HURT, now);
+            }
         }
         if hp > 0 {
             self.hero.flinch(now, &self.db, &mut self.model);
@@ -1634,8 +1644,11 @@ impl Game {
         let times = if parts.len() == 1 { vec![now] } else { times };
         for (value, start) in parts.into_iter().zip(times) {
             let dx = zoomnum::aside(&mut self.rng);
-            let mut number = ZoomNum::new(value, start, dx, zoomnum::HERO_BLOW);
-            number.critical = critical;
+            let number = if critical {
+                ZoomNum::critical(value, start)
+            } else {
+                ZoomNum::new(value, start, dx, zoomnum::HERO_BLOW)
+            };
             self.monsters[i].numbers.push(number);
         }
     }
@@ -1648,16 +1661,13 @@ impl Game {
         }
         let numbers = &mut self.monsters[i].numbers;
         let landed: Vec<ZoomNum> = numbers.extract_if(.., |n| n.start == now).collect();
-        for ZoomNum {
-            value, critical, ..
-        } in landed
-        {
+        for n in landed {
             let times = if self.monsters[i].kicked() {
                 self.monsters[i].blow_times(now)
             } else {
                 Monster::kick_times(now)
             };
-            self.monster_numbers(i, (value, critical), times, now);
+            self.monster_numbers(i, (n.value, n.is_critical()), times, now);
         }
     }
 
@@ -12013,12 +12023,12 @@ fn a_struck_hero_strikes_back_at_once() {
     let Some(mut game) = test_game() else { return };
     place(&mut game, &[(1, 0)]);
     game.update(0.0);
-    game.struck(1, 0, 100, 10.0);
+    game.struck((1, false), 0, 100, 10.0);
     assert!(game.attack_nearest(10.0));
     game.update(10.0);
     assert_eq!(game.strikes.len(), 1);
     // Nor does a blow break a swing.
-    game.struck(1, 0, 99, 50.0);
+    game.struck((1, false), 0, 99, 50.0);
     let pose = game.hero.pose(60.0, &mut game.model, &game.db);
     assert_eq!(pose.action, 401);
 }

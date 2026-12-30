@@ -49,7 +49,7 @@ pub struct ZoomNum {
     pub color: [f32; 3],
     /// How far over its place it stands to keep clear of the others, once `lay` found it room.
     raised: Option<f32>,
-    pub critical: bool,
+    critical: bool,
 }
 
 /// `CMagicEffectMultiHit::ProcessDropBloodEffectOfTarget`: a blow shown as `hits` numbers, each
@@ -199,6 +199,17 @@ impl ZoomNum {
             raised: None,
             critical: false,
         }
+    }
+
+    pub fn critical(value: u32, start: f64) -> Self {
+        Self {
+            critical: true,
+            ..Self::new(value, start, 0.0, [1.0; 3])
+        }
+    }
+
+    pub fn is_critical(&self) -> bool {
+        self.critical
     }
 
     pub fn done(&self, now: f64) -> bool {

@@ -1451,8 +1451,11 @@ pub enum Down {
         cell: Cell,
         facing: f32,
     },
-    /// The hero's blow that follows on this one is a critical strike.
-    Critical(Target),
+    /// The blow of hero `by` that follows on `target` is a critical strike.
+    Critical {
+        by: u32,
+        target: Target,
+    },
     Dodged {
         id: u32,
         facing: f32,

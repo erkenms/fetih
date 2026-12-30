@@ -1501,6 +1501,14 @@ impl World {
         }
     }
 
+    fn tell_critical(&self, by: u32, target: Target) {
+        let msg = Down::Critical { by, target };
+        match target {
+            Target::Monster(m) => self.tell_monster_watchers(m, msg),
+            Target::Hero(q) => self.tell_near(q, msg),
+        }
+    }
+
     /// Hero `id` took a melee blow of `damage` from `by`: its thorns send a share back, and
     /// its counter may strike back.
     fn strike_back(&mut self, id: u32, by: Target, damage: u32, now: f64) {
@@ -1522,7 +1530,7 @@ impl World {
             return;
         }
         if back.critical {
-            self.players[&id].tell(Down::Critical(by));
+            self.tell_critical(id, by);
         }
         match by {
             Target::Monster(m) => {
@@ -2798,7 +2806,7 @@ impl World {
         p.fight.struck.push((target, now));
         let Roll { damage, critical } = self.blow(id, share, target, now);
         if critical {
-            self.players[&id].tell(Down::Critical(target));
+            self.tell_critical(id, target);
         }
         match target {
             Target::Monster(m) => {
@@ -2910,7 +2918,7 @@ impl World {
             Blow::Shot(damage) => (damage, false),
         };
         if critical {
-            self.players[&by].tell(Down::Critical(target));
+            self.tell_critical(by, target);
         }
         let struck = match target {
             Target::Monster(m) => {
@@ -4296,7 +4304,7 @@ impl World {
             }
         }
         if critical {
-            self.players[&by].tell(Down::Critical(target));
+            self.tell_critical(by, target);
         }
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
@@ -4574,7 +4582,7 @@ impl World {
                 continue;
             }
             if critical {
-                self.players[&by].tell(Down::Critical(target));
+                self.tell_critical(by, target);
             }
             match target {
                 Target::Monster(m) => self.hurt_monster(by, m, damage, None, false, false),

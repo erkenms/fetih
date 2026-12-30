@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-30: A critical strike shows
 
-It had only a wrong sound, then nothing. Now the enemy flashes and a large white number grows over it, after "Critical Strike" in red. A kick of three blows shows it once, with all its damage.
+It had only a wrong sound, then nothing. Now the enemy flashes and a large white number grows over it, after "Critical Strike" in red. A kick of three blows shows it once, with all its damage. Everyone near sees it.
 
 - From Conquer, which has it exactly so: the owner's own picture of it showed where to look.
 
