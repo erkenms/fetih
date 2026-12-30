@@ -1,0 +1,113 @@
+#! size 1920x1080
+#! music jianan 33.3
+map market 235,200
+npcs
+hud
+lag 420
+length 12.5
+me 0 248,223 247,215 body=3 armor=188155 hair=330 right=410339 left=410339 name=Erken
+bag 268450000 1000040x3 1000040x3 1002040x3 1088000 1088000 1088001 1088001 1088001 1088001 730001 730001 133289 181365
+stall 26 Deniz body=3 armor=181685 hair=332 : Tao robes and swords
+stall 27 Luna body=2 armor=188625 hair=340 : Come and look!
+stall 28 Falcon body=3 armor=188475 hair=331 : Hats and earrings
+stall 29 Mavi body=3 armor=131283 hair=330 : Selling blades, look inside
+stall 30 Kaan body=3 armor=181625 hair=330 : Super weapons and Dragon Balls
+stall 31 Selin body=3 armor=188155 hair=332 : Helmets, super
+stall 32 Ares body=2 armor=181325 hair=331 : Necklaces lvl 120
+stall 33 Yildiz body=2 armor=192365 hair=331 : Super bow for archers
+stall 34 Onyx body=3 armor=181665 hair=430 : Rings and bracelets
+stall 35 Baran body=2 armor=182335 hair=130 : +2 stones 900K
+stall 36 Mira body=2 armor=188155 hair=431 : Cheap! Leaving soon
+stall 37 Drake body=3 armor=188655 hair=335 : Meteors 150K
+stall 38 Asya body=2 armor=182325 hair=330 : Super armor for warriors
+stall 39 Raven body=3 armor=181625 hair=130 : Super clubs
+stall 40 Tuna body=3 armor=181685 hair=330 : Archer gear
+stall 41 Echo body=2 armor=191405 hair=331 : Trojan set, super
+stall 42 Leyla body=2 armor=181645 hair=431 : Black steed, fast one
+stall 43 Viper body=2 armor=188625 hair=330 : Snowy steed
+stall 44 Emre body=2 armor=181675 hair=340 : S my old horse
+stall 45 Jade body=2 armor=192365 hair=331 : S Dragon Ball x7
+stall 46 Poyraz body=3 armor=131283 hair=431 : Wedding gowns
+stall 47 Storm body=3 armor=181655 hair=130 : Everything must go
+stall 48 Nehir body=2 armor=181615 hair=332 : Anyone selling DBs?
+stall 1 Blaze body=2 armor=181325 hair=330 : Earrings lvl 110
+stall 2 Arda body=3 armor=131283 hair=332 : +3 stones, cheap
+stall 3 Willow body=3 armor=188455 hair=330 : Buying meteors 140K
+stall 4 Cenk body=2 armor=192345 hair=431 : Cheap for beginners
+stall 5 Frost body=2 armor=192365 hair=330 : Wizard robe, rare
+stall 6 Ece body=3 armor=191605 hair=340 : Dragon Balls! 4.2M each
+stall 7 Saga body=2 armor=192125 hair=331 : Garments, all colours
+stall 8 Kuzey body=3 armor=130283 hair=431 : Tao robes and swords
+stall 9 Ivy body=3 armor=188175 hair=330 : Come and look!
+stall 10 Bora body=3 armor=188475 hair=335 : Hats and earrings
+stall 11 Nova body=2 armor=191405 hair=331 : Selling blades, look inside
+stall 12 Defne body=2 armor=182335 hair=531 : Potions, 10 packs
+stall 13 Rogue body=3 armor=192185 hair=331 : Helmets, super
+stall 14 Alp body=3 armor=192565 hair=430 : Necklaces lvl 120
+stall 15 Pearl body=2 armor=192365 hair=330 : Super bow for archers
+stall 16 Umut body=2 armor=192345 hair=340 : Rings and bracelets
+stall 17 Shade body=3 armor=133073 hair=335 : +2 stones 900K
+stall 18 Derya body=2 armor=134283 hair=331 : Cheap! Leaving soon
+stall 19 Zen body=3 armor=192565 hair=431 : Meteors 150K
+stall 20 Toprak body=2 armor=192345 hair=340 : Super armor for warriors
+stall 21 Iris body=3 armor=131283 hair=335 : Super clubs
+stall 22 Ozan body=2 armor=188175 hair=332 : Archer gear
+stall 23 Lotus body=3 armor=181365 hair=330 : Trojan set, super
+stall 24 Efe body=2 armor=188155 hair=332 : Black steed, fast one
+actor Ronin 244,213 240,213 body=2 armor=181675 hair=330
+actor Orion 245,206 240,205 body=2 armor=181325 hair=531
+actor Naz 244,189 240,189 body=2 armor=192345 hair=430
+actor Flint 246,190 240,189 body=2 armor=192125 hair=430
+actor Melis 243,185 240,185 body=2 armor=192575 hair=340
+actor Comet 248,196 262,196 body=3 armor=181685 hair=331
+actor Kerem 251,210 244,212 body=3 armor=181665 hair=331 mount=300480
+actor Sage 249,181 240,181 body=3 armor=130283 hair=332
+actor Idil 250,222 240,217 body=3 armor=188455 hair=332
+actor Titan 236,193 233,193 body=3 armor=188475 hair=531
+actor Lara 235,203 233,205 body=3 armor=181665 hair=330
+actor Hawk 236,212 233,213 body=3 armor=134283 hair=332
+actor Sude 258,199 262,198 body=2 armor=181615 hair=332
+actor Crow 257,207 265,206 body=2 armor=181365 hair=431
+actor Aylin 222,196 230,197 body=2 armor=192575 hair=531 mount=300280
+actor Rüya 221,205 230,205 body=3 armor=181655 hair=332
+actor Bulut 224,186 230,185 body=3 armor=188455 hair=430
+actor Pamir 256,188 262,190 body=2 armor=181365 hair=130
+0.4 Comet jump 251,184
+1.6 Comet run 247,178
+0.2 Kerem run 252,196 250,180
+1.2 Idil run 247,217 246,212
+4.6 Ronin run 246,220
+2.0 Orion act 190
+5.5 Orion run 249,199 247,193
+0.9 Sude jump 252,192
+2.2 Sude jump 249,179
+6.5 Sude jump 256,192
+3.0 Naz turn Flint
+3.4 Flint act 190
+1.0 Aylin run 222,180
+6.0 Rüya jump 222,190
+7.3 Rüya jump 223,176
+7.0 Kerem run 253,200 254,215
+5.0 Crow run 255,190
+7.4 Bulut run 224,200
+6.8 Titan run 236,205
+4.0 Pamir jump 255,203
+8 Pamir jump 252,214
+-0.6 me run 248,213
+0.7 me jump 245,203
+1.75 me run 244,198
+2.2 me turn 240,197
+2.7 me shop Kaan 1088000:0:4200000 1088000:1:4200000 1088001:12:150000 1088001:13:150000 730003:24:2600000 730002:25:900000 420339:3:88000000 410339:4:84000000 500329:5:79000000 480339:6:71000000 130289:8:120000000 188155:10:12000000 1088001:36:150000 421339:39:91000000 560339:40:69000000 133289:44:98000000 192345:42:18000000 300480:46:45000000
+2.3 me mouse 700,640
+2.6 me mouse 420,420 500
+3.4 me mouse 195,190 450
+5.0 me mouse 400,190 550
+6.5 me mouse 533,113 450
+7.05 me shut
+7.2 me mouse -1,-1
+7.6 me run 246,195
+8.5 me jump 244,186
+cam 0 me 0.95 0,-10
+cam 2.4 me 1.0 0,-10
+cam 7.1 me 1.0 0,-10
+cam 12.2 238,196 0.42 0,0

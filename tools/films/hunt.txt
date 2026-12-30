@@ -1,38 +1,55 @@
 #! size 1080x1920
-#! music mountain 18.95
-#! then hunt2
-map bird_island 806,612
-length 3.95
+#! music mountain 19.1
+map bird_island 820,620
+length 11
+npcs
 lag 420
-me 2 822,622 814,614 body=3 armor=133073 hair=330 right=500219
-mob birdman 826,628 822,622
-mob birdman 827,630 822,622
-mob birdman 837,624 822,622
+me 2 820,624 828,616 body=3 armor=133073 hair=330 right=500219
+mob birdman 823,637 822,622
+mob birdman 808,621 822,622
+mob birdman 830,613 822,622
+mob birdman 835,612 822,622
+mob birdman 830,621 822,622
+mob birdman 821,604 822,622
+mob birdman 813,631 822,622
+mob birdman 835,626 822,622
+mob birdman 819,632 822,622
+mob birdman 808,614 822,622
+mob birdman 810,635 822,622
+mob birdman 812,629 822,622
+mob birdman 829,635 822,622
+mob birdman 833,618 822,622
+mob birdman 814,634 822,622
+mob birdman 829,618 822,622
+mob birdman 824,610 822,622
+mob birdman 806,632 822,622
+mob birdman 807,612 822,622
+mob birdman 832,626 822,622
+mob birdman 827,629 822,622
+mob birdman 830,627 822,622
+mob birdman 822,609 822,622
+mob birdman 811,631 822,622
+mob birdman 829,615 822,622
+mob birdman 827,605 822,622
+mob birdman 834,630 822,622
+mob birdman 817,635 822,622
 mob birdman 820,630 822,622
-mob birdman 831,623 822,622
-mob birdman 834,634 822,622
-mob birdman 833,632 822,622
-mob birdman 836,626 822,622
-mob birdman 825,636 822,622
-mob birdman 826,633 822,622
-mob birdman 831,633 822,622
-mob birdman 834,621 822,622
-mob birdman 824,633 822,622
-mob birdman 823,635 822,622
-mob birdman 839,627 822,622
-mob birdman 833,628 822,622
-mob birdman 831,628 822,622
-mob birdman 826,640 822,622
-mob birdman 834,624 822,622
-mob birdman 824,631 822,622
-mob birdman 822,637 822,622
-mob birdman 828,625 822,622
-mob birdman 821,634 822,622
-mob birdman 835,631 822,622
--1.2 mobs prey me
-0.1 me jump 814,614
-1.0 me turn 820,620
-1.05 me flies on
-1.75 me cast scatter 822,622
-cam 0 me 0.95 0,90
-cam 1.6 me 0.85 0,150
+-1.0 mobs prey me
+0.1 me jump 828,615
+1.0 me jump 830,625
+1.9 me jump 820,630
+2.8 me jump 816,620
+3.75 me jump 809,613
+4.65 me turn 816,620
+4.7 me flies on
+5.95 me cast scatter 816,620
+6.75 me drop 711449 822,621
+6.95 me drop 1088001 817,626
+8.0 me flies off
+8.3 me jump 812,621
+9.2 me turn 818,627
+cam 0 me 0.72 0,40
+cam 3.6 me 0.72 0,60
+cam 5.6 me 0.8 0,150
+cam 7.4 me 0.8 0,150
+cam 9.6 815,625 1.35 0,-30

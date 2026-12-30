@@ -11,12 +11,17 @@ pub static OLD: std::sync::LazyLock<bool> =
 pub static HEARD: Mutex<Vec<(String, f32, f32, u64)>> = Mutex::new(Vec::new());
 /// What the hero wears, whatever is in its bag.
 pub static WORN: Mutex<Option<Look>> = Mutex::new(None);
+static HUD: AtomicU32 = AtomicU32::new(0);
 static HIDDEN: AtomicU32 = AtomicU32::new(0);
 /// Zoom, focus x and y, as bits.
 static VIEW: [AtomicU32; 3] = [const { AtomicU32::new(0) }; 3];
 
 pub fn hides_hero() -> bool {
     HIDDEN.load(Ordering::Relaxed) == 1
+}
+
+pub fn shows_hud() -> bool {
+    HUD.load(Ordering::Relaxed) == 1
 }
 
 pub fn camera(size: (u32, u32)) -> Camera {
@@ -130,7 +135,10 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let (mut mobs, mut length, mut lag) = (Vec::<Mob>::new(), 10_000.0, 260.0);
     HIDDEN.store(1, Ordering::Relaxed);
     let mut next_id = 1000;
-    for l in &lines {
+    let mut stalls: Vec<(u32, String, String)> = Vec::new();
+    let mut lines = std::collections::VecDeque::from(lines);
+    while let Some(l) = lines.pop_front() {
+        let mut more = Vec::new();
         let words = &l[1..];
         match l[0].as_str() {
             "map" => {
@@ -139,6 +147,32 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 game.apply(net::Down::Entered(map), 0.0);
             }
             "length" => length = words[0].parse::<f64>()? * 1000.0,
+            "hud" => {
+                HUD.store(1, Ordering::Relaxed);
+                game.ui.prefs.status = false;
+            }
+            // bag SILVER ITEM[xAMOUNT]...
+            "bag" => {
+                game.ui.silver = words[0].parse()?;
+                for w in &words[1..] {
+                    let (id, amount) = w.split_once('x').unwrap_or((w, "1"));
+                    let id = id.parse()?;
+                    let cell = game.ui.inv.free_spot(id).context("full bag")?;
+                    game.ui.inv.bag[cell] = Some(Stack::from([id, amount.parse()?, 0]));
+                }
+            }
+            // stall NUMBER NAME LOOK : WORDS
+            "stall" => {
+                let number: u32 = words[0].parse()?;
+                let post = data::get().npcs.iter().find(|n| n.key == format!("market_booth_{number}"));
+                let [x, y] = post.context("stall")?.place.at;
+                let hawk = words.iter().skip_while(|w| *w != ":").skip(1).cloned().collect::<Vec<_>>().join(" ");
+                stalls.push((number, words[1].clone(), hawk));
+                let mut line = vec!["actor".to_owned(), words[1].clone(), format!("{},{y}", x + 3), format!("{},{y}", x + 9)];
+                line.extend(words[2..].iter().take_while(|w| *w != ":").cloned());
+                line.push("sit".into());
+                more.push(line);
+            }
             "lag" => lag = words[0].parse()?,
             "npcs" => {
                 for (i, n) in data::get().npcs.iter().enumerate() {
@@ -161,6 +195,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
             "me" => {
                 HIDDEN.store(0, Ordering::Relaxed);
                 game.become_class(words[0].parse()?, gm::Preset::Maxed);
+                game.hero.name = option(words, "name").unwrap_or_else(|| "Erken".to_owned());
                 game.hero.teleport(&game.world, cell(&words[1]), 0.0);
                 let to = game.world.point_at(point(&words[2]).unwrap());
                 game.hero.turn_to(to);
@@ -251,6 +286,15 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 rest: words[2..].to_vec(),
             }),
         }
+        lines.extend(more);
+    }
+    let flag = |game: &Game, number: u32| game.online.npcs.iter().find(|n| n.booth == Some(number)).map(|n| n.id);
+    for (i, (number, name, hawk)) in stalls.iter().enumerate() {
+        let npc = flag(&game, *number).context("npcs come before stalls")?;
+        game.apply(net::Down::BoothSign { npc, sign: Some((who_id(&names, name), hawk.clone())) }, 0.0);
+        let n = game.online.npcs.iter_mut().find(|n| n.id == npc).unwrap();
+        // Each has called out at another time.
+        n.hawk_at = -13_500.0 + (i * 2_700 % 12_000) as f64;
     }
     cues.sort_by(|a, b| a.at.total_cmp(&b.at));
     if keys.is_empty() {
@@ -273,6 +317,8 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let warm = 1500.0f64;
     let frames = ((end + warm) / (1000.0 / fps)).round() as u64;
     let mut index = 0;
+    let away = Vec2::splat(-1.0);
+    let mut mouse = (away, away, 0.0, 1.0);
     let mut sum: Vec<u16> = Vec::new();
     for frame in 0..frames {
         for k in 0..sub {
@@ -373,6 +419,37 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     "drop" => {
                         next_id += 1;
                         game.apply(net::Down::GroundItem { id: next_id, type_id: arg.parse()?, cell: cell(&c.rest[1]).to_array() }, now);
+                    }
+                    // me shop NAME ITEM:CELL:PRICE...
+                    "shop" => {
+                        let (number, name, hawk) = stalls.iter().find(|s| s.1 == arg).context("shop")?;
+                        let items = c.rest[1..].iter().map(|w| {
+                            let n: Vec<u32> = w.split(':').map(|n| n.parse().unwrap()).collect();
+                            net::BoothItemView { cell: n[1] as usize, stack: [n[0], 1, 0], price: n[2] }
+                        });
+                        let view = net::BoothView {
+                            owner: who_id(&names, name),
+                            owner_name: name.clone(),
+                            npc: flag(&game, *number).unwrap(),
+                            number: *number,
+                            hawk: hawk.clone(),
+                            mine: false,
+                            items: items.collect(),
+                            locked: Vec::new(),
+                            can_restore: false,
+                        };
+                        game.apply(net::Down::BoothOpen(view), now);
+                    }
+                    "shut" => game.apply(net::Down::BoothClose, now),
+                    // me mouse X,Y [MS], in the interface's own pixels
+                    "mouse" => {
+                        let ms = c.rest.get(1).and_then(|w| w.parse().ok()).unwrap_or(1.0);
+                        mouse = (game.ui.mouse, point(&arg).unwrap(), now, ms);
+                    }
+                    // NAME chat CHANNEL WORDS
+                    "chat" => {
+                        let body = c.rest[1..].join(" ");
+                        game.apply(net::Down::Said { channel: arg.parse()?, from: c.who.clone(), to: String::new(), body }, now);
                     }
                     "gone" => {
                         let id = who_id(&names, &c.who);
@@ -488,6 +565,10 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 game.hero.cell = c;
                 game.hero.pos = at;
             }
+            let (from, to, since, ms) = mouse;
+            let x = ((now - since) / ms).clamp(0.0, 1.0) as f32;
+            game.ui.mouse = from.lerp(to, x * x * (3.0 - 2.0 * x));
+            game.region_title.playing = None;
             game.update(now);
             for (path, gain, speed, delay) in HEARD.lock().unwrap().drain(..) {
                 if t >= start {
@@ -562,5 +643,18 @@ fn shoot(gfx: &mut Gfx, game: &mut Game, size: (u32, u32), now: f64) -> Result<i
     }
     let ui = game.ui_camera();
     // A layer alone would be a picture on nothing, without water or light.
-    gfx.screenshot(size, &[(&camera, &game.frame), (&ui, &game.ui_frame)])
+    let mut image = gfx.screenshot(size, &game.layers(&(&camera, None), &ui))?;
+    if game.ui.mouse.x >= 0.0
+        && let Some((kind, index)) = game.pointer_frame(&camera, now)
+    {
+        let frame = &game.cursors[kind].as_ref().unwrap().frames[index];
+        let pos = (game.ui.mouse * game.ui.scale).round();
+        image::imageops::overlay(
+            &mut image,
+            &frame.image,
+            pos.x as i64 - i64::from(frame.hotspot[0]),
+            pos.y as i64 - i64::from(frame.hotspot[1]),
+        );
+    }
+    Ok(image)
 }

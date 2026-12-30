@@ -1,0 +1,49 @@
+#! size 1080x1920
+#! music centralplains 38.2
+#! sound 0 sound/wind.wav 0.15
+map phoenix_castle 214,212
+npcs
+lag 420
+length 12
+actor a 212,197 214,206 body=3 armor=188155 hair=330
+actor b 211,196 214,206 body=2 armor=181365 hair=330
+actor c 213,199 214,206 body=3 armor=133073 hair=431
+actor d 210,195 214,206 body=3 armor=181625 hair=331
+-0.5 c jump 215,206
+-0.05 a jump 216,210
+0.35 c jump 217,215
+0.7 b jump 215,207
+0.95 a jump 218,221
+1.35 c jump 219,226
+1.75 b jump 217,215
+2.0 a jump 217,226
+2.25 c run 222,229
+2.8 b jump 219,224
+3.3 b run 219,228
+2.7 a run 216,227 217,229
+3.5 a turn 219,222
+4.0 b turn 219,220
+3.6 c turn b
+5.0 c turn 219,222
+4.5 b act 190
+2.2 d walk 211,197
+3.7 d run 212,199 214,206
+4.8 d jump 217,215
+5.75 d jump 219,224
+6.75 b act 0
+6.8 d act 190
+7.4 a act 200
+8.1 c act 190
+cam 0 215,208 0.92 0,-20
+cam 2.4 218,223 0.95 0,-50
+cam 4.4 218,221 0.86 0,-50
+cam 6.4 218,224 1.05 0,-60
+cam 8.0 218,224 1.05 0,-60
+cam 11.7 221,223 0.62 10,-60
+9.0 c jump 227,235
+9.5 b jump 226,233
+10.0 c run 227,240
+9.9 a jump 224,229
+10.7 b run 228,238
+10.5 d run 222,228
+11.0 a jump 227,236

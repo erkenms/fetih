@@ -1,0 +1,60 @@
+#! size 1080x1920
+#! music weddingmarch 114.65
+#! sound 5.0 sound/firework1.wav 0.5
+#! sound 6.8 sound/firework1.wav 0.35
+#! sound 8.0 sound/firework1.wav 0.35
+map market 200,200
+npcs
+lag 420
+length 12
+actor bride 205,205 202,202 body=2 armor=181335 hair=330
+actor groom 208,204 203,201 body=3 armor=181535 hair=330
+actor e1 199,204 203,203 body=3 armor=181625 hair=330
+actor e2 200,207 203,203 body=2 armor=181365 hair=330
+actor e3 199,210 203,203 body=3 armor=188175 hair=431
+actor e4 207,199 203,203 body=2 armor=182335 hair=431
+actor e5 209,200 203,203 body=3 armor=181655 hair=330
+actor e6 210,202 203,203 body=2 armor=181915 hair=332
+actor e7 203,209 203,203 body=3 armor=188625 hair=431
+actor e8 206,209 203,203 body=2 armor=188155 hair=431
+actor e9 211,204 203,203 body=3 armor=133073 hair=330
+actor e10 211,208 203,203 body=3 armor=130103 hair=332
+actor e11 226,196 214,200 body=2 armor=181325 hair=330
+actor e12 198,208 203,203 body=2 armor=181615 hair=330
+actor f1 204,213 203,203 body=2 armor=182325 hair=330
+actor f2 201,213 203,203 body=3 armor=181685 hair=330
+actor f3 215,205 203,203 body=2 armor=181365 hair=332
+actor f4 216,210 203,203 body=3 armor=188155 hair=330 mount=300480
+actor f5 209,213 203,203 body=2 armor=192345 hair=431
+actor f6 213,199 203,203 body=3 armor=192185 hair=330
+actor f7 197,205 203,203 body=2 armor=191405 hair=330
+actor e13 214,201 203,203 body=3 armor=188545 hair=330 mount=300280
+0.2 bride walk 202,204
+0.5 groom walk 204,202
+2.3 bride turn groom
+2.6 groom turn bride
+3.2 groom act 210
+4.7 groom act 0
+4.8 bride act 190
+5.0 bride firework firework-2love 203,202
+6.8 bride firework firework-1love 206,196
+8.0 bride firework firework-1love 199,203
+1.0 e11 jump 215,197
+5.3 e2 act 190
+5.6 e5 jump 206,197
+5.5 e4 act 200
+5.9 e1 act 200
+6.2 e8 act 190
+6.6 f5 act 190
+7.0 e7 act 200
+7.4 e13 act 190
+cam 0 204,204 1.12 0,-60
+cam 3.0 203,203 1.18 0,-70
+cam 4.8 203,203 1.12 0,-70
+cam 9.5 203,203 0.68 0,-90
+cam 11.8 203,203 0.64 0,-90
+6.9 f3 act 200
+6.1 f1 act 190
+7.2 f7 act 200
+9.2 bride firework firework-2love 203,202
+#! sound 9.2 sound/firework1.wav 0.3

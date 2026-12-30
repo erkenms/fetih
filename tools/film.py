@@ -8,11 +8,13 @@ A scene file, times in seconds, cells X,Y:
   map KEY X,Y | length S | lag MS (how softly the camera follows) | npcs [but KEY...]
   actor NAME X,Y FACING LOOK [sit] | me CLASS X,Y FACING LOOK (needed to cast) | mob KIND X,Y FACING
     LOOK: body= armor= head= hair= right= left= mount=
+  hud (keeps the interface; the hero is `me`) | stall NUMBER NAME LOOK : WORDS (a seller on that booth) | bag SILVER ITEM[xAMOUNT]...
   cam T CELL|NAME ZOOM [DX,DY]
   T NAME jump X,Y | run X,Y... | walk X,Y... | turn X,Y|NAME | halt | act N (250 sits, 190 waves, 0 rises)
          look LOOK | fx EFFECT | flies on|off | cast SKILL X,Y | swing ACTION X,Y MS | say WORDS | drop ITEM X,Y | gone
+  T me shop NAME ITEM:CELL:PRICE... | me shut | me mouse X,Y | T NAME chat CHANNEL WORDS
   T mobs prey NAME|none
-`FILM_BUILT=1` films with the client as last built, `FILM_WORDS=1` keeps the interface, `FILM_CELLS=FILE` lists the cells in view that can be stood on.
+`FILM_BUILT=1` films with the client as last built, `FILM_CELLS=FILE` lists the cells in view that can be stood on.
 """
 import os
 from pathlib import Path
@@ -43,7 +45,7 @@ PATCHES = [
     ("lib.rs", "    #[cfg(test)]\n    fn new(args", "    fn new(args", 1),
     ("lib.rs", "vec![(hero_cell, Role::Hero)]", "if film::hides_hero() { Vec::new() } else { vec![(hero_cell, Role::Hero)] }", 1),
     ("lib.rs", "        self.build_ui(gfx, camera, pixels / ui, ui, now);\n",
-     "        self.minimap = None;\n        if std::env::var_os(\"FILM_WORDS\").is_some() { self.build_ui(gfx, camera, pixels / ui, ui, now); }\n", 1),
+     "        if film::shows_hud() { self.build_ui(gfx, camera, pixels / ui, ui, now); } else { self.minimap = None; }\n", 1),
     ("lib.rs", "        look.sand = self.sandstorm(now);\n", """        look.sand = self.sandstorm(now);
         if *film::OLD {
             look = gfx::Graphics { filter: false, smooth_edges: false, sharpen: 0., smoothing: 1, light: 0., rim: 0., water: 0., soft_shadows: 0., clouds: 0., sand: 0., grade: 0., vsync: true };
