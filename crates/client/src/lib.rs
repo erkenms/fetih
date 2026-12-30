@@ -431,8 +431,6 @@ struct DustPuff {
 }
 
 const DUST_TEX: &str = "steed dust";
-/// How far behind an enemy Shadow Step comes out, in cells.
-const STEP_PAST: f32 = 3.0;
 /// How long after the hero gets on or off its steed the server may still say otherwise.
 const RIDE_LAG_MS: f64 = 600.0;
 
@@ -2187,8 +2185,6 @@ impl Game {
                     .map_or(Aim::Hero, Aim::Role),
             ),
             skill::STATUS => foe().map(Aim::Role),
-            _ if id == skill::SHADOW_STEP => Some(Aim::Ground(self.step_aim(p))),
-            skill::MORTAL_DRAG | skill::STEP => Some(Aim::Ground(self.hook_aim(p))),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
@@ -2277,23 +2273,6 @@ impl Game {
         }
         self.sound
             .spell(&self.vfs, skill::STEP_BACK_SOUND, now, peer.is_some());
-    }
-
-    /// Where Mortal Drag or a step aimed at `p` on the screen goes, in cells: to the feet of a foe there.
-    fn hook_aim(&self, p: Vec2) -> Vec2 {
-        let foe = self.hostile_near(p, self.ctrl);
-        foe.and_then(|foe| self.aim_point(Aim::Role(foe)))
-            .unwrap_or_else(|| self.world.cell_at(p))
-    }
-
-    /// Where Shadow Step at `p` goes: out behind the enemy there.
-    fn step_aim(&self, p: Vec2) -> Vec2 {
-        let foe = self.hostile_near(p, self.ctrl);
-        let Some(at) = foe.and_then(|foe| self.aim_point(Aim::Role(foe))) else {
-            return self.world.cell_at(p);
-        };
-        let from = self.hero.cell.as_vec2();
-        at + (at - from).normalize_or_zero() * STEP_PAST
     }
 
     /// Pray for a dead hero within the spell's reach.
@@ -7371,13 +7350,7 @@ impl Game {
             shape,
             hero: self.world.cell_at(self.hero.pos),
             cell: self.hero.visual_cell(&self.world),
-            aim: target.or_else(|| {
-                Some(match magic.sort {
-                    _ if id == skill::SHADOW_STEP => self.step_aim(mouse?),
-                    skill::MORTAL_DRAG | skill::STEP => self.hook_aim(mouse?),
-                    _ => self.world.cell_at(mouse?),
-                })
-            }),
+            aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
             target,
             ready: mouse.is_none()
                 || self.cast_block(skill, magic).is_none()

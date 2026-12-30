@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A skill goes where the mouse is
+
+MortalDrag, ShadowStep, FlameStep and the other steps no longer jump to an enemy near the mouse, neither in the drawn reach nor in the cast. From the owner: a skill never takes the aim out of the player's hand. ShadowStep no longer comes out three paces behind an enemy by itself: aim past it. Skills that take one enemy still take the one under the mouse, or the nearest right beside it.
+
 ## 2026-12-30: The rules nobody had asked for are gone
 
 The owner read a list of what had been added without a word to them, and struck out:
