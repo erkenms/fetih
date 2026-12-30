@@ -1,26 +1,31 @@
 #! size 1080x1920
-#! music bigmap 49.65
-#! old 0:1 1.3:1 2.2:0.5 6.0:0.5 6.8:0
+#! music bigmap 53.75
 map bird_island 820,620
-length 11.8
-npcs
-lag 420
-me 2 806,631 814,624 body=3 armor=133073 hair=330 right=500219 name=ShadowFury
--1.4 mobs prey me
--0.6 me jump 815,623
-2.3 me jump 821,616
-4.3 me turn 812,628
-4.8 me flies on
-7.1 me cast scatter 815,622
-7.9 me drop 711449 816,624
-8.1 me drop 1088001 819,623
-9.0 me flies off
-9.3 me jump 818,619
-10.1 me turn 819,624
-cam 0 820,620 0.72 0,-20
-cam 6.6 820,620 0.72 0,-20
-cam 7.8 820,620 0.8 0,0
-cam 10.8 818,621 1.35 0,-10
+length 6.9
+me 2 815,623 821,616 body=3 armor=133073 hair=330 right=500219 name=ShadowFury
+actor DarkSoul 818,619 812,624 body=3 armor=181625 hair=330
+-0.95 mobs prey DarkSoul
+-0.25 me jump 821,616
+0.7 DarkSoul jump 824,620
+0.75 mobs prey me
+0.95 me turn 812,628
+1.15 me flies on
+1.65 DarkSoul turn me
+3.1 me cast scatter 815,622
+4.15 me drop 1088001 822,623
+4.15 me sound sound/dropitem.wav
+4.65 DarkSoul turn 822,623
+5.1 DarkSoul jump 822,625
+5.95 DarkSoul turn 822,623
+
+# Continue the last two camera keys and the archer’s jump from lake.
+cam -0.38 815,621 0.94 0,-55
+cam 0.67 815,621 0.78 270,-55
+cam 1.65 818,621 0.67 90,0
+cam 3.55 818,621 0.59 80,-20
+cam 4.25 818,621 0.69 95,5
+cam 6.3 822,623 1.01 50,-90
+
 mob birdman 811,624 815,623
 mob birdman 813,625 815,623
 mob birdman 814,631 815,623

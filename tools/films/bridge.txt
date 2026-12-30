@@ -1,19 +1,18 @@
 #! size 1080x1920
-#! music bigmap 48.55
-#! old 0:1 1.4:1 2.4:0.5 4.3:0.5 5.2:0
-#! sound 0 sound/wind.wav 0.22
+#! music bigmap 49.9
+#! old 0:1 0.12:1 0.6:0.5 1.12:0.5 2.2:0
+#! sound 0 sound/wind.wav 0.15
+#! sound 0.27 sound/horse.wav 0.27
 map bird_island 690,486
-lag 420
-length 10.3
-actor *Phoenix* 658,486 700,486 body=3 armor=188155 hair=330 mount=300280
-actor IceQueen 716,488 700,488 body=2 armor=181365 hair=330 mount=300480
-actor Kratos 687,484 685,484 body=3 armor=181625 hair=330
-actor Medusa 685,484 687,484 body=2 armor=182325 hair=431
-0.1 *Phoenix* run 780,486
-0.7 IceQueen run 640,488
-0.9 Kratos act 190
-3.0 Medusa turn IceQueen
-cam 0 690,486 0.9 0,-20
-cam 3.1 690,486 0.9 0,-20
-cam 4.7 *Phoenix* 0.85 0,-20
-cam 10.5 *Phoenix* 0.5 60,-60
+lag 310
+length 6.6
+actor *Phoenix* 666,486 700,486 body=3 armor=188155 hair=330 mount=300280
+actor IceQueen 709,488 700,488 body=2 armor=181365 hair=330 mount=300480
+-1.25 *Phoenix* run 780,486
+-0.65 IceQueen run 640,488
+
+# Pass on the seam. Lead the white horse around the roof.
+cam 0 *Phoenix* 0.81 194,55
+cam 1.1 *Phoenix* 0.81 103,28
+cam 2.6 *Phoenix* 0.72 153,42
+cam 7.4 *Phoenix* 0.45 175,0

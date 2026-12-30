@@ -1,50 +1,43 @@
 #! size 1080x1920
 #! music snow 0.1
-#! sound 0 sound/wind.wav 0.15
+#! sound 0 sound/wind.wav 0.13
 map phoenix_castle 214,212
-npcs
-guards
-lag 420
-length 12
+length 8.8
 actor Achilles 212,197 214,206 body=3 armor=188155 hair=330
 actor FrostBite 211,196 214,206 body=2 armor=181365 hair=330
 actor Hades 213,199 214,206 body=3 armor=133073 hair=431
 actor Obsidian 210,195 214,206 body=3 armor=181625 hair=331
--0.5 Hades jump 215,206
--0.05 Achilles jump 216,210
-0.35 Hades jump 217,215
-0.7 FrostBite jump 215,207
-0.95 Achilles jump 218,221
-1.35 Hades jump 219,226
-1.75 FrostBite jump 217,215
-2.0 Achilles jump 217,226
-2.25 Hades run 222,229
-2.8 FrostBite jump 219,224
-3.3 FrostBite run 219,228
-2.7 Achilles run 216,227 217,229
-3.5 Achilles turn 219,222
-4.0 FrostBite turn 219,220
-3.6 Hades turn FrostBite
-5.0 Hades turn 219,222
-4.5 FrostBite act 190
-2.2 Obsidian walk 211,197
-3.7 Obsidian run 212,199 214,206
-4.8 Obsidian jump 217,215
-5.75 Obsidian jump 219,224
-6.75 FrostBite act 0
-6.8 Obsidian act 190
-7.4 Achilles act 200
-8.1 Hades act 190
-cam 0 215,208 0.92 0,-20
-cam 2.4 218,223 0.95 0,-50
-cam 4.4 218,221 0.86 0,-50
-cam 6.4 218,224 1.05 0,-60
-cam 8.0 218,224 1.05 0,-60
-cam 11.7 221,223 0.62 10,-60
-9.0 Hades jump 227,235
-9.5 FrostBite jump 226,233
-10.0 Hades run 227,240
-9.9 Achilles jump 224,229
-10.7 FrostBite run 228,238
-10.5 Obsidian run 222,228
-11.0 Achilles jump 227,236
+-1 Hades jump 215,206
+-0.55 Achilles jump 216,210
+-0.15 Hades jump 217,215
+0.2 FrostBite jump 215,207
+0.45 Achilles jump 218,221
+0.85 Hades jump 219,226
+1.25 FrostBite jump 217,215
+1.5 Achilles jump 217,226
+1.75 Hades run 222,229
+2.3 FrostBite jump 219,224
+2.5 Hades turn 219,222
+2.65 Achilles turn 219,222
+
+# The last to arrive goes first on the next leg.
+3.0 Obsidian jump 215,206
+3.35 FrostBite turn 219,220
+3.65 FrostBite act 190
+4.0 Obsidian jump 217,215
+5.1 Obsidian jump 218,221
+5.6 FrostBite act 0
+6.15 Obsidian jump 227,235
+6.55 FrostBite jump 227,233
+6.95 Achilles jump 224,229
+7.3 Hades jump 227,236
+7.55 Obsidian run 227,240
+8.1 FrostBite run 228,238
+8.35 Achilles jump 227,236
+8.55 Hades run 227,240
+
+cam 0 215,208 0.68 60,-20
+cam 2.35 218,224 0.76 -45,-50
+cam 4.2 218,221 0.66 -75,-60
+cam 6.1 218,224 0.74 -30,-30
+cam 9 222,229 0.51 0,0

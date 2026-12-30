@@ -1,39 +1,21 @@
 #! size 1080x1920
-#! music centralplains 38.2
-#! sound 0 sound/wind.wav 0.22
-#! sound 0.3 sound/bird.wav 0.05
-#! sound 7.2 sound/bird.wav 0.05
+#! music centralplains 41.2
+#! sound 0 sound/wind.wav 0.14
+#! then hunt
 map twin_city 225,225
-lag 420
-length 13.5
-actor xXShadowXx 224,234 212,234 body=2 armor=188155 hair=431 sit
-actor DarkSoul 250,246 236,240 body=3 armor=181625 hair=330
-actor IceQueen 230,227 233,230 body=2 armor=181745 hair=330
-actor NoMercy 233,229 230,226 body=3 armor=188175 hair=331
-actor BladeMaster 239,218 232,212 body=2 armor=181915 hair=431 sit
-actor *Phoenix* 262,236 250,236 body=3 armor=188545 hair=330 mount=300480
-actor DragonHeart 240,232 246,236 body=3 armor=181655 hair=330
--0.15 DarkSoul jump 239,240
-0.9 DarkSoul jump 229,235
-2.0 xXShadowXx act 0
-2.25 xXShadowXx turn DarkSoul
-2.15 DarkSoul act 190
-3.1 xXShadowXx act 190
-4.4 DarkSoul act 0
-4.45 DarkSoul run 227,238 224,237
-5.3 xXShadowXx turn 212,234
-5.75 xXShadowXx act 250
-6.0 DarkSoul turn 212,237
-6.5 DarkSoul act 250
-4.2 DragonHeart run 247,240 254,246
-6.2 NoMercy act 190
-7.2 *Phoenix* run 250,235 240,234 232,231
-8.3 IceQueen turn *Phoenix*
-9.0 NoMercy turn *Phoenix*
-10.2 *Phoenix* turn IceQueen
-10.8 IceQueen act 190
-cam 0 224,234 1.35 0,-60
-cam 0.3 224,234 1.35 0,-60
-cam 2.5 226,235 1.1 10,-60
-cam 5.4 226,235 1.1 10,-60
-cam 12.6 224,235 0.51 275,-370
+length 3.9
+actor ShadowFury 224,237 212,237 body=3 armor=133073 hair=330 right=500219 sit
+actor DarkSoul 224,234 212,234 body=3 armor=181625 hair=330 sit
+
+0.5 DarkSoul turn ShadowFury
+0.85 DarkSoul say one more?
+2.15 ShadowFury turn DarkSoul
+2.85 ShadowFury act 0
+3.15 DarkSoul say
+3.2 DarkSoul act 0
+3.4 DarkSoul jump 232,227
+3.65 ShadowFury jump 230,230
+
+cam 0 224,235 0.76 80,-113
+cam 3.52 224,235 0.94 0,-55
+cam 4.57 224,235 0.78 270,-55

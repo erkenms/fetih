@@ -1,40 +1,37 @@
 #! size 1920x1080
-#! music centralplains 38.2
-#! old 0:1 1.1:1 2.1:0.5 6.8:0.5 8.0:0
-#! sound 0 sound/wind.wav 0.2
-#! sound 7.6 sound/bird.wav 0.06
+#! music centralplains 40.1
+#! old 0:1 0.65:1 1.6:0.5 3.3:0.5 4.55:0
+#! sound 0 sound/wind.wav 0.15
+#! sound 5.35 sound/bird.wav 0.055
 map twin_city 299,211
 npcs
 guards
-lag 420
-length 12
-actor DarkSoul 287,240 297,226 body=3 armor=188155 hair=330 mount=300280
+length 8.2
+actor DarkSoul 297,226 300,214 body=3 armor=188155 hair=330 mount=300280
 actor IceQueen 285,241 297,226 body=2 armor=181365 hair=330 mount=300480
 actor xDrakex 294,243 297,226 body=3 armor=181625 hair=330 mount=300200
-actor Valkyrie 306,186 300,198 body=2 armor=182325 hair=330
+actor Valkyrie 302,196 300,198 body=2 armor=182325 hair=330
 actor NoMercy 316,190 300,198 body=3 armor=133073 hair=330
-actor Hades 306,180 300,198 body=3 armor=188625 hair=431
 actor Medusa 310,196 304,196 body=2 armor=181615 hair=330
 actor Fenrir 312,197 310,196 body=3 armor=181665 hair=330
 actor Trinity 296,230 300,234 body=2 armor=188155 hair=431
 actor Ragnar 292,196 290,200 body=3 armor=130283 hair=330
-actor Lilith 324,196 312,199 body=2 armor=181335 hair=330
-0.2 DarkSoul run 297,226 300,214 300,198 306,190 330,190
-0.8 IceQueen run 297,226 300,214 300,198 306,190 322,184
-1.6 xDrakex run 297,226 300,214 300,198 306,190 340,196
--0.6 Valkyrie walk 300,198 300,216
-1.8 NoMercy jump 302,196
-2.9 NoMercy jump 300,212
-4.0 NoMercy jump 296,228
-5.0 NoMercy run 290,240
-3.6 Hades run 300,198 300,214 297,226 290,240
-3.0 Medusa act 190
-4.4 Fenrir act 190
-6.0 Trinity jump 300,214
-7.0 Trinity jump 301,198
-5.0 Ragnar jump 299,199
-6.2 Ragnar jump 300,214
-4.6 Lilith run 306,192 300,198 300,214 297,226 290,240
-cam 0 299,210 0.78 0,-40
-cam 7.6 299,210 0.78 0,-40
-cam 12 299,206 0.5 0,-60
+
+-0.65 IceQueen run 297,226 300,214 300,198 306,190 322,184
+-0.65 Valkyrie walk 300,198 300,216 297,226
+-0.6 DarkSoul run 300,214 300,198 306,190 330,190
+0.3 Medusa act 190
+0.35 xDrakex run 297,226 300,214 300,198 306,190 340,196
+1.55 Fenrir act 190
+1.9 NoMercy jump 302,196
+3.1 NoMercy jump 300,212
+4.3 NoMercy jump 296,228
+4.5 Trinity jump 300,214
+5.6 NoMercy run 290,240
+5.7 Trinity jump 301,198
+6.6 Ragnar jump 299,199
+7.7 Ragnar jump 300,214
+
+cam 0 299,210 0.78 0,-30
+cam 3.65 299,210 0.78 0,-30
+cam 8.7 299,206 0.47 0,-60

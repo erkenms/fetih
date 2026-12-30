@@ -1,12 +1,8 @@
-//! Films a staged scene without a server: every clock is virtual, so a scene always plays the same
-//! and its old and new graphics match to the pixel. `tools/film.py` puts this into a copy of the
-//! client and says what a scene file holds.
+//! Films a staged scene on a virtual clock. `tools/film.py` adds this to a copy of the client.
 use super::*;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-pub static OLD: std::sync::LazyLock<bool> =
-    std::sync::LazyLock::new(|| std::env::var_os("FILM_OLD").is_some());
 /// What `Sound` would have played: path, gain, speed and delay (ms).
 pub static HEARD: Mutex<Vec<(String, f32, f32, u64)>> = Mutex::new(Vec::new());
 /// What the hero wears, whatever is in its bag.
@@ -25,7 +21,7 @@ pub fn shows_hud() -> bool {
     HUD.load(Ordering::Relaxed) == 1
 }
 
-/// Names and lives alone are as large in the original's small picture as in ours.
+/// Keep the names legible as the camera pulls back.
 pub fn ui_scale(size: (u32, u32), usual: f32) -> f32 {
     if shows_hud() { usual * LARGER.load(Ordering::Relaxed) as f32 / 100.0 } else { size.1 as f32 / 860.0 }
 }
@@ -135,8 +131,15 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let env = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<f64>().ok());
     let fps = env("FILM_FPS").unwrap_or(60.0);
     let blur = env("FILM_BLUR").unwrap_or(1.0).max(1.0) as usize;
+    let wipe = text.lines().find_map(|l| l.trim().strip_prefix("#! old "));
+    let right = wipe.is_some_and(|w| w.starts_with("right"));
+    let edge: Vec<(f64, f64)> = wipe.unwrap_or_default().split_whitespace()
+        .filter_map(|p| p.split_once(':'))
+        .map(|(time, width)| Ok((time.parse::<f64>()? * 1000., width.parse()?)))
+        .collect::<Result<_>>()?;
     let mut game = Game::new(args)?;
     let (mut gfx, _) = offscreen(&game.vfs)?;
+    let mut original = wipe.map(|_| gfx.original(game.vfs.clone()));
     let (mut names, mut cues, mut keys) = (Vec::<String>::new(), Vec::new(), Vec::new());
     let (mut mobs, mut length, mut lag) = (Vec::<Mob>::new(), 10_000.0, 260.0);
     HIDDEN.store(1, Ordering::Relaxed);
@@ -511,7 +514,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     "say" => {
                         let id = who_id(&names, &c.who);
                         let body = c.rest.join(" ");
-                        game.online.peer_mut(id).unwrap().bubble = Some((body, now));
+                        game.online.peer_mut(id).unwrap().bubble = (!body.is_empty()).then_some((body, now));
                     }
                     "drop" => {
                         next_id += 1;
@@ -736,7 +739,26 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 }
                 std::fs::write(path, list)?;
             }
-            let image = shoot(&mut gfx, &mut game, args.size, now)?;
+            let share = edge.windows(2).find(|pair| t < pair[1].0).map_or(0., |pair| {
+                let ((a, from), (b, to)) = (pair[0], pair[1]);
+                let x = ((t - a) / (b - a)).clamp(0., 1.);
+                from + (to - from) * x * x * (3. - 2. * x)
+            });
+            let mut image = if share >= 1. {
+                shoot(original.as_mut().unwrap(), &mut game, args.size, now)?
+            } else {
+                shoot(&mut gfx, &mut game, args.size, now)?
+            };
+            if share > 0. && share < 1. {
+                let old = shoot(original.as_mut().unwrap(), &mut game, args.size, now)?;
+                let width = args.size.0 as usize;
+                let cut = (share * width as f64).round() as usize;
+                let span = if right { width - cut..width } else { 0..cut };
+                for (row, before) in image.chunks_exact_mut(width * 4).zip(old.chunks_exact(width * 4)) {
+                    let bytes = span.start * 4..span.end * 4;
+                    row[bytes.clone()].copy_from_slice(&before[bytes]);
+                }
+            }
             if blur > 1 {
                 sum.resize(image.as_raw().len(), 0);
                 for (s, &b) in sum.iter_mut().zip(image.as_raw()) {

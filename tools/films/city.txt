@@ -5,10 +5,10 @@ map twin_city 330,300
 npcs
 guards
 lag 480
-length 11.2
+length 10.3
 hud
 slots 1000040 1001040
-me 0 333,305 345,305 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
+me 0 341,305 345,305 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
 bag 48213077 1000040x18 1001040x14 1088001 1088001
 actor xXShadowXx 290,292 310,300 body=2 armor=181365 hair=330
 actor DarkSoul 288,295 312,308 body=3 armor=181625 hair=331
@@ -26,15 +26,15 @@ actor BloodMoon 296,292 295,285 body=3 armor=188625 hair=431 mount=300440
 actor Ghost_Rider 334,254 325,254 body=2 armor=181945 hair=431
 actor LadyDeath 281,260 287,259 body=3 armor=130103 hair=332
 actor Sephiroth 345,262 349,262 body=2 armor=133073 hair=332
--0.3 me run 344,305
-0.75 me jump 357,304
-1.75 me jump 357,290
-2.8 me run 357,284
-3.35 me jump 357,268
-4.4 me turn 330,250
-cam 0 me 1.15 60,-20
-cam 4.2 me 1.05 -60,-20
-cam 10.8 306,268 0.24 0,0
+-0.22 me jump 357,305
+1.05 me jump 357,292
+2.1 me run 357,284
+2.95 me jump 357,269
+4.25 me turn 330,250
+cam 0 me 0.89 135,20
+cam 2.5 me 0.78 105,-85
+cam 4.2 me 0.78 -45,-35
+cam 10 306,268 0.26 0,0
 
 2.1 IceQueen jump 290,284
 3.4 IceQueen jump 280,290
@@ -128,7 +128,6 @@ actor FrostBite 301,266 303,260 body=2 armor=181805 hair=335
 4.9 FrostBite jump 314,265
 7.5 FrostBite jump 317,252
 9.3 FrostBite jump 304,243
-11.9 FrostBite jump 315,241
 actor Hades 323,286 319,285 body=3 armor=134283 hair=430 mount=300480
 2.8 Hades jump 317,273
 3.75 Hades jump 325,281

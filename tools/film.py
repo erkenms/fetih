@@ -1,7 +1,7 @@
 """Films scenes of the game: `python3 tools/film.py NAME...` makes build/Reels/Films/NAME.mp4 from tools/films/NAME.txt.
 
-It builds a copy of the client with `film.rs` in it; the game itself stays as it is. No server, no
-database: a scene plays the same each time, so its original and new graphics match to the pixel.
+It builds a copy of the client with `film.rs` in it. Both looks draw the same frame of a
+single take, without a server or database.
 
 A scene file, times in seconds, cells X,Y:
   #! size 1080x1920 | music TRACK START | old [right] T:SHARE T:SHARE… (the original graphics keep that share of the width, left or right of a line) | then NAME (cut to that scene) | sound T PATH GAIN
@@ -11,7 +11,7 @@ A scene file, times in seconds, cells X,Y:
   guards (those at their posts) | bite DAMAGE | slots ITEM… | hud [PERCENT] (the whole interface, not names alone; the hero is `me`) | stall NUMBER NAME LOOK : WORDS (a seller on that booth) | bag SILVER ITEM[xAMOUNT]...
   cam T CELL|NAME ZOOM [DX,DY]
   T NAME jump X,Y | run X,Y... | walk X,Y... | turn X,Y|NAME | halt | act N (250 sits, 190 waves, 0 rises)
-         look LOOK | fx EFFECT | flies on|off | cast SKILL X,Y [mob [PERCENT]] | swing ACTION X,Y MS | say WORDS | drop ITEM X,Y | gone
+         look LOOK | fx EFFECT | flies on|off | cast SKILL X,Y [mob [PERCENT]] | swing ACTION X,Y MS | say [WORDS] (empty clears) | drop ITEM X,Y | gone
   T me shop NAME ITEM:CELL:PRICE... | me shut | me mouse X,Y | T NAME chat CHANNEL WORDS
   T mobs prey NAME|none | T mobs hurt X,Y|NAME CELLS PERCENT | T mobs slash X,Y|NAME CELLS PERCENT | T me life PERCENT | T me drink ITEM | T me place SKILL X,Y
 `FILM_BUILT=1` films with the client as last built, `FILM_CELLS=FILE` lists the cells in view that can be stood on.
@@ -33,7 +33,38 @@ GAME = 0.8
 TAIL = 1.5
 
 # File, what stands there, what comes there, how often.
-PATCHES = [
+# The two renderers share a clock and game state. Each loads its own textures.
+LOOKS = [
+    ("lib.rs", "let bar = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;", "let bar = Vec2::ZERO;", 1),
+    ("gfx.rs", "pub struct Gfx {", "pub struct Gfx { pub original: bool,", 1),
+    ("gfx.rs", "let mut gfx = Self {", "let mut gfx = Self { original,", 1),
+    ("gfx.rs", "pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>) -> Self {", """
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>) -> Self {
+        Self::with_art(device, queue, vfs, false)
+    }
+    pub fn original(&self, vfs: Arc<Vfs>) -> Self {
+        Self::with_art(self.device.clone(), self.queue.clone(), vfs, true)
+    }
+    fn with_art(device: wgpu::Device, queue: wgpu::Queue, vfs: Arc<Vfs>, original: bool) -> Self {""", 1),
+    ("gfx.rs", "fn load(vfs: &Vfs, path: &str, copies: Copies)", "fn load(vfs: &Vfs, path: &str, copies: Copies, original: bool)", 1),
+    ("gfx.rs", "load(&vfs, &path, copies)", "load(&vfs, &path, copies, original)", 1),
+    ("gfx.rs", "load(vfs, &path, self.copies)", "load(vfs, &path, self.copies, self.original)", 1),
+    ("lib.rs", "        look.sand = self.sandstorm(now);\n", """        look.sand = self.sandstorm(now);
+        if gfx.original {
+            look = gfx::Graphics { filter: false, smooth_edges: false, sharpen: 0., smoothing: 1, light: 0., rim: 0., water: 0., soft_shadows: 0., clouds: 0., sand: 0., grade: 0., vsync: true };
+        }
+""", 1),
+    ("lib.rs", "let sky = w.id.get().air.as_ref().map", "let sky = w.id.get().air.as_ref().filter(|_| !gfx.original).map", 1),
+    ("gfx.rs", "    if copies != Copies::Shrunk\n", """    if original
+        && let Ok(bytes) = std::fs::read(format!("assets/originals/{path}"))
+        && let Ok(img) = tq::tex::decode(&bytes) {
+        return Some((Levels::rgba(&img), Vec2::new(img.width as f32, img.height as f32), [0., 0., 1., 1.]));
+    }
+    if copies != Copies::Shrunk
+""", 1),
+]
+
+PATCHES = LOOKS + [
     ("lib.rs", "mod effect;", "mod effect;\nmod film;", 1),
     ("lib.rs", "    let args = args()?;\n", """    let args = args()?;
     if let Ok(scene) = std::env::var("FILM_SCENE") {
@@ -48,23 +79,10 @@ PATCHES = [
     ("lib.rs", "vec![(hero_cell, Role::Hero)]", "if film::hides_hero() { Vec::new() } else { vec![(hero_cell, Role::Hero)] }", 1),
     ("lib.rs", "        self.build_ui(gfx, camera, pixels / ui, ui, now);\n",
      "        let ui = film::ui_scale(size, ui);\n        self.build_ui(gfx, camera, pixels / ui, ui, now);\n        if !film::shows_hud() { self.hud_frame.clear(); }\n", 1),
-    ("lib.rs", "        look.sand = self.sandstorm(now);\n", """        look.sand = self.sandstorm(now);
-        if *film::OLD {
-            look = gfx::Graphics { filter: false, smooth_edges: false, sharpen: 0., smoothing: 1, light: 0., rim: 0., water: 0., soft_shadows: 0., clouds: 0., sand: 0., grade: 0., vsync: true };
-        }
-""", 1),
-    ("lib.rs", "let sky = w.id.get().air.as_ref().map", "let sky = w.id.get().air.as_ref().filter(|_| !*film::OLD).map", 1),
     ("lib.rs", "            if hovered_role != Some(Unit::Hero) {\n", "            if !film::hides_hero() {\n", 1),
     ("lib.rs", "let own = (!self.hero.dead()).then(|| {", "let own = (!film::hides_hero()).then(|| {", 1),
     ("lib.rs", "            if let Ok(img) = rx.try_recv() {\n", "            if let Ok(img) = rx.recv() {\n", 1),
     ("lib.rs", "self.hovered = (!far).then(|| self.pointed(camera)).flatten();", "self.hovered = None;", 1),
-    ("gfx.rs", "    if copies != Copies::Shrunk\n", """    if *crate::film::OLD
-        && let Ok(bytes) = std::fs::read(format!("assets/originals/{path}"))
-        && let Ok(img) = tq::tex::decode(&bytes) {
-        return Some((Levels::rgba(&img), Vec2::new(img.width as f32, img.height as f32), [0., 0., 1., 1.]));
-    }
-    if copies != Copies::Shrunk
-""", 1),
     ("online.rs", "    fn apply(&mut self, msg: Down", "    pub(crate) fn apply(&mut self, msg: Down", 1),
     ("online.rs", "let silent = o.heard.elapsed() > SILENT;", "let silent = false && o.heard.elapsed() > SILENT;", 1),
     ("online.rs", """            p.hero
@@ -125,14 +143,12 @@ def build():
                    env={**os.environ, "CARGO_INCREMENTAL": "1", "CARGO_PROFILE_RELEASE_LTO": "off", "CARGO_PROFILE_RELEASE_CODEGEN_UNITS": "64"})
 
 
-def take(name, size, fps, seconds, old=False):
+def take(name, size, fps, seconds):
     """The command that plays a scene as raw pictures."""
     env = {**os.environ, "FILM_SCENE": str(SCENES / f"{name}.txt"), "FILM_FPS": str(fps), "FILM_TO": str(seconds),
            "FILM_HEARD": str(WORK / f"{name}.heard"), "FETIH_LANG": "en"}
-    if old:
-        env |= {"FILM_OLD": "1", "FILM_HEARD": "/dev/null"}
     return subprocess.Popen([CLIENT, "--size", f"{size[0]}x{size[1]}", "--shot", "x"], cwd=WORK, env=env,
-                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                            stdout=subprocess.PIPE)
 
 
 def raw(size, fps, source):
@@ -141,34 +157,18 @@ def raw(size, fps, source):
 
 def shoot(name, says, last):
     """One scene without sound."""
-    wide, high = size = [int(n) for n in says["size"][0].split("x")]
+    size = [int(n) for n in says["size"][0].split("x")]
     out = WORK / f"{name}.mp4"
     length = float(says["length"]) + last * TAIL
-    new = take(name, size, 60, length)
-    sources, graph, fds = raw(size, 60, f"pipe:{new.stdout.fileno()}"), "[0]format=gbrp", [new.stdout.fileno()]
-    if "old" in says:
-        # The original draws its pictures one to one.
-        line = [tuple(map(float, key.split(":"))) for key in says["old"] if ":" in key]
-        b = line[-1][0]
-        small = (wide * 3 // 8, high * 3 // 8)
-        old = take(name, small, 30, b + 0.1, old=True)
-        sources += raw(small, 30, f"pipe:{old.stdout.fileno()}")
-        fds.append(old.stdout.fileno())
-        w, h = wide // 4, high // 4
-        left = str(line[0][1])
-        for (t, was), (u, share) in zip(line, line[1:]):
-            x = f"clip((T-{t})/{u - t},0,1)"
-            left += f"+{share - was}*{x}*{x}*(3-2*{x})"
-        across = f"{w}-X" if says["old"][0] == "right" else "X"
-        mask = f"255*clip({across}-({left})*{w}+0.5,0,1)"
-        graph = (f"[0]format=gbrp[n];[1]scale={wide * 2}:{high * 2}:flags=neighbor,scale={wide}:{high}:flags=area,fps=60,"
-                 f"tpad=stop_mode=clone:stop=-1,format=gbrp[o];"
-                 f"color=black:s={w}x{h}:r=60,format=gray,geq=lum='{mask}',"
-                 f"gblur=0.4,scale={wide}:{high},format=gbrp[m];[o][n][m]maskedmerge")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-filter_complex",
-                    graph + f",fade=out:st={length - TAIL}:d={TAIL - 0.1}" * last + ",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-t", str(length),
-                    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "40M", "-bufsize", "40M", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709",
-                    "-color_trc", "bt709", "-movflags", "+faststart", out], pass_fds=fds, check=True)
+    graph = f"fade=out:st={length - TAIL}:d={TAIL - 0.1}," if last else ""
+    with take(name, size, 60, length) as capture:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *raw(size, 60, "pipe:0"), "-vf",
+                        graph + "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-maxrate", "40M", "-bufsize", "40M",
+                        "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+                        "-movflags", "+faststart", out], stdin=capture.stdout, check=True)
+    if capture.returncode:
+        raise RuntimeError(f"Capture failed for {name}")
     return out
 
 

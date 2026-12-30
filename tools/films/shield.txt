@@ -1,7 +1,7 @@
 #! size 1920x1080
 #! music desert 0.1
 map mystic_castle 396,448
-length 9.5
+length 5.95
 npcs
 hud 140
 me 7 396,448 402,451 body=2 armor=134283 hair=330 right=421339 name=MoonPriestess
@@ -9,16 +9,16 @@ bag 48213077 1000040x18 1001040x14 1000040x20 1001040x20 1088001 1088001 1088001
 slots 1000040 1001040
 bite 105
 lag 300
-cam 0 me 1.35 0,-45
-cam 5 me 1.25 0,-45
-cam 10 me 1.05 0,-60
-0.0 me life 88
+cam 0 me 0.93 0,-45
+cam 2.15 me 1.12 0,-45
+cam 5.9 me 0.96 0,-30
 -1.4 mobs:0-6 prey me
+0.0 me life 41
 0.4 mobs:7-8 prey me
-2.9 me cast azure_shield 396,448
-4.4 me drink 1000040
-5.6 me cast thunder 400,446 mob 130
-7.4 me cast thunder 393,446 mob 130
+1.8 me cast azure_shield 396,448
+2.8 me drink 1000040
+3.3 me cast thunder 400,446 mob 130
+4.95 me cast thunder 393,446 mob 130
 mob tomb_bat 390,449 396,448
 mob tomb_bat 397,442 396,448
 mob tomb_bat 391,445 396,448

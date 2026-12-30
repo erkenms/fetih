@@ -1,14 +1,12 @@
 #! size 1080x1920
-#! music weddingmarch 114.65
-#! sound 5.0 sound/firework1.wav 0.5
-#! sound 6.8 sound/firework1.wav 0.35
-#! sound 8.0 sound/firework1.wav 0.35
+#! music weddingmarch 116.8
+#! sound 2.85 sound/firework1.wav 0.45
+#! sound 4.95 sound/firework1.wav 0.30
 map market 200,200
 npcs
-lag 420
-length 12
-actor DeadEye 205,205 202,202 body=2 armor=181335 hair=330
-actor SwordSaint 208,204 203,201 body=3 armor=181535 hair=330
+length 7.8
+actor DeadEye 202,204 204,202 body=2 armor=181335 hair=330
+actor SwordSaint 206,202 202,204 body=3 armor=181535 hair=330
 actor Moonlight 199,204 203,203 body=3 armor=181625 hair=330
 actor Dr4gon 200,207 203,203 body=2 armor=181365 hair=330
 actor Pandora 199,210 203,203 body=3 armor=188175 hair=431
@@ -19,42 +17,29 @@ actor Vampiro 203,209 203,203 body=3 armor=188625 hair=431
 actor Odin 206,209 203,203 body=2 armor=188155 hair=431
 actor xAngelx 211,204 203,203 body=3 armor=133073 hair=330
 actor Kamikaze 211,208 203,203 body=3 armor=130103 hair=332
-actor Medusa 226,196 214,200 body=2 armor=181325 hair=330
 actor Blaze 198,208 203,203 body=2 armor=181615 hair=330
 actor Predator 204,213 203,203 body=2 armor=182325 hair=330
-actor SkyWalker_ 201,213 203,203 body=3 armor=181685 hair=330
 actor Titanium 215,205 203,203 body=2 armor=181365 hair=332
-actor Crusader 216,210 203,203 body=3 armor=188155 hair=330 mount=300480
 actor Aphrodite 209,213 203,203 body=2 armor=192345 hair=431
-actor VenomX 213,199 203,203 body=3 armor=192185 hair=330
-actor Gladiator 197,205 203,203 body=2 armor=191405 hair=330
-actor Samurai_X 214,201 203,203 body=3 armor=188545 hair=330 mount=300280
-0.2 DeadEye walk 202,204
-0.5 SwordSaint walk 204,202
-2.3 DeadEye turn SwordSaint
-2.6 SwordSaint turn DeadEye
-3.2 SwordSaint act 210
-4.7 SwordSaint act 0
-4.8 DeadEye act 190
-5.0 DeadEye firework firework-2love 203,202
-6.8 DeadEye firework firework-1love 206,196
-8.0 DeadEye firework firework-1love 199,203
-1.0 Medusa jump 215,197
-5.3 Dr4gon act 190
-5.6 RedLotus jump 206,197
-5.5 Inferno act 200
-5.9 Moonlight act 200
-6.2 Odin act 190
-6.6 Aphrodite act 190
-7.0 Vampiro act 200
-7.4 Samurai_X act 190
-cam 0 204,204 1.12 0,-60
-cam 3.0 203,203 1.18 0,-70
-cam 4.8 203,203 1.12 0,-70
-cam 9.5 203,203 0.95 0,-150
-cam 11.8 203,203 0.92 0,-160
-6.9 Titanium act 200
-6.1 Predator act 190
-7.2 Gladiator act 200
-9.2 DeadEye firework firework-2love 203,202
-#! sound 9.2 sound/firework1.wav 0.3
+-0.85 SwordSaint walk 204,202
+0.12 SwordSaint turn DeadEye
+0.42 SwordSaint act 210
+1.45 DeadEye act 210
+2.55 SwordSaint act 0
+2.75 DeadEye act 0
+2.85 DeadEye firework firework-2love 203,202
+3.1 Dr4gon act 190
+3.3 Inferno act 200
+3.65 Moonlight act 200
+3.95 Odin act 190
+4.3 RedLotus act 190
+4.6 Predator act 190
+4.95 SwordSaint firework firework-1love 203,202
+5.25 Vampiro act 200
+5.6 Titanium act 200
+5.95 Aphrodite act 190
+
+cam 0 203,203 1.18 0,-65
+cam 2.3 203,203 1.09 0,-80
+cam 5.6 203,203 0.79 0,-105
+cam 8.5 203,203 0.71 0,-95

@@ -2,17 +2,17 @@
 #! music jianan 33.3
 map market 235,200
 npcs
-hud
+hud 140
 slots 1000040 1001040
-lag 420
-length 12.5
-me 0 248,223 247,215 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
-bag 268450000 1000040x3 1000040x3 1002040x3 1088000 1088000 1088001 1088001 1088001 1088001 730001 730001 133289 181365 1001040x12
+lag 260
+length 6.5
+me 0 248,213 247,215 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
+bag 12970000 1000040x3 1000040x3 1002040x3 1088000 1088000 1088001 1088001 1088001 1088001 730001 730001 133289 181365 1001040x12
 stall 26 GoldRush body=3 armor=181685 hair=332 : Tao robes and swords
 stall 27 MeteorKing body=2 armor=188625 hair=340 : Come and look!
 stall 28 DB_Hunter body=3 armor=188475 hair=331 : Hats and earrings
 stall 29 TaoLord body=3 armor=131283 hair=330 : Selling blades, look inside
-stall 30 CheapPlus body=3 armor=181625 hair=330 : Super weapons and Dragon Balls
+stall 30 CheapPlus body=3 armor=181625 hair=330 : S> 3 super swords
 stall 31 DealerX body=3 armor=188155 hair=332 : Helmets, super
 stall 32 LuckyShop body=2 armor=181325 hair=331 : Necklaces lvl 120
 stall 33 RareOnly body=2 armor=192365 hair=331 : Super bow for archers
@@ -87,28 +87,22 @@ actor Moonlight 256,188 262,190 body=2 armor=181365 hair=130
 3.4 BlackRose act 190
 1.0 Ragnar run 222,180
 6.0 DeadEye jump 222,190
-7.3 DeadEye jump 223,176
-7.0 Sniper_Elf run 253,200 254,215
 5.0 Zephyr run 255,190
-7.4 SwordSaint run 224,200
-6.8 Hades run 236,205
 4.0 Moonlight jump 255,203
-8 Moonlight jump 252,214
--0.6 me run 248,213
-0.7 me jump 245,203
-1.75 me run 244,198
-2.2 me turn 240,197
-2.7 me shop CheapPlus 1088000:0:4200000 1088000:1:4200000 1088001:12:150000 1088001:13:150000 730003:24:2600000 730002:25:900000 420339:3:88000000 410339:4:84000000 500329:5:79000000 480339:6:71000000 130289:8:120000000 188155:10:12000000 1088001:36:150000 421339:39:91000000 560339:40:69000000 133289:44:98000000 192345:42:18000000 300480:46:45000000
-2.3 me mouse 700,640
-2.6 me mouse 420,420 500
-3.4 me mouse 195,190 450
-5.0 me mouse 400,190 550
-6.5 me mouse 533,113 450
-7.05 me shut
-7.2 me mouse -1,-1
-7.6 me run 246,195
-8.5 me jump 244,186
-cam 0 me 0.95 0,-10
-cam 2.4 me 1.0 0,-10
-cam 7.1 me 1.0 0,-10
-cam 12.2 252,196 0.6 0,0
+
+-0.24 me jump 245,203
+0.85 me run 244,198
+1.4 me turn 240,197
+1.35 me mouse 640,440
+1.55 me mouse 485,295 320
+1.9 me shop CheapPlus 1088000:0:4200000 1088000:1:4200000 1088001:12:150000 1088001:13:150000 420339:3:88000000 420339:4:8800000 420339:5:88000000 500329:7:79000000 130289:9:120000000 1088001:24:150000 1088001:25:150000 188155:39:12000000
+1.9 me sound sound/btnclick.wav
+
+# One missing zero. Read past it, then come back.
+2.15 me mouse 195,165 380
+3.55 me mouse 236,165 170
+4.25 me mouse 281,165 145
+4.85 me mouse 237,163 110
+
+cam 0 me 0.89 -90,-45
+cam 1.8 me 0.8 0,-10
