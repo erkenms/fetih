@@ -316,9 +316,9 @@ impl Db {
     /// `account`'s heroes on their platforms, as the hero select screen shows them, and how
     /// many it may have.
     pub fn roster(&self, account: i64) -> Result<(Vec<Option<net::Brief>>, u32)> {
+        let tx = self.0.unchecked_transaction()?;
         let mut heroes = vec![None; HEROES];
         for (name, platform) in self.platforms(account)? {
-            // Deleted since.
             let Some(hero) = self.hero(&name)? else {
                 continue;
             };
@@ -338,6 +338,7 @@ impl Db {
                 leaves: self.leaves(&name)?,
             });
         }
+        tx.commit()?;
         Ok((heroes, HEROES as u32))
     }
 
@@ -426,12 +427,14 @@ impl Db {
         if usize::from(a.max(b)) >= HEROES {
             bail!("no platform {}", a.max(b));
         }
+        let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
         self.platforms(account)?;
-        self.0.execute(
+        tx.execute(
             "UPDATE hero SET platform = CASE platform WHEN ?2 THEN ?3 ELSE ?2 END
              WHERE account = ?1 AND platform IN (?2, ?3)",
             params![account, a, b],
         )?;
+        tx.commit()?;
         Ok(())
     }
 
