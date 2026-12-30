@@ -855,6 +855,16 @@ impl Model {
         } else {
             clip.mount.iter_mut().for_each(|m| m.stretch(frames));
         }
+        // The table has a scythe's first blow for the vortex, cut off by its few frames: the chain
+        // stays flung out instead.
+        if action == 912 && stance == SCYTHE {
+            const FLUNG: f32 = 13.0;
+            for track in clip.held.iter_mut().flatten() {
+                let mut links = Vec::new();
+                track.pose(FLUNG, &mut links);
+                *track = Motion::of_frames(std::iter::once(links));
+            }
+        }
         // The vortex's spin: between its few frames, far apart, a body would shrink.
         if action == 912 && mount_id.is_none() {
             for track in &mut clip.tracks {
