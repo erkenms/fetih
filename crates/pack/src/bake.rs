@@ -129,12 +129,16 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, root: &P
             bail!("upscale.py failed");
         }
         let next = std::sync::atomic::AtomicUsize::new(0);
+        let failure = std::sync::OnceLock::new();
         std::thread::scope(|s| {
             for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
                 s.spawn(|| {
                     while let Some((path, img, margin, name)) =
                         jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
                     {
+                        if failure.get().is_some() {
+                            break;
+                        }
                         let Ok(big) = image::open(output.join(name)) else {
                             eprintln!("{path}: no picture from the model");
                             continue;
@@ -146,12 +150,16 @@ pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, root: &P
                         let border = if *margin > 0 { BORDER } else { 0 };
                         let file = dds::place(&root.join("assets/game"), path);
                         if let Err(e) = dds::write(&file, copy, border, times, false) {
-                            eprintln!("{path}: {e}");
+                            failure.get_or_init(|| e.context(path.to_string()));
+                            break;
                         }
                     }
                 });
             }
         });
+        if let Some(error) = failure.into_inner() {
+            return Err(error);
+        }
         let made = (i * BATCH + batch.len()) as f64;
         let left = started.elapsed().as_secs_f64() / made * (textures.len() as f64 - made);
         println!(
