@@ -710,7 +710,8 @@ impl Site {
         env.add_template_owned("page.html", std::fs::read_to_string(file)?)?;
         let online = c
             .query_row(
-                "SELECT online FROM game_status WHERE id = 1 AND updated >= unixepoch() - 15",
+                "SELECT online FROM game_status
+                 WHERE id = 1 AND updated BETWEEN unixepoch() - 15 AND unixepoch()",
                 [],
                 |row| row.get::<_, usize>(0),
             )
