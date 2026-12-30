@@ -1,56 +1,110 @@
 # Gear
 
-## Now
+Where it comes from: `shops.md` and `loot.md`. What each class wears: `../classes/README.md`.
 
-**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. They sell plain gear up to level 121. Finer gear comes only from who could carry it, bandits and robbers, and from kings and bosses, and may be traded. No dove leaves a sword.
+## How strong a piece is
 
-| Of so many paid kills, one leaves | Meteor | Dragon Ball | A plain piece +1 | Refined | Unique | Elite | Super |
-|---|---|---|---|---|---|---|---|
-| A common beast | 150 | 1,500 | - | - | - | - | - |
-| A common bandit or robber | 150 | 1,500 | 40 | 70 | 400 | 1,800 | 20,000 |
-| An aide, messenger or elite of any kind | 40 | 300 | 8 | 14 | 80 | 360 | 4,000 |
-| A king or a boss | 4 | 8 | 8 | 43% | 40% | 15% | 2% |
+> **Its number at level 1 x (1 + (its level - 1) / 100) x its grade x its plus**
 
-A king or a boss always leaves a piece of one of the four grades. One in 5 leaves a stone too (+1 80%, +2 17%, +3 3%), and one in 20 a Super Tortoise Gem. A piece is for any class and any slot, at most 2 levels above the monster and 14 below: what one can't wear another wants. Below level 40 only an account's first 300 kills of a day leave meteors and Dragon Balls.
+| Level of the piece | 1 | 20 | 40 | 60 | 80 | 100 | 120 | 140 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Times | 1 | 1.19 | 1.39 | 1.59 | 1.79 | 1.99 | 2.19 | 2.39 |
 
-**How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 100: twice at level 101, 2.4 times at level 140.
+| Grade | Normal | Refined | Unique | Elite | Super |
+|---|---:|---:|---:|---:|---:|
+| Strength | 100% | 105% | 110% | 115% | 120% |
 
-| Grade | Strength |
-|---|---|
-| Normal | 100% |
-| Refined | 105% |
-| Unique | 110% |
-| Elite | 115% |
-| Super | 120% |
+| Plus | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Strength | 103% | 106% | 109% | 112% | 115% | 118% | 121% | 124% | 127% |
+| Life, but for weapons | 4 | 8 | 12 | 16 | 20 | 24 | 28 | 32 | 36 |
 
-**Some weapons at level 1:** blade 27, club, axe and hammer 28 but uneven, two-handed glaive, spear and halbert 38, bow 26, taoist's backsword 14 and 32 magic. A two-handed weapon fills both hands, or takes a shield if the warrior knows Perseverance.
+## Numbers at level 1
 
-**Armor at level 1** (defense / magic defense): warrior, trojan and pirate 12 / 5-6, monk 11 / 6, ninja 10 / 5, archer 8 / 6, taoist 6 / 7 with 6 magic attack.
+| Weapon | Attack | Uneven by | Reach | Also |
+|---|---:|---:|---:|---|
+| Blade, rapier | 27 | 20% | 2, rapier 3 | |
+| Sword, whip | 24 | 20% | 2 | |
+| Katana, hook | 25 | 25% | 2 | |
+| Club, axe, hammer, scepter | 28 | 50% | 2 | |
+| Dagger | 18 | 10% | 2 | |
+| Ninja's katana | 21 | 50% | 2 | |
+| Prayer beads | 26 | 20% | 1 | |
+| Backsword | 14 | 15% | 2 | 32 magic attack |
+| Glaive, halbert, spear (two hands) | 38 | 25% | 3 | |
+| Poleaxe, long hammer (two hands) | 40 | 60% | 3 | |
+| Wand (two hands) | 38 | 25% | 3 | 26 magic attack |
+| Scythe (two hands) | 38 | 40% | 4 | 15 life |
+| Bow | 26 | 10% | far | |
+| Pistol | 22 | 25% | far | 15 life |
+| Throwing knife | 22 | 10% | far | 15 life |
 
-**The forge.** ArtisanWind stands in the market, where he stood twenty years ago, and works for a hero of any level, as often as asked. He never fails.
+| Other pieces | Defense | Magic defense | Also |
+|---|---:|---:|---|
+| Shield | 6 | 3 | 20 life |
+| Necklace | 3 | 1 | |
+| Earring | 2 | 2 | 8 magic attack |
+| Ring, heavy ring | | | 3 or 4 attack |
+| Bracelet, taoist's bag | | | 4 magic attack |
+| Boots | | | 4% dodge |
 
-| He takes | Gives | How many |
+## The forge
+
+ArtisanWind in the market works for a hero of any level, as often as asked. **He never fails.**
+
+| Bring | It raises | How many |
 |---|---|---|
-| Meteors | What a hero wears, as the highest of its kind it may wear, or as high as the meteors reach. All else about it stays | From nothing to level L, L x (40 + L) / 400: from 1 to 35 seven, from 120 to 130 eight, from 1 to 140 sixty-three |
-| Dragon Balls | The next grade of what a hero wears | 1 for refined, 1 for unique, 2 for elite, 3 for super |
-| A second piece, or a stone | A plus for the first: see below | |
+| Meteors | The level of what you wear, to the highest you may wear or the meteors reach | See below |
+| Dragon Balls | The grade of what you wear | Refined 1, unique 1, elite 2, super 3 |
+| A second piece, or a stone | The plus | See below |
 
-Gear above level 121 comes only from here. What he has touched is bound, so nobody sells a finished weapon; what falls may be sold. The riding crop takes Dragon Balls too.
+Gear above level 121 comes only from here. The riding crop takes Dragon Balls too.
 
-**The plus.** Two pieces of one type are joined: the Major stays, the Minor is used up and gives its points. +1 gives 10, +2 40, +3 120, and each after it three times as many. The Major needs 20 for +1 and +2, then 80, 240, 720 and so on, so two pieces of a plus make a third of the next, up to +9. A plain piece can only be the Major. One type is: armor and hats of the same class; weapons for as many hands, bows apart; any two rings, necklaces, boots, or things for the left hand. Each plus makes a piece 3% stronger, and gives 4 life unless it is a weapon: +9 is 27% and 36 life. A +5 takes 162 pieces of +1, a +9 13,122: nobody finishes this road alone.
+**Meteors** from level A to level B: (B x (40 + B) - A x (40 + A)) / 400, rounded up.
 
-**Blessing** takes a percent off all blows: 1, 3, 5 or 7 for each piece, for 14 Super Tortoise Gems in all.
+| From | 1 | 15 | 40 | 70 | 100 | 120 | 130 | 1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| To | 15 | 40 | 70 | 100 | 120 | 130 | 140 | 140 |
+| Meteors | 2 | 6 | 12 | 16 | 13 | 8 | 8 | 63 |
+
+**The plus.** Two pieces of one type are joined. The Major stays; the Minor is used up and gives its points. What is over counts for the next plus.
+
+| Plus | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Needs for the next | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 |
+| Gives as a Minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 |
+| That is, in pieces +1 | | 1 | 4 | 12 | 36 | 108 | 324 | 972 | 2,916 |
+
+So a Major takes two Minors of its own plus for the next one. A plain piece can only be the Major.
+
+| One type is | |
+|---|---|
+| Armor, hats | Of the same class |
+| Weapons | For as many hands; bows only with bows |
+| Rings, necklaces, boots, things for the left hand | Any of the same place |
+
+**Blessing** takes a percent off every blow, for Super Tortoise Gems:
+
+| Blessing of a piece | 1% | 3% | 5% | 7% |
+|---|---:|---:|---:|---:|
+| Gems for this step | 5 | 1 | 3 | 5 |
 
 **Two sets.** A hero can carry a second set and change to it in a fight.
 
-**Bound** gear cannot be sold or traded. Starter gear is bound.
+## What is bound
+
+Bound things, marked (B), can't be sold, traded or put in a stall, and nobody can take them from a fallen hero. Everything else is free, **upgraded gear too**.
+
+| Bound | Why |
+|---|---|
+| What a new hero begins with | Or new heroes would be made only to sell it |
+| Looks bought with honor | Honor cannot be bought |
+| Saddles, and the steeds given for them | A catch of the day is one's own |
+| The riding crop from the trainer | A reward for a deed |
+
+A piece joined with a bound one is bound too. Upgrading by itself binds nothing.
 
 ## Want
 
-Better gear is a long road with a step nearly every day, and a piece one has worn for a year has a history. No luck in it: a step that can fail is a day that can be lost.
-
-**Idea, not decided:** past super by deeds (a king felled with it, a hundredth floor climbed in it), so that a piece has a history no market sells.
-
-## Weak
-
-- Nobody has hunted for a week with these rates: they come from counting kills, 300 to 700 an evening.
+- A long road with a step nearly every day, and no luck in it: a step that can fail is a day that can be lost.
+- *Idea, not decided:* past super by deeds (a king felled with it, a hundredth floor climbed in it), so that a piece has a history.

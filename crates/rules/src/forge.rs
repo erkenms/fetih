@@ -1,5 +1,5 @@
 //! What ArtisanWind makes of a hero's gear: Dragon Balls raise its grade, meteors its level, and
-//! another piece or a stone joined into it its plus, as in Conquer. What he has touched is bound.
+//! another piece or a stone joined into it its plus, as in Conquer.
 
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
@@ -45,14 +45,9 @@ pub fn temper(piece: Stack) -> Option<Stack> {
         full if full >= needed => Stack {
             id: next,
             progress: 0,
-            bound: true,
             ..piece
         },
-        progress => Stack {
-            progress,
-            bound: true,
-            ..piece
-        },
+        progress => Stack { progress, ..piece },
     })
 }
 
@@ -73,7 +68,6 @@ pub fn raise(piece: Stack, profession: Profession, level: u32, held: u32) -> Opt
         .or_else(|| above().min_by_key(|i| i.level))?;
     let raised = Stack {
         id: next.id,
-        bound: true,
         ..piece
     };
     Some((raised, takes(next)))
@@ -137,7 +131,7 @@ pub fn join(major: Stack, minor: Stack) -> Option<Stack> {
     Some(Stack {
         plus,
         points: if plus == MAX_PLUS { 0 } else { points },
-        bound: true,
+        bound: major.bound || minor.bound,
         ..major
     })
 }

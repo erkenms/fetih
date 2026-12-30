@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Upgraded gear is free to trade
+
+What the forge touched was bound, against bots and sold weapons. The owner wants trade to live, so only starter gear, looks for honor, saddles and the trainer's crop stay bound. The pages were rewritten too: numbers in tables, one topic to a page, experience and class values where one can find them.
+
+- From Conquer and Path of Exile, where nearly everything found or made can be sold.
+
 ## 2026-12-30: Meteors for level, Dragon Balls for grade, and the plus
 
 The forge took one meteor a day from level 50, for the grade, and silver for the level. Now it works from the first level and without a limit: meteors raise the level, Dragon Balls the grade, and two pieces of a type, or a stone, join into a plus up to +9. Leaders and bosses leave more of everything. So nearly every hunt leaves something to use or to sell.
@@ -70,14 +76,9 @@ A server told to stop warns the players for a minute, lets nobody new in, saves 
 
 The counter over the mana orb is the **hunting spirit**, and says so under the mouse. A common monster more than 10 levels below a hero neither pays nor costs. Thieves and twins stopped shouting. The website links to the game's downloads, and reads its rankings once a minute.
 
-## 2026-12-29: The world stops explaining itself
-
-The owner played, and found a phone game. Out went the captain who called to new heroes, all NPC bubbles, levels in shop names and over goods, portal names, the guards' chatter, minutes and rules in what NPCs say, floor and win lines, and the list of what waits tomorrow. The two boxes behind the inspect and broadcast buttons went too, and the inspect button stands left of the item bar. Guards no longer chase a black name that does nothing.
-
-The tower became the Seal Tower, with a past, a keeper at the palace door, and gates in place of a keeper who appeared inside. All thousand floors exist by a rule. This page's rules changed with it: read "What this game is" in `README.md`.
-
 ## Older
 
+- 2026-12-29: The world stops explaining itself.
 - 2026-12-29: The quiver counts all the arrows a bow can use.
 - 2026-12-29: A hunt for tomorrow at the last ground.
 - 2026-12-29: Glacier fights wait at the far end without spawn aggro.

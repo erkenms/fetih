@@ -1,28 +1,52 @@
 # Silver and trade
 
-## Now
+## Silver
 
-**Silver comes** from the purses of bandits and robbers, from what beasts leave and a shop buys (`growth.md`), and from gear sold to a shop at a third, for gear from level 10 on a twentieth, of its price.
+| It comes from | See |
+|---|---|
+| Purses of bandits, robbers and their leaders | `loot.md` |
+| Things of beasts, sold to any shop | `loot.md` |
+| Gear sold to a shop | `shops.md` |
+| Other players | below |
 
-**Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (25,000 a tab), donations, and the 5% of each booth sale that the market keeps.
+| It goes to | How much |
+|---|---|
+| Gear, potions, steeds, looks | `shops.md` |
+| The market | 5% of each booth sale |
+| The warehouse | 25,000 for each further tab |
+| Broadcasts | 2,500, or 7,500 for the top; one a minute |
+| Nobility | Donations from 5,000 (`friends.md`) |
+| Who kills you | 10-30% of what you carry (`pk.md`) |
 
-**Between players:** a trade window, face to face; booths in the market, up to 96 cells of goods from the bag or the warehouse, with a cry of your own; things dropped on the ground. The market is where everybody meets.
+## What may be traded
 
-**Selling at a booth** keeps you at your own flag. Hide the window and sales continue quietly. Reopen it with your flag or the booth button. Stop vending to browse another stall.
+| Free | Bound |
+|---|---|
+| Meteors, Dragon Balls, stones, gems | What a new hero begins with |
+| Gear, plain, dropped **or upgraded** | Looks bought with honor |
+| Things of beasts, potions, garments, silver | Saddles and their steeds, the trainer's riding crop |
 
-**Trade requests** last 30 seconds, even if repeated, and can be sent to the same player again only after that. After a trade, at once. Asking someone else withdraws the first request. When a trade opens, both players’ other requests close. The trade itself has no timer.
+So a finished weapon has a price, and who found a +1 armor of another class sells it.
 
-**The warehouse** has 8 tabs and is shared by all heroes of an account.
+## How
 
-**Broadcasts** cost 2,500 silver, 7,500 for the top, one each minute.
+| Way | How it works |
+|---|---|
+| Trade window | Face to face. No timer once it is open |
+| Booth | In the market, up to 96 cells from the bag or the warehouse, with a cry of your own. You stay at your flag; the window may be hidden |
+| Ground | What you drop, anybody takes |
+| Warehouse | 8 tabs, shared by all heroes of an account |
 
-**Nobody passes for the team.** A new hero cannot be called GMAli, AliGM, Adm1n or OyunYöneticisi, nor by the name of a keeper like RüzgarUsta. A trade, as Berber or Demirci, is a name like others. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
+A request to trade lasts 30 seconds. The same player can be asked again only after that, or at once after a trade.
+
+**Nobody passes for the team.** A new hero can't be called GMAli, Adm1n or OyunYöneticisi, nor by a keeper's name such as RüzgarUsta.
 
 ## Want
 
-Trade stays free. We limit what a hero can take in, not what may be sold: see "Trade" in `game.md`.
+Trade stays free. We limit what a hero can take in, never what may be sold (`../game.md`, "Bots").
 
 ## Weak
 
-- Nobody has traded for real yet. Meteors, Dragon Balls, stones and +1 pieces of other classes should be the goods, and a new hero finds them too. The CaravanTrader's garments are gone the next day, so they may be.
-- Silver has no end once a hero has its gear, but for looks: all 176 from the CaravanTrader cost 24 million, 80 days of all that a hero of level 100 earns. Houses could take more.
+- Nobody has traded for real yet.
+- Since upgraded gear is free, a seller of silver can sell a finished hero's gear too. What holds this is that the gap is small: super and +9 make a piece 1.5 times a plain one.
+- Silver has no end once a hero has its gear, but for looks: all 176 cost 5.9 million. Houses could take more.
