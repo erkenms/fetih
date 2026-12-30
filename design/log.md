@@ -29,7 +29,7 @@ A scripted pirate loaded standing, sitting, riding, jumping and after a rest. No
 
 ## 2026-12-30: The colour of a number says what it is
 
-Your own blows were yellow; now they are white. Poison's digits are ToxicFog itself, on heroes and monsters: its green veins drift through them as slowly as the life orb's shield flows. A dark rim keeps them clear of any ground, a blood-red one marks poison on you. (A puff behind plain digits came first, then digits that flowed fast and smoked: too loud, and hard to read.) Life given is a lighter green.
+Your own blows were yellow; now they are white. Poison's digits are ToxicFog itself, on heroes and monsters: its green veins drift through them as slowly as the life orb's shield flows. A dark rim keeps them clear of any ground, a crimson one marks poison on you: with the green and a violet it makes a triad on the colour wheel. It comes again and again, so it stays small and quiet, on the body and not over the head, one number at a time. (A puff behind plain digits came first, then digits that flowed fast and smoked: too loud, and hard to read.) Life given is a lighter green.
 
 - From Conquer, where a blow on another is white: ours had it the wrong way round. The greens are the owner's idea.
 

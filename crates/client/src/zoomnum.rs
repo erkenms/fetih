@@ -20,8 +20,11 @@ const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
-/// Poison stays a little larger than other blows, or its flow could not be seen.
-const SMALL_POISON: f32 = 0.38;
+/// Poison comes again and again, so it doesn't pop: a little smaller than a blow, it fades in on
+/// the body, this far under where the others hang, and rises a little.
+const POISON_SCALE: f32 = 0.27;
+const POISON_UNDER: f32 = 48.0;
+const POISON_RISE: f32 = 26.0;
 const SPREAD: u32 = 30;
 /// The same for a critical strike (flag 4): white, grows 1.0 → 1.5 in 500 ms and stays so for
 /// 100 more, rising all the while; its digits are half that size, its words 40 px before them.
@@ -99,6 +102,16 @@ pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, color: [f32; 3], n
     }
 }
 
+/// What poison takes: one number in the body's middle, which each bite writes anew.
+pub fn poison(numbers: &mut Vec<ZoomNum>, value: u32, color: [f32; 3], now: f64) {
+    let last = numbers.iter().rfind(|n| n.is_poison());
+    let at_once = last.filter(|n| now - n.start < POP_MS);
+    let value = value + at_once.map_or(0, |n| n.value);
+    let start = at_once.map_or(now, |n| n.start);
+    numbers.retain(|n| !n.is_poison());
+    numbers.push(ZoomNum::new(value, start, 0.0, color));
+}
+
 /// Where a number stands among the others: its middle and half its width, its foot, how far
 /// it has risen, and when it started.
 struct Place {
@@ -107,9 +120,10 @@ struct Place {
     y: f32,
     risen: f32,
     start: f64,
-    /// Its height, which keeps a gap over its digits.
-    tall: f32,
 }
+
+/// A number's height, which keeps a gap over its digits.
+const TALL: f32 = CHAR_PX * SMALL;
 
 /// The least room between two numbers side by side.
 const BESIDE: f32 = 6.0;
@@ -117,28 +131,21 @@ const BESIDE: f32 = 6.0;
 impl Place {
     fn of(n: &ZoomNum, anchor: Vec2, now: f64) -> Self {
         let mut buf = [0u8; 10];
-        let tall = CHAR_PX * n.small();
-        let half = tall * fmt_u32(n.value, &mut buf).len() as f32 / 2.0;
+        let half = TALL * fmt_u32(n.value, &mut buf).len() as f32 / 2.0;
         Self {
             x: anchor.x + n.dx,
             half,
             y: anchor.y - n.raised.unwrap_or(0.0),
             risen: rise(now - n.start),
             start: n.start,
-            tall,
         }
     }
 
-    /// The least and the most this one gets below `other`, from now until both rise, and the
-    /// room they need.
-    fn below(&self, other: &Self) -> (f32, f32, f32) {
+    /// The least and the most this one gets below `other`, from now until both rise.
+    fn below(&self, other: &Self) -> (f32, f32) {
         let now = self.y - self.risen - (other.y - other.risen);
         let later = self.y - other.y + ((self.start - other.start) / RISE_MS) as f32 * RISE_PX;
-        (
-            now.min(later),
-            now.max(later),
-            (self.tall + other.tall) / 2.0,
-        )
+        (now.min(later), now.max(later))
     }
 }
 
@@ -152,7 +159,10 @@ fn rise(age: f64) -> f32 {
 pub fn lay(numbers: &mut [(&mut Vec<ZoomNum>, Vec2)], now: f64) {
     let (mut laid, mut new) = (Vec::new(), Vec::new());
     for (numbers, anchor) in numbers {
-        for n in numbers.iter_mut().filter(|n| n.start <= now && !n.critical) {
+        for n in numbers
+            .iter_mut()
+            .filter(|n| n.start <= now && !n.critical && !n.is_poison())
+        {
             let place = Place::of(n, *anchor, now);
             if n.raised.is_none() {
                 new.push((n, place));
@@ -163,14 +173,13 @@ pub fn lay(numbers: &mut [(&mut Vec<ZoomNum>, Vec2)], now: f64) {
     }
     for (n, mut place) in new {
         let beside = |p: &&Place| (p.x - place.x).abs() < p.half + place.half + BESIDE;
-        let near: Vec<(f32, f32, f32)> =
-            laid.iter().filter(beside).map(|p| place.below(p)).collect();
+        let near: Vec<(f32, f32)> = laid.iter().filter(beside).map(|p| place.below(p)).collect();
         let clear = |up: f32| {
-            let meets = |&(least, most, room)| least - up < room - 0.01 && most - up > 0.01 - room;
+            let meets = |&(least, most)| least - up < TALL - 0.01 && most - up > 0.01 - TALL;
             !near.iter().any(meets)
         };
         let raised = (near.iter())
-            .flat_map(|&(least, most, room)| [most + room, least - room])
+            .flat_map(|&(least, most)| [most + TALL, least - TALL])
             .chain([0.0])
             .filter(|&up| clear(up))
             .min_by(|a, b| a.abs().total_cmp(&b.abs()))
@@ -225,15 +234,6 @@ impl ZoomNum {
         [POISON, HERO_POISONED].contains(&self.color)
     }
 
-    /// Its scale once it has shrunk.
-    fn small(&self) -> f32 {
-        if self.is_poison() {
-            SMALL_POISON
-        } else {
-            SMALL
-        }
-    }
-
     pub fn is_critical(&self) -> bool {
         self.critical
     }
@@ -265,30 +265,20 @@ impl ZoomNum {
             self.draw_critical(effects, vfs, gfx, f, anchor, e);
             return;
         }
+        if self.is_poison() {
+            self.draw_poison(effects, vfs, gfx, f, anchor, e);
+            return;
+        }
         let mut buf = [0u8; 10];
         let text = fmt_u32(self.value, &mut buf);
         let len = text.len() as f32;
         let anchor = anchor - Vec2::Y * self.raised.unwrap_or(0.0);
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
-        let small = self.small();
         let [r, g, b] = self.color;
-        if self.is_poison() && !gfx.has(Venom::KEY) {
-            let Some(venom) = Venom::load(effects, vfs) else {
-                return;
-            };
-            gfx.upload(Venom::KEY, &venom.bake());
-        }
-        let mut string = |at: Vec2, s: f32, color: [f32; 4]| {
-            if self.is_poison() {
-                let on_hero = self.color == HERO_POISONED;
-                Venom::string(f, text, at, s, color[3], (e, on_hero));
-            } else {
-                string(effects, gfx, f, text, at, s, color);
-            }
-        };
+        let mut string = |at, s, color| string(effects, gfx, f, text, at, s, color);
         if e <= POP_MS {
             let t = (e / POP_MS) as f32;
-            let s = BIG - (BIG - small) * t;
+            let s = BIG - (BIG - SMALL) * t;
             let alpha = 32 + (t * 223.0) as u32;
             let color = [r, g, b, alpha as f32 / 255.0];
             string(Vec2::new(x(s), anchor.y.trunc()), s, color);
@@ -302,16 +292,38 @@ impl ZoomNum {
             );
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
-            let left = if self.is_poison() {
-                1.0 - u * u * u
-            } else {
-                1.0 - u
-            };
-            let color = [r, g, b, (left * 255.0).trunc() / 255.0];
+            let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
             let y = (anchor.y - rise(e)).trunc();
-            string(Vec2::new(x(small), y), small, color);
+            string(Vec2::new(x(SMALL), y), SMALL, color);
         }
     }
+
+    fn draw_poison(
+        &self,
+        effects: &EffectDb,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        anchor: Vec2,
+        e: f64,
+    ) {
+        if !gfx.has(Venom::KEY) {
+            let Some(venom) = Venom::load(effects, vfs) else {
+                return;
+            };
+            gfx.upload(Venom::KEY, &venom.bake());
+        }
+        let age = (e / (POP_MS + RISE_MS)).min(1.0) as f32;
+        let mut buf = [0u8; 10];
+        let text = fmt_u32(self.value, &mut buf);
+        let half = CHAR_PX * POISON_SCALE * (text.len() - 1) as f32 / 2.0;
+        let down = POISON_UNDER - POISON_RISE * age;
+        let at = anchor + Vec2::new(-half, down);
+        let alpha = (e / POP_MS).min(1.0) as f32 * (1.0 - age * age * age);
+        let on_hero = self.color == HERO_POISONED;
+        Venom::string(f, text, at.trunc(), alpha, (age, on_hero));
+    }
+
     fn draw_critical(
         &self,
         effects: &mut EffectDb,
@@ -352,7 +364,8 @@ impl Venom {
     const VEINS: &str = "c3/effect/skill/poisonfog02/3.dds";
     const SIDE: usize = 64;
     const FRAMES: usize = 16;
-    const RIMS: [[f32; 3]; 2] = [[2.0, 14.0, 4.0], [120.0, 0.0, 4.0]];
+    /// The second makes a triad with the green, a violet the third.
+    const RIMS: [[f32; 3]; 2] = [[2.0, 14.0, 4.0], [118.0, 0.0, 34.0]];
     const WIDTH: usize = 10 * Self::RIMS.len() * Self::SIDE;
     /// How wide a rim is, in `SIDE`ths of a digit.
     const RIM: i32 = 4;
@@ -490,18 +503,11 @@ impl Venom {
         }
     }
 
-    /// Lays `text` out as `string` does, `age` ms after it came.
-    fn string(
-        f: &mut Frame,
-        text: &str,
-        at: Vec2,
-        scale: f32,
-        alpha: f32,
-        (age, on_hero): (f64, bool),
-    ) {
-        let size = Vec2::splat(CHAR_PX * scale);
+    /// Lays `text` out as `string` does, at `age` from 0 to 1.
+    fn string(f: &mut Frame, text: &str, at: Vec2, alpha: f32, (age, on_hero): (f32, bool)) {
+        let size = Vec2::splat(CHAR_PX * POISON_SCALE);
         let (across, down) = (Self::WIDTH / Self::SIDE, Self::FRAMES);
-        let frame = (age / (POP_MS + RISE_MS) * down as f64) as usize;
+        let frame = (age * down as f32) as usize;
         let v = frame.min(down - 1) as f32 / down as f32;
         for (i, c) in text.bytes().enumerate() {
             let corner = at + Vec2::X * (i as f32 * size.x) - size / 2.0;

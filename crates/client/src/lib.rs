@@ -1570,15 +1570,12 @@ impl Game {
         let dx = zoomnum::aside(&mut self.rng);
         let numbers = &mut self.hero_numbers;
         if let Some(dx) = zoomnum::absorb(numbers, absorbed, damage, dx, now) {
-            if critical {
+            if poison {
+                zoomnum::poison(numbers, damage, zoomnum::HERO_POISONED, now);
+            } else if critical {
                 numbers.push(ZoomNum::critical(damage, now));
             } else {
-                let color = if poison {
-                    zoomnum::HERO_POISONED
-                } else {
-                    zoomnum::HERO_HURT
-                };
-                zoomnum::wound(numbers, damage, dx, color, now);
+                zoomnum::wound(numbers, damage, dx, zoomnum::HERO_HURT, now);
             }
         }
         if hp > 0 {

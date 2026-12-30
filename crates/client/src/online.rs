@@ -941,17 +941,14 @@ impl Game {
         let critical = self.struck_critically(id, by, now);
         let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
-            let color = if poison {
-                zoomnum::POISON
-            } else {
-                zoomnum::BLOW
-            };
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
-                p.numbers.push(if critical {
-                    ZoomNum::critical(damage, now)
+                if poison {
+                    zoomnum::poison(&mut p.numbers, damage, zoomnum::POISON, now);
+                } else if critical {
+                    p.numbers.push(ZoomNum::critical(damage, now));
                 } else {
-                    ZoomNum::new(damage, now, dx, color)
-                });
+                    p.numbers.push(ZoomNum::new(damage, now, dx, zoomnum::BLOW));
+                }
             }
             p.hero.flinch(now, &self.db, &mut p.model);
         }
@@ -2394,9 +2391,8 @@ impl Game {
                 if poison {
                     self.monsters[i].hp = hp;
                     if mine {
-                        let dx = zoomnum::aside(&mut self.rng);
-                        let number = ZoomNum::new(dealt, now, dx, zoomnum::POISON);
-                        self.monsters[i].numbers.push(number);
+                        let numbers = &mut self.monsters[i].numbers;
+                        zoomnum::poison(numbers, dealt, zoomnum::POISON, now);
                     }
                     return;
                 }

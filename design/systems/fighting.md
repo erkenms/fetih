@@ -24,11 +24,11 @@ T is free. Every skill has a cooldown; there is no stamina.
 
 Everyone near sees a critical strike on whom it hit, as in the original: a flash, "Critical Strike" in red and a large white number. It has no sound of its own.
 
-| Number over a head | Colour |
+| Number | Colour |
 | --- | --- |
 | A blow on another | White, whoever struck |
 | A blow on you | Red |
-| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a blood-red one when it is on you |
+| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a crimson one when it is on you. It stands on the body and not over the head, a little smaller than a blow, without a jump; each bite takes the place of the one before |
 | Life given | Light green |
 | What a shield took | Blue |
 
