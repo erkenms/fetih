@@ -2210,6 +2210,9 @@ impl Game {
                 let Some((target, [weapon, ammo])) = shot else {
                     return;
                 };
+                if weapon / 1000 == rules::gear::PISTOL && ammo > 0 {
+                    p.hero.load_pistol(now + gap);
+                }
                 let knife = weapon / 1000 == rules::gear::KNIFE;
                 let (art, ms) = match weapon / 1000 {
                     rules::gear::PISTOL => (self.pistol_art(ammo > 0), rules::gear::PISTOL_MS),

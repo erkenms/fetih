@@ -145,8 +145,8 @@ const ROPE_ACTION: u32 = 401;
 const ROPE_BACK_MS: f64 = 260.0;
 /// The meshes of a `TraceEffect` point along -X, a role along -Y, in degrees.
 const TRACE_TURN: f32 = 90.0;
-/// Hands together, then the pistol flicked aside.
-const LOAD_ACTION: u32 = 927;
+/// `SpeedRldin.wav`, a pirate's pistol made ready, clicks shut this far in.
+const LOADED_MS: f64 = 420.0;
 
 struct Rope {
     by: u32,
@@ -767,10 +767,8 @@ struct Game {
     ground: Vec<GroundItem>,
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
-    /// When its last shot leaves the barrel.
-    shot_at: f64,
-    /// Whether the hero has shown that it loads it.
-    loads: bool,
+    /// When the empty pistol is heard to be loaded.
+    loaded_sound: Option<f64>,
     /// The keg the hero was told to shoot.
     keg_shot: Option<u32>,
     ropes: Vec<Rope>,
@@ -1169,8 +1167,7 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             ground_names: Vec::new(),
-            shot_at: f64::NEG_INFINITY,
-            loads: false,
+            loaded_sound: None,
             keg_shot: None,
             ropes: Vec::new(),
             pickup: None,
@@ -3769,9 +3766,8 @@ impl Game {
         self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);
         if pistol {
-            let last = self.status.cylinder.fire(now, gap);
+            let last = self.fire_pistol(now, gap);
             let release = now + hit;
-            self.shot_at = release;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
                 target,
@@ -3947,34 +3943,20 @@ impl Game {
         self.send_synced(net::Up::ShootKeg(id));
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
-        self.status.cylinder.fire(now, gap);
-        self.shot_at = now + hit;
-        let sound = self.pistol_art(false).sound;
-        if let Some(sound) = sound {
+        self.fire_pistol(now, gap);
+        if let Some(sound) = self.pistol_art(false).sound {
             self.sound.impact(&self.vfs, &sound, now + hit);
         }
     }
 
-    /// Once the last round is out, the hero loads, walking or not, but not in a jump.
-    fn load_pistol(&mut self, now: f64) {
-        if self.hero.airborne() {
-            self.status.cylinder.hold(now, now);
+    /// Fires a round, the next `gap` ms off. Whether it was the last, after which the hero loads.
+    fn fire_pistol(&mut self, now: f64, gap: f64) -> bool {
+        let last = self.status.cylinder.fire(now, gap);
+        if last {
+            self.hero.load_pistol(now + gap);
+            self.loaded_sound = Some(now + gap + rules::gear::Cylinder::LOAD_MS - LOADED_MS);
         }
-        if self.status.cylinder.loading(now).is_none() {
-            self.loads = false;
-            return;
-        }
-        if self.loads || self.hero.busy_in_place() || !self.pistol() || self.hero.dead() {
-            return;
-        }
-        self.loads = true;
-        let (hero, db, model) = (&mut self.hero, &self.db, &mut self.model);
-        if hero.is_moving() {
-            hero.cast_overlay(now, hero.facing(), LOAD_ACTION, db, model);
-        } else {
-            hero.cast(now, hero.pos, LOAD_ACTION, 0.0, db, model);
-        }
-        self.sound.play(&self.vfs, "sound/dropequip.wav");
+        last
     }
 
     /// A pistol's shot flies and sounds as EagleEye's.
@@ -3983,7 +3965,8 @@ impl Game {
         ArrowArt {
             model: String::new(),
             trail: Some(art.trace_effect.clone()),
-            sound: Some(art.sound.clone()),
+            // As `ActionSound.ini` has it for clip 674/403.
+            sound: Some(art.caster_sound.clone()),
             target_effect: None,
             turn: TRACE_TURN,
             bright: last,
@@ -4101,9 +4084,7 @@ impl Game {
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
-        self.ui.cylinder = self
-            .pistol()
-            .then_some((self.status.cylinder, self.shot_at));
+        self.ui.cylinder = self.pistol().then_some(self.status.cylinder);
         if self.ui.cylinder.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
@@ -4306,7 +4287,12 @@ impl Game {
             self.sound.wind(&self.vfs, wind, height, strength);
         }
         self.fight(now, bow, ammo, range);
-        self.load_pistol(now);
+        if self.loaded_sound.is_some_and(|at| now >= at) {
+            self.loaded_sound = None;
+            if self.pistol() && !self.hero.dead() {
+                self.sound.play(&self.vfs, "sound/SpeedRldin.wav");
+            }
+        }
         self.cast_spell(now);
         // It casts in its stride, unless the cast dashes.
         if let Some((to, travel)) =

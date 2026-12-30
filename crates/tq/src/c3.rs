@@ -119,16 +119,16 @@ impl C3 {
 }
 
 impl Motion {
-    /// One bone's, a frame each.
-    pub fn of_bone(at: impl Iterator<Item = Mat4>) -> Self {
-        let keys: Vec<Key> = (at.enumerate())
-            .map(|(i, at)| Key {
+    /// All bones, frame by frame.
+    pub fn of_frames(frames: impl Iterator<Item = Vec<Mat4>>) -> Self {
+        let keys: Vec<Key> = (frames.enumerate())
+            .map(|(i, bones)| Key {
                 frame: i as f32,
-                bones: vec![at],
+                bones,
             })
             .collect();
         Self {
-            bones: 1,
+            bones: keys.first().map_or(0, |key| key.bones.len()),
             frames: keys.len() as u32,
             keys,
             skewed: false,

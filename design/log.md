@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The pistol is loaded by hand
+
+The pistol's big steel cylinder was a phone game's: gone, with its falling cases. In its place stands the pistol itself, as small as the steed's button, with six rounds under it. A jump or a blow no longer begins the loading anew, so its sound and motion no longer come again and again. The original has no motion for loading; ours is made from how he stands in a fight, and others see it too. A plain shot had the sound of a bullet that lands, and loading that of an item dropped: both now have the original pirate's own.
+
+- From League of Legends, Jhin: an empty gun takes its 2.5 seconds, and a rest fills it (his 10 seconds, here 8). From Conquer, its own tables of sounds.
+
+A scripted pirate shot at the practice target, ran and jumped. No person has played it or heard it.
+
 ## 2026-12-30: SuperTwofoldBlade cuts twice
 
 With the epic weapons the ninja cut twice and hurt once, and the clash was heard before a blade had moved. Now each cut hurts as it goes through the enemy, twice for 80-120% within 3 paces instead of once for 150-182%, which was less than the plain TwofoldBlades gave. Farther away it strikes once, as before. She stays until the second cut has landed, and its own blue slash shows instead of the plain one's. The sweeps and clashes of both forms are heard on their cuts: in the recordings they are farther apart than the blades.

@@ -14,6 +14,8 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 |---|---|---|
 | A skill is cast, and where it lands | Its own two sounds, some have only one | `MagicEffect.ini` |
 | A weapon is swung | Its own, up to 3% higher or lower each time | `ActionSound.ini` |
+| A pistol is shot | `PreciseShot`, as it goes off | `ActionSound.ini`, 674.403 |
+| An empty pistol is loaded again | `SpeedRldin`, once, as it is ready | `MagicEffect.ini`, the pirate's Adrenaline Rush |
 | A blow lands | Nothing more | |
 | A monster dies | Its cry, once for all that die together | `ActionSound.ini` |
 | A skill of our own | Sounds of the original that fit it, chosen in `skill.rs`, `dress` | |

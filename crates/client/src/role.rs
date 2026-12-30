@@ -35,6 +35,8 @@ const CHARGE: u32 = 713;
 /// Clips kept beside those of the client's actions: a held figure's stand, unarmed so that
 /// crossed arms and raised spears open up, and the rider's motions on foot.
 const HOLD: u32 = u32::MAX;
+/// A pistol is loaded, which the original has no motion for.
+pub const LOADS: u32 = u32::MAX - 2;
 const ON_FOOT: u32 = 1 << 31;
 const VAULT: u32 = u32::MAX - 1;
 
@@ -762,6 +764,9 @@ impl Model {
         mount_id: Option<u32>,
     ) -> Option<Clip> {
         let (look, stance) = (self.look.body, self.look.stance);
+        if action == LOADS {
+            return self.loads(vfs, db);
+        }
         let stand_in = self.stand_in(db, action);
         let partner = match (stance, action) {
             (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
@@ -862,8 +867,108 @@ impl Model {
             .map(|frame| Some(hand(Some(swing), frame as f32)? * held))
             .collect();
         if let Some((at, track)) = at.zip(tracks.get_mut(grip)) {
-            *track = Motion::of_bone(at.into_iter());
+            *track = Motion::of_frames(at.into_iter().map(|at| vec![at]));
         }
+    }
+
+    /// How the hero loads its pistol, made from how it stands in a fight: it turns the pistol up before its
+    /// chest, takes powder and ball from its belt with the other hand, rams them down and levels
+    /// the pistol again.
+    fn loads(&self, vfs: &Vfs, db: &RoleDb) -> Option<Clip> {
+        const AIMS: f32 = 6.0;
+        const FRAME_MS: f64 = 33.0;
+        let clip = |action| {
+            let stance = rules::gear::PISTOL_STANCE;
+            motions(vfs, db.motion_path(self.look.body, stance, action, None)?)
+        };
+        let (still, aim) = (
+            clip(crate::hero::BATTLE_STAND)?,
+            clip(rules::gear::PISTOL_CLIP)?,
+        );
+        let (trunk, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+        let (mut bones, mut aiming) = (Vec::new(), Vec::new());
+        sample_skin(sm, still.get(trunk), 0.0, &mut bones);
+        sample_skin(sm, aim.get(trunk), AIMS, &mut aiming);
+        let rig = Rig::of(bones.len()).filter(|_| aiming.len() == bones.len())?;
+        let at = |bone: usize| {
+            let joint = sm.joints.iter().find(|j| j.bone == bone)?;
+            Some(bones[bone].transform_point3(joint.at))
+        };
+        let arm = |side: usize| {
+            let part = |part| at(rig.arms[side].start + part);
+            Some([part(UPPER_ARM)?, part(FOREARM)?, part(HAND)?])
+        };
+        let (arms, neck) = ([arm(0)?, arm(1)?], at(rig.head)?);
+        let up = Vec3::NEG_Z;
+        let across = (arms[0][0] - arms[1][0]).with_z(0.0).normalize();
+        let ahead = up.cross(across);
+        let reach = arms[0][0].distance(arms[0][1]) + arms[0][1].distance(arms[0][2]);
+        let chest = (arms[0][0] + arms[1][0]) / 2.0;
+        // From how the hand is to how it holds the pistol level, straight ahead.
+        let hand = rig.arms[0].start + HAND;
+        let turn = |m: &Mat4| m.to_scale_rotation_translation().1;
+        let faces = Quat::from_rotation_z(across.y.atan2(across.x));
+        let level = faces * turn(&aiming[hand]) * turn(&bones[hand]).inverse();
+
+        let frames = (rules::gear::Cylinder::LOAD_MS / FRAME_MS) as u32;
+        let turns: Vec<Vec<Mat4>> = (0..frames)
+            .map(|frame| {
+                let key = Loading::at(frame as f32 / (frames - 1) as f32);
+                let mut turns = vec![Mat4::IDENTITY; bones.len()];
+                turns[rig.head] = rot_around(neck, across, key.nod);
+                for (side, (joints, (to, w))) in arms.iter().zip(key.hands).enumerate() {
+                    let &[shoulder, elbow, wrist] = joints;
+                    let to = chest + (across * to.x + ahead * to.y + up * to.z) * reach;
+                    let out = if side == 0 { across } else { -across };
+                    let pull = (out - up * 1.2) * w;
+                    let [upper, fore] = bent(*joints, wrist.lerp(to, w), pull);
+                    let moved = |at: Vec3, turn: Quat, from: Vec3| {
+                        Mat4::from_translation(at)
+                            * Mat4::from_quat(turn)
+                            * Mat4::from_translation(-from)
+                    };
+                    let upper = moved(shoulder, upper, shoulder);
+                    let forearm = moved(upper.transform_point3(elbow), fore, elbow);
+                    let held = if side == 0 {
+                        let raised = Quat::from_axis_angle(ahead, key.tilt)
+                            * Quat::from_axis_angle(across, key.raise);
+                        Quat::IDENTITY.slerp(raised * level, w)
+                    } else {
+                        fore
+                    };
+                    let arm = rig.arms[side].clone();
+                    turns[arm.start + UPPER_ARM] = upper;
+                    turns[arm.start + FOREARM] = forearm;
+                    let held = moved(forearm.transform_point3(wrist), held, wrist);
+                    turns[arm.start + HAND..arm.end].fill(held);
+                }
+                turns
+            })
+            .collect();
+        let mut raw = Vec::new();
+        let tracks = (still.iter().zip(self.body.iter())).map(|(track, sm)| {
+            track.pose(0.0, &mut raw);
+            let on = match sm.lower.as_str() {
+                "v_l_weapon" => Some(hand),
+                "v_r_weapon" => Some(rig.arms[1].start + HAND),
+                "v_armet" => Some(rig.head),
+                _ => None,
+            };
+            let whole = raw.len() == bones.len();
+            Motion::of_frames(turns.iter().map(|turns| {
+                let turned = |(bone, at): (usize, &Mat4)| match on {
+                    Some(on) => turns[on] * *at,
+                    None if whole => turns[bone] * *at,
+                    None => *at,
+                };
+                raw.iter().enumerate().map(turned).collect()
+            }))
+        });
+        Some(Clip {
+            frames,
+            tracks: tracks.collect(),
+            ..Clip::default()
+        })
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
@@ -2607,6 +2712,78 @@ impl Rig {
             || (self.cape.end..self.legs[0].start).contains(&bone)
             || self.skirt.contains(&bone)
     }
+}
+
+/// A moment of loading a pistol.
+struct Loading {
+    /// Where the pistol's wrist is, then the other: across, ahead and up from between the
+    /// shoulders, in arms' lengths; and how much of that shows.
+    hands: [(Vec3, f32); 2],
+    /// How far the barrel is up from level, and over to the other hand.
+    raise: f32,
+    tilt: f32,
+    nod: f32,
+}
+
+impl Loading {
+    /// `t` of the way through, 0 to 1.
+    fn at(t: f32) -> Self {
+        const UP: Vec3 = Vec3::new(0.1, 0.58, -0.45);
+        const PUSHED: Vec3 = Vec3::new(0.1, 0.54, -0.52);
+        const LIFTED: Vec3 = Vec3::new(0.1, 0.5, -0.3);
+        const OUT: Vec3 = Vec3::new(0.2, 0.9, -0.12);
+        const BELT: Vec3 = Vec3::new(-0.45, 0.12, -0.98);
+        const MUZZLE: Vec3 = Vec3::new(-0.05, 0.52, 0.26);
+        const RAMMED: Vec3 = Vec3::new(-0.02, 0.54, -0.12);
+        const ASIDE: Vec3 = Vec3::new(-0.45, 0.3, -0.5);
+        const LEVEL: [f32; 3] = [0.0; 3];
+        const RAISED: [f32; 3] = [1.2, 0.3, 0.35];
+        const LOOKS: [f32; 3] = [1.2, 0.3, 0.45];
+        const KEYS: [(f32, (Vec3, f32), (Vec3, f32), [f32; 3]); 14] = [
+            (0.0, (UP, 0.0), (BELT, 0.0), LEVEL),
+            (0.12, (UP, 1.0), (BELT, 0.6), RAISED),
+            (0.2, (UP, 1.0), (BELT, 1.0), LOOKS),
+            (0.28, (UP, 1.0), (BELT, 1.0), LOOKS),
+            (0.4, (UP, 1.0), (MUZZLE, 1.0), RAISED),
+            (0.47, (PUSHED, 1.0), (RAMMED, 1.0), LOOKS),
+            (0.54, (UP, 1.0), (MUZZLE, 1.0), RAISED),
+            (0.61, (PUSHED, 1.0), (RAMMED, 1.0), LOOKS),
+            (0.68, (UP, 1.0), (MUZZLE, 1.0), RAISED),
+            (0.74, (PUSHED, 1.0), (RAMMED, 1.0), LOOKS),
+            (0.83, (LIFTED, 1.0), (ASIDE, 0.7), [1.5, 0.2, 0.1]),
+            (0.89, (OUT, 1.0), (ASIDE, 0.2), LEVEL),
+            (0.94, (OUT, 1.0), (ASIDE, 0.0), LEVEL),
+            (1.0, (OUT, 0.0), (ASIDE, 0.0), LEVEL),
+        ];
+        let next = KEYS.iter().position(|key| t < key.0);
+        let next = next.unwrap_or(KEYS.len() - 1);
+        let (a, b) = (&KEYS[next - 1], &KEYS[next]);
+        let t = crate::air::smooth(a.0, b.0, t);
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        let hand = |a: (Vec3, f32), b: (Vec3, f32)| (a.0.lerp(b.0, t), mix(a.1, b.1));
+        let [raise, tilt, nod] = std::array::from_fn(|i| mix(a.3[i], b.3[i]));
+        Self {
+            hands: [hand(a.1, b.1), hand(a.2, b.2)],
+            raise,
+            tilt,
+            nod,
+        }
+    }
+}
+
+/// How the upper arm and the forearm turn to bring the wrist `to` there, with `pull` on the elbow.
+fn bent([shoulder, elbow, wrist]: [Vec3; 3], to: Vec3, pull: Vec3) -> [Quat; 2] {
+    let (upper, fore) = (elbow - shoulder, wrist - elbow);
+    let (a, b) = (upper.length(), fore.length());
+    let way = to - shoulder;
+    let far = way.length().clamp((a - b).abs() * 1.01, (a + b) * 0.999);
+    let way = way.normalize();
+    let along = (a * a + far * far - b * b) / (2.0 * far);
+    let off = (upper / a + pull).reject_from_normalized(way).normalize();
+    let bend = way * along + off * (a * a - along * along).max(0.0).sqrt();
+    let first = Quat::from_rotation_arc(upper / a, bend / a);
+    let second = Quat::from_rotation_arc(first * fore / b, (way * far - bend) / b);
+    [first, second * first]
 }
 
 fn rot_around(pivot: Vec3, axis: Vec3, angle: f32) -> Mat4 {

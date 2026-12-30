@@ -29,7 +29,7 @@ const DIE: u32 = 330;
 const LIE: u32 = 331;
 /// `CHero::ProcessReborn`: the body lies 3 s before it's a ghost.
 pub use rules::hero::{GHOST_MS, SIT};
-const BATTLE_STAND: u32 = 300;
+pub const BATTLE_STAND: u32 = 300;
 /// CRole::TakeOff and Landing set the offset goal to 100 and 0 respectively.
 const FLY_HEIGHT: f32 = rules::geo::FLIGHT as f32;
 const HOVER: u32 = 501;
@@ -611,6 +611,8 @@ pub struct Hero {
     queued_turn: Option<f32>,
     /// Cast animation drawn over movement without stopping the hero (e.g. BloodyScythe).
     cast_anim: Option<Overlay>,
+    /// Since when it loads its pistol, and since when its hands are free for it.
+    loads: Option<(f64, f64)>,
     /// Most recent mounted stride `(action, frame, step_ms, at)` so a dash can carry it on
     /// even after `halt()` drops `Act::Move` earlier in the same frame.
     last_mount_stride: Option<(u32, f32, f32, f64)>,
@@ -802,6 +804,11 @@ impl Hero {
             Act::Gesture { action, .. } => gesture_loop(action).is_none(),
             _ => self.held(self.last_update),
         }
+    }
+
+    /// Loads its pistol from `start` on, whenever its hands are free, standing or on its way.
+    pub fn load_pistol(&mut self, start: f64) {
+        self.loads = Some((start, start));
     }
 
     /// Plays a cast animation over movement without stopping the hero.
@@ -1805,6 +1812,13 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
+        if let Some((start, free)) = &mut self.loads {
+            if now - *start > rules::gear::Cylinder::LOAD_MS {
+                self.loads = None;
+            } else if !matches!(self.act, Act::Stand { .. } | Act::Move { .. }) {
+                *free = now;
+            }
+        }
         self.lean = match self.act {
             Act::Attack {
                 start,
@@ -2763,6 +2777,24 @@ impl Hero {
                 }
             }
         };
+        if let Some((start, free)) = self.loads
+            && upper.is_none()
+            && matches!(self.act, Act::Stand { .. } | Act::Move { .. })
+            && !(self.mounted || flying || spins)
+            && now >= start
+            && model.stance() == rules::gear::PISTOL_STANCE
+        {
+            const FADE_MS: f64 = 200.0;
+            let through = (now - start) / rules::gear::Cylinder::LOAD_MS;
+            let left = start + rules::gear::Cylinder::LOAD_MS - now;
+            let frames = model.frames(&db.vfs, db, role::LOADS) as f32;
+            upper = Some(UpperPose {
+                action: role::LOADS,
+                frame: through as f32 * (frames - 1.0),
+                weight: smooth(((now - free).min(left) / FADE_MS) as f32),
+                turn: 0.0,
+            });
+        }
         let chain = self.chain.and_then(|chain| {
             let age = (now - chain.start) as f32;
             let phase = (age - chain.touch) / (chain.touch * 0.5);

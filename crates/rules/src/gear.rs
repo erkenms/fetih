@@ -1150,8 +1150,8 @@ pub fn thrust(stance: u32) -> u32 {
     }
 }
 
-/// The six rounds of a pistol. It is loaded again when empty, or when it has rested, but not while
-/// the hero strikes, casts or jumps.
+/// The six rounds of a pistol. Empty, it is loaded again whatever the hero does; not empty, once
+/// the hero has neither struck nor cast for a while.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Cylinder {
     fired: u32,
@@ -1161,7 +1161,7 @@ pub struct Cylinder {
 impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
-    pub const RESTED_MS: f64 = 5000.0;
+    pub const RESTED_MS: f64 = 8000.0;
 
     /// On another clock, `by` ms ahead.
     pub fn shifted(self, by: f64) -> Self {
@@ -1184,24 +1184,12 @@ impl Cylinder {
         (self.fired == Self::ROUNDS && (0.0..Self::LOAD_MS).contains(&since)).then_some(since)
     }
 
-    /// How many rounds were fired before it was last loaded, and how long ago that was.
-    pub fn loaded(&self, now: f64) -> Option<(u32, f64)> {
-        (now >= self.loaded_at).then_some((self.fired, now - self.loaded_at))
-    }
-
-    /// The hero's hands are busy until then.
+    /// The hero fights until then.
     pub fn hold(&mut self, now: f64, until: f64) {
         if now >= self.loaded_at {
             self.fired = 0;
-            return;
-        }
-        self.loaded_at = self.loaded_at.max(until + self.wait());
-    }
-
-    fn wait(&self) -> f64 {
-        match self.fired {
-            Self::ROUNDS => Self::LOAD_MS,
-            _ => Self::RESTED_MS,
+        } else if self.fired < Self::ROUNDS {
+            self.loaded_at = self.loaded_at.max(until + Self::RESTED_MS);
         }
     }
 
@@ -1211,8 +1199,9 @@ impl Cylinder {
             self.fired = 0;
         }
         self.fired += 1;
-        self.loaded_at = now + gap + self.wait();
-        self.fired == Self::ROUNDS
+        let last = self.fired == Self::ROUNDS;
+        self.loaded_at = now + gap + if last { Self::LOAD_MS } else { Self::RESTED_MS };
+        last
     }
 }
 
