@@ -1199,12 +1199,9 @@ impl Game {
             } else {
                 &art.caster_sound
             };
-            if matches!(skill, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
-                let off = self.world.cell_at(to) - self.world.cell_at(from);
-                let (blows, _) = skill::twofold_blows(skill, off);
-                self.sound.twofold(&self.vfs, skill, art, blows, by != o.id);
-            } else {
-                self.sound.spell(&self.vfs, sound, now, by != o.id);
+            self.sound.spell(&self.vfs, sound, now, by != o.id);
+            if skill == skill::SUPER_TWOFOLD {
+                self.sound.spell(&self.vfs, &art.sound, now, by != o.id);
             }
         }
         let flight = if thrust || leg.is_none() && magic.represent == skill::LIGHT_CHAIN {

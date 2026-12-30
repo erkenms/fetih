@@ -2728,14 +2728,7 @@ impl Game {
         } else {
             &sound
         };
-        let twofold = matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD)
-            .then(|| skill::twofold_blows(id, spot - origin));
-        if let Some((blows, _)) = twofold {
-            let art = &self.ui.magics[&id].ranks[skill_level].art;
-            self.sound.twofold(&self.vfs, id, art, blows, false);
-        } else {
-            self.sound.play(&self.vfs, begins);
-        }
+        self.sound.play(&self.vfs, begins);
 
         let land = now + impact;
         let mut arrows = Vec::new();
@@ -2787,7 +2780,7 @@ impl Game {
         }
 
         let pulses = match (id, sort) {
-            _ if let Some((blows, _)) = twofold => blows,
+            (skill::TWOFOLD | skill::SUPER_TWOFOLD, _) => skill::twofold_blows(id, spot - origin).0,
             (_, skill::DANCE) => times.max(1),
             (_, skill::STORM) => skill::STORM_PULSES,
             (_, skill::VORTEX) => times.max(1),
@@ -3412,10 +3405,11 @@ impl Game {
                     _ => struck.into_iter().map(Some).collect(),
                 };
                 let twofold = matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD);
-                if !self.casts[c].thrust && !twofold {
+                let first = !twofold || self.casts[c].struck.is_empty();
+                if !self.casts[c].thrust && first {
                     self.sound.impact(&self.vfs, &sound, now);
                 }
-                if !self.casts[c].missed && (!twofold || self.casts[c].struck.is_empty()) {
+                if !self.casts[c].missed && first {
                     // CMagicEffectMultiHit::ProcessTarget replays target hit FX on each blow.
                     let blows = if sort == skill::WHIRLWIND_KICK {
                         Monster::kick_times(land)

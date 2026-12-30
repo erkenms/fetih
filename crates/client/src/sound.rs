@@ -1,10 +1,8 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::settings::Preferences;
-use crate::skill::{self, Art};
 use glam::IVec2;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use tq::Vfs;
@@ -234,7 +232,7 @@ impl Sound {
         {
             player.set_volume(volume);
         } else if let Ok(source) = Decoder::new_looped(Cursor::new(bytes)) {
-            let start = Duration::from_millis((at * 100).saturating_sub(300));
+            let start = std::time::Duration::from_millis((at * 100).saturating_sub(300));
             let source = source.skip_duration(start);
             self.wind = self.player(source, volume).map(|p| (path, p));
         }
@@ -262,19 +260,6 @@ impl Sound {
 
     /// `share` is how much of it is heard from where it plays.
     fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, share: f32, speed: f32, delay_ms: u64) {
-        self.part(vfs, path, None, (gain, share), speed, delay_ms);
-    }
-
-    /// The same, or only what is between two times in it, in ms.
-    fn part(
-        &mut self,
-        vfs: &Vfs,
-        path: &str,
-        part: Option<(u64, u64)>,
-        (gain, share): (f32, f32),
-        speed: f32,
-        delay_ms: u64,
-    ) {
         if self.sink.is_none() {
             return;
         }
@@ -283,16 +268,10 @@ impl Sound {
         };
         let gain = gain.min(gain_of(LOUDEST - loud)) * share;
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
-            let ms = Duration::from_millis;
-            let source: Box<dyn Source + Send> = match part {
-                Some((from, to)) => {
-                    let mut part = source.skip_duration(ms(from)).take_duration(ms(to - from));
-                    part.set_filter_fadeout();
-                    Box::new(part)
-                }
-                None => Box::new(source),
-            };
-            let source = source.speed(speed).amplify(gain).delay(ms(delay_ms));
+            let source = source
+                .speed(speed)
+                .amplify(gain)
+                .delay(std::time::Duration::from_millis(delay_ms));
             self.playing.retain(|p| !p.empty());
             self.playing.extend(self.player(source, self.effects_gain));
         }
@@ -361,29 +340,6 @@ impl Sound {
         let share = if remote { 0.24 } else { 1. };
         let delay = (hit - first).max(0.0) as u64;
         self.effect(vfs, path, Self::gain(path), share, 1., delay);
-    }
-
-    /// Twofold Blades, or its super form: each sweep and clash of its two sounds on a cut of its
-    /// own, `blows` of which strike. In the files they are farther apart than the cuts.
-    pub fn twofold(&mut self, vfs: &Vfs, id: u32, art: &Art, blows: u32, remote: bool) {
-        /// How long after it begins a sweep is loudest.
-        const SWELLS: f64 = 100.0;
-        let cuts = match id {
-            skill::SUPER_TWOFOLD => skill::SUPER_TWOFOLD_CUTS,
-            _ => [skill::TWOFOLD_BEAT_MS, 2.0 * skill::TWOFOLD_BEAT_MS],
-        };
-        let share = if remote { 0.24 } else { 1. };
-        for (cut, part) in cuts.into_iter().zip([(240, 740), (750, 1630)]) {
-            let delay = (cut - SWELLS) as u64;
-            self.part(vfs, &art.caster_sound, Some(part), (1., share), 1., delay);
-        }
-        if art.sound.is_empty() {
-            return;
-        }
-        let clashes = [(0, 130), (140, 720)];
-        for (cut, part) in cuts.into_iter().zip(clashes).take(blows as usize) {
-            self.part(vfs, &art.sound, Some(part), (1., share), 1., cut as u64);
-        }
     }
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
