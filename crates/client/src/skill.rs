@@ -188,7 +188,7 @@ impl Rank {
 fn dress(id: u32, art: &mut Art) {
     let (action, caster, caster_sound, target, sound) = match id {
         SHADOW_STEP => (
-            928,
+            crate::hero::SHADOW_DASH,
             "",
             "sound/ninjamagic-04a.wav",
             "zf2-e001",

@@ -21,6 +21,10 @@ pub const JUMP: u32 = 130;
 const CHARGE: u32 = 713;
 const PICK: u32 = 280;
 const SPIN: u32 = 912;
+/// The ninja's low lunge, Shadow Step's: the frame it sets off in, and the ms each lasts.
+pub const SHADOW_DASH: u32 = 913;
+const DASH_FROM: f32 = 2.0;
+const DASH_FRAME_MS: f32 = 18.0;
 /// The part of the wide swing 403 that Dragon Whirl lunges in.
 const LUNGE: (f32, f32) = (0.42, 0.68);
 const HURT: u32 = 320;
@@ -1742,10 +1746,20 @@ impl Hero {
             above: self.lift - self.ground - self.fly_height,
             start: now,
             ms,
-            frame_ms: ATTACK_FRAME_MS,
+            frame_ms: if action == SHADOW_DASH {
+                DASH_FRAME_MS
+            } else {
+                ATTACK_FRAME_MS
+            },
             mount_stride,
         };
         ms
+    }
+
+    /// Whether it is in the rush of a Shadow Step.
+    pub fn shadow_dashes(&self, now: f64) -> bool {
+        matches!(self.act, Act::Dash { action: SHADOW_DASH, start, .. }
+            if now - start < rules::skill::LEAP_MS)
     }
 
     /// Bends down to pick up an item on the hero's cell (action 280).
@@ -2473,6 +2487,7 @@ impl Hero {
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
             Act::Dash {
+                action,
                 origin,
                 to,
                 leap,
@@ -2482,6 +2497,12 @@ impl Hero {
             } => {
                 // CRole::ProcessAction snaps after frame 9.
                 let t = ((now - start) / rules::skill::LEAP_MS).clamp(0.0, 1.0) as f32;
+                // Off like an arrow, and braking.
+                let t = if action == SHADOW_DASH {
+                    1.0 - (1.0 - t) * (1.0 - t)
+                } else {
+                    t
+                };
                 let end = world.cell_to_world(to);
                 self.pos = origin.lerp(end, t);
                 let cell = self.visual_cell(world);
@@ -2752,7 +2773,12 @@ impl Hero {
                         let frame = from + (now - start).max(0.0) as f32 / step;
                         mount_pose = Some((stride, (frame % clip.frames.max(1) as f32).max(0.0)));
                     }
-                    (action, (now - start) as f32 / frame_ms)
+                    let from = if action == SHADOW_DASH {
+                        DASH_FROM
+                    } else {
+                        0.0
+                    };
+                    (action, from + (now - start) as f32 / frame_ms)
                 }
                 Act::Attack {
                     action,

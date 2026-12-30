@@ -746,6 +746,8 @@ impl Model {
             (rules::gear::PISTOL_STANCE, 404..=406) => Some((675, action - 3)),
             // Only the ninja's bodies have the spin: the table has the rest swing.
             (_, 912) if !matches!(stance, 601 | 612) => Some((601, 912)),
+            // The table has Fatal Strike's blades swing for the lunge.
+            (679, 913) => Some((612, 913)),
             // The table has throwing knives stand still for Rapid Fire and its like.
             (676 | 677, 620) => Some((676, 401)),
             (676 | 677, 630) => Some((676, 300)),

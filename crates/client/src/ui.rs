@@ -3918,7 +3918,8 @@ impl Ui {
         }
         let shadow = self
             .shadow_until
-            .filter(|_| id == crate::skill::SHADOW_STEP);
+            .filter(|_| id == crate::skill::SHADOW_STEP)
+            .filter(|_| (self.casts.get(&id)).is_none_or(|&(_, ready)| ready <= now));
         if let Some(until) = shadow.filter(|&until| now < until) {
             // Pressed again, it goes back: how long it still can.
             pen.outline(at, size, kit::BRASS);

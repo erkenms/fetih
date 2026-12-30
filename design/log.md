@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: ShadowStep is a dash, and its shadow a shadow
+
+The ninja goes low into a lunge, blades back, with dark shades behind on the way. What stays is a soft, dark shade, no longer a see-through statue. The way back is open for 8 seconds, not 4, and from anywhere on the map. It opens after 1.5 seconds, so that a key pressed twice in haste does not take you back. The wait is 25 seconds at every rank, before 14-10.
+
+- The owner's wish. The lunge is the original's own (motion 913); the one before had no ninja's version, so the ninja stood still.
+
+A scripted ninja was filmed, and went back from 36 paces away. No person has played it.
+
 ## 2026-12-30: Loading is an act
 
 A rest filled the pistol in an instant, and nobody saw it: now he loads it, round by round, after eight quiet seconds. The rapier in his other hand went through everything: he hangs it at his hip first. Loading in a jump cost nothing: his hands are now three times as slow in the air. He also loads as he sits and rides, which showed nothing. The cylinder lost its flame and stone, and its rounds, which looked like tennis balls, are cartridges.

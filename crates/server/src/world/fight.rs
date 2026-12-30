@@ -3266,7 +3266,7 @@ impl World {
         let p = self.player(id);
         if skill_id == SHADOW_STEP {
             let st = &mut p.fight.status;
-            st.cool(skill_id, 0.0);
+            st.cool(skill_id, now + STEP_BACK_MS);
             st.give_buff(skill_id, 0, now + duration);
             st.shadow = Some(cell.to_array());
         }
@@ -3510,7 +3510,7 @@ impl World {
         shadow: IVec2,
         now: f64,
     ) {
-        if paces(self.players[&id].cell(), shadow) > SHADOW_REACH {
+        if !self.players[&id].fight.ready(SHADOW_STEP, now) {
             return;
         }
         let p = self.player(id);

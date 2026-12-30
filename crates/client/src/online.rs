@@ -732,11 +732,14 @@ impl Game {
             let mut pose = hero.pose(now, model, &self.db);
             (pose.action, pose.frame) = (action, ((seed >> 8) % u64::from(frames.max(1))) as f32);
             let images = self.combo_images.iter().enumerate();
-            let mut stills = images.filter(|(_, c)| c.0 == id && c.4).map(|(i, _)| i);
+            let mut stills = images
+                .filter(|(_, c)| c.0 == id && c.4 == crate::Still::FatalStrike)
+                .map(|(i, _)| i);
             if let (Some(oldest), Some(_)) = (stills.next(), stills.nth(1)) {
                 self.combo_images.remove(oldest);
             }
-            self.combo_images.push((id, pose, now, KO_IMAGE_MS, true));
+            let still = crate::Still::FatalStrike;
+            self.combo_images.push((id, pose, now, KO_IMAGE_MS, still));
         }
     }
 
@@ -832,10 +835,19 @@ impl Game {
                 p.hero.break_off(now);
             }
             let left = p.hero.strike_again(now, &self.db, &mut p.model);
-            self.combo_images
-                .extend(left.map(|pose| (p.id, pose, now, crate::TRIPLE_IMAGE_MS, false)));
+            self.combo_images.extend(
+                left.map(|pose| (p.id, pose, now, crate::TRIPLE_IMAGE_MS, crate::Still::Blow)),
+            );
             p.hero
                 .update(now, &self.world, None, &self.db, &mut p.model);
+            crate::trail(
+                &mut self.combo_images,
+                p.id,
+                &p.hero,
+                &mut p.model,
+                &self.db,
+                now,
+            );
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
                 p.bubble = None;
             }
@@ -1136,7 +1148,8 @@ impl Game {
         } else if by == o.id {
             (self.hero.pos, self.hero.lift(), self.hero.facing_to(to))
         } else {
-            let shadow = |i: &(u32, _, _, f64, _)| i.0 == by && i.3 == crate::SHADOW_MS;
+            let shadow =
+                |i: &(u32, _, _, _, crate::Still)| i.0 == by && i.4 == crate::Still::Shadow;
             if skill == skill::SHADOW_STEP && self.combo_images.iter().any(shadow) {
                 let cell = self.world.world_to_cell(to);
                 return self.leave_shadow(Some(by), cell, now);
@@ -1170,8 +1183,9 @@ impl Game {
                 if skill == skill::SHADOW_STEP {
                     let pose = p.hero.pose(now, &mut p.model, &self.db);
                     self.puffs.push((crate::SMOKE, pose.feet, now));
+                    let life = f64::from(rank.numbers.step_secs) * 1000.0;
                     self.combo_images
-                        .push((by, pose, now, crate::SHADOW_MS, false));
+                        .push((by, pose, now, life, crate::Still::Shadow));
                 }
                 let mut ahead = to;
                 if skill == skill::FLAME_STEP {

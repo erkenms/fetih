@@ -44,6 +44,8 @@ const SHADOW_MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub const SHADOW_RADIUS: f32 = 12.0;
 /// Copies of a hovered role drawn round it for its outline: eight ways, at two widths.
 const OUTLINE_TAPS: u32 = 16;
+/// Copies of a role that its shadow is blurred of.
+const SHADE_TAPS: u32 = 16;
 /// View-space units the world's depth range spans around `Frame::depth_origin`.
 const DEPTH_SPAN: f32 = 32768.0;
 
@@ -111,6 +113,8 @@ enum Kind {
     OutlineFriend,
     /// Counts in the stencil where the hovered role is see-through: its outline stays off it.
     OutlineHole,
+    /// A role as a soft, dark shade of itself: many faint copies, a little apart.
+    Shade,
 }
 
 /// The stencil's bits that `Kind::OutlineHole` counts in.
@@ -776,6 +780,32 @@ impl Frame {
         self.draws.splice(at..at, shells);
     }
 
+    /// How many draws and vertices there are, for [`Frame::shade`].
+    pub fn marks(&self) -> (usize, usize) {
+        (self.draws.len(), self.vertices.len())
+    }
+
+    /// Makes the see-through role drawn since `from` a shade that stands at `feet`: soft, dark,
+    /// swaying like smoke and thinner toward the ground. `back` puts it that much farther off.
+    pub fn shade(&mut self, (draw, vertex): (usize, usize), feet: f32, back: f32, now: f64) {
+        let t = (now / 1000.0 % 3600.0) as f32;
+        for v in &mut self.vertices[vertex..] {
+            let high = (feet - v.pos[1]).max(0.0);
+            v.pos[0] += (high * 0.07 - t * 2.6).sin() * (high * 0.025).min(3.0);
+            v.pos[2] += back;
+            v.color[3] *= 0.6 + 0.4 * (high / 45.0).min(1.0);
+        }
+        let role = self.draws.split_off(draw);
+        let role = role.into_iter().filter(|d| d.kind != Kind::AlphaDepth);
+        self.draws.extend(role.map(|d| match d.kind {
+            Kind::Alpha => Draw {
+                kind: Kind::Shade,
+                ..d
+            },
+            _ => d,
+        }));
+    }
+
     /// Draws `mesh`, whose indices from `first` on are in already or go in now.
     fn mesh(&mut self, mesh: &RoleMesh, first: Option<u32>, at: Vec2, depth: f32) -> u32 {
         let first = first.unwrap_or_else(|| {
@@ -1363,6 +1393,7 @@ impl Pipelines {
             (Kind::OutlineFriend, "fs_outline_friend", over, Always),
             (Kind::OutlineHole, "fs_alpha_depth", None, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
+            (Kind::Shade, "fs_shade", over, LessEqual),
             (Kind::Orb, "fs_orb", over, Always),
             (Kind::OrbShield, "fs_orb_shield", over, Always),
             (Kind::XpLiquid, "fs_xp_liquid", over, Always),
@@ -1370,6 +1401,7 @@ impl Pipelines {
             let how = How {
                 vs: match kind {
                     Kind::OutlineFoe | Kind::OutlineFriend => "vs_outline",
+                    Kind::Shade => "vs_shade",
                     Kind::Penumbra => "vs_penumbra",
                     Kind::Smear => "vs_smear",
                     Kind::Plant => "vs_plant",
@@ -3339,6 +3371,7 @@ impl Gfx {
             }
             let copies = match kind {
                 Kind::OutlineFoe | Kind::OutlineFriend => OUTLINE_TAPS,
+                Kind::Shade => SHADE_TAPS,
                 _ => 1,
             };
             let place = d.place * COPIES;
@@ -5272,6 +5305,21 @@ fn vs_outline(
     return placed(place, xy, p.z, uv, color);
 }
 
+// A shade's copy of a role: `SHADE_TAPS` of them, thickest in the middle.
+@vertex
+fn vs_shade(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @builtin(instance_index) instance: u32,
+) -> Out {
+    let place = places[instance / 32u];
+    let tap = f32(instance % 32u);
+    let a = tap * 2.3999632;
+    let xy = p.xy + place.at + vec2<f32>(cos(a), sin(a)) * 2.6 * sqrt(-log(1.0 - (tap + 0.5) / 17.0));
+    return placed(place, xy, p.z, uv, color);
+}
+
 @vertex
 fn vs_reflect(@location(0) p: vec3<f32>, @location(1) uv: vec2<f32>,
     @location(2) color: vec4<f32>, @builtin(instance_index) instance: u32) -> Out {
@@ -5819,6 +5867,17 @@ fn fs_alpha(i: Out) -> @location(0) vec4<f32> {
     let a = c.a * i.color.a;
     if (c.a < 0.1 || a < 0.02) { discard; }
     return vec4<f32>(c.rgb * i.color.rgb, a);
+}
+
+// One of a shade's copies: what it wears still shows, dimly, in a cold violet.
+@fragment
+fn fs_shade(i: Out) -> @location(0) vec4<f32> {
+    let c = textureSampleBias(tex, smp, i.uv, 2.0);
+    if (c.a < 0.1) { discard; }
+    let lit = c.rgb * i.color.rgb;
+    let gray = dot(lit, vec3<f32>(0.3, 0.6, 0.1));
+    let rgb = vec3<f32>(0.004, 0.003, 0.010) + mix(vec3<f32>(gray), lit, 0.5) * vec3<f32>(0.20, 0.17, 0.30);
+    return vec4<f32>(rgb, 1.0 - pow(1.0 - saturate(i.color.a), 1.0 / 16.0));
 }
 
 fn orb_hash(p: vec2<f32>) -> f32 {

@@ -681,8 +681,8 @@ levels = 5
 power = { base = 30080, step = 10 }
 distance = 8
 percent = 100
-secs = 4
-cooldown = { base = 14000, step = -1000 }
+secs = 8
+cooldown = 25000
 
 # Monk.
 

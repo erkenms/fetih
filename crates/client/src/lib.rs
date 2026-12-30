@@ -824,8 +824,8 @@ struct Game {
     fatal_kills: u32,
     /// Afterimages of a hero in Oblivion.
     ghosts: Vec<(role::Pose, f64)>,
-    /// Stills of a role: who, the pose, since, how long, and whether it is a Fatal Strike's.
-    combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
+    /// Stills of a role: who, the pose, since, how long, and what it is.
+    combo_images: Vec<(u32, role::Pose, f64, f64, Still)>,
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
@@ -2236,7 +2236,7 @@ impl Game {
         })
     }
 
-    /// Shadow Step again: the hero is back at its shadow, if that stands near enough.
+    /// Shadow Step again: the hero is back at its shadow.
     fn step_back(&mut self, now: f64) -> bool {
         let (Some(shadow), Some((_, _, rank))) =
             (self.status.shadow(now), self.spell_rank(skill::SHADOW_STEP))
@@ -2244,12 +2244,8 @@ impl Game {
             return false;
         };
         let cooldown = rank.cooldown;
-        let far = (shadow - self.hero.cell).abs().max_element() > skill::SHADOW_REACH;
-        if far {
-            self.ui.refuse("need_nearer");
-            return true;
-        }
-        if self.status.held(now) || self.hero.dead() {
+        let soon = now < self.ready_at(skill::SHADOW_STEP);
+        if soon || self.status.held(now) || self.hero.dead() {
             return true;
         }
         self.steps_back = now < self.next_cast;
@@ -2271,7 +2267,7 @@ impl Game {
     fn leave_shadow(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
         let id = peer.unwrap_or(self.online.id);
         self.combo_images
-            .retain(|image| image.0 != id || image.3 != SHADOW_MS);
+            .retain(|image| image.0 != id || image.4 != Still::Shadow);
         let hero = match peer {
             Some(id) => self.online.peer_mut(id).map(|p| &mut p.hero),
             None => Some(&mut self.hero),
@@ -2685,8 +2681,8 @@ impl Game {
             let pose = self.hero.pose(now, &mut self.model, &self.db);
             self.puffs.push((SMOKE, pose.feet, now));
             self.combo_images
-                .push((self.online.id, pose, now, SHADOW_MS, false));
-            cooldown = 0.0;
+                .push((self.online.id, pose, now, duration, Still::Shadow));
+            cooldown = skill::STEP_BACK_MS;
             self.status.shadow = Some(self.hero.cell.to_array());
             self.status.give_buff(id, 0, until);
         }
@@ -4172,7 +4168,7 @@ impl Game {
         }
         let left = self.hero.strike_again(now, db, &mut self.model);
         self.combo_images
-            .extend(left.map(|pose| (self.online.id, pose, now, TRIPLE_IMAGE_MS, false)));
+            .extend(left.map(|pose| (self.online.id, pose, now, TRIPLE_IMAGE_MS, Still::Blow)));
         self.hero.cylinder = self.status.cylinder;
         let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
         self.status.cylinder = self.hero.cylinder;
@@ -4180,6 +4176,14 @@ impl Game {
             self.sound
                 .action(&self.vfs, self.hero.body, self.model.stance(), action);
         }
+        trail(
+            &mut self.combo_images,
+            self.online.id,
+            &self.hero,
+            &mut self.model,
+            &self.db,
+            now,
+        );
         let jump_dest = self.hero.jump_dest();
         for m in &mut self.click_marks {
             if let Some(cell) = m.jump_cell
@@ -8060,31 +8064,69 @@ const SHIELD: &str = "zs_dpgd_dong";
 const SHIELD_HELD_MS: f64 = 85.0;
 /// How long the still of each of three blows fades (`TraceEffectAliveTime`).
 const TRIPLE_IMAGE_MS: f64 = 300.0;
-/// How long Shadow Step's shadow stands, and marks its still among `combo_images`.
-const SHADOW_MS: f64 = 4000.0;
-const SHADOW_TINT: [f32; 4] = [0.25, 0.22, 0.4, 0.75];
+/// How long a step's trail fades, and how far apart its stills are.
+const TRAIL_MS: f64 = 340.0;
+const TRAIL_GAP_MS: f64 = 38.0;
+
+/// What a still among `combo_images` is.
+#[derive(Clone, Copy, PartialEq)]
+enum Still {
+    Blow,
+    FatalStrike,
+    /// What Shadow Step leaves where it set off, to go back to.
+    Shadow,
+    /// What it leaves on its way.
+    Trail,
+}
+
+/// Leaves a still behind role `id` now and then while it is in a Shadow Step.
+fn trail(
+    images: &mut Vec<(u32, Pose, f64, f64, Still)>,
+    id: u32,
+    hero: &Hero,
+    model: &mut Model,
+    db: &role::RoleDb,
+    now: f64,
+) {
+    let fresh = |i: &(u32, _, f64, _, Still)| {
+        i.0 == id && matches!(i.4, Still::Trail | Still::Shadow) && now - i.2 < TRAIL_GAP_MS
+    };
+    if hero.shadow_dashes(now) && !images.iter().any(fresh) {
+        images.push((id, hero.pose(now, model, db), now, TRAIL_MS, Still::Trail));
+    }
+}
 
 fn draw_combo(
-    images: &[(u32, Pose, f64, f64, bool)],
+    images: &[(u32, Pose, f64, f64, Still)],
     id: u32,
     model: &mut Model,
     gfx: &mut Gfx,
     f: &mut Frame,
     now: f64,
 ) {
-    for (by, pose, start, lifetime, ko) in images {
-        if *by == id && *lifetime == SHADOW_MS {
-            draw_model_with(model, pose, gfx, f, SHADOW_TINT, true, false);
-        } else if *by == id && now >= *start && now < start + lifetime {
-            // `CPlayer::ShowImage`: a Fatal Strike's still keeps `info.ini` [KOImage] Alpha=90 and
-            // halves green; the rest fade.
-            let left = (1.0 - (now - start) / lifetime) as f32;
-            let tint = if *ko {
-                [1.0, 0.5, 1.0, 0.9]
-            } else {
-                [1.0, 1.0, 1.0, 0.42 * left]
-            };
-            draw_model_with(model, pose, gfx, f, tint, false, false);
+    for (_, pose, start, lifetime, still) in images.iter().filter(|i| i.0 == id) {
+        let age = now - start;
+        if age < 0.0 || age >= *lifetime {
+            continue;
+        }
+        // `CPlayer::ShowImage`: a Fatal Strike's still keeps `info.ini` [KOImage] Alpha=90 and
+        // halves green; the rest fade.
+        let left = (1.0 - age / lifetime) as f32;
+        let tint = match still {
+            Still::FatalStrike => [1.0, 0.5, 1.0, 0.9],
+            Still::Blow => [1.0, 1.0, 1.0, 0.42 * left],
+            Still::Shadow => {
+                let there = (age / 150.0).min((lifetime - age) / 500.0).min(1.0);
+                [1.0, 1.0, 1.0, 0.95 * there as f32]
+            }
+            Still::Trail => [1.0, 1.0, 1.0, 0.55 * left],
+        };
+        let from = f.marks();
+        draw_model_with(model, pose, gfx, f, tint, *still == Still::Shadow, false);
+        if matches!(still, Still::Shadow | Still::Trail) {
+            // The way it came never covers the one who runs.
+            let back = if *still == Still::Trail { 400.0 } else { 0.0 };
+            f.shade(from, pose.feet.y - pose.lift, back, now);
         }
     }
 }
