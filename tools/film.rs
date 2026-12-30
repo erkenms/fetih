@@ -141,6 +141,8 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let (mut mobs, mut length, mut lag) = (Vec::<Mob>::new(), 10_000.0, 260.0);
     HIDDEN.store(1, Ordering::Relaxed);
     game.ui.prefs.status = false;
+    game.ui.prefs.kills = false;
+    let mut bite = 0;
     let mut next_id = 1000;
     let mut stalls: Vec<(u32, String, String)> = Vec::new();
     let mut lines = std::collections::VecDeque::from(lines);
@@ -156,6 +158,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
             "length" => length = words[0].parse::<f64>()? * 1000.0,
             "hud" => {
                 HUD.store(1, Ordering::Relaxed);
+                game.ui.prefs.kills = true;
                 LARGER.store(words.get(1).map_or(Ok(100), |p| p.parse())?, Ordering::Relaxed);
             }
             // bag SILVER ITEM[xAMOUNT]...
@@ -168,6 +171,14 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     game.ui.inv.bag[cell] = Some(Stack::from([id, amount.parse()?, 0]));
                 }
             }
+            // slots ITEM...: the bar's first slots
+            "slots" => {
+                for (slot, w) in game.ui.bar.slots.iter_mut().zip(words) {
+                    *slot = Some(crate::ui::bar::Quick::Item(w.parse()?));
+                }
+            }
+            // bite DAMAGE: what a blow of the mobs does to `me`
+            "bite" => bite = words[0].parse()?,
             // stall NUMBER NAME LOOK : WORDS
             "stall" => {
                 let number: u32 = words[0].parse()?;
@@ -225,6 +236,9 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
             // actor NAME X,Y FACE [look] [sit]
             "actor" => {
                 names.push(words[0].clone());
+                if !game.world.walkable(cell(&words[1])) {
+                    eprintln!("{} can't stand on {}", words[0], words[1]);
+                }
                 let look = look(words);
                 let id = who_id(&names, &words[0]);
                 game.apply(
@@ -332,6 +346,9 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let step = 1000.0 / fps / f64::from(sub);
     let mut hits: Vec<(f64, u32, String)> = Vec::new();
     let mut felled: HashSet<u32> = HashSet::new();
+    let mut bites: Vec<(f64, u32)> = Vec::new();
+    let mut bolts: Vec<(f64, u32, u32)> = Vec::new();
+    let mut seen = String::new();
     let warm = 1500.0f64;
     let frames = ((end + warm) / (1000.0 / fps)).round() as u64;
     let mut index = 0;
@@ -349,6 +366,9 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 let world_point = point(&arg).map(|p| game.world.point_at(p));
                 match c.verb.as_str() {
                     "jump" => {
+                        if !game.world.walkable(cell(&arg)) {
+                            eprintln!("{} can't land on {arg}", c.who);
+                        }
                         let (hero, _) = game.film_actor(&names, &c.who);
                         hero.jump_to(cell(&arg));
                         let focus = Vec2::from_array([1, 2].map(|i| f32::from_bits(VIEW[i].load(Ordering::Relaxed))));
@@ -415,6 +435,9 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                             (0..game.monsters.len()).filter(|&i| game.monsters[i].alive()).min_by(|a, b| far(a).total_cmp(&far(b)))
                         };
                         let role = aim.filter(|_| c.rest.get(2).is_some_and(|w| w == "mob")).and_then(near);
+                        if let (Some(i), Some(share)) = (role, c.rest.get(3)) {
+                            bolts.push((now + 550.0, game.monsters[i].id, share.parse()?));
+                        }
                         let aim = aim.map_or(Aim::Hero, Aim::Ground);
                         game.spell = Some((id, role.map_or(aim, |i| Aim::Role(Target::Monster(i)))));
                     }
@@ -437,15 +460,20 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                             }
                         }
                     }
-                    // mobs hurt X,Y|NAME CELLS PERCENT
-                    "hurt" => {
+                    // mobs hurt X,Y|NAME CELLS PERCENT, or slash the same: along the line from `me`
+                    "hurt" | "slash" => {
                         let at = game.film_target(&names, &arg);
                         let at = game.world.cell_at(at);
+                        let from = if c.verb == "slash" { game.world.cell_at(game.hero.pos) } else { at };
+                        let off = |p: Vec2| {
+                            let way = at - from;
+                            p.distance(from + way * ((p - from).dot(way) / way.length_squared().max(1.0)).clamp(0.0, 1.0))
+                        };
                         let (cells, share): (f32, u32) = (c.rest[1].parse()?, c.rest[2].parse()?);
                         for m in &mobs {
                             let i = game.monsters.iter().position(|o| o.id == m.id).unwrap();
                             let o = &game.monsters[i];
-                            if felled.contains(&m.id) || game.world.cell_at(o.pos).distance(at) > cells {
+                            if felled.contains(&m.id) || off(game.world.cell_at(o.pos)) > cells {
                                 continue;
                             }
                             let damage = o.kind.life * share / 100 + m.id * 37 % 211;
@@ -471,14 +499,14 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                         let most = game.hero.stats(game.ui.worn_items()).max_hp;
                         game.hero.hp = most * arg.parse::<u32>()? / 100;
                     }
-                    // me struck DAMAGE: what the shield doesn't take
-                    "struck" => {
-                        let damage: u32 = arg.parse()?;
-                        let through = game.status.absorb(damage, now);
-                        let hp = game.hero.hp.saturating_sub(through).max(1);
-                        let by = net::Target::Monster(mobs[0].id);
-                        let id = game.online.id;
-                        game.apply(net::Down::Struck { id, by, damage: through, absorbed: damage - through, hp }, now);
+                    // me drink ITEM
+                    "drink" => {
+                        let id = arg.parse()?;
+                        let (life, _) = rules::gear::potion(id).context("potion")?;
+                        let most = game.hero.stats(game.ui.worn_items()).max_hp;
+                        game.hero.hp = (game.hero.hp + life).min(most);
+                        let slot = game.ui.inv.bag.iter_mut().flatten().find(|s| s.id == id).context("none left")?;
+                        slot.amount -= 1;
                     }
                     "say" => {
                         let id = who_id(&names, &c.who);
@@ -537,12 +565,15 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 let i = game.monsters.iter().position(|o| o.id == m.id).unwrap();
                 let at = game.world.cell_at(game.monsters[i].pos);
                 let far = at.distance(to);
-                if far > m.gap {
-                    let step = at + (to - at).normalize() * (far - m.gap + 0.4).min(2.0);
+                // Those in front of it on the picture stand off, not to hide it.
+                let gap = m.gap + 1.8 * (at - to).normalize_or_zero().dot(Vec2::splat(0.7)).max(0.0);
+                if far > gap {
+                    let step = at + (to - at).normalize() * (far - gap + 0.4).min(2.0);
                     let free = |c: IVec2| {
                         game.world.walkable(c)
                             && !game.monsters.iter().enumerate().any(|(j, o)| {
-                                j != i && o.alive() && (o.cell - c).abs().max_element() < 1
+                                let off = |c: IVec2| (o.cell - c).abs().max_element();
+                                j != i && o.alive() && off(c) < 2 && off(c) <= off(game.monsters[i].cell)
                             })
                     };
                     let want = step.round().as_ivec2();
@@ -555,11 +586,35 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 } else if now >= m.blow {
                     let hero = if prey == "me" { game.online.id } else { who_id(&names, &prey) };
                     game.apply(net::Down::MonsterAttack { id: m.id, target: net::Target::Hero(hero), ms: 420.0 }, now);
+                    if prey == "me" && bite > 0 {
+                        bites.push((now + 420.0, m.id));
+                    }
                     m.blow = now + 1300.0 + (m.id * 977 % 900) as f64;
                     m.next = now + 700.0;
                 } else {
                     m.next = now + 120.0;
                 }
+            }
+            for (_, by) in bites.extract_if(.., |b| b.0 <= now) {
+                if felled.contains(&by) {
+                    continue;
+                }
+                let damage = bite + by * 37 % (bite / 4).max(1);
+                let through = game.status.absorb(damage, now);
+                let hp = game.hero.hp.saturating_sub(through).max(1);
+                let id = game.online.id;
+                game.apply(net::Down::Struck { id, by: net::Target::Monster(by), damage: through, absorbed: damage - through, hp }, now);
+            }
+            for (_, id, share) in bolts.extract_if(.., |b| b.0 <= now) {
+                let i = game.monsters.iter().position(|o| o.id == id).unwrap();
+                let o = &game.monsters[i];
+                let (damage, had) = (o.kind.life * share / 100 + 37, o.hp);
+                let hp = had.saturating_sub(damage);
+                if hp == 0 {
+                    felled.insert(id);
+                }
+                let me = game.online.id;
+                game.apply(net::Down::MonsterHurt { id, by: me, damage, dealt: had - hp, hp, from: None, poison: false, fatal: false }, now);
             }
             // Whom an arrow reaches the server would say.
             let known: Vec<(f64, u32)> = hits.iter().map(|h| (h.0, h.1)).collect();
@@ -656,6 +711,14 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     gfx.receive();
                 }
                 continue;
+            }
+            if let Some(path) = std::env::var_os("FILM_SEEN") {
+                // Where the one the film is about stands on the picture.
+                let c = camera(args.size);
+                let who = std::env::var("FILM_WHO").unwrap_or_else(|_| "me".to_owned());
+                let p = (game.film_target(&names, &who) - c.origin) * c.scale;
+                seen += &format!("{:.3} {:.0} {:.0}\n", t / 1000.0, p.x, p.y);
+                std::fs::write(path, &seen)?;
             }
             if let Some(path) = std::env::var_os("FILM_CELLS") {
                 // For choosing where to stand: x, y, height, and where on the picture.

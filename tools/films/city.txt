@@ -1,5 +1,5 @@
 #! size 1920x1080
-#! music jianan 28.8
+#! music music03 0.1
 #! sound 0 sound/wind.wav 0.22
 map twin_city 330,300
 npcs
@@ -7,7 +7,9 @@ guards
 lag 480
 length 11.2
 hud
+slots 1000040 1001040
 me 0 333,305 345,305 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
+bag 48213077 1000040x18 1001040x14 1088001 1088001
 actor xXShadowXx 290,292 310,300 body=2 armor=181365 hair=330
 actor DarkSoul 288,295 312,308 body=3 armor=181625 hair=331
 actor IceQueen 300,276 293,269 body=2 armor=182325 hair=330
@@ -18,11 +20,11 @@ actor DragonHeart 312,276 329,282 body=3 armor=181365 hair=330 mount=300480
 actor SilentKill 307,270 326,286 body=2 armor=181325 hair=331
 actor ~Lucifer~ 322,262 318,262 body=3 armor=133033 hair=431
 actor Nightmare 286,284 288,277 body=2 armor=188155 hair=431
-actor Azrael 340,270 343,277 body=3 armor=130073 hair=331
+actor Azrael 326,284 343,277 body=3 armor=130073 hair=331
 actor StormRider 312,288 308,286 body=2 armor=181615 hair=332
 actor BloodMoon 296,292 295,285 body=3 armor=188625 hair=431 mount=300440
 actor Ghost_Rider 334,254 325,254 body=2 armor=181945 hair=431
-actor LadyDeath 280,262 287,259 body=3 armor=130103 hair=332
+actor LadyDeath 281,260 287,259 body=3 armor=130103 hair=332
 actor Sephiroth 345,262 349,262 body=2 armor=133073 hair=332
 -0.3 me run 344,305
 0.75 me jump 357,304

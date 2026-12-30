@@ -1,57 +1,47 @@
 #! size 1080x1920
-#! music mountain 19.1
-#! old 4.7 5.5
+#! music bigmap 49.65
+#! old 0:1 1.3:1 2.2:0.5 6.0:0.5 6.8:0
 map bird_island 820,620
-length 11
+length 11.8
 npcs
-guards
 lag 420
-me 2 820,624 828,616 body=3 armor=133073 hair=330 right=500219
-mob birdman 823,637 822,622
-mob birdman 808,621 822,622
-mob birdman 830,613 822,622
-mob birdman 835,612 822,622
-mob birdman 830,621 822,622
-mob birdman 821,604 822,622
-mob birdman 813,631 822,622
-mob birdman 835,626 822,622
-mob birdman 819,632 822,622
-mob birdman 808,614 822,622
-mob birdman 810,635 822,622
-mob birdman 812,629 822,622
-mob birdman 829,635 822,622
-mob birdman 833,618 822,622
-mob birdman 814,634 822,622
-mob birdman 829,618 822,622
-mob birdman 824,610 822,622
-mob birdman 806,632 822,622
-mob birdman 807,612 822,622
-mob birdman 832,626 822,622
-mob birdman 827,629 822,622
-mob birdman 830,627 822,622
-mob birdman 822,609 822,622
-mob birdman 811,631 822,622
-mob birdman 829,615 822,622
-mob birdman 827,605 822,622
-mob birdman 834,630 822,622
-mob birdman 817,635 822,622
-mob birdman 820,630 822,622
--1.0 mobs prey me
-0.1 me jump 828,615
-1.0 me jump 830,625
-1.9 me jump 820,630
-2.8 me jump 816,620
-3.75 me jump 809,613
-4.65 me turn 816,620
-4.7 me flies on
-5.95 me cast scatter 816,620
-6.75 me drop 711449 822,621
-6.95 me drop 1088001 817,626
-8.0 me flies off
-8.3 me jump 812,621
-9.2 me turn 818,627
-cam 0 me 0.72 0,40
-cam 3.6 me 0.72 0,60
-cam 5.6 me 0.8 0,150
-cam 7.4 me 0.8 0,150
-cam 9.6 815,625 1.35 0,-30
+me 2 806,631 814,624 body=3 armor=133073 hair=330 right=500219 name=ShadowFury
+-1.4 mobs prey me
+-0.6 me jump 815,623
+2.3 me jump 821,616
+4.3 me turn 812,628
+4.8 me flies on
+7.1 me cast scatter 815,622
+7.9 me drop 711449 816,624
+8.1 me drop 1088001 819,623
+9.0 me flies off
+9.3 me jump 818,619
+10.1 me turn 819,624
+cam 0 820,620 0.72 0,-20
+cam 6.6 820,620 0.72 0,-20
+cam 7.8 820,620 0.8 0,0
+cam 10.8 818,621 1.35 0,-10
+mob birdman 811,624 815,623
+mob birdman 813,625 815,623
+mob birdman 814,631 815,623
+mob birdman 812,634 815,623
+mob birdman 810,620 815,623
+mob birdman 815,627 815,623
+mob birdman 814,623 815,623
+mob birdman 812,620 815,623
+mob birdman 816,622 815,623
+mob birdman 803,625 815,623
+mob birdman 809,633 815,623
+mob birdman 805,626 815,623
+mob birdman 802,631 815,623
+mob birdman 806,622 815,623
+mob birdman 816,633 815,623
+mob birdman 804,632 815,623
+mob birdman 814,621 815,623
+mob birdman 804,629 815,623
+mob birdman 811,627 815,623
+mob birdman 804,622 815,623
+mob birdman 802,633 815,623
+mob birdman 802,623 815,623
+mob birdman 812,630 815,623
+mob birdman 806,620 815,623

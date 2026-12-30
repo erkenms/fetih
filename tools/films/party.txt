@@ -1,5 +1,5 @@
 #! size 1080x1920
-#! music centralplains 38.2
+#! music snow 0.1
 #! sound 0 sound/wind.wav 0.15
 map phoenix_castle 214,212
 npcs

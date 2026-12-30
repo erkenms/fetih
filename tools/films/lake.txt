@@ -1,5 +1,5 @@
 #! size 1080x1920
-#! music desert 0.1
+#! music centralplains 38.2
 #! sound 0 sound/wind.wav 0.22
 #! sound 0.3 sound/bird.wav 0.05
 #! sound 7.2 sound/bird.wav 0.05

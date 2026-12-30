@@ -1,43 +1,34 @@
 #! size 1080x1920
 #! music shore 40.85
-#! old 4.2 5.0
+#! old right 0:1 0.9:1 1.8:0.5 5.6:0.5 6.6:0
 #! sound 0 sound/wind.wav 0.18
 map twin_city 311,322
 npcs
 guards
 lag 420
 length 10.5
-actor Nemesis 311,318 311,334 body=3 armor=181625 hair=330 mount=300280
-actor Serenity 324,331 326,330 body=2 armor=181365 hair=330
-actor OldSchool 326,330 324,331 body=3 armor=181655 hair=331
-actor Kratos 330,352 322,346 body=3 armor=188175 hair=431 mount=300480
-actor Lilith 324,356 312,336 body=2 armor=188155 hair=431
-actor Assassin47 300,300 305,300 body=2 armor=181365 hair=330
-actor Eternity 302,298 300,300 body=3 armor=181685 hair=431
-actor Maximus 290,306 296,300 body=3 armor=188625 hair=431
-actor BlackRose 296,284 300,290 body=2 armor=181915 hair=332
-actor Reaper 310,290 304,288 body=3 armor=133073 hair=330 mount=300440
-actor Spartacus 288,292 292,290 body=3 armor=181665 hair=330
-0.0 Nemesis run 311,330 312,337
-1.9 Nemesis jump 324,340
-2.4 Serenity turn Nemesis
-2.9 Serenity act 190
-3.0 Nemesis jump 333,347
-4.2 Nemesis jump 342,349
-5.1 Nemesis run 348,350
-5.5 Nemesis turn 318,330
-2.2 Kratos run 322,346 314,340
-4.2 Kratos run 312,334 311,316
-3.4 Lilith jump 318,346
-4.6 Lilith run 312,336 311,318
-1.5 Reaper run 300,284 290,290
-4.4 Maximus jump 300,300
-5.4 Maximus jump 308,292
-6.0 Assassin47 run 312,290 318,280
-6.8 BlackRose jump 304,280
-cam 0 312,326 1.0 0,-50
-cam 0.7 312,327 1.0 0,-50
-cam 1.9 313,333 0.95 0,-50
-cam 3.4 318,335 0.88 0,-50
-cam 4.4 318,335 0.86 0,-50
-cam 9.8 312,316 0.34 40,-20
+actor Nemesis 311,308 311,334 body=3 armor=181625 hair=330 mount=300280
+actor Kratos 313,352 311,334 body=3 armor=188175 hair=431 mount=300480
+actor Serenity 309,329 311,320 body=2 armor=182325 hair=431
+actor OldSchool 309,331 310,326 body=3 armor=188155 hair=330
+actor Lilith 311,304 311,330 body=2 armor=181365 hair=330
+actor Valkyrie 302,298 300,300 body=2 armor=181915 hair=431
+actor Hades 287,299 296,300 body=3 armor=188625 hair=431
+actor Fenrir 316,346 306,340 body=3 armor=133073 hair=330
+0.5 Nemesis run 312,331
+0.7 Serenity act 190
+1.9 Serenity turn Nemesis
+3.6 Nemesis jump 305,345
+4.8 Nemesis run 300,356
+2.5 Kratos run 312,334 312,318 312,300
+2.6 OldSchool act 190
+4.0 Lilith run 310,330 306,336
+3.8 OldSchool jump 311,321
+5.0 OldSchool run 311,310 302,300
+5.4 Fenrir jump 308,336
+6.6 Fenrir jump 311,322
+7.6 Fenrir run 311,308 316,290
+6.0 Hades jump 300,296
+cam 0 311,323 0.85 -100,-50
+cam 6.2 311,323 0.85 -100,-50
+cam 10.2 312,316 0.36 20,-20
