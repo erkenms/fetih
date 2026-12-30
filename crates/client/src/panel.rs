@@ -286,7 +286,7 @@ impl<A: Copy + PartialEq> Board<A> {
 }
 
 /// A slider's track up to its knob: the lit buttons' glass.
-pub(crate) const TRACK: [f32; 4] = kit::rgb(0x2c, 0xb4, 0xc4);
+const TRACK: [f32; 4] = kit::rgb(0x2c, 0xb4, 0xc4);
 const KNOB: f32 = 15.0;
 
 pub(crate) struct Panel<'a, 'b, A = Action> {

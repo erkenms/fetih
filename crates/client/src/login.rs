@@ -7,8 +7,7 @@ use glam::Vec2;
 use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
-use crate::kit::{self, BRASS_DARK, WHOLE};
-use crate::panel::TRACK;
+use crate::kit::{self, WHOLE};
 use crate::select::Outcome;
 use crate::text::Font;
 use crate::ui::TextInput;
@@ -38,7 +37,12 @@ const RADIO_OFF: &str = "data/interface/style01/faction/radio_button1pic.dds";
 /// The original's red dot before a link.
 const DOT: &str = "art/login_dot.png";
 const RADIO_ON: &str = "data/interface/style01/faction/radio_button2pic.dds";
-const HORN: f32 = 24.0;
+const HORN: f32 = 27.0;
+/// The slider's track, its fill up to the knob and the crystal's shade, in linear light: dark
+/// as the bar's bronze.
+const TRACK: [f32; 4] = [0.147, 0.077, 0.023, 1.0];
+const BRONZE: [f32; 4] = [0.23, 0.095, 0.02, 1.0];
+const SHADE: [f32; 4] = [0.36, 0.36, 0.36, 1.0];
 const MUSIC: f32 = 120.0;
 const KNOB: Vec2 = Vec2::new(19.0, 25.0);
 const NOTE: [f32; 4] = [396.0, 706.0, 236.0, 60.0];
@@ -192,9 +196,10 @@ impl Panel {
             places.push((Hit::Language(lang), [right - w, y, w, h]));
             right -= w + GAP;
         }
-        right -= APART - GAP + MUSIC;
-        places.push((Hit::Music, [right, y, MUSIC, h]));
-        let horn = [right - 8.0 - HORN, y + (h - HORN) / 2.0, HORN, HORN];
+        // Half the knob passes the track's ends.
+        right -= APART - GAP + MUSIC + KNOB.x / 2.0;
+        places.push((Hit::Music, [right, y, MUSIC + KNOB.x, h]));
+        let horn = [right - 3.0 - HORN, y + (h - HORN) / 2.0, HORN, HORN];
         places.push((Hit::Horn, horn));
         places
     }
@@ -214,8 +219,8 @@ impl Panel {
             return None;
         }
         let mut places = self.places().into_iter();
-        let (_, [x, _, w, _]) = places.find(|(h, _)| *h == Hit::Music)?;
-        let along = (self.mouse.x - x - KNOB.x / 2.0) / (w - KNOB.x);
+        let (_, [x, ..]) = places.find(|(h, _)| *h == Hit::Music)?;
+        let along = (self.mouse.x - x - KNOB.x / 2.0) / MUSIC;
         let music = (along.clamp(0.0, 1.0) * 100.0).round() as u8;
         (std::mem::replace(&mut self.music, music) != music).then_some(music)
     }
@@ -417,27 +422,30 @@ impl Panel {
                     continue;
                 }
                 Hit::Horn => {
-                    let picture = if self.music > 0 {
-                        "art/login_sound.png"
-                    } else {
-                        "art/login_sound_off.png"
-                    };
-                    pen.stretch(picture, [x, y, w, h], alpha);
+                    // A wave more for each third.
+                    let waves = self.music.div_ceil(34);
+                    let picture = format!("art/login_sound_{waves}.png");
+                    pen.stretch(&picture, [x, y, w, h], alpha);
                     continue;
                 }
                 Hit::Music => {
-                    let knob = KNOB * k;
-                    let along = (w - knob.x) * f32::from(self.music) / 100.0;
-                    let mut bar = |inset: f32, w: f32, color| {
-                        let at = Vec2::new(x + inset, middle - 3.0 + inset);
-                        let size = Vec2::new(w - 2.0 * inset, 6.0 - 2.0 * inset);
+                    let (knob, track) = (KNOB * k, MUSIC * k);
+                    let left = x + knob.x / 2.0;
+                    let along = track * f32::from(self.music) / 100.0;
+                    for (inset, w, color) in [
+                        (0.0, track, TRACK),
+                        (1.0, track, kit::BLACK),
+                        (1.0, along, BRONZE),
+                    ] {
+                        let at = Vec2::new(left + inset, middle - 3.0 + inset);
+                        let size = Vec2::new((w - 2.0 * inset).max(0.0), 6.0 - 2.0 * inset);
                         pen.f.quad("white", at, size, WHOLE, fade(color));
-                    };
-                    bar(0.0, w, BRASS_DARK);
-                    bar(1.0, w, kit::BLACK);
-                    bar(1.0, along + knob.x / 2.0, TRACK);
-                    let knob = [x + along, middle - knob.y / 2.0, knob.x, knob.y];
-                    pen.stretch("art/slider_knob.png", knob, alpha);
+                    }
+                    let picture = "art/slider_knob.png";
+                    if pen.size(picture).is_some() {
+                        let at = Vec2::new(x + along, middle - knob.y / 2.0);
+                        pen.f.quad(picture, at, knob, WHOLE, fade(SHADE));
+                    }
                     continue;
                 }
                 Hit::Email | Hit::Password | Hit::Save | Hit::Clear => continue,
