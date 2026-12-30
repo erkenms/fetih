@@ -8,7 +8,9 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 data = { path = "../data" }
+glam.workspace = true
 image.workspace = true
 intel_tex_2.workspace = true
 rules = { path = "../rules" }
+sevenz-rust = { workspace = true, features = ["compress"] }
 tq = { path = "../tq" }

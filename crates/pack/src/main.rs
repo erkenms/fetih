@@ -5,7 +5,8 @@
 //! client that `FETIH_CLIENT` names. `maps.txt` names the maps that are upscaled, `ui.txt` the
 //! interface's pictures. `pack put PICTURE PATH` puts a picture of ours in a texture's place, or
 //! in `art/`. `pack list` writes `build/assets.tsv`, every asset and what it is. `pack picker`
-//! draws every map to choose from.
+//! draws every map to choose from. `pack tower` makes the tower's maps, or those numbered, and
+//! draws them in `build/tower`.
 
 // intel_tex_2 ships objects without a platform, which ld mentions at each link.
 #![allow(linker_messages)]
@@ -15,6 +16,7 @@ mod dds;
 mod list;
 mod maps;
 mod picker;
+mod tower;
 
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -60,7 +62,8 @@ fn main() -> Result<()> {
             println!("{}", out.join("index.html").display());
             Ok(())
         }
-        _ => anyhow::bail!("pack [take | put PICTURE PATH | list | picker]"),
+        ["tower", ref which @ ..] => tower::make(root, which),
+        _ => anyhow::bail!("pack [take | put PICTURE PATH | list | picker | tower [N ...]]"),
     }
 }
 

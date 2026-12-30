@@ -2406,9 +2406,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "data",
+ "glam",
  "image",
  "intel_tex_2",
  "rules",
+ "sevenz-rust",
  "tq",
 ]
 
