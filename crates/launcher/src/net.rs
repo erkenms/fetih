@@ -1,13 +1,14 @@
 //! Takes the manifest and the parts from where they are published.
 
-use std::io::Read;
+use std::cell::RefCell;
+use std::io::{ErrorKind, Read};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ed25519_dalek::VerifyingKey;
 
 use crate::Problem;
-use crate::manifest::{Manifest, Part};
+use crate::manifest::{MAX_MANIFEST, Manifest, Part};
 
 /// How far a job is, in bytes, for the window; and whether to stop it.
 #[derive(Default)]
@@ -49,6 +50,7 @@ impl Source {
             agent: ureq::AgentBuilder::new()
                 .timeout_connect(Duration::from_secs(10))
                 .timeout_read(Duration::from_secs(20))
+                .max_idle_connections_per_host(16)
                 .https_only(url.starts_with("https:"))
                 .build(),
             patience: Duration::from_secs(1),
@@ -64,9 +66,12 @@ impl Source {
             .call()
             .map_err(|_| Problem::Offline)?
             .into_reader()
-            .take(crate::manifest::MAX_MANIFEST as u64)
+            .take(MAX_MANIFEST as u64 + 1)
             .read_to_end(&mut sealed)
             .map_err(|_| Problem::Offline)?;
+        if sealed.len() > MAX_MANIFEST {
+            return Err(Problem::Refused);
+        }
         let manifest = Manifest::open(&sealed, &self.keys).map_err(|e| {
             eprintln!("manifest: {e:#}");
             Problem::Refused
@@ -76,87 +81,147 @@ impl Source {
 
     /// A part's bytes, checked. A broken download goes on from where it was.
     pub fn part(&self, part: &Part, progress: &Progress) -> Result<Vec<u8>, Problem> {
-        let mut packed = Vec::with_capacity(part.2 as usize);
-        let (mut tries, mut again, mut damaged) = (0, 0, false);
-        let mut furthest = 0;
-        loop {
-            let read = progress
-                .stopped()
-                .and_then(|()| self.read(part, again, &mut packed, progress));
-            if let Err(problem) = read {
-                if packed.len() > furthest {
-                    furthest = packed.len();
-                    tries = 0;
-                }
-                tries += 1;
-                if tries == TRIES || matches!(problem, Problem::Damaged | Problem::Stopped) {
-                    progress.done.fetch_sub(packed.len() as u64, Relaxed);
-                    return Err(problem);
-                }
-                std::thread::sleep(self.patience * 2u32.pow(tries - 1));
+        self.part_until(part, progress, &AtomicBool::new(false))
+    }
+
+    pub(crate) fn part_until(
+        &self,
+        part: &Part,
+        progress: &Progress,
+        cancel: &AtomicBool,
+    ) -> Result<Vec<u8>, Problem> {
+        let stopped = || {
+            if progress.stop.load(Relaxed) || cancel.load(Relaxed) {
+                Err(Problem::Stopped)
             } else {
-                if let Some(data) = unpack(part, &packed) {
-                    return Ok(data);
+                Ok(())
+            }
+        };
+        let mut packed = Vec::with_capacity(part.2 as usize);
+        let (mut tries, mut bust, mut furthest) = (0u32, 0u32, 0usize);
+        let mut piece = [0u8; 64 << 10];
+        loop {
+            let read = stopped()
+                .and_then(|()| self.read(part, bust, &mut packed, &mut piece, progress, &stopped));
+            match read {
+                Err(problem) => {
+                    if packed.len() > furthest {
+                        furthest = packed.len();
+                        tries = 0;
+                    }
+                    tries += 1;
+                    let retry =
+                        tries < TRIES && !matches!(problem, Problem::Damaged | Problem::Stopped);
+                    if !retry || wait(self.patience * 2u32.pow(tries - 1), &stopped).is_err() {
+                        drop_packed(&mut packed, progress);
+                        return Err(if retry { Problem::Stopped } else { problem });
+                    }
                 }
-                progress.done.fetch_sub(packed.len() as u64, Relaxed);
-                packed.clear();
-                furthest = 0;
-                tries = 0;
-                eprintln!("{}: damaged", part.key());
-                if std::mem::replace(&mut damaged, true) {
-                    return Err(Problem::Damaged);
+                Ok(exact) => {
+                    if exact && let Some(data) = unpack(part, &packed) {
+                        return Ok(data);
+                    }
+                    drop_packed(&mut packed, progress);
+                    furthest = 0;
+                    tries = 0;
+                    eprintln!("{}: damaged", part.key());
+                    bust += 1;
+                    if bust >= 2 {
+                        return Err(Problem::Damaged);
+                    }
                 }
             }
-            again += 1;
         }
     }
 
-    /// Adds what is missing of the part to `packed`.
+    /// Adds what is missing of the part to `packed`. Returns `false` if the server sent extra bytes.
     fn read(
         &self,
         part: &Part,
-        again: u32,
+        bust: u32,
         packed: &mut Vec<u8>,
+        piece: &mut [u8],
         progress: &Progress,
-    ) -> Result<(), Problem> {
+        stopped: &impl Fn() -> Result<(), Problem>,
+    ) -> Result<bool, Problem> {
         let mut url = format!("{}/{}", self.url, part.key());
-        if again > 0 {
+        if bust > 0 {
             // Past a cache that may hold a damaged copy.
-            url += &format!("?again={again}");
+            url += &format!("?again={bust}");
         }
         let mut request = self.agent.get(&url);
         if !packed.is_empty() {
             request = request.set("Range", &format!("bytes={}-", packed.len()));
         }
-        let response = request.call().map_err(|e| match e {
+        let response = match request.call() {
+            Ok(response) => response,
             // Removed since the manifest was read, or never there.
-            ureq::Error::Status(404, _) => Problem::Damaged,
-            _ => Problem::Offline,
-        })?;
+            Err(ureq::Error::Status(404 | 410, _)) => return Err(Problem::Damaged),
+            Err(ureq::Error::Status(416, _)) if !packed.is_empty() => {
+                drop_packed(packed, progress);
+                return Err(Problem::Offline);
+            }
+            Err(_) => return Err(Problem::Offline),
+        };
         if response.status() != 206 {
-            progress.done.fetch_sub(packed.len() as u64, Relaxed);
-            packed.clear();
+            drop_packed(packed, progress);
         }
-        let mut body = response
-            .into_reader()
-            .take(u64::from(part.2) - packed.len() as u64);
-        let mut piece = [0; 32 << 10];
-        while packed.len() < part.2 as usize {
-            progress.stopped()?;
-            match body.read(&mut piece) {
+        let want = part.2 as usize;
+        let mut body = response.into_reader();
+        while packed.len() < want {
+            stopped()?;
+            let limit = piece.len().min(want - packed.len());
+            match body.read(&mut piece[..limit]) {
                 Ok(n) if n > 0 => {
                     packed.extend_from_slice(&piece[..n]);
                     progress.done.fetch_add(n as u64, Relaxed);
                 }
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
                 _ => return Err(Problem::Offline),
             }
         }
-        Ok(())
+        // One extra read lets chunked responses return to the pool and catches oversized bodies.
+        loop {
+            match body.read(&mut piece[..1]) {
+                Ok(0) => return Ok(true),
+                Ok(_) => return Ok(false),
+                Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+                Err(_) => return Ok(true),
+            }
+        }
+    }
+}
+
+fn drop_packed(packed: &mut Vec<u8>, progress: &Progress) {
+    if !packed.is_empty() {
+        progress.done.fetch_sub(packed.len() as u64, Relaxed);
+        packed.clear();
+    }
+}
+
+fn wait(time: Duration, stopped: &impl Fn() -> Result<(), Problem>) -> Result<(), Problem> {
+    let end = Instant::now() + time;
+    loop {
+        stopped()?;
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Ok(());
+        }
+        std::thread::sleep(left.min(Duration::from_millis(50)));
     }
 }
 
 fn unpack(part: &Part, packed: &[u8]) -> Option<Vec<u8>> {
-    let data = zstd::bulk::decompress(packed, part.1 as usize).ok()?;
+    thread_local! {
+        static ZSTD: RefCell<Option<zstd::bulk::Decompressor<'static>>> =
+            RefCell::new(zstd::bulk::Decompressor::new().ok());
+    }
+    let data = ZSTD
+        .with(|cell| match cell.borrow_mut().as_mut() {
+            Some(decompressor) => decompressor.decompress(packed, part.1 as usize),
+            None => zstd::bulk::decompress(packed, part.1 as usize),
+        })
+        .ok()?;
     is(part, &data).then_some(data)
 }
 

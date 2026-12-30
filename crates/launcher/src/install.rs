@@ -11,13 +11,14 @@
 //! A version is put together beside the one played and takes its name whole; then `state` names
 //! it. Whatever stops an update before that leaves the last version as it was.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
+use std::ffi::OsString;
 use std::fs;
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus};
 use std::sync::Mutex;
-use std::sync::atomic::Ordering::Relaxed;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,7 @@ use crate::net::{Progress, Source, is};
 const DOWNLOADS: usize = 6;
 /// Room an update leaves on the disk.
 const SPARE: u64 = 256 << 20;
+static TMP: AtomicU64 = AtomicU64::new(0);
 
 pub struct Home {
     pub root: PathBuf,
@@ -68,6 +70,15 @@ fn wanted(manifest: &Manifest) -> Result<[(&'static str, &[File]); 2], Problem> 
     }
 }
 
+fn copy_bytes(folders: &[(&str, &[File])]) -> u64 {
+    folders
+        .iter()
+        .flat_map(|(_, files)| *files)
+        .filter(|f| !f.split)
+        .map(File::size)
+        .sum()
+}
+
 /// Every part of the files, once.
 pub(crate) fn parts<'a>(files: impl IntoIterator<Item = &'a File>) -> Vec<Part> {
     let mut seen = HashSet::new();
@@ -77,13 +88,26 @@ pub(crate) fn parts<'a>(files: impl IntoIterator<Item = &'a File>) -> Vec<Part> 
 
 /// Writes a file whole, or leaves the one there.
 pub(crate) fn write(path: &Path, data: &[u8]) -> Result<(), Problem> {
+    write_file(path, data, false)
+}
+
+/// Like [`write`], flushed to disk before taking the file's name.
+pub(crate) fn write_synced(path: &Path, data: &[u8]) -> Result<(), Problem> {
+    write_file(path, data, true)
+}
+
+fn write_file(path: &Path, data: &[u8], sync: bool) -> Result<(), Problem> {
     fs::create_dir_all(path.parent().unwrap())?;
-    let mut name = path.file_name().unwrap().to_owned();
-    name.push(".tmp");
+    let mut name = OsString::from(path.file_name().unwrap());
+    name.push(format!(
+        ".{}.{}.tmp",
+        std::process::id(),
+        TMP.fetch_add(1, Relaxed)
+    ));
     let new = path.with_file_name(name);
     let written = fs::File::create(&new).and_then(|mut f| {
         f.write_all(data)?;
-        f.sync_all()
+        if sync { f.sync_all() } else { Ok(()) }
     });
     if let Err(e) = written.and_then(|()| rename(&new, path)) {
         let _ = fs::remove_file(&new);
@@ -115,10 +139,13 @@ pub(crate) fn remove_dir(dir: &Path) -> std::io::Result<()> {
 
 /// Does `work` for each item on `threads` threads; the first failure stops the rest.
 pub fn each<T: Send, E: Send>(
-    items: impl Iterator<Item = Result<T, E>> + Send,
+    mut items: impl Iterator<Item = Result<T, E>> + Send,
     threads: usize,
     work: impl Fn(T) -> Result<(), E> + Sync,
 ) -> Result<(), E> {
+    if threads <= 1 {
+        return items.try_for_each(|item| item.and_then(&work));
+    }
     let items = Mutex::new(Some(items));
     std::thread::scope(|s| {
         let one = || {
@@ -196,7 +223,7 @@ impl Home {
     }
 
     fn keep(&self, state: &State) -> Result<(), Problem> {
-        write(
+        write_synced(
             &self.root.join("state"),
             &serde_json::to_vec(state).unwrap(),
         )
@@ -245,12 +272,14 @@ impl Home {
                 if !file.split {
                     return is_size(path, file.size());
                 }
-                let mut parts = file.parts.iter();
                 // The reader prefers a whole file over the split index.
                 !path.exists()
                     && fs::read_to_string(path.with_added_extension("parts"))
                         .is_ok_and(|list| list == self.part_list(&dir, file))
-                    && parts.all(|p| is_size(self.part(p), u64::from(p.1)))
+                    && file
+                        .parts
+                        .iter()
+                        .all(|p| is_size(self.part(p), u64::from(p.1)))
             })
         })
     }
@@ -327,7 +356,7 @@ impl Home {
         }
         let dir = self.version(manifest.version);
         self.assembled(source, &dir, &folders, progress, |new| {
-            write(&new.join("manifest"), sealed)?;
+            write_synced(&new.join("manifest"), sealed)?;
             write(&new.join("pack/lock"), b"")
         })
     }
@@ -366,11 +395,22 @@ impl Home {
         }
         if let Err(error) = rename(&new, dir) {
             if replacing {
-                rename(&old, dir)?;
+                let _ = rename(&old, dir);
             }
+            let _ = remove_dir(&new);
             return Err(error.into());
         }
         let _ = remove_dir(&old);
+        Ok(())
+    }
+
+    fn check_space(&self, need: u64) -> Result<(), Problem> {
+        fs::create_dir_all(&self.root)?;
+        if let Ok(free) = fs4::available_space(&self.root)
+            && free < need
+        {
+            return Err(Problem::DiskFull(need - free));
+        }
         Ok(())
     }
 
@@ -384,21 +424,14 @@ impl Home {
     ) -> Result<(), Problem> {
         let missing: Vec<Part> = parts
             .iter()
-            .filter(|p| fs::metadata(self.part(p)).map_or(true, |m| m.len() != u64::from(p.1)))
+            .filter(|p| {
+                !fs::metadata(self.part(p)).is_ok_and(|m| m.is_file() && m.len() == u64::from(p.1))
+            })
             .cloned()
             .collect();
-        let copies = folders
-            .iter()
-            .flat_map(|(_, files)| *files)
-            .filter(|f| !f.split)
-            .map(File::size)
-            .sum::<u64>();
-        let need = missing.iter().map(|p| u64::from(p.1)).sum::<u64>() + copies + SPARE;
-        if let Ok(free) = fs4::available_space(&self.root)
-            && free < need
-        {
-            return Err(Problem::DiskFull(need - free));
-        }
+        let need =
+            missing.iter().map(|p| u64::from(p.1)).sum::<u64>() + copy_bytes(folders) + SPARE;
+        self.check_space(need)?;
         progress.begin(missing.iter().map(|p| u64::from(p.2)).sum());
         self.download(source, &missing, progress)
     }
@@ -409,10 +442,36 @@ impl Home {
         parts: &[Part],
         progress: &Progress,
     ) -> Result<(), Problem> {
-        each(parts.iter().map(Ok), DOWNLOADS, |part| {
-            let data = source.part(part, progress)?;
-            write(&self.part(part), &data)
-        })
+        if parts.is_empty() {
+            return Ok(());
+        }
+        // Largest first so big parts don't trail at the end.
+        let mut ordered: Vec<&Part> = parts.iter().collect();
+        ordered.sort_unstable_by_key(|p| std::cmp::Reverse(p.2));
+        let cancel = AtomicBool::new(false);
+        let first = Mutex::new(None);
+        let result = each(
+            ordered.into_iter().map(Ok),
+            DOWNLOADS.min(parts.len()),
+            |part| {
+                let done = source
+                    .part_until(part, progress, &cancel)
+                    .and_then(|data| write(&self.part(part), &data));
+                if let Err(problem) = done {
+                    if problem != Problem::Stopped {
+                        first.lock().unwrap().get_or_insert(problem);
+                        cancel.store(true, Relaxed);
+                        return Err(Problem::Stopped);
+                    }
+                    return Err(problem);
+                }
+                Ok(())
+            },
+        );
+        match result {
+            Ok(()) => Ok(()),
+            Err(problem) => Err(first.into_inner().unwrap().unwrap_or(problem)),
+        }
     }
 
     fn part_list(&self, dir: &Path, file: &File) -> String {
@@ -425,8 +484,8 @@ impl Home {
         list
     }
 
-    /// Writes the files into `dir` from their parts; those that stay in them, as a list of them
-    /// (`tq::vfs`).
+    /// Writes the files into `dir` (a `.new` staging folder) from their parts; those that stay
+    /// in them, as a list of them (`tq::vfs`).
     fn assemble(
         &self,
         dir: &Path,
@@ -434,32 +493,42 @@ impl Home {
         source: &Source,
         progress: &Progress,
     ) -> Result<(), Problem> {
-        for file in files {
+        let threads = std::thread::available_parallelism()
+            .map_or(4, |n| n.get())
+            .min(files.len());
+        each(files.iter().map(Ok), threads, |file| {
+            progress.stopped()?;
             let path = dir.join(&file.path);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
             if file.split {
                 let list = self.part_list(dir, file);
-                write(&path.with_added_extension("parts"), list.as_bytes())?;
-                continue;
+                fs::write(path.with_added_extension("parts"), list.as_bytes())?;
+                return Ok(());
             }
-            let mut whole = Vec::with_capacity(file.size() as usize);
+            let mut out = fs::File::create(&path)?;
             for part in &file.parts {
-                let path = self.part(part);
-                let mut data = fs::read(&path)?;
-                if !is(part, &data) {
-                    progress.total.fetch_add(u64::from(part.2), Relaxed);
-                    data = source.part(part, progress)?;
-                    write(&path, &data)?;
-                }
-                whole.extend(data);
+                progress.stopped()?;
+                let part_path = self.part(part);
+                let data = match fs::read(&part_path) {
+                    Ok(data) if is(part, &data) => data,
+                    _ => {
+                        progress.total.fetch_add(u64::from(part.2), Relaxed);
+                        let data = source.part(part, progress)?;
+                        write(&part_path, &data)?;
+                        data
+                    }
+                };
+                out.write_all(&data)?;
             }
-            write(&path, &whole)?;
             #[cfg(unix)]
             if file.exec {
                 use std::os::unix::fs::PermissionsExt;
-                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+                out.set_permissions(fs::Permissions::from_mode(0o755))?;
             }
-        }
-        Ok(())
+            Ok(())
+        })
     }
 
     /// Checks every byte of the version played and makes what is wrong right. Says whether
@@ -485,33 +554,64 @@ impl Home {
             return Err(Problem::Running);
         }
         let folders = wanted(&manifest)?;
-        let all = parts(folders.iter().flat_map(|(_, files)| *files));
+        let mut all = parts(folders.iter().flat_map(|(_, files)| *files));
+        all.sort_unstable_by_key(|p| std::cmp::Reverse(p.1));
         progress.begin(all.iter().map(|p| u64::from(p.1)).sum());
         let damaged = Mutex::new(Vec::new());
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        each(all.iter().map(Ok::<_, Problem>), threads, |part| {
-            progress.stopped()?;
-            let path = self.part(part);
-            if !fs::read(&path).is_ok_and(|data| is(part, &data)) {
-                damaged.lock().unwrap().push(part.clone());
-            }
-            progress.done.fetch_add(u64::from(part.1), Relaxed);
-            Ok(())
-        })?;
+        let cpus = std::thread::available_parallelism().map_or(4, |n| n.get());
+        each(
+            all.iter().map(Ok::<_, Problem>),
+            cpus.min(all.len()),
+            |part| {
+                progress.stopped()?;
+                if !part_matches(&self.part(part), part) {
+                    damaged.lock().unwrap().push(part.clone());
+                }
+                progress.done.fetch_add(u64::from(part.1), Relaxed);
+                Ok(())
+            },
+        )?;
         let damaged = damaged.into_inner().unwrap();
-        let right = damaged.is_empty()
-            && state.current == Some(version)
-            && folders.iter().all(|(folder, files)| {
-                let dir = self.version(version).join(folder);
-                files
-                    .iter()
-                    .filter(|file| !file.split)
-                    .all(|file| matches(&dir.join(&file.path), file))
-            })
-            && self.whole(version);
-        if right {
+        let whole_files = if damaged.is_empty() && state.current == Some(version) {
+            let files: Vec<_> = folders
+                .iter()
+                .flat_map(|(folder, files)| {
+                    let dir = self.version(version).join(folder);
+                    files
+                        .iter()
+                        .filter(|file| !file.split)
+                        .map(move |file| (dir.join(&file.path), file))
+                })
+                .collect();
+            match each(
+                files.iter().map(Ok),
+                cpus.min(files.len()),
+                |(path, file)| {
+                    progress.stopped().map_err(Some)?;
+                    matches(path, file).then_some(()).ok_or(None)
+                },
+            ) {
+                Ok(()) => true,
+                Err(None) => false,
+                Err(Some(problem)) => return Err(problem),
+            }
+        } else {
+            false
+        };
+        if whole_files && self.intact(&manifest) {
             return Ok(false);
         }
+        let extra: u64 = damaged
+            .iter()
+            .map(|p| {
+                let have = fs::metadata(self.part(p))
+                    .ok()
+                    .filter(|m| m.is_file())
+                    .map_or(0, |m| m.len());
+                u64::from(p.1).saturating_sub(have)
+            })
+            .sum();
+        self.check_space(extra + copy_bytes(&folders) + SPARE)?;
         // Each takes the place of the damaged one, which stays if there is no network.
         progress.begin(damaged.iter().map(|p| u64::from(p.2)).sum());
         self.download(source, &damaged, progress)?;
@@ -521,8 +621,9 @@ impl Home {
             self.keep(&State {
                 current: Some(version),
                 previous: state.previous.filter(|&v| v != version),
+                proven: false,
+                bad: state.bad,
                 seen,
-                ..Default::default()
             })?;
         }
         Ok(true)
@@ -588,15 +689,16 @@ impl Home {
                 .map(|e| e.map(|entry| entry.file_name().to_string_lossy().into_owned()))
                 .collect()
         };
-        let mut kept: BTreeMap<u64, Manifest> = BTreeMap::new();
+        let mut kept = Vec::new();
         let versions = self.root.join("versions");
         let Ok(entries) = names(&versions) else {
             return Ok(());
         };
         for name in entries {
             let base = install_name(&name);
-            let number = base.parse::<u64>();
-            let Ok(version) = number else { continue };
+            let Ok(version) = base.parse::<u64>() else {
+                continue;
+            };
             if base != version.to_string() {
                 continue;
             }
@@ -605,14 +707,14 @@ impl Home {
                 // One still in use on Windows goes another time.
                 let _ = remove_dir(&versions.join(&name));
             } else if let Some((_, manifest)) = self.installed(version) {
-                kept.insert(version, manifest);
+                kept.push(manifest);
             } else {
                 // A running game may still need any of the shared parts.
                 return Ok(());
             }
         }
         let used: HashSet<&str> = kept
-            .values()
+            .iter()
             .chain([next])
             .flat_map(Manifest::files)
             .flat_map(|f| f.parts.iter().map(|p| p.0.as_str()))
@@ -624,10 +726,12 @@ impl Home {
             .filter(|n| hash_name(n, 2) && !folder.join(n).is_symlink())
         {
             for name in names(&folder.join(ab)).unwrap_or_default() {
-                let part = name.strip_suffix(".tmp");
-                let hash = part.unwrap_or(&name);
+                let (hash, tmp) = match name.strip_suffix(".tmp") {
+                    Some(stem) => (stem.split('.').next().unwrap_or(stem), true),
+                    None => (name.as_str(), false),
+                };
                 let ours = hash.starts_with(ab) && hash_name(hash, 64);
-                if ours && (part.is_some() || !used.contains(name.as_str())) {
+                if ours && (tmp || !used.contains(name.as_str())) {
                     let _ = fs::remove_file(folder.join(ab).join(name));
                 }
             }
@@ -636,23 +740,54 @@ impl Home {
     }
 }
 
+/// Checks `part.1` bytes read from `reader` against `part.0` without allocating.
+fn hash_part(reader: &mut impl Read, part: &Part, buf: &mut [u8; 64 << 10]) -> bool {
+    let mut left = part.1 as usize;
+    let mut hasher = blake3::Hasher::new();
+    while left > 0 {
+        let want = left.min(buf.len());
+        match reader.read(&mut buf[..want]) {
+            Ok(0) => return false,
+            Ok(n) => {
+                hasher.update(&buf[..n]);
+                left -= n;
+            }
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(_) => return false,
+        }
+    }
+    hasher.finalize().to_hex().as_str() == part.0
+}
+
+fn part_matches(path: &Path, part: &Part) -> bool {
+    let Ok(mut file) = fs::File::open(path) else {
+        return false;
+    };
+    file.metadata()
+        .is_ok_and(|m| m.is_file() && m.len() == u64::from(part.1))
+        && hash_part(&mut file, part, &mut [0; 64 << 10])
+}
+
 /// Whether the file on disk is the one named.
 pub fn matches(path: &Path, file: &File) -> bool {
+    let Ok(mut handle) = fs::File::open(path) else {
+        return false;
+    };
+    let Ok(meta) = handle.metadata() else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() != file.size() {
+        return false;
+    }
     #[cfg(unix)]
     if file.exec {
         use std::os::unix::fs::PermissionsExt;
-        if !fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+        if meta.permissions().mode() & 0o111 == 0 {
             return false;
         }
     }
-    let Ok(data) = fs::read(path) else {
-        return false;
-    };
-    let mut rest = &data[..];
-    data.len() as u64 == file.size()
-        && file.parts.iter().all(|part| {
-            let (now, later) = rest.split_at(part.1 as usize);
-            rest = later;
-            is(part, now)
-        })
+    let mut buf = [0u8; 64 << 10];
+    file.parts
+        .iter()
+        .all(|part| hash_part(&mut handle, part, &mut buf))
 }

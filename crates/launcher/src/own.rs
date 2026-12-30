@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
-use crate::install::{Home, ended, install_name, matches, remove_dir, write};
+use crate::install::{Home, ended, install_name, matches, remove_dir, write_synced};
 use crate::manifest::{Manifest, hash_name, platform, stays_inside};
 use crate::net::{Progress, Source};
 
@@ -46,25 +46,26 @@ impl Home {
 
     fn keep_list(&self, list: &[Own]) -> Result<(), Problem> {
         let list = serde_json::to_vec(list).unwrap();
-        write(&self.root.join("launcher/list"), &list)
+        write_synced(&self.root.join("launcher/list"), &list)
     }
 
     fn own_dir(&self, id: &str) -> PathBuf {
         self.root.join("launcher").join(id)
     }
 
-    /// Whether `own` is the program running.
-    fn is_me(&self, own: &Own) -> bool {
+    /// Whether `own` is `me` (canonicalized current executable).
+    fn is_me(&self, own: &Own, me: Option<&PathBuf>) -> bool {
+        let Some(me) = me else { return false };
         let program = self.own_dir(&own.id).join(&own.program);
-        let me = std::env::current_exe().and_then(|p| p.canonicalize());
-        matches!((me, program.canonicalize()), (Ok(a), Ok(b)) if a == b)
+        program.canonicalize().is_ok_and(|path| &path == me)
     }
 
     /// The launcher to run instead of this one, counted as a try.
     pub fn newer(&self) -> Option<PathBuf> {
         let mut list = self.list().ok()?;
+        let me = current_exe_canon();
         for i in 0..list.len() {
-            if self.is_me(&list[i]) {
+            if self.is_me(&list[i], me.as_ref()) {
                 return None;
             }
             let program = self.own_dir(&list[i].id).join(&list[i].program);
@@ -82,11 +83,12 @@ impl Home {
         let Ok(mut list) = self.list() else {
             return false;
         };
-        if let Some(me) = list.iter_mut().find(|own| self.is_me(own))
-            && (me.tries > 0 || !me.proven)
+        let me = current_exe_canon();
+        if let Some(own) = list.iter_mut().find(|own| self.is_me(own, me.as_ref()))
+            && (own.tries > 0 || !own.proven)
         {
-            me.tries = 0;
-            me.proven = true;
+            own.tries = 0;
+            own.proven = true;
             if let Err(e) = self.keep_list(&list) {
                 eprintln!("launcher list: {e:?}");
                 return false;
@@ -103,6 +105,7 @@ impl Home {
         manifest: &Manifest,
         progress: &Progress,
     ) -> Result<Option<String>, Problem> {
+        progress.stopped()?;
         let Some(files) = manifest.launcher.get(&platform()) else {
             return Ok(None);
         };
@@ -111,6 +114,7 @@ impl Home {
         if manifest.version < self.state().seen || matches(&me, program) {
             return Ok(None);
         }
+        let me_canon = me.canonicalize().unwrap_or(me);
         let id = blake3::hash(&serde_json::to_vec(files).unwrap()).to_hex()[..16].to_string();
         let mut list = self.list()?;
         let mut new = match list.iter().position(|own| own.id == id) {
@@ -135,15 +139,17 @@ impl Home {
         for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
             let name = entry.file_name();
             let Some(name) = name.to_str() else { continue };
-            if !hash_name(install_name(name), 16) {
+            if !hash_name(install_name(name), 16)
+                || name == id
+                || list.iter().any(|own| own.id == name)
+                || !entry.file_type().is_ok_and(|t| t.is_dir())
+            {
                 continue;
             }
-            let kept = list.iter().map(|own| &own.id).chain([&id]);
-            if !me.starts_with(entry.path())
-                && entry.path().is_dir()
-                && !kept.into_iter().any(|id| name == id.as_str())
-            {
-                let _ = remove_dir(&entry.path());
+            let path = entry.path();
+            let canon = path.canonicalize().unwrap_or_else(|_| path.clone());
+            if !me_canon.starts_with(&canon) {
+                let _ = remove_dir(&path);
             }
         }
         let dir = self.own_dir(&id);
@@ -154,6 +160,7 @@ impl Home {
         {
             self.assembled(source, &dir, &[("", files)], progress, |_| Ok(()))?;
         }
+        progress.stopped()?;
         new.tries += 1;
         list.insert(0, new);
         self.keep_list(&list)?;
@@ -203,15 +210,20 @@ impl Home {
     }
 }
 
+fn current_exe_canon() -> Option<PathBuf> {
+    std::env::current_exe().and_then(|p| p.canonicalize()).ok()
+}
+
 /// Runs the launcher with `--check`: it reads the manifest and draws its window unseen.
 fn checks_itself(program: &std::path::Path) -> bool {
-    let args = std::env::args_os().skip(1);
-    let child = Command::new(program)
-        .args(args)
+    let Ok(mut child) = Command::new(program)
+        .args(std::env::args_os().skip(1))
         .arg("--check")
         .stdin(Stdio::null())
-        .spawn();
-    let Ok(mut child) = child else { return false };
+        .spawn()
+    else {
+        return false;
+    };
     if let Ok(Some(status)) = ended(&mut child, PATIENCE) {
         return status.success();
     }

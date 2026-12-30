@@ -14,6 +14,8 @@ pub const FORMAT: u32 = 1;
 pub const MAX_MANIFEST: usize = 32 << 20;
 /// No part is bigger than this.
 pub const MAX_PART: u32 = 16 << 20;
+/// Worst-case zstd frame overhead above `MAX_PART`.
+const MAX_PACKED: u32 = MAX_PART + (1 << 20);
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Manifest {
@@ -75,12 +77,13 @@ pub fn platform() -> String {
 /// What Windows opens a device for in any folder, whatever comes after its dot.
 fn is_device(name: &str) -> bool {
     let stem = name.split('.').next().unwrap().trim_end();
-    let stem = stem.to_ascii_uppercase();
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ["COM", "LPT"]
-            .iter()
-            .filter_map(|port| stem.strip_prefix(port))
-            .any(|n| matches!(n.as_bytes(), [b'0'..=b'9']))
+    let bytes = stem.as_bytes();
+    ["CON", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|d| stem.eq_ignore_ascii_case(d))
+        || bytes.len() == 4
+            && (bytes[..3].eq_ignore_ascii_case(b"COM") || bytes[..3].eq_ignore_ascii_case(b"LPT"))
+            && bytes[3].is_ascii_digit()
 }
 
 /// Whether a name stays in the folder it is put in, on every platform.
@@ -154,9 +157,13 @@ impl Manifest {
             if !stays_inside(&file.path) {
                 bail!("bad path {:?}", file.path);
             }
-            for Part(name, size, _) in &file.parts {
+            for Part(name, size, packed) in &file.parts {
                 ensure!(
-                    hash_name(name, 64) && *size <= MAX_PART,
+                    hash_name(name, 64)
+                        && *size > 0
+                        && *size <= MAX_PART
+                        && *packed > 0
+                        && *packed <= MAX_PACKED,
                     "bad part {name:?}"
                 );
             }
@@ -166,15 +173,27 @@ impl Manifest {
 }
 
 pub fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0xf) as usize] as char);
+    }
+    out
 }
 
 pub fn unhex<const N: usize>(text: &str) -> Result<[u8; N]> {
     let text = text.trim().as_bytes();
     ensure!(text.len() == 2 * N, "not {N} bytes in hex");
+    let nibble = |b: u8| match b {
+        b'0'..=b'9' => Ok(b - b'0'),
+        b'a'..=b'f' => Ok(b - b'a' + 10),
+        b'A'..=b'F' => Ok(b - b'A' + 10),
+        _ => bail!("bad hex digit"),
+    };
     let mut out = [0; N];
-    for (byte, digits) in out.iter_mut().zip(text.as_chunks::<2>().0) {
-        *byte = u8::from_str_radix(std::str::from_utf8(digits)?, 16)?;
+    for (byte, &[hi, lo]) in out.iter_mut().zip(text.as_chunks::<2>().0) {
+        *byte = (nibble(hi)? << 4) | nibble(lo)?;
     }
     Ok(out)
 }

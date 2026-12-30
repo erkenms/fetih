@@ -7,6 +7,7 @@
 
 mod window;
 
+use std::collections::VecDeque;
 use std::fs::File;
 use std::num::NonZeroU32;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,13 @@ const STARTS: Duration = Duration::from_secs(10);
 
 const DOWNLOADS: &str = "https://fetihoyun.com/download";
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Installation {
+    Missing,
+    Incomplete,
+    Playable,
+}
+
 /// What the launcher is doing, or waits with.
 #[derive(Debug, PartialEq)]
 enum Stage {
@@ -47,7 +55,7 @@ enum Stage {
     Starting,
     /// May be played; with something to say, by its key in `text.toml`.
     Ready(&'static str),
-    Failed(Problem),
+    Failed(Problem, Installation),
 }
 
 struct Shared {
@@ -65,7 +73,13 @@ fn main() -> Result<()> {
         let mut value = || args.next().with_context(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--home" => root = Some(value()?.into()),
-            "--lang" => lang = data::Lang::by_code(&value()?),
+            "--lang" => {
+                let code = value()?;
+                lang = Some(
+                    data::Lang::by_code(&code)
+                        .with_context(|| format!("unknown language {code}"))?,
+                );
+            }
             "--shots" => shots = Some(PathBuf::from(value()?)),
             "--check" => check = true,
             // Finder's process number.
@@ -106,12 +120,14 @@ fn main() -> Result<()> {
         jobs,
         art: Art::load()?,
         shown: None,
+        surface_size: (0, 0),
         confirmed: false,
         context: softbuffer::Context::new(event_loop.owned_display_handle())
             .map_err(|e| anyhow::anyhow!("no display: {e}"))?,
         pointer: (-1.0, -1.0),
+        over: None,
         held: None,
-        speed: Vec::new(),
+        speed: VecDeque::new(),
         view: View::default(),
     };
     event_loop.run_app(&mut app)?;
@@ -151,6 +167,16 @@ enum Told {
     Quit,
 }
 
+fn installation(home: &Home) -> Installation {
+    if home.playable().is_some() {
+        Installation::Playable
+    } else if home.state().current.is_some() {
+        Installation::Incomplete
+    } else {
+        Installation::Missing
+    }
+}
+
 /// Does what the window asks for, one job after another.
 fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>) {
     let (home, source, progress) = (&shared.home, &shared.source, &shared.progress);
@@ -181,7 +207,7 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
             match home.lock() {
                 Ok(file) => lock = Some(file),
                 Err(problem) => {
-                    stage(Stage::Failed(problem));
+                    stage(Stage::Failed(problem, installation(home)));
                     continue;
                 }
             }
@@ -219,7 +245,7 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
             Err(Problem::Stopped) => return,
             Err(problem) => {
                 eprintln!("{problem:?}");
-                stage(Stage::Failed(problem));
+                stage(Stage::Failed(problem, installation(home)));
             }
         }
     }
@@ -274,29 +300,15 @@ fn bytes(n: u64) -> String {
 }
 
 fn say(key: &str, fills: &[String]) -> String {
-    let line = data::try_text(key).unwrap_or(key);
-    let mut line = line.to_string();
+    let mut line = data::try_text(key).unwrap_or(key).to_string();
     for fill in fills {
         line = line.replacen("%s", fill, 1);
     }
     line
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Installation {
-    Missing,
-    Incomplete,
-    Playable,
-}
-
 /// The window for a stage; `rate` is in bytes a second.
-fn view(
-    stage: &Stage,
-    done: u64,
-    total: u64,
-    rate: Option<f64>,
-    installation: Installation,
-) -> View {
+fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>) -> View {
     let how_far = done as f32 / total.max(1) as f32;
     let amount = [bytes(done), bytes(total)];
     let (line, bar) = match stage {
@@ -317,7 +329,7 @@ fn view(
         Stage::Repairing => (say("launcher_repairing", &amount), how_far),
         Stage::Starting => (data::text("launcher_starting").into(), 1.0),
         Stage::Ready(said) => (say(said, &[]), 1.0),
-        Stage::Failed(problem) => {
+        Stage::Failed(problem, _) => {
             let key = match problem {
                 Problem::Offline => "launcher_offline",
                 Problem::Refused => "launcher_refused",
@@ -340,19 +352,19 @@ fn view(
     };
     let (buttons, links) = match stage {
         Stage::Ready(_) => (vec![Action::Play], vec![Action::Language, Action::Repair]),
-        Stage::Failed(Problem::Busy) => (vec![Action::Retry], vec![Action::Language]),
-        Stage::Failed(Problem::Unsupported) if installation == Installation::Playable => {
+        Stage::Failed(Problem::Busy, _) => (vec![Action::Retry], vec![Action::Language]),
+        Stage::Failed(Problem::Unsupported, Installation::Playable) => {
             (vec![Action::Play, Action::Get], vec![Action::Language])
         }
-        Stage::Failed(Problem::Unsupported) => (vec![Action::Get], vec![Action::Language]),
-        Stage::Failed(_) if installation == Installation::Playable => (
+        Stage::Failed(Problem::Unsupported, _) => (vec![Action::Get], vec![Action::Language]),
+        Stage::Failed(_, Installation::Playable) => (
             vec![Action::Play, Action::Retry],
             vec![Action::Language, Action::Repair],
         ),
-        Stage::Failed(_) if installation == Installation::Incomplete => {
+        Stage::Failed(_, Installation::Incomplete) => {
             (vec![Action::Retry], vec![Action::Language, Action::Repair])
         }
-        Stage::Failed(_) => (vec![Action::Retry], vec![Action::Language]),
+        Stage::Failed(_, Installation::Missing) => (vec![Action::Retry], vec![Action::Language]),
         _ => (vec![], vec![Action::Language]),
     };
     View {
@@ -370,12 +382,14 @@ struct App {
     jobs: Sender<Action>,
     art: Art,
     shown: Option<(Arc<Window>, Surface)>,
+    surface_size: (u32, u32),
     context: softbuffer::Context<OwnedDisplayHandle>,
     /// In the window's own pixels.
     pointer: (f32, f32),
+    over: Option<Action>,
     held: Option<Action>,
     /// When how much had come, over the last seconds.
-    speed: Vec<(Instant, u64)>,
+    speed: VecDeque<(Instant, u64)>,
     view: View,
     confirmed: bool,
 }
@@ -385,29 +399,50 @@ impl App {
     fn look(&mut self) {
         let progress = &self.shared.progress;
         let (done, total) = (progress.done.load(Relaxed), progress.total.load(Relaxed));
-        let now = Instant::now();
-        if self.speed.last().is_some_and(|&(_, had)| done < had) {
-            self.speed.clear();
-        }
-        self.speed.push((now, done));
-        self.speed
-            .retain(|(at, _)| now - *at < Duration::from_secs(5));
-        let (since, had) = self.speed[0];
-        let time = (now - since).as_secs_f64();
-        let rate = (time > 1.0).then(|| (done - had) as f64 / time);
         let stage = self.shared.stage.lock().unwrap();
-        let installation = match *stage {
-            Stage::Failed(_) if self.shared.home.playable().is_some() => Installation::Playable,
-            Stage::Failed(_) if self.shared.home.state().current.is_some() => {
-                Installation::Incomplete
+        let rate = if matches!(*stage, Stage::Launcher | Stage::Updating) && total > 0 {
+            let now = Instant::now();
+            if self.speed.back().is_some_and(|&(_, had)| done < had) {
+                self.speed.clear();
             }
-            _ => Installation::Missing,
+            self.speed.push_back((now, done));
+            while self
+                .speed
+                .front()
+                .is_some_and(|&(at, _)| now - at >= Duration::from_secs(5))
+                && self.speed.len() > 1
+            {
+                self.speed.pop_front();
+            }
+            let (since, had) = self.speed[0];
+            let time = (now - since).as_secs_f64();
+            (time > 1.0).then(|| done.saturating_sub(had) as f64 / time)
+        } else {
+            self.speed.clear();
+            None
         };
-        let view = view(&stage, done, total, rate, installation);
+        let view = view(&stage, done, total, rate);
         drop(stage);
         if view != self.view {
             self.view = view;
+            self.sync_hover(false);
             self.redraw();
+        }
+    }
+
+    fn sync_hover(&mut self, redraw: bool) {
+        let over = self.art.hit(&self.view, self.pointer);
+        if over != self.over {
+            self.over = over;
+            if let Some((window, _)) = &self.shown {
+                window.set_cursor(match over {
+                    Some(_) => CursorIcon::Pointer,
+                    None => CursorIcon::Default,
+                });
+            }
+            if redraw {
+                self.redraw();
+            }
         }
     }
 
@@ -418,41 +453,62 @@ impl App {
     }
 
     fn act(&mut self, action: Action) {
-        if action == Action::Language {
-            let at = data::Lang::ALL.iter().position(|&l| l == data::lang());
-            let next = (at.unwrap() + 1) % data::Lang::ALL.len();
-            data::set_lang(data::Lang::ALL[next]);
-            data::keep_lang();
-        } else if action == Action::Get {
-            browse(DOWNLOADS);
-        } else {
-            // Its button goes at once, so it isn't pressed twice.
-            *self.shared.stage.lock().unwrap() = Stage::Checking;
-            let _ = self.jobs.send(action);
+        match action {
+            Action::Language => {
+                let at = data::Lang::ALL
+                    .iter()
+                    .position(|&l| l == data::lang())
+                    .unwrap();
+                data::set_lang(data::Lang::ALL[(at + 1) % data::Lang::ALL.len()]);
+                data::keep_lang();
+            }
+            Action::Get => browse(DOWNLOADS),
+            _ => {
+                // Its button goes at once, so it isn't pressed twice.
+                self.speed.clear();
+                let next = match action {
+                    Action::Play => Stage::Starting,
+                    Action::Repair => {
+                        self.shared.progress.begin(0);
+                        Stage::Repairing
+                    }
+                    _ => Stage::Checking,
+                };
+                *self.shared.stage.lock().unwrap() = next;
+                let _ = self.jobs.send(action);
+            }
         }
         self.look();
     }
 
     fn draw(&mut self) -> Result<()> {
-        let over = self.art.hit(&self.view, self.pointer);
         let Some((window, surface)) = &mut self.shown else {
             return Ok(());
         };
-        let held = self.held.is_some() && self.held == over;
+        let held = self.held.is_some() && self.held == self.over;
         let scale = window.scale_factor() as f32;
         let size = window.inner_size();
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
             return Ok(());
         };
-        let image = self.art.draw(&self.view, scale, over, held);
+        let image = self.art.draw(&self.view, scale, self.over, held);
         let fail = |e: softbuffer::SoftBufferError| anyhow::anyhow!("window: {e}");
-        surface.resize(w, h).map_err(fail)?;
+        if self.surface_size != (w.get(), h.get()) {
+            surface.resize(w, h).map_err(fail)?;
+            self.surface_size = (w.get(), h.get());
+        }
         let mut buffer = surface.buffer_mut().map_err(fail)?;
-        for (y, row) in buffer.chunks_exact_mut(w.get() as usize).enumerate() {
-            for (x, to) in row.iter_mut().enumerate() {
-                let p = image.get_pixel_checked(x as u32, y as u32);
-                let [r, g, b, _] = p.map_or([0; 4], |p| p.0);
+        if image.dimensions() == (w.get(), h.get()) {
+            for (to, &[r, g, b, _]) in buffer.iter_mut().zip(image.as_raw().as_chunks::<4>().0) {
                 *to = u32::from_be_bytes([0, r, g, b]);
+            }
+        } else {
+            for (y, row) in buffer.chunks_exact_mut(w.get() as usize).enumerate() {
+                for (x, to) in row.iter_mut().enumerate() {
+                    let p = image.get_pixel_checked(x as u32, y as u32);
+                    let [r, g, b, _] = p.map_or([0; 4], |p| p.0);
+                    *to = u32::from_be_bytes([0, r, g, b]);
+                }
             }
         }
         window.pre_present_notify();
@@ -492,9 +548,9 @@ impl ApplicationHandler<Told> for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
-        let busy = !matches!(
+        let busy = matches!(
             *self.shared.stage.lock().unwrap(),
-            Stage::Ready(_) | Stage::Failed(_)
+            Stage::Launcher | Stage::Updating | Stage::Repairing
         );
         el.set_control_flow(if busy {
             self.look();
@@ -506,7 +562,10 @@ impl ApplicationHandler<Told> for App {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         match event {
-            WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::CloseRequested => {
+                self.shared.progress.stop.store(true, Relaxed);
+                el.exit();
+            }
             WindowEvent::RedrawRequested => {
                 if let Err(e) = self.draw() {
                     eprintln!("{e:#}");
@@ -517,14 +576,15 @@ impl ApplicationHandler<Told> for App {
                     return;
                 };
                 let p = position.to_logical::<f32>(window.scale_factor());
-                let before = self.art.hit(&self.view, self.pointer);
                 self.pointer = (p.x, p.y);
-                let over = self.art.hit(&self.view, self.pointer);
-                if over != before {
-                    window.set_cursor(match over {
-                        Some(_) => CursorIcon::Pointer,
-                        None => CursorIcon::Default,
-                    });
+                self.sync_hover(true);
+            }
+            WindowEvent::CursorLeft { .. } => {
+                self.pointer = (-1.0, -1.0);
+                self.sync_hover(true);
+            }
+            WindowEvent::Focused(false) => {
+                if self.held.take().is_some() {
                     self.redraw();
                 }
             }
@@ -532,19 +592,22 @@ impl ApplicationHandler<Told> for App {
                 state,
                 button: MouseButton::Left,
                 ..
-            } => {
-                let over = self.art.hit(&self.view, self.pointer);
-                match state {
-                    ElementState::Pressed => self.held = over,
-                    ElementState::Released => {
-                        let held = self.held.take();
-                        if let Some(action) = held.filter(|_| held == over) {
-                            self.act(action);
-                        }
+            } => match state {
+                ElementState::Pressed => {
+                    if self.over.is_some() {
+                        self.held = self.over;
+                        self.redraw();
                     }
                 }
-                self.redraw();
-            }
+                ElementState::Released => {
+                    if let Some(held) = self.held.take() {
+                        if Some(held) == self.over {
+                            self.act(held);
+                        }
+                        self.redraw();
+                    }
+                }
+            },
             WindowEvent::KeyboardInput { event, .. }
                 if event.state == ElementState::Pressed
                     && !event.repeat
@@ -565,37 +628,26 @@ fn draw_all(dir: &Path) -> Result<()> {
     let mut art = Art::load()?;
     use Installation::*;
     let stages = [
-        ("checking", Stage::Checking, Missing),
-        ("launcher", Stage::Launcher, Missing),
-        ("updating", Stage::Updating, Missing),
-        ("repairing", Stage::Repairing, Missing),
-        ("ready", Stage::Ready("launcher_ready"), Playable),
-        (
-            "rolled-back",
-            Stage::Ready("launcher_rolled_back"),
-            Playable,
-        ),
-        ("broken", Stage::Ready("launcher_broken"), Playable),
-        ("offline", Stage::Failed(Problem::Offline), Playable),
-        ("incomplete", Stage::Failed(Problem::Offline), Incomplete),
+        ("checking", Stage::Checking),
+        ("launcher", Stage::Launcher),
+        ("updating", Stage::Updating),
+        ("repairing", Stage::Repairing),
+        ("ready", Stage::Ready("launcher_ready")),
+        ("rolled-back", Stage::Ready("launcher_rolled_back")),
+        ("broken", Stage::Ready("launcher_broken")),
+        ("offline", Stage::Failed(Problem::Offline, Playable)),
+        ("incomplete", Stage::Failed(Problem::Offline, Incomplete)),
         (
             "disk",
-            Stage::Failed(Problem::DiskFull(2_300_000_000)),
-            Missing,
+            Stage::Failed(Problem::DiskFull(2_300_000_000), Missing),
         ),
-        ("refused", Stage::Failed(Problem::Refused), Playable),
-        ("busy", Stage::Failed(Problem::Busy), Playable),
+        ("refused", Stage::Failed(Problem::Refused, Playable)),
+        ("busy", Stage::Failed(Problem::Busy, Playable)),
     ];
     for lang in data::Lang::ALL {
         data::set_lang(lang);
-        for (name, stage, installation) in &stages {
-            let view = view(
-                stage,
-                1_284_000_000,
-                3_512_000_000,
-                Some(11.8e6),
-                *installation,
-            );
+        for (name, stage) in &stages {
+            let view = view(stage, 1_284_000_000, 3_512_000_000, Some(11.8e6));
             let file = dir.join(format!("{name}-{}.png", lang.code()));
             art.draw(&view, 2.0, None, false).save(file)?;
         }
