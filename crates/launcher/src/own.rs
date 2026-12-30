@@ -175,9 +175,17 @@ impl Home {
             return false;
         };
         let start = Instant::now();
-        while start.elapsed() < PATIENCE && matches!(child.try_wait(), Ok(None)) {
+        loop {
+            let exited = match child.try_wait() {
+                Ok(None) => false,
+                Ok(Some(status)) if status.success() => true,
+                _ => break,
+            };
             if find().is_some_and(|own| own.proven && own.tries == 0) {
                 return true;
+            }
+            if exited || start.elapsed() >= PATIENCE {
+                break;
             }
             std::thread::sleep(Duration::from_millis(50));
         }
