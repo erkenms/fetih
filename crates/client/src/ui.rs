@@ -395,30 +395,29 @@ const CHAT_SENT_KEPT: usize = 30;
 /// Inline emotes drawn inside chat and PM lines fit within `CHAT_LINE` without clipping
 /// adjacent lines.
 const INLINE_EMOTION: f32 = 15.0;
-const EMOTION_PAGE: usize = 48;
-/// `Action_DialogActBG`'s picture (227 × 152 of its texture) sits 20 px under the tabs,
-/// stretched 30 px wider (`CDlgEmotionAndAct::ShowBg`) to take all four. GUI.ini's 226 px
-/// window 274 would bunch the icons and pager to its left, so they spread over this instead.
-const EMOTION_BG: Vec2 = Vec2::new(227.0, 152.0);
-const EMOTION_W: f32 = EMOTION_BG.x + 30.0;
+/// The emote panel, as wide as the chat bar under it: its tabs, and what a page has inside
+/// its margins.
+const EMOTE_TAB: Vec2 = Vec2::new(118.0, 22.0);
+const EMOTE_PAGE: Vec2 = Vec2::new(336.0, 140.0);
+const EMOTE_PAD: Vec2 = Vec2::splat(12.0);
+/// `DialogActBG`'s colour, and a tab's that is not open.
+const EMOTE_GROUND: [f32; 4] = [0.009, 0.009, 0.014, 0.93];
+const EMOTE_BEHIND: [f32; 4] = [0.009, 0.009, 0.014, 0.8];
 // CDlgAct::OnActBtn1 through OnActBtn10, in Action_Act0Btn through Action_Act9Btn order.
-const ACTIONS: [(&str, u32); 10] = [
-    ("140-1536", crate::hero::COOL),
-    ("140-1537", 210),
-    ("140-1538", 170),
-    ("140-1539", 150),
-    ("140-1540", 160),
-    ("140-1541", 270),
-    ("140-1088", 1),
-    ("140-1726", 190),
-    ("140-1090", 200),
-    ("140-1091", crate::hero::SIT),
+const ACTIONS: [(&str, &str, u32); 10] = [
+    ("140-1536", "act_cool", crate::hero::COOL),
+    ("140-1537", "act_kneel", 210),
+    ("140-1538", "act_sad", 170),
+    ("140-1539", "act_happy", 150),
+    ("140-1540", "act_angry", 160),
+    ("140-1541", "act_lie", 270),
+    ("140-1088", "act_dance", 1),
+    ("140-1726", "act_wave", 190),
+    ("140-1090", "act_bow", 200),
+    ("140-1091", "act_sit", crate::hero::SIT),
 ];
-/// `CDlgDanceAct`'s 16 buttons, `421-2719` on, hold the hero's dances in order.
+/// `CDlgDanceAct`'s buttons, `421-2719` on, hold the hero's dances in order.
 const DANCE_KEY: usize = 2719;
-const DANCE_GUI: usize = 16;
-const DANCE_BUTTONS: usize = 20;
-const DANCE_STEP: f32 = 45.0;
 const CHAT_MAX_MESSAGES: usize = 200;
 /// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
 const EMOTE: u32 = 0xE000;
@@ -2107,10 +2106,10 @@ enum Page {
     Alternate,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum ActionPanel {
     Actions,
-    Emoticons(usize),
+    Emoticons,
     /// `CDlgDance` (window 421).
     Dances,
 }
@@ -2553,36 +2552,10 @@ impl Ui {
             place(key, Vec2::new(0.0, i as f32 * CHANNEL_STEP), None);
         }
         place("428-1681", Vec2::new(9.0, 16.0), None);
-        // GUI.ini's dance buttons stop at 16, one in the last row; the row is filled on their grid.
-        let dance = |i: usize| format!("421-{}", DANCE_KEY + i);
-        if let Some(last) = controls.get(&dance(DANCE_GUI - 1)).cloned() {
-            for i in DANCE_GUI..DANCE_BUTTONS {
-                let step = Vec2::new(DANCE_STEP * (i - DANCE_GUI + 1) as f32, 0.0);
-                let pos = last.pos + step;
-                controls.insert(
-                    dance(i),
-                    Control {
-                        pos,
-                        ..last.clone()
-                    },
-                );
-            }
-        }
-        // The emote panel's three windows, moved together so their bottom right is over the
-        // bar's: tabs (`367`) at 574, 520, the panel 30 px under them, 152 px tall.
-        let shift = bar + Vec2::new(CHAT_BAR.x - 4.0, -4.0)
-            - Vec2::new(574.0 + EMOTION_W, 550.0 + EMOTION_BG.y);
-        for key in ["0-367", "0-274", "0-140", "0-421"] {
-            controls.entry(key.into()).and_modify(|c| c.pos += shift);
-        }
+        let emotes = EMOTE_TAB.y + EMOTE_PAGE.y + 2.0 * EMOTE_PAD.y + 4.0;
+        place("0-367", bar - Vec2::new(0.0, emotes), None);
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
-        }
-        // The pager centred on the widened emotion panel, as it is on the window.
-        for key in ["274-1721", "274-1722", "0-421"] {
-            controls
-                .entry(key.into())
-                .and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
         }
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_H;
@@ -3241,6 +3214,9 @@ impl Ui {
         self.layer(pen, "broadcast banner", |ui, pen| {
             ui.broadcast_banner(pen, effects, models.0);
         });
+        if let Some(panel) = self.action_panel {
+            self.layer(pen, "emotes", |ui, pen| ui.action_panel(pen, panel));
+        }
         let windows = self.layers.len();
         for (open, group) in [
             (self.sheet.is_some(), "131"),
@@ -4378,10 +4354,6 @@ impl Ui {
                 self.offer_whispers(pen, bar + Vec2::new(x, 0.0));
             }
         }
-        if let Some(panel) = self.action_panel {
-            self.action_panel(pen, panel);
-        }
-
         if self.chat_menu && open {
             for (channel, key) in CHANNELS {
                 self.pill(pen, key, channel.label());
@@ -5954,52 +5926,73 @@ impl Ui {
     }
 
     fn action_panel(&mut self, pen: &mut Pen, panel: ActionPanel) {
-        if let (Some(at), Some(path)) = (self.at("0-367"), self.picture("action_dialogactbg", 0))
-            && let Some(tex) = pen.gfx.texture_size(path)
-        {
-            let at = at + Vec2::new(0.0, 20.0);
-            let size = Vec2::new(EMOTION_W, EMOTION_BG.y);
-            let uv = [0.0, 0.0, EMOTION_BG.x / tex.x, EMOTION_BG.y / tex.y];
-            pen.f.quad(path, at, size, uv, WHITE);
-            self.touch("0-367", at, size, false);
+        let Some(at) = self.at("0-367") else { return };
+        let body = at + Vec2::Y * EMOTE_TAB.y;
+        let size = EMOTE_PAGE + 2.0 * EMOTE_PAD;
+        let pages = [
+            ("367-2475", "act_actions", ActionPanel::Actions),
+            ("367-2476", "act_emotions", ActionPanel::Emoticons),
+            ("367-2718", "act_dances", ActionPanel::Dances),
+        ];
+        for (i, (key, word, page)) in pages.into_iter().enumerate() {
+            let step = (size.x - EMOTE_TAB.x) / 2.0;
+            let at = at + Vec2::X * (i as f32 * step);
+            let (ground, edge, ink) = if page == panel {
+                (EMOTE_GROUND, kit::BRASS, arena::GOLD)
+            } else {
+                (EMOTE_BEHIND, kit::BRASS_DARK, kit::BRASS)
+            };
+            pen.fill(at, EMOTE_TAB, ground);
+            pen.outline(at, EMOTE_TAB, edge);
+            let room = (EMOTE_TAB.x - 12.0, 14.0);
+            self.heading(pen, data::text(word), at + EMOTE_TAB / 2.0, room, ink);
+            self.touch(key, at, EMOTE_TAB, true);
         }
-        let actions = matches!(panel, ActionPanel::Actions);
-        let emotions = matches!(panel, ActionPanel::Emoticons(_));
-        let dances = matches!(panel, ActionPanel::Dances);
-        for (key, section, on) in [
-            ("367-2475", "action_actbtn", actions),
-            ("367-2476", "action_phizbtn", emotions),
-            ("367-2477", "action_mutbtn", false),
-            ("367-2718", "action_dancebtn", dances),
-        ] {
-            self.control_as(pen, key, Some(section), on);
-        }
-        if dances {
-            let dances: Vec<_> = self.subclasses.dances().take(DANCE_BUTTONS).collect();
-            for (i, dance) in dances.into_iter().enumerate() {
-                let key = format!("421-{}", DANCE_KEY + i);
-                self.button(pen, &key, &format!("action_dance{}btn", dance.action));
+        pen.fill(body, size, EMOTE_GROUND);
+        pen.outline(body, size, kit::BRASS_DARK);
+        self.touch("0-367", body, size, false);
+
+        let (n, columns, cell, gap) = match panel {
+            ActionPanel::Actions => (ACTIONS.len(), 5, Vec2::new(60.0, 57.0), 9.0),
+            ActionPanel::Emoticons => (self.emotions.len(), 12, Vec2::new(28.0, 23.0), 0.0),
+            ActionPanel::Dances => {
+                let n = self.subclasses.dances().count();
+                (n, 7, Vec2::splat(35.0), 13.0)
             }
-        }
-        if actions {
-            for (i, (key, _)) in ACTIONS.iter().enumerate() {
-                self.button(pen, key, &format!("action_act{i}btn"));
-            }
-        }
-        let ActionPanel::Emoticons(page) = panel else {
-            return;
         };
-        let Some(at) = self.at("0-274") else { return };
-        let first = page * EMOTION_PAGE;
-        let gap = ((EMOTION_W / 8.0 - EMOTION) / 2.0).trunc();
-        let step = Vec2::new(2.0 * gap + EMOTION, EMOTION);
-        for i in 0..EMOTION_PAGE.min(self.emotions.len().saturating_sub(first)) {
-            let cell = at + step * Vec2::new((i % 8) as f32, (i / 8) as f32);
-            self.emotion(pen, first + i, cell + Vec2::new(gap, 0.0));
-            self.touch(format!("emotion {}", first + i), cell, step, true);
+        let step = cell + gap;
+        let middle = body + size / 2.0;
+        let rows = n.div_ceil(columns);
+        for i in 0..n {
+            // Each row is centred, the last too.
+            let row = i / columns;
+            let across = columns.min(n - row * columns);
+            let place = Vec2::new((i % columns) as f32, row as f32);
+            let whole = step * Vec2::new(across as f32, rows as f32) - gap;
+            let at = (middle - whole / 2.0 + step * place).floor();
+            match panel {
+                ActionPanel::Actions => {
+                    let (key, word, _) = ACTIONS[i];
+                    let word = (data::text(word), arena::GOLD);
+                    self.art_button(pen, key, "menu_empty", (at, cell), word);
+                }
+                ActionPanel::Dances => {
+                    let Some(dance) = self.subclasses.dances().nth(i) else {
+                        return;
+                    };
+                    let key = format!("421-{}", DANCE_KEY + i);
+                    let section = format!("action_dance{}btn", dance.action);
+                    // The button begins 2 px into its picture.
+                    let held = self.held(&key) as usize;
+                    self.pic_of(pen, &section, held, at - Vec2::X * 2.0);
+                    self.touch(key, at, cell, true);
+                }
+                ActionPanel::Emoticons => {
+                    self.emotion(pen, i, at + ((cell - EMOTION) / 2.0).floor());
+                    self.touch(format!("emotion {i}"), at, cell, true);
+                }
+            }
         }
-        self.button(pen, "274-1721", "button500");
-        self.button(pen, "274-1722", "button501");
     }
 
     pub fn scroll_chat(&mut self, delta: i32) -> bool {
@@ -8405,7 +8398,7 @@ impl Ui {
             }
             "145-1096" => {
                 let closed = self.action_panel.is_none();
-                self.action_panel = closed.then_some(ActionPanel::Emoticons(0));
+                self.action_panel = closed.then_some(ActionPanel::Emoticons);
             }
             "367-2475" => self.action_panel = Some(ActionPanel::Actions),
             "367-2718" => self.action_panel = Some(ActionPanel::Dances),
@@ -8417,20 +8410,7 @@ impl Ui {
             {
                 return Hit::Gesture(n);
             }
-            "367-2476" if !matches!(self.action_panel, Some(ActionPanel::Emoticons(_))) => {
-                self.action_panel = Some(ActionPanel::Emoticons(0));
-            }
-            "274-1721" | "274-1722"
-                if let Some(ActionPanel::Emoticons(page)) = self.action_panel =>
-            {
-                let last = self.emotions.len().saturating_sub(1) / EMOTION_PAGE;
-                let page = if key == "274-1721" {
-                    page.saturating_sub(1)
-                } else {
-                    (page + 1).min(last)
-                };
-                self.action_panel = Some(ActionPanel::Emoticons(page));
-            }
+            "367-2476" => self.action_panel = Some(ActionPanel::Emoticons),
             "131-1504" => self.sheet = Some(Page::Role),
             "131-3009" => self.toggle_subclass(),
             "130-1009" => self.quest = !self.quest,
@@ -8487,7 +8467,7 @@ impl Ui {
                 self.chat_focus = ChatFocus::Message;
             }
             other => {
-                if let Some(&(_, action)) = ACTIONS.iter().find(|a| a.0 == other) {
+                if let Some(&(_, _, action)) = ACTIONS.iter().find(|a| a.0 == other) {
                     return Hit::Gesture(action);
                 }
                 if let Some((ch, _)) = CHANNELS.iter().find(|(_, k)| *k == other) {
