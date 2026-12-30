@@ -23,10 +23,12 @@ const HEROES: [u32; 6] = [1, 2, 3, 4, 98, 99];
 
 /// Pictures still named that hold the client's painted words, which the game writes itself or has
 /// painted again (`effect.rs`): what their paths start with.
-const WORDED: [&str; 36] = [
+const WORDED: [&str; 38] = [
     "c3/effect/cool/1.dds",
     "c3/effect/other/autorun/1.dds",
     "c3/effect/other/autorun_end/1.dds",
+    "c3/effect/other/forceletter/1.dds",
+    "c3/effect/other/forceletter/2.dds",
     "c3/effect/other/shieldblock/3.dds",
     "c3/effect/other/shieldblock/4.dds",
     "c3/effect/skill/poisonmiss/1.dds",

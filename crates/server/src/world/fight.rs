@@ -1521,21 +1521,18 @@ impl World {
         if total == 0 {
             return;
         }
-        let landed = match by {
+        if back.critical {
+            self.players[&id].tell(Down::Critical(by));
+        }
+        match by {
             Target::Monster(m) => {
                 self.hurt_monster(id, m, total, None, false, false);
-                true
             }
             Target::Hero(q) => {
                 if self.players.get(&q).is_some_and(|q| q.hurtable(now)) {
-                    self.hurt_hero(id, q, total, true, false, now) > 0
-                } else {
-                    false
+                    self.hurt_hero(id, q, total, true, false, now);
                 }
             }
-        };
-        if landed && back.critical {
-            self.players[&id].tell(Down::Contact { critical: true });
         }
     }
 
@@ -2800,6 +2797,9 @@ impl World {
             .retain(|&(t, at)| t != target && now < at + FATAL_STRIKE_AGAIN_MS);
         p.fight.struck.push((target, now));
         let Roll { damage, critical } = self.blow(id, share, target, now);
+        if critical {
+            self.players[&id].tell(Down::Critical(target));
+        }
         match target {
             Target::Monster(m) => {
                 self.attacks(id, target, now);
@@ -2813,7 +2813,6 @@ impl World {
             }
         }
         self.attacks(id, target, now);
-        self.players[&id].tell(Down::Contact { critical });
     }
 
     /// The passive `kind` hero `id` strikes with in place of its blow at `target`, on `at`, and
@@ -2910,6 +2909,9 @@ impl World {
             }
             Blow::Shot(damage) => (damage, false),
         };
+        if critical {
+            self.players[&by].tell(Down::Critical(target));
+        }
         let struck = match target {
             Target::Monster(m) => {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
@@ -2934,7 +2936,6 @@ impl World {
             return false;
         }
         self.attacks(by, target, now);
-        self.players[&by].tell(Down::Contact { critical });
         self.after_blow(by, target, damage, now);
         self.count_blow(by, now);
         self.arc(by, target, damage, damage, now);
@@ -4294,11 +4295,11 @@ impl World {
                 worth = std::mem::replace(damage, flames::lit(*damage).max(1));
             }
         }
+        if critical {
+            self.players[&by].tell(Down::Critical(target));
+        }
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
-        }
-        if critical {
-            self.players[&by].tell(Down::Contact { critical });
         }
         use SkillImpact::{Buff, Cleanse, Displace, Heal};
         if !matches!(impact, Heal(_) | Buff { .. } | Cleanse | Displace { .. }) {
@@ -4563,10 +4564,7 @@ impl World {
         spell: (u32, usize),
         thrown: Target,
         into: Vec<Target>,
-        Roll {
-            damage,
-            mut critical,
-        }: Roll,
+        Roll { damage, critical }: Roll,
         now: f64,
     ) {
         for target in std::iter::once(thrown).chain(into.iter().copied()) {
@@ -4575,6 +4573,9 @@ impl World {
             if !strikes || !self.hostile(by, target, now) {
                 continue;
             }
+            if critical {
+                self.players[&by].tell(Down::Critical(target));
+            }
             match target {
                 Target::Monster(m) => self.hurt_monster(by, m, damage, None, false, false),
                 Target::Hero(q) => {
@@ -4582,10 +4583,6 @@ impl World {
                         continue;
                     }
                 }
-            }
-            if critical {
-                self.players[&by].tell(Down::Contact { critical });
-                critical = false;
             }
         }
         for target in into {

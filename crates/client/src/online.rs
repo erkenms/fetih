@@ -903,12 +903,21 @@ impl Game {
         self.marks = marks;
     }
 
+    /// Whether the hero's blow that just landed on `target` was told to be critical.
+    fn strikes_critically(&mut self, target: net::Target, now: f64) -> bool {
+        const TOGETHER_MS: f64 = 100.0;
+        (self.critical.take_if(|c| c.0 == target)).is_some_and(|c| now - c.1 < TOGETHER_MS)
+    }
+
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, absorbed: u32, now: f64) {
+        let critical = mine && self.strikes_critically(net::Target::Hero(id), now);
         let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
             let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
-                p.numbers.push(ZoomNum::new(damage, now, dx, color));
+                let mut number = ZoomNum::new(damage, now, dx, color);
+                number.critical = critical;
+                p.numbers.push(number);
             }
             p.hero.flinch(now, &self.db, &mut p.model);
         }
@@ -1634,7 +1643,7 @@ impl Game {
             Down::FatalStrike { id, cell, facing } => {
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
-            Down::Contact { .. } => {}
+            Down::Critical(target) => self.critical = Some((target, now)),
             Down::Dodged { id, .. } | Down::Blocked { id } => {
                 let dodge = match msg {
                     Down::Dodged { facing, .. } => Some(facing),
@@ -2319,7 +2328,7 @@ impl Game {
                 if poison {
                     self.monsters[i].hp = hp;
                     if mine {
-                        self.monster_number(i, dealt, now);
+                        self.monster_number(i, dealt, false, now);
                     }
                     return;
                 }
@@ -2331,7 +2340,8 @@ impl Game {
                 };
                 let felt = self.monster_hurt(i, hp, from, mine, now);
                 if mine {
-                    self.monster_credit(i, damage, (hp == 0, felt), fatal, now);
+                    let critical = self.strikes_critically(net::Target::Monster(id), now);
+                    self.monster_credit(i, (damage, critical), (hp == 0, felt), fatal, now);
                 } else if fatal {
                     self.fatal_fx(i, hp == 0, now);
                 }

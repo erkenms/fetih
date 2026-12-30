@@ -8,6 +8,7 @@ use glam::Vec2;
 
 use crate::effect::EffectDb;
 use crate::gfx::{Frame, Gfx, Vertex};
+use tq::Vfs;
 
 const CHAR_PX: f32 = 64.0;
 
@@ -20,6 +21,11 @@ const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
 const SPREAD: u32 = 30;
+/// The same for a critical strike (flag 4): white, grows 1.0 → 1.5 in 500 ms and stays so for
+/// 100 more, rising all the while; its digits are half that size, its words 40 px before them.
+const CRITICAL_MS: f64 = 600.0;
+const CRITICAL_GROWS_MS: f64 = 500.0;
+const CRITICAL_WORDS: f32 = 40.0;
 
 /// How far beside its role a number starts.
 pub fn aside(rng: &mut crate::Rng) -> f32 {
@@ -43,6 +49,7 @@ pub struct ZoomNum {
     pub color: [f32; 3],
     /// How far over its place it stands to keep clear of the others, once `lay` found it room.
     raised: Option<f32>,
+    pub critical: bool,
 }
 
 /// `CMagicEffectMultiHit::ProcessDropBloodEffectOfTarget`: a blow shown as `hits` numbers, each
@@ -133,7 +140,7 @@ fn rise(age: f64) -> f32 {
 pub fn lay(numbers: &mut [(&mut Vec<ZoomNum>, Vec2)], now: f64) {
     let (mut laid, mut new) = (Vec::new(), Vec::new());
     for (numbers, anchor) in numbers {
-        for n in numbers.iter_mut().filter(|n| n.start <= now) {
+        for n in numbers.iter_mut().filter(|n| n.start <= now && !n.critical) {
             let place = Place::of(n, *anchor, now);
             if n.raised.is_none() {
                 new.push((n, place));
@@ -190,17 +197,35 @@ impl ZoomNum {
             dx,
             color,
             raised: None,
+            critical: false,
         }
     }
 
     pub fn done(&self, now: f64) -> bool {
-        now - self.start > POP_MS + RISE_MS
+        let lasts = if self.critical {
+            CRITICAL_MS
+        } else {
+            POP_MS + RISE_MS
+        };
+        now - self.start > lasts
     }
 
     /// Draws around `anchor`, in world pixels.
-    pub fn draw(&self, effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, anchor: Vec2, now: f64) {
+    pub fn draw(
+        &self,
+        effects: &mut EffectDb,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        anchor: Vec2,
+        now: f64,
+    ) {
         let e = now - self.start;
         if e < 0.0 {
+            return;
+        }
+        if self.critical {
+            self.draw_critical(effects, vfs, gfx, f, anchor, e);
             return;
         }
         let mut buf = [0u8; 10];
@@ -241,6 +266,30 @@ impl ZoomNum {
             let y = (anchor.y - rise(e)).trunc();
             string(effects, gfx, f, text, Vec2::new(x(SMALL), y), SMALL, color);
         }
+    }
+    fn draw_critical(
+        &self,
+        effects: &mut EffectDb,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        anchor: Vec2,
+        e: f64,
+    ) {
+        if e > CRITICAL_MS {
+            return;
+        }
+        let s = 1.0 + 0.5 * ((e / CRITICAL_MS) as f32);
+        let s = if e > CRITICAL_GROWS_MS { 1.5 } else { s };
+        effects.draw_screen(vfs, gfx, f, "forcebehit", anchor, 1.0, e, false);
+        let mut buf = [0u8; 10];
+        let text = fmt_u32(self.value, &mut buf);
+        let half = CHAR_PX * s * 0.5 * text.len() as f32 / 2.0;
+        let rise = RISE_PX * (e / CRITICAL_MS) as f32;
+        let at = (anchor - Vec2::new(half, rise)).trunc();
+        let words = at - Vec2::X * CRITICAL_WORDS * s;
+        effects.draw_screen(vfs, gfx, f, "forceletter", words, s, e, false);
+        string(effects, gfx, f, text, at, s * 0.5, [1.0; 4]);
     }
 }
 

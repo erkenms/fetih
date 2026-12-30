@@ -1451,9 +1451,8 @@ pub enum Down {
         cell: Cell,
         facing: f32,
     },
-    Contact {
-        critical: bool,
-    },
+    /// The hero's blow that follows on this one is a critical strike.
+    Critical(Target),
     Dodged {
         id: u32,
         facing: f32,

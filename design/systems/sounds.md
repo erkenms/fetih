@@ -51,6 +51,5 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 
 ## Weak
 
-- A critical strike has no sign of its own. `Physicalcrit` and `Spellcrit` are icons for a timed bonus, not for a blow.
 - An ultimate is no louder than a main strike, for some classes even quieter.
 - Nobody has listened to the whole of it yet; the numbers are measured, not heard.

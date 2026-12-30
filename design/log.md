@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: A critical strike shows
+
+It had only a wrong sound, then nothing. Now the enemy flashes and a large white number grows over it, after "Critical Strike" in red. A kick of three blows shows it once, with all its damage.
+
+- From Conquer, which has it exactly so: the owner's own picture of it showed where to look.
+
+A scripted trojan and monk were filmed. No person has played it.
+
 ## 2026-12-30: Three blows one can see
 
 TripleAttack and Windstorm squeezed two whole motions into a third of a second and then fell back into the first; one could also walk off while the blows still landed. Now each blow is a strike of its own, the three go into each other as the original's clips do, and they land on the beats of their sound. The hero stays until the third has landed; a stun stops the rest. One of the monk's plain blows hurt before its palm was out, and blows drew back at half speed: both mended. The pirate's pistol no longer hangs from his hand while the rapier strikes: it stays in line with his arm.

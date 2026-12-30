@@ -34,7 +34,18 @@ pub struct ArrowArt {
 }
 
 /// The textures with painted words, and ours for them in each language.
-const WORDS: [(&str, [&str; 2]); 7] = [
+const WORDS: [(&str, [&str; 2]); 9] = [
+    (
+        "c3/effect/other/forceletter/1.dds",
+        [
+            "art/word_critical_glow_en.png",
+            "art/word_critical_glow_tr.png",
+        ],
+    ),
+    (
+        "c3/effect/other/forceletter/2.dds",
+        ["art/word_critical_en.png", "art/word_critical_tr.png"],
+    ),
     (
         "c3/effect/other/shieldblock/3.dds",
         ["art/word_block_en.png", "art/word_block_tr.png"],

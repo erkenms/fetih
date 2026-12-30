@@ -22,6 +22,8 @@ T is free. Every skill has a cooldown; there is no stamina.
 | 6 | Blessing | Less its percent | Less its percent |
 | 7 | Against a hero | Less a quarter; poison and bleeding too | Less half |
 
+Who strikes critically sees it on the enemy as in the original: a flash, "Critical Strike" in red and a large white number. It has no sound of its own.
+
 | Defense | 0 | 25 | 50 | 100 | 200 | 300 |
 |---|---:|---:|---:|---:|---:|---:|
 | Comes through | 100% | 80% | 67% | 50% | 33% | 25% |
