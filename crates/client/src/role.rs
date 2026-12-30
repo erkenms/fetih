@@ -378,6 +378,8 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
+    /// How far the head is bowed, in radians.
+    pub nod: f32,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -1102,6 +1104,18 @@ impl Model {
                         _ => continue,
                     };
                     *at = at.map(|at| turns[bone] * at);
+                }
+            }
+        } else if self.nod != 0.0
+            && let Some((i, sm)) = trunk
+        {
+            sample_skin(sm, motion(i), frame, bones);
+            dangling = nod_pose(sm, bones, self.nod);
+            if let Some((rig, turns)) = &dangling {
+                for (sm, at) in self.body.iter().zip(&mut marks) {
+                    if sm.lower == "v_armet" {
+                        *at = at.map(|at| turns[rig.head] * at);
+                    }
                 }
             }
         }
@@ -2785,6 +2799,36 @@ fn dangle_pose(
     let m_skirt =
         rot_around(pelvis_c, screen_back, skirt_lag) * rot_around(pelvis_c, side, kicks * 0.42);
     turns[rig.skirt.clone()].fill(m_pelvis * m_skirt);
+    Some((rig, turns))
+}
+
+/// The head bowed by `angle`, part of it at the neck; all else as it is.
+fn nod_pose(sm: &SubMesh, bones: &[Mat4], angle: f32) -> Option<(&'static Rig, Vec<Mat4>)> {
+    let rig = Rig::of(bones.len())?;
+    // The middle of the vertices two bones share.
+    let link = |a: usize, b: usize| {
+        let shared = sm.mesh.vertices.iter().filter(|v| {
+            let [x, y] = v.bones.map(|b| b as usize);
+            v.weights[1] > 0.0 && (x.min(y), x.max(y)) == (a.min(b), a.max(b))
+        });
+        let (sum, count) = shared.fold((Vec3::ZERO, 0.0), |(sum, count), v| {
+            (
+                sum + Vec3::from(skin(bones, sm.mesh.initial, v)),
+                count + 1.0,
+            )
+        });
+        (count > 0.0).then(|| sum / count)
+    };
+    let shoulder = |i: usize| {
+        let upper = rig.arms[i].start + UPPER_ARM;
+        link(rig.chest, upper).or_else(|| link(upper - 1, upper))
+    };
+    let side = (shoulder(0)? - shoulder(1)?).with_z(0.0).try_normalize()?;
+    let head = link(rig.neck, rig.head).or_else(|| link(rig.chest, rig.head))?;
+    let neck = link(rig.chest, rig.neck).unwrap_or(head);
+    let mut turns = vec![Mat4::IDENTITY; bones.len()];
+    turns[rig.neck] = rot_around(neck, side, -angle * 0.35);
+    turns[rig.head] = turns[rig.neck] * rot_around(head, side, -angle * 0.65);
     Some((rig, turns))
 }
 

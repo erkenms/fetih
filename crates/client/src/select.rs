@@ -48,13 +48,23 @@ pub(crate) const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
 const HERO_HEIGHT: f32 = 170.0;
 /// A ghost's, by the taller of the two.
 const GHOST_HEIGHT: f32 = 200.0;
-/// The menu of one row on a hero, out of pathfinding's submenu (`ui/path.rs`): its lid, row
-/// and foot, which goes up over the row, and where the row's word starts.
-const MENU_LID: Vec2 = Vec2::new(189.0, 17.0);
-const MENU_ROW: Vec2 = Vec2::new(189.0, 32.0);
-const MENU_FOOT: Vec2 = Vec2::new(189.0, 15.0);
+/// The menu of one row on a hero, out of pathfinding's submenu (`ui/path.rs`), made smaller:
+/// the top of its lid, its row, and its foot, which goes up over the row. Each picture is `MENU_ART` wide,
+/// in a texture of `MENU_SHEET`.
+const MENU_SCALE: f32 = 0.7;
+const MENU_LID: f32 = 11.0;
+const MENU_ROW: f32 = 32.0;
+const MENU_FOOT: f32 = 15.0;
 const MENU_FOOT_UP: f32 = 5.0;
-const MENU_WORD: Vec2 = Vec2::new(31.0, 6.0);
+const MENU_ART: f32 = 189.0;
+const MENU_SHEET: Vec2 = Vec2::new(256.0, 32.0);
+/// The room at each side of its word, the least it leaves for one, and the word's size.
+const MENU_SIDE: f32 = 34.0;
+const MENU_LEAST: f32 = 32.0;
+const MENU_PX: f32 = 12.0;
+/// A hero the mouse comes onto nods: how far, in radians, and for how long.
+const NOD: f32 = 0.34;
+const NOD_MS: f64 = 520.0;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -238,6 +248,9 @@ pub struct Select {
     chosen: usize,
     /// The chosen hero's menu, and where it hangs from.
     menu: Option<Vec2>,
+    /// The hero the mouse is on, and when each platform's last began to nod.
+    greeted: Option<usize>,
+    nods: [f64; FEET.len()],
     question: Option<Question>,
     /// The question is whether to delete the hero.
     deleting: bool,
@@ -290,6 +303,8 @@ impl Select {
             slots: 0,
             chosen: 0,
             menu: None,
+            greeted: None,
+            nods: [f64::NEG_INFINITY; FEET.len()],
             question: None,
             deleting: false,
             answer: None,
@@ -581,40 +596,66 @@ impl Select {
         }
     }
 
+    fn menu_word(&self) -> &'static str {
+        let leaves = self.hero(self.chosen).is_some_and(|h| h.leaves.is_some());
+        data::text(if leaves {
+            "select_keep"
+        } else {
+            "select_delete"
+        })
+    }
+
+    /// The menu's row, hanging from `at`: where it is and how big.
+    fn menu_row(&self, at: Vec2) -> (Vec2, Vec2) {
+        let word = self.font.width(self.menu_word(), MENU_PX).max(MENU_LEAST);
+        let width = (word + 2.0 * MENU_SIDE * MENU_SCALE).ceil();
+        (
+            at + Vec2::Y * MENU_LID * MENU_SCALE,
+            Vec2::new(width, MENU_ROW * MENU_SCALE),
+        )
+    }
+
     fn over_menu(&self) -> bool {
-        let row = |at: Vec2| at + Vec2::Y * MENU_LID.y;
-        (self.menu).is_some_and(|at| kit::inside(self.mouse, row(at), MENU_ROW))
+        self.menu.is_some_and(|at| {
+            let (at, size) = self.menu_row(at);
+            kit::inside(self.mouse, at, size)
+        })
     }
 
     fn draw_menu(&self, pen: &mut kit::Pen, at: Vec2) {
-        let row = at + Vec2::Y * MENU_LID.y;
-        let foot = row + Vec2::Y * (MENU_ROW.y - MENU_FOOT_UP);
+        let (row, size) = self.menu_row(at);
         let target = if self.over_menu() {
             "path_target2"
         } else {
             "path_target1"
         };
-        for (name, at, size) in [
-            ("path_menutitle", at, MENU_LID),
-            (target, row, MENU_ROW),
+        let foot = row.y + (MENU_ROW - MENU_FOOT_UP) * MENU_SCALE;
+        // Each picture's two ends, as much of them as the menu is wide, meeting in its middle.
+        let half = size.x / 2.0;
+        let share = half / MENU_SCALE;
+        for (name, y, height) in [
+            ("path_menutitle", at.y, MENU_LID),
+            (target, row.y, MENU_ROW),
             ("path_bottom", foot, MENU_FOOT),
         ] {
             let path = format!("data/interface/Style01/path/{name}.dds");
-            pen.picture(&path, at, size);
+            if pen.gfx.texture_size(&path).is_none() {
+                continue;
+            }
+            for (x, from) in [(0.0, 0.0), (half, MENU_ART - share)] {
+                let (u0, u1) = (from / MENU_SHEET.x, (from + share) / MENU_SHEET.x);
+                let at = pen.f.snap_point(Vec2::new(at.x + x, y));
+                let to = pen
+                    .f
+                    .snap_point(Vec2::new(row.x + x + half, y + height * MENU_SCALE));
+                let uv = [u0, 0.0, u1, height / MENU_SHEET.y];
+                pen.f.quad(&path, at, to - at, uv, [1.0; 4]);
+            }
         }
-        let leaves = self.hero(self.chosen).is_some_and(|h| h.leaves.is_some());
-        let word = if leaves {
-            "select_keep"
-        } else {
-            "select_delete"
-        };
-        pen.text(
-            &self.font,
-            data::text(word),
-            row + MENU_WORD,
-            14.0,
-            [1.0; 4],
-        );
+        let word = self.menu_word();
+        let middle = row + size / 2.0 - self.font.ink_center(word, MENU_PX, pen.dpi);
+        let to = pen.f.snap_point(middle);
+        pen.text(&self.font, word, to, MENU_PX, [1.0; 4]);
     }
 
     fn ask_delete(&mut self) {
@@ -979,6 +1020,19 @@ impl Select {
         let going_in = self.going.as_ref().map(|_| self.chosen);
         // Held, the platform it would land on is lit, its own if none.
         let lit = |i: usize| going_in.or(over).or(held) == Some(i);
+        // Landed, not in the air: a hero put down nods once it stands.
+        let greets = over.filter(|&i| {
+            held.is_none()
+                && going_in.is_none()
+                && self.hero(i).is_some()
+                && self.place(i, now).2.is_none()
+        });
+        if let Some(i) = greets.filter(|_| greets != self.greeted)
+            && now >= self.nods[i] + NOD_MS
+        {
+            self.nods[i] = now;
+        }
+        self.greeted = greets;
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
             let shade = match going_in {
@@ -1023,6 +1077,8 @@ impl Select {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
+                let t = ((now - self.nods[i]) / NOD_MS).min(1.0);
+                model.nod = NOD * (std::f64::consts::PI * t).sin().powi(2) as f32;
                 let (action, frame, facing_deg) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing)
@@ -1375,7 +1431,7 @@ mod tests {
         };
         assert!(ui.key(KeyCode::Enter, None, 1000.).is_none() && ui.going.is_none());
         let at = FEET[1] - Vec2::new(0., 50.);
-        let row = at + Vec2::new(40., MENU_LID.y + 10.);
+        let row = at + Vec2::new(20., MENU_LID * MENU_SCALE + 10.);
         let click = |ui: &mut Select, p: Vec2| {
             ui.mouse_move(p, 1000.);
             ui.mouse_down(1000.);
