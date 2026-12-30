@@ -802,7 +802,7 @@ impl Pen<'_> {
     }
 
     /// A picture `size` big over `r`, its edges and corners, `edge` wide, kept as they are.
-    fn frame(&mut self, path: &str, size: Vec2, edge: f32, r: [f32; 4], alpha: f32) {
+    pub fn frame(&mut self, path: &str, size: Vec2, edge: f32, r: [f32; 4], alpha: f32) {
         let Some((_, [u0, v0, u1, v1])) = self.gfx.ground_tile(path) else {
             return;
         };

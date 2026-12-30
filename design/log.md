@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The first screen's options stand apart
+
+Five gold words around the login panel looked the same and stood in no order. Now they stand as in the original: a small button to sign in beside the password, and links with red dots in the left corner. The music's horn and slider and the languages are in the right corner. The lock is lit when the account is remembered; before, it was dark. Once signed in the broom signs out, and no other button does.
+
+- From Conquer 5631, its Enter button and its links.
+
 ## 2026-12-30: Over the wall, not through it
 
 A jump from behind a wall or a house went through its picture. Now it goes high enough to clear it, as it always did over a bridge, and takes no longer. Under Twin City's gates the low glide is gone, and the piece of the south gate's top that Conquer's map forgot is there, so no rider shows through it.

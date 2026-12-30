@@ -8557,6 +8557,26 @@ impl Front {
             Some(s) => s.mouse_move(p, now),
             None => self.select().mouse_move(p, now),
         }
+        self.slide();
+    }
+
+    /// The music follows its slider while it is held.
+    fn slide(&mut self) {
+        let Some(select) = &mut self.select else {
+            return;
+        };
+        if let Some(music) = select.panel.slide() {
+            self.play_at(music);
+        }
+    }
+
+    fn play_at(&mut self, music: u8) {
+        if self.keep {
+            let mut prefs = settings::Preferences::load();
+            prefs.music = music;
+            prefs.save();
+            self.turned = true;
+        }
     }
 
     fn mouse_down(&mut self, now: f64) {
@@ -8564,6 +8584,7 @@ impl Front {
             Some(s) => s.mouse_down(),
             None => self.select().mouse_down(now),
         }
+        self.slide();
     }
 
     fn mouse_up(&mut self, now: f64) -> Result<()> {
@@ -8634,16 +8655,9 @@ impl Front {
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
-            Select(Music(percent)) if self.keep => {
-                let mut prefs = settings::Preferences::load();
-                prefs.music = percent;
-                prefs.save();
-                self.turned = true;
-            }
-            Select(Music(_)) => {}
-            Select(Language) => {
-                let next = (data::lang() as usize + 1) % data::Lang::ALL.len();
-                data::set_lang(data::Lang::ALL[next]);
+            Select(Music(music)) => self.play_at(music),
+            Select(Language(lang)) => {
+                data::set_lang(lang);
                 if self.keep {
                     keep_lang();
                 }
@@ -8660,7 +8674,10 @@ impl Front {
             )),
             Select(SignOut) => {
                 self.forget();
-                self.saved.session = None;
+                self.saved = Saved {
+                    email: self.select().panel.email().into(),
+                    session: None,
+                };
                 self.keep();
                 self.sign_out("");
             }

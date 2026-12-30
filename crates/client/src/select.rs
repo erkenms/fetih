@@ -131,8 +131,7 @@ pub enum Outcome {
     Remember(bool),
     /// How loud the music is now, in percent.
     Music(u8),
-    /// The next language, please.
-    Language,
+    Language(data::Lang),
     /// The website's page that makes accounts.
     Register,
     /// Its page for a lost password.
@@ -877,6 +876,7 @@ impl Select {
             &mut pen,
             &self.font,
             Self::low(),
+            span,
             down,
             now,
             self.opened,

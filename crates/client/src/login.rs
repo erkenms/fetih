@@ -7,7 +7,8 @@ use glam::Vec2;
 use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
-use crate::kit::WHOLE;
+use crate::kit::{self, BRASS_DARK, WHOLE};
+use crate::panel::TRACK;
 use crate::select::Outcome;
 use crate::text::Font;
 use crate::ui::TextInput;
@@ -22,11 +23,24 @@ const LABEL_RIGHT: f32 = 464.0;
 /// `saveBtn` and `clearBtn` where the movie places them.
 const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
-const SIGN: [f32; 4] = [636.0, 676.0, 100.0, 20.0];
-const LANGUAGE: [f32; 4] = [656.0, 700.0, 60.0, 20.0];
-const MUSIC: [f32; 4] = [274.0, 676.0, 118.0, 20.0];
-const REGISTER: [f32; 4] = [326.0, 700.0, 66.0, 20.0];
-const FORGOT: [f32; 4] = [274.0, 724.0, 118.0, 20.0];
+/// Beside the password, under the two round buttons.
+const SIGN: [f32; 4] = [629.0, 675.0, 88.0, 25.0];
+/// The rest stand in the bar's two corners, this far from the screen's edge.
+const EDGE: f32 = 30.0;
+const ROW: [f32; 2] = [706.0, 28.0];
+/// Between two of a kind, and between the music and the languages.
+const GAP: f32 = 18.0;
+const APART: f32 = 48.0;
+/// The client's radio button, and its room before the word.
+const RADIO: f32 = 16.0;
+const RADIO_ROOM: f32 = 21.0;
+const RADIO_OFF: &str = "data/interface/style01/faction/radio_button1pic.dds";
+/// The original's red dot before a link.
+const DOT: &str = "art/login_dot.png";
+const RADIO_ON: &str = "data/interface/style01/faction/radio_button2pic.dds";
+const HORN: f32 = 24.0;
+const MUSIC: f32 = 120.0;
+const KNOB: Vec2 = Vec2::new(19.0, 25.0);
 const NOTE: [f32; 4] = [396.0, 706.0, 236.0, 60.0];
 const EMAIL_LIMIT: usize = 254;
 /// The website's `maxlength` too, or a longer one made there would never open the game.
@@ -72,8 +86,9 @@ enum Hit {
     Save,
     Clear,
     Sign,
+    Horn,
     Music,
-    Language,
+    Language(data::Lang),
     Register,
     Forgot,
 }
@@ -92,6 +107,12 @@ pub struct Panel {
     note: String,
     /// The pointer on the movie's stage.
     mouse: Vec2,
+    /// The screen's left and right edges there, and how wide the corners' words are, as drawn.
+    edges: [f32; 2],
+    links: [f32; 2],
+    langs: [f32; data::Lang::ALL.len()],
+    /// The music's level before the horn silenced it.
+    loud: u8,
     press: Option<Hit>,
     /// Set when a button was clicked, for its sound.
     pub clicked: bool,
@@ -108,6 +129,10 @@ impl Panel {
             music: 100,
             note: note.into(),
             mouse: Vec2::splat(-1.0),
+            edges: [0.0, 1024.0],
+            links: [80.0; 2],
+            langs: [50.0; data::Lang::ALL.len()],
+            loud: 100,
             press: None,
             clicked: false,
         }
@@ -146,23 +171,53 @@ impl Panel {
         self.note.clear();
     }
 
+    /// What can be clicked now, and where.
+    fn places(&self) -> Vec<(Hit, [f32; 4])> {
+        let [y, h] = ROW;
+        let mut places = vec![(Hit::Save, SAVE), (Hit::Clear, CLEAR)];
+        if !self.signed_in {
+            let left = self.edges[0] + EDGE;
+            let [register, forgot] = self.links.map(|word| RADIO_ROOM + word);
+            places.extend([
+                (Hit::Email, EMAIL),
+                (Hit::Password, PASSWORD),
+                (Hit::Sign, SIGN),
+                (Hit::Register, [left, y, register, h]),
+                (Hit::Forgot, [left + register + GAP, y, forgot, h]),
+            ]);
+        }
+        let mut right = self.edges[1] - EDGE;
+        for (lang, word) in data::Lang::ALL.into_iter().zip(self.langs).rev() {
+            let w = RADIO_ROOM + word;
+            places.push((Hit::Language(lang), [right - w, y, w, h]));
+            right -= w + GAP;
+        }
+        right -= APART - GAP + MUSIC;
+        places.push((Hit::Music, [right, y, MUSIC, h]));
+        let horn = [right - 8.0 - HORN, y + (h - HORN) / 2.0, HORN, HORN];
+        places.push((Hit::Horn, horn));
+        places
+    }
+
     fn hit(&self, p: Vec2) -> Option<Hit> {
-        let fields = [
-            (Hit::Email, EMAIL),
-            (Hit::Password, PASSWORD),
-            (Hit::Clear, CLEAR),
-            (Hit::Register, REGISTER),
-            (Hit::Forgot, FORGOT),
-        ];
-        let buttons = [
-            (Hit::Save, SAVE),
-            (Hit::Sign, SIGN),
-            (Hit::Music, MUSIC),
-            (Hit::Language, LANGUAGE),
-        ];
-        let shown = if self.signed_in { &[][..] } else { &fields };
-        let mut shown = shown.iter().chain(&buttons);
-        shown.find(|(_, r)| inside(p, *r)).map(|(h, _)| *h)
+        let mut places = self.places().into_iter();
+        places.find(|(_, r)| inside(p, *r)).map(|(h, _)| h)
+    }
+
+    pub fn email(&self) -> &str {
+        &self.email.text
+    }
+
+    /// The music's level while its slider is held, if the pointer changed it.
+    pub fn slide(&mut self) -> Option<u8> {
+        if self.press != Some(Hit::Music) {
+            return None;
+        }
+        let mut places = self.places().into_iter();
+        let (_, [x, _, w, _]) = places.find(|(h, _)| *h == Hit::Music)?;
+        let along = (self.mouse.x - x - KNOB.x / 2.0) / (w - KNOB.x);
+        let music = (along.clamp(0.0, 1.0) * 100.0).round() as u8;
+        (std::mem::replace(&mut self.music, music) != music).then_some(music)
     }
 
     /// Whether the pointer is on the panel's controls.
@@ -184,7 +239,7 @@ impl Panel {
         if self.hit(self.mouse) != Some(pressed) {
             return None;
         }
-        self.clicked |= !matches!(pressed, Hit::Email | Hit::Password);
+        self.clicked |= !matches!(pressed, Hit::Email | Hit::Password | Hit::Music);
         match pressed {
             Hit::Email => self.on_password = false,
             Hit::Password => self.on_password = true,
@@ -192,24 +247,26 @@ impl Panel {
                 self.remember = !self.remember;
                 return self.signed_in.then_some(Outcome::Remember(self.remember));
             }
-            Hit::Music => {
-                self.music = match self.music {
-                    0 => 100,
-                    1..=50 => 0,
-                    _ => 50,
-                };
+            Hit::Music => {}
+            Hit::Horn => {
+                if self.music > 0 {
+                    self.loud = self.music;
+                    self.music = 0;
+                } else {
+                    self.music = self.loud;
+                }
                 return Some(Outcome::Music(self.music));
             }
             Hit::Register => return Some(Outcome::Register),
             Hit::Forgot => return Some(Outcome::Forgot),
-            Hit::Language => return Some(Outcome::Language),
-            Hit::Sign if self.signed_in => return Some(Outcome::SignOut),
+            Hit::Language(lang) => return Some(Outcome::Language(lang)),
             Hit::Sign => return self.submit(),
             Hit::Clear => {
                 self.email.clear();
                 self.password.clear();
                 self.note.clear();
                 self.on_password = false;
+                return self.signed_in.then_some(Outcome::SignOut);
             }
         }
         None
@@ -257,15 +314,20 @@ impl Panel {
 
     /// Draws the panel `down` below its place, through `low`; `opened` times the caret.
     pub fn draw(
-        &self,
+        &mut self,
         pen: &mut Pen,
         font: &Font,
         low: Low,
+        span: [f32; 2],
         down: f32,
         now: f64,
         opened: f64,
         alpha: f32,
     ) {
+        let wide = |word: &str| font.width(word, TEXT * low.scale) / low.scale;
+        self.edges = span.map(|x| low.back(Vec2::new(x, 0.0)).x);
+        self.links = ["login_register", "login_forgot"].map(|word| wide(data::text(word)));
+        self.langs = data::Lang::ALL.map(|lang| wide(lang.name()));
         if alpha <= 0.0 {
             return;
         }
@@ -325,43 +387,64 @@ impl Panel {
         }
         let over = self.hit(self.mouse);
         let icons = [(Hit::Save, SAVE, "save"), (Hit::Clear, CLEAR, "clear")];
-        for (hit, r, name) in icons.into_iter().take(1 + usize::from(typing)) {
+        for (hit, r, name) in icons {
             let on = over == Some(hit);
-            let pressed = self.press == Some(hit) && on || hit == Hit::Save && self.remember;
-            let look = match (pressed, on) {
-                (true, _) => "_down",
-                (_, true) => "_over",
-                _ => "",
-            };
+            let lit = on || hit == Hit::Save && self.remember;
+            let look = if lit { "_over" } else { "" };
             let picture = format!("data/login/flash/{name}{look}.png");
             let [x, y, _, _] = at(r);
             if let Some(size) = pen.size(&picture) {
                 pen.stretch(&picture, [x, y, size.x * k, size.y * k], alpha);
             }
         }
-        let sign = data::text(if typing {
-            "login_sign_in"
-        } else {
-            "login_sign_out"
-        });
-        let music = data::text("login_music").replace("%s", &self.music.to_string());
-        let mut words = vec![
-            (Hit::Sign, SIGN, sign),
-            (Hit::Music, MUSIC, &music),
-            (Hit::Language, LANGUAGE, data::lang().name()),
-        ];
-        if !self.signed_in {
-            words.push((Hit::Register, REGISTER, data::text("login_register")));
-            words.push((Hit::Forgot, FORGOT, data::text("login_forgot")));
-        }
-        for (hit, r, word) in words {
+        let sign = data::text("login_sign_in");
+        for (hit, r) in self.places() {
             let [x, y, w, h] = at(r);
-            // The two left of the panel end together beside it.
-            let left = matches!(hit, Hit::Music | Hit::Register | Hit::Forgot);
-            let along = if left { 1.0 } else { 0.5 };
-            let x = x + (w - font.width(word, size)) * along;
-            let pos = Vec2::new(x, y + h / 2.0 - 9.0 * k);
-            let ink = if over == Some(hit) { INK } else { GOLD };
+            let on = over == Some(hit);
+            let ink = if on { INK } else { GOLD };
+            let middle = y + h / 2.0;
+            let (word, mark) = match hit {
+                Hit::Register => (data::text("login_register"), DOT),
+                Hit::Forgot => (data::text("login_forgot"), DOT),
+                Hit::Language(lang) if lang == data::lang() => (lang.name(), RADIO_ON),
+                Hit::Language(lang) => (lang.name(), RADIO_OFF),
+                Hit::Sign => {
+                    let look = if on { "_on" } else { "" };
+                    let picture = format!("art/hero_button{look}.png");
+                    pen.frame(&picture, Vec2::new(120.0, 30.0), 6.0, [x, y, w, h], alpha);
+                    let px = font.fit(sign, w - 14.0, size);
+                    pen.center(font, sign, x + w / 2.0, middle - px * 0.62, px, fade(ink));
+                    continue;
+                }
+                Hit::Horn => {
+                    let picture = if self.music > 0 {
+                        "art/login_sound.png"
+                    } else {
+                        "art/login_sound_off.png"
+                    };
+                    pen.stretch(picture, [x, y, w, h], alpha);
+                    continue;
+                }
+                Hit::Music => {
+                    let knob = KNOB * k;
+                    let along = (w - knob.x) * f32::from(self.music) / 100.0;
+                    let mut bar = |inset: f32, w: f32, color| {
+                        let at = Vec2::new(x + inset, middle - 3.0 + inset);
+                        let size = Vec2::new(w - 2.0 * inset, 6.0 - 2.0 * inset);
+                        pen.f.quad("white", at, size, WHOLE, fade(color));
+                    };
+                    bar(0.0, w, BRASS_DARK);
+                    bar(1.0, w, kit::BLACK);
+                    bar(1.0, along + knob.x / 2.0, TRACK);
+                    let knob = [x + along, middle - knob.y / 2.0, knob.x, knob.y];
+                    pen.stretch("art/slider_knob.png", knob, alpha);
+                    continue;
+                }
+                Hit::Email | Hit::Password | Hit::Save | Hit::Clear => continue,
+            };
+            let dot = RADIO * k;
+            pen.stretch(mark, [x, middle - dot / 2.0, dot, dot], alpha);
+            let pos = Vec2::new(x + RADIO_ROOM * k, middle - 9.0 * k);
             pen.text(font, word, pos, size, fade(ink));
         }
         // The movie's tips for its two buttons, over them.
@@ -434,7 +517,7 @@ mod tests {
     }
 
     #[test]
-    fn signed_in_the_fields_rest_save_toggles_and_sign_out_works() {
+    fn signed_in_the_fields_rest_save_toggles_and_clear_signs_out() {
         let mut ui = Panel::new("", "");
         ui.sign_in("a@b.co", true);
         assert!(click(&mut ui, EMAIL).is_none());
@@ -442,9 +525,8 @@ mod tests {
             let saved = click(&mut ui, SAVE);
             assert!(matches!(saved, Some(Outcome::Remember(on)) if on == kept));
         }
-        assert!(click(&mut ui, CLEAR).is_none());
-        assert!(matches!(click(&mut ui, SIGN), Some(Outcome::SignOut)));
-        ui.sign_out("");
-        assert!(!ui.signed_in && ui.on_password && ui.email.text == "a@b.co");
+        assert!(click(&mut ui, SIGN).is_none());
+        assert!(matches!(click(&mut ui, CLEAR), Some(Outcome::SignOut)));
+        assert!(ui.email().is_empty());
     }
 }
