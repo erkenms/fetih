@@ -215,7 +215,9 @@ struct Chain {
     /// Where to, off its hero on the ground.
     at: Vec2,
     start: f64,
+    /// When it touches, and on which clip and frame.
     touch: f32,
+    on: (u32, f32),
 }
 
 /// A clip going over into the next.
@@ -1586,6 +1588,7 @@ impl Hero {
                 at,
                 start: now,
                 touch: pace.touch,
+                on: (action, pace.frame(pace.touch)),
             });
             self.note_clip(now, db, model);
         }
@@ -2823,11 +2826,12 @@ impl Hero {
         }
         let chain = self.chain.and_then(|chain| {
             let age = (now - chain.start) as f32;
-            let phase = (age - chain.touch) / (chain.touch * 0.5);
+            let phase = (age - chain.touch) / (chain.touch * 0.75);
             (phase.abs() < 1.0).then(|| role::Tip {
-                at: Vec2::from_angle(phase * 2.2).rotate(chain.at),
+                at: chain.at,
                 w: 1.0 - smooth(phase.abs()),
                 high: Some(role::CHEST_HIGH),
+                touch: Some(chain.on),
             })
         });
         for action in [Some(action), mount_pose.map(|(a, _)| a)]
@@ -2862,7 +2866,12 @@ impl Hero {
                         DRAG => None,
                         _ => return None,
                     };
-                    Some(role::Tip { at, w, high })
+                    Some(role::Tip {
+                        at,
+                        w,
+                        high,
+                        touch: None,
+                    })
                 })
                 .or(chain),
             upper,

@@ -406,47 +406,74 @@ fn farthest(points: impl Iterator<Item = Vec3A>) -> Option<Vec2> {
         .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
 }
 
-// In the scythe clips the hand and chain can turn opposite ways. Blending
-// them separately sends the blade underground. Sample both in rider space
-// and soften the path across neighbouring frames, leaving the grip alone.
-fn pose_chain(
+/// Where a swung scythe's links are round its hero. The hand and the chain can turn opposite ways,
+/// so what is between two frames is found from where both bring each link, turned about its joint
+/// for the chain to keep its length; halfway between two such chords, for it not to jerk.
+fn swing_chain(
     sm: &SubMesh,
-    motion: Option<&Motion>,
+    motion: &Motion,
     frame: f32,
-    swing: bool,
     mut hand: impl FnMut(f32) -> Mat4,
-    bones: &mut [Mat4],
-) {
-    let Some(motion) = motion.filter(|_| swing) else {
-        let grip = hand(frame);
-        for m in bones.iter_mut().skip(1) {
-            *m = grip * *m;
-        }
-        return;
-    };
-    let mut centres = vec![Vec3::ZERO; bones.len()];
-    let mut sample = Vec::new();
-    let mut total = 0.0;
-    for k in -3..=3 {
-        let f = frame.round() + k as f32;
-        let weight = (1.0 - ((f - frame) / 3.5).powi(2)).powi(3);
+) -> Vec<Mat4> {
+    let mut key = |f: f32| {
         let f = f.clamp(0.0, motion.frames.saturating_sub(1) as f32);
-        sample_skin(sm, Some(motion), f, &mut sample);
+        let mut links = Vec::new();
+        sample_skin(sm, Some(motion), f, &mut links);
         let grip = hand(f);
-        for j in &sm.joints {
-            if let Some(m) = sample.get(j.bone) {
-                centres[j.bone] += (grip * *m).transform_point3(j.at) * weight;
-            }
-        }
-        total += weight;
+        links.iter_mut().for_each(|m| *m = grip * *m);
+        links
+    };
+    let mut chord = |f: f32| {
+        let mut links = key(f.floor() + 1.0);
+        blend_bones(&sm.joints, &mut links, &key(f.floor()), 1.0 - f.fract());
+        links
+    };
+    let mut links = chord(frame + 0.5);
+    blend_bones(&sm.joints, &mut links, &chord((frame - 0.5).max(0.0)), 0.5);
+    links
+}
+
+const BLADE: u32 = 13;
+
+/// The middle of a scythe's blade.
+fn blade(mesh: &Mesh, at: impl Fn(usize, &tq::c3::Vertex) -> Vec3A) -> Option<Vec3> {
+    let of = |(i, v): (usize, &tq::c3::Vertex)| (v.bones[0] == BLADE).then(|| at(i, v));
+    let (sum, n) = (mesh.vertices.iter().enumerate())
+        .filter_map(of)
+        .fold((Vec3A::ZERO, 0.0), |(sum, n), at| (sum + at, n + 1.0));
+    (n > 0.0).then(|| (sum / n).into())
+}
+
+/// Turns a whole swing about the `grip`, and draws its chain out, by what brings the blade from
+/// `was`, where its clip has it as it touches, to `tip`. Gives where the blade comes to be.
+fn aim_chain(
+    mesh: &Mesh,
+    world: &mut [Vec3A],
+    grip: Vec3,
+    (was, tip): (Vec3, Vec3),
+    w: f32,
+) -> Option<Vec3> {
+    let (was, tip) = (was - grip, tip - grip);
+    let (flat, to) = (was.truncate(), tip.truncate());
+    let across = to.perp().normalize_or_zero().extend(0.0);
+    let pitch = was.z.atan2(flat.length()) - tip.z.atan2(to.length());
+    let turn =
+        Mat3A::from_axis_angle(across, pitch * w) * Mat3A::from_rotation_z(flat.angle_to(to) * w);
+    let long = (tip.length() / was.length().max(1.0)).clamp(0.8, 1.8);
+    let long = long.powf(w);
+    let grip = Vec3A::from(grip);
+    // The blade goes along with the end of the chain, and keeps its size.
+    let end = Vec3A::from(blade(mesh, |i, _| world[i])?) - grip;
+    for (v, at) in mesh.vertices.iter().zip(world.iter_mut()) {
+        let off = *at - grip;
+        let out = match v.bones[0] {
+            0 => off,
+            BLADE => turn * (off + end * (long - 1.0)),
+            _ => turn * (off * long),
+        };
+        *at = grip + out;
     }
-    for j in &sm.joints {
-        if j.bone != 0
-            && let Some(m) = bones.get_mut(j.bone)
-        {
-            m.w_axis += (centres[j.bone] / total - m.transform_point3(j.at)).extend(0.0);
-        }
-    }
+    blade(mesh, |i, _| world[i])
 }
 
 // The chain runs down -X from the grip to the blade at 252. Translate the
@@ -1425,6 +1452,8 @@ impl Model {
         skins.retain(|s| s.sm.texture.is_some());
         let world = &mut room.world;
         world.clear();
+        // Where the hand and the blade are as a swing's clip has it touch.
+        let mut touching = None;
         let sample = if swift { sample_whole } else { sample_skin };
         for s in &skins {
             let (sm, initial) = (s.sm, s.sm.mesh.initial);
@@ -1432,21 +1461,47 @@ impl Model {
             if let Some((i, grip)) = chain_hand.filter(|_| s.of == Of::Held && s.parent == right) {
                 let local = right.inverse() * body_root;
                 let mut scratch = Vec::new();
-                let mut chain = |action, clip, motion, frame, bones: &mut [Mat4]| {
-                    let hand = |f| local * dummy_matrix(grip, clip, stand, i, f, &mut scratch);
-                    pose_chain(sm, motion, frame, swing(action), hand, bones);
-                };
+                let mut chain =
+                    |action, clip, motion: Option<&Motion>, frame, bones: &mut Vec<Mat4>| {
+                        let mut hand =
+                            |f| local * dummy_matrix(grip, clip, stand, i, f, &mut scratch);
+                        if let Some(motion) = motion.filter(|_| swing(action)) {
+                            *bones = swing_chain(sm, motion, frame, hand);
+                        } else {
+                            let grip = hand(frame);
+                            bones.iter_mut().for_each(|m| *m = grip * *m);
+                        }
+                    };
+                let held = bones.first().copied();
                 chain(pose.action, rider, s.motion, s.frame, bones);
                 if let (Some((motion, f, w)), Some((clip, ..)), Some((action, ..))) =
                     (s.from, fade, pose.fade)
                 {
                     sample(sm, Some(motion), f, others);
                     chain(action, Some(clip), Some(motion), f, others);
-                    for j in &sm.joints {
-                        if let (Some(a), Some(b)) = (bones.get_mut(j.bone), others.get(j.bone)) {
-                            *a = blend_mat(*a, *b, w, Some(j.at));
-                        }
+                    blend_bones(&sm.joints, bones, others, w);
+                }
+                // The handle stays in the hand as drawn, and the chain on the handle.
+                if let (Some(held), Some(first)) = (held, sm.joints.get(1))
+                    && let Some(&swung) = bones.first()
+                {
+                    let off = held.transform_point3(first.at) - swung.transform_point3(first.at);
+                    for m in bones.iter_mut() {
+                        m.w_axis += off.extend(0.0);
                     }
+                    bones[0] = held;
+                }
+                if let Some((action, frame)) = pose.tip.and_then(|tip| tip.touch)
+                    && let Some(clip) = self.have(action)
+                    && let Some(motion) = clip.held[1].first()
+                {
+                    let mut links = Vec::new();
+                    chain(action, Some(clip), Some(motion), frame, &mut links);
+                    let to = s.parent;
+                    let hand = dummy_matrix(grip, Some(clip), stand, i, frame, &mut Vec::new());
+                    let at = |_, v: &tq::c3::Vertex| to.transform_point3a(skin(&links, initial, v));
+                    touching = blade(&sm.mesh, at)
+                        .map(|blade| ((body_root * hand).w_axis.truncate(), blade));
                 }
             } else if let Some((from, f, w)) = s.from {
                 sample(sm, Some(from), f, others);
@@ -1508,7 +1563,10 @@ impl Model {
             let vertices = sm.mesh.vertices.iter();
             world.extend(vertices.map(|v| place.transform_point3a(skin(bones, initial, v))));
         }
-        if let Some(Tip { at: tip, w, high }) = pose.tip {
+        if let Some(Tip { at: tip, w, high, touch }) = pose.tip
+            // A swing that no longer shows aims nothing.
+            && (touch.is_none() || touching.is_some())
+        {
             // The way in `world` that `view` draws as `tip`.
             let tip = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
                 .transform_vector3(Vec3::new(tip.x, -tip.y, 0.0) / pose.scale)
@@ -1520,7 +1578,16 @@ impl Model {
                 if s.of == Of::Held && s.parent == right {
                     if let Some(high) = high {
                         let tip = tip.extend(-high);
-                        let blade = guide_chain(&s.sm.mesh, &mut world[first..end], tip, w);
+                        let links = &mut world[first..end];
+                        let blade = match touching {
+                            Some((hand, was)) => {
+                                let grip = right.w_axis.truncate();
+                                // From the hand as it touches, wherever it is now.
+                                let way = (was - hand + grip, tip - hand + grip);
+                                aim_chain(&s.sm.mesh, links, grip, way, w)
+                            }
+                            None => guide_chain(&s.sm.mesh, links, tip, w),
+                        };
                         if let Some(blade) = blade {
                             for mark in held_marks[1].iter_mut().flatten() {
                                 mark.w_axis = blade.extend(1.0);
@@ -3290,6 +3357,8 @@ pub struct Tip {
     pub w: f32,
     /// How high the middle of a scythe's blade passes there, if its chain gives way to it.
     pub high: Option<f32>,
+    /// The clip and the frame of a swing that has it there.
+    pub touch: Option<(u32, f32)>,
 }
 
 pub struct Pose {
