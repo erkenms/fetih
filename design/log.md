@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: SuperTwofoldBlade cuts twice
+
+With the epic weapons the ninja cut twice and hurt once, and the clash was heard before a blade had moved. Now each cut hurts as it goes through the enemy, twice for 80-120% within 3 paces instead of once for 150-182%, which was less than the plain TwofoldBlades gave. Farther away it strikes once, as before. She stays until the second cut has landed, and its own blue slash shows instead of the plain one's. The sweeps and clashes of both forms are heard on their cuts: in the recordings they are farther apart than the blades.
+
+- From the owner, who found it by playing; from Conquer, two numbers within three paces and one beyond.
+
+A scripted ninja struck the practice target from near and far. No person has played it or heard it.
+
 ## 2026-12-30: FatalStrike never strikes from afar
 
 A ninja could hurt from 18 paces without leaving its place: kings, guards, thieves and practice targets always, anyone else if it walked or jumped just as it struck. Now it always lands beside whom it strikes, and what it did before it saw itself there counts for nothing.

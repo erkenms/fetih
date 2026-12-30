@@ -381,6 +381,10 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 sound: get("soundoftarget").replace('\\', "/"),
             };
             dress(id, &mut art);
+            if id == SUPER_TWOFOLD {
+                // `ProcessRole3DEffectOfAttacker`: with the epic weapons, which it always has here.
+                art.caster_effect.clone_from(&art.caster_special);
+            }
             Rank {
                 numbers,
                 art,

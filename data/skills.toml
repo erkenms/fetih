@@ -564,10 +564,9 @@ weapon = 60601616
 represent = 1
 levels = 5
 power = { base = 30100, step = 10 }
-close = { base = 150, step = 8 }
+close = { base = 80, step = 10 }
 distance = 5
 percent = 100
-wound_delay = 300
 cooldown = { base = 3000, step = -150 }
 
 [toxic_fog]

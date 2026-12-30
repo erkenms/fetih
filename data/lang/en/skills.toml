@@ -151,7 +151,7 @@ about = "While SuperCyclone lasts: lunge up to {distance} paces through your ene
 
 [super_twofold_blade]
 name = "SuperTwofoldBlade"
-about = "While FatalStrike lasts: strike an enemy twice, for {close}% damage within 3 paces and {share}% farther away."
+about = "While FatalStrike lasts: strike an enemy within 3 paces twice for {close}% damage, or one farther away once for {share}%."
 
 [fatal_spin]
 name = "FatalSpin"

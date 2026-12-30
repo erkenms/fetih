@@ -2728,7 +2728,14 @@ impl Game {
         } else {
             &sound
         };
-        self.sound.play(&self.vfs, begins);
+        let twofold = matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD)
+            .then(|| skill::twofold_blows(id, spot - origin));
+        if let Some((blows, _)) = twofold {
+            let art = &self.ui.magics[&id].ranks[skill_level].art;
+            self.sound.twofold(&self.vfs, id, art, blows, false);
+        } else {
+            self.sound.play(&self.vfs, begins);
+        }
 
         let land = now + impact;
         let mut arrows = Vec::new();
@@ -2780,7 +2787,7 @@ impl Game {
         }
 
         let pulses = match (id, sort) {
-            (skill::TWOFOLD, _) => 2,
+            _ if let Some((blows, _)) = twofold => blows,
             (_, skill::DANCE) => times.max(1),
             (_, skill::STORM) => skill::STORM_PULSES,
             (_, skill::VORTEX) => times.max(1),
@@ -3404,10 +3411,11 @@ impl Game {
                     skill::SHIELD_BLOCK | skill::OBLIVION if !bolt => vec![None],
                     _ => struck.into_iter().map(Some).collect(),
                 };
-                if !self.casts[c].thrust {
+                let twofold = matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD);
+                if !self.casts[c].thrust && !twofold {
                     self.sound.impact(&self.vfs, &sound, now);
                 }
-                if !self.casts[c].missed && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
+                if !self.casts[c].missed && (!twofold || self.casts[c].struck.is_empty()) {
                     // CMagicEffectMultiHit::ProcessTarget replays target hit FX on each blow.
                     let blows = if sort == skill::WHIRLWIND_KICK {
                         Monster::kick_times(land)
@@ -3469,7 +3477,9 @@ impl Game {
             let cast = &mut self.casts[c];
             if cast.pulses > 1 {
                 let gap = match (id, sort) {
-                    (skill::TWOFOLD, _) => skill::TWOFOLD_BEAT_MS,
+                    (skill::TWOFOLD | skill::SUPER_TWOFOLD, _) => {
+                        skill::twofold_blows(id, Vec2::ZERO).1
+                    }
                     (_, skill::DANCE) => pulse_delay,
                     _ => skill::STORM_PULSE_MS,
                 };
@@ -11334,6 +11344,12 @@ fn twofold_blades_is_cast_in_its_super_form_with_epic_weapons() {
     assert!(game.casts.iter().any(|c| c.id == skill::SUPER_TWOFOLD));
     assert!(game.cooldowns[&skill::TWOFOLD] > now);
     assert!(!game.cooldowns.contains_key(&skill::SUPER_TWOFOLD));
+    // Beyond three paces only its first cut strikes.
+    assert_eq!(game.casts.last().unwrap().pulses, 1);
+    assert_eq!(
+        skill::twofold_blows(skill::SUPER_TWOFOLD, Vec2::X * 3.0).0,
+        2
+    );
 }
 
 #[test]

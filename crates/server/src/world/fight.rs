@@ -3452,7 +3452,7 @@ impl World {
         };
         let (land, wound) = impact(skill_id, s.sort, rank, flight);
         (spell.pulses, spell.gap) = match (skill_id, s.sort) {
-            (TWOFOLD, _) => (2, TWOFOLD_BEAT_MS),
+            (TWOFOLD | SUPER_TWOFOLD, _) => twofold_blows(skill_id, spot - from),
             (_, DANCE) => (rank.times.max(1), rank.trace_delay),
             (_, STORM) => (STORM_PULSES, STORM_PULSE_MS),
             (_, VORTEX) => (rank.times.max(1), pulse),
@@ -3461,6 +3461,7 @@ impl World {
             _ => (1, 0.0),
         };
         spell.from = from;
+        spell.held = skill_id == SUPER_TWOFOLD && spell.pulses > 1;
         if s.sort == VORTEX {
             let mut held = Spell::new(id, skill_id, level, aim, cell);
             held.held = true;
@@ -4017,13 +4018,6 @@ impl World {
             share = Some(dance_share(sp.level, sp.pulses));
         }
         if sp.held {
-            share = Some(rank.close_share);
-        }
-        if sp.id == SUPER_TWOFOLD
-            && self
-                .aim_point(by, sp.aim)
-                .is_some_and(|at| geo::within(at, sp.from, 3))
-        {
             share = Some(rank.close_share);
         }
         for target in targets {

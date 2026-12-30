@@ -263,6 +263,7 @@ pub const CAST_MS: f64 = 300.0;
 pub const WHIRLWIND_MS: f64 = 24.0 * 33.0;
 pub const FOG_MS: f64 = 24.0 * 33.0;
 pub const TWOFOLD_MS: f64 = 20.0 * 33.0;
+pub const SUPER_TWOFOLD_MS: f64 = SUPER_TWOFOLD_CUTS[1] + 70.0;
 
 /// When a swing that takes `hit` ms to its hit lands, if the next may follow after `gap`: a
 /// quicker swing hits sooner.
@@ -275,6 +276,7 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
     let release = match (id, sort, represent) {
         (MORTAL_WOUND, ..) => THROW_MS,
         (TWOFOLD, ..) => TWOFOLD_MS,
+        (SUPER_TWOFOLD, ..) => SUPER_TWOFOLD_MS,
         (_, FOG, _) => FOG_MS,
         (_, DRAGON_WHIRL, _) => SPIN_MS,
         (_, WHIRLWIND_KICK, _) => WHIRLWIND_MS,
@@ -374,10 +376,10 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (_, DRAGON_WHIRL) => SPIN_LAND_MS,
         _ => rank.intone + flight + rank.target_delay,
     };
-    let wound = if id == SHADOW_SKILL {
-        SHADOW_CHANGE_MS
-    } else {
-        rank.wound_delay.max(rank.lead)
+    let wound = match id {
+        SHADOW_SKILL => SHADOW_CHANGE_MS,
+        SUPER_TWOFOLD => SUPER_TWOFOLD_CUTS[0],
+        _ => rank.wound_delay.max(rank.lead),
     };
     (land, wound)
 }
@@ -564,6 +566,20 @@ pub const LIGHT_CHAIN: u32 = 109;
 pub const VOLLEY_GAP_MS: f64 = 150.0;
 // The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
 pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
+/// When each cut of 679/952 goes through whom it strikes, as `Supertwokgethit` bursts.
+pub const SUPER_TWOFOLD_CUTS: [f64; 2] = [120.0, 500.0];
+/// Farther away than this only its first cut strikes.
+const SUPER_TWOFOLD_PACES: i32 = 3;
+
+/// How often Twofold Blades or its super form strikes one `off` cells away, and how far apart.
+pub fn twofold_blows(id: u32, off: Vec2) -> (u32, f64) {
+    let [first, second] = SUPER_TWOFOLD_CUTS;
+    match id {
+        TWOFOLD => (2, TWOFOLD_BEAT_MS),
+        _ if geo::within(off, Vec2::ZERO, SUPER_TWOFOLD_PACES) => (2, second - first),
+        _ => (1, 0.0),
+    }
+}
 /// Mortal Drag's scythe is as far out as it goes, starts back, and has swung over behind its hero.
 pub const DRAG_OUT_MS: f64 = 9.0 * BLADE_FRAME_MS;
 pub const DRAG_PULL_MS: f64 = DRAG_OUT_MS + 60.0;

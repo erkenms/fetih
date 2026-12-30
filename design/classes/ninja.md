@@ -24,7 +24,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | TwofoldBlades | With two katanas: strike an enemy twice for 75-115% damage. Becomes SuperTwofoldBlade while FatalStrike lasts. | 3.5-2.5 s |
+| Q | TwofoldBlades | With two katanas: strike an enemy twice for 75-115% damage. While FatalStrike lasts it is SuperTwofoldBlade: twice for 80-120% within 3 paces, or once for 100-140% up to 5 paces away, every 3-2.4 s. | 3.5-2.5 s |
 | Q | BloodyScythe | With a scythe: whirl it round you. It strikes each enemy its blade touches, up to 5 paces away, for 130-190% damage. | 4-3 s |
 | W | ToxicFog | Poison all enemies within 4 paces of a spot: they lose 2-6% of their HP each second, 6-10 times, and can't use potions meanwhile. | 15-11 s |
 | E | ShadowStep | Dash up to 8 paces and come out up to three paces behind the enemy you aim at, strike all in your way for 80-120% damage, and leave your shadow behind. Cast it again within 4 seconds to step back to your shadow. | 14-10 s |

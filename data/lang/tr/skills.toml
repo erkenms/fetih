@@ -150,7 +150,7 @@ about = "SüperKasırga sürerken: düşmanlarının arasından {distance} adım
 
 [super_twofold_blade]
 name = "SüperİkiliKılıç"
-about = "ÖlümcülVuruş sürerken: bir düşmana iki kez vurursun; 3 adım içinde %{close}, daha uzakta %{share} hasar verir."
+about = "ÖlümcülVuruş sürerken: 3 adım içindeki düşmana iki kez vurur, her biri %{close} hasar verir; daha uzaktakine bir kez vurur, %{share} hasar verir."
 
 [fatal_spin]
 name = "ÖlümcülDönüş"

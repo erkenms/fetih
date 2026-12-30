@@ -979,7 +979,9 @@ impl Game {
             && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
         {
-            if self.is_thrust_replay(by, spell) {
+            if spell == skill::SUPER_TWOFOLD {
+                // Its cast showed it.
+            } else if self.is_thrust_replay(by, spell) {
                 let target = (id != self.online.id).then_some(Target::Peer(id));
                 self.hit_fx.push((target, "Rab_Est_acc".into(), now));
             } else {
@@ -1197,7 +1199,13 @@ impl Game {
             } else {
                 &art.caster_sound
             };
-            self.sound.spell(&self.vfs, sound, now, by != o.id);
+            if matches!(skill, skill::TWOFOLD | skill::SUPER_TWOFOLD) {
+                let off = self.world.cell_at(to) - self.world.cell_at(from);
+                let (blows, _) = skill::twofold_blows(skill, off);
+                self.sound.twofold(&self.vfs, skill, art, blows, by != o.id);
+            } else {
+                self.sound.spell(&self.vfs, sound, now, by != o.id);
+            }
         }
         let flight = if thrust || leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
             0.0
@@ -1225,6 +1233,11 @@ impl Game {
                 skill::VORTEX => f64::INFINITY,
                 skill::CROSS => now + rank.trace_delay,
                 _ => now,
+            },
+            // Its burst comes before the first wound.
+            struck: match skill {
+                skill::SUPER_TWOFOLD => vec![(aim.target(), land)],
+                _ => Vec::new(),
             },
             ..crate::Cast::new(skill, level, aim, (from, lift), start)
         });
