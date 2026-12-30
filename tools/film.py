@@ -4,16 +4,16 @@ It builds a copy of the client with `film.rs` in it; the game itself stays as it
 database: a scene plays the same each time, so its original and new graphics match to the pixel.
 
 A scene file, times in seconds, cells X,Y:
-  #! size 1080x1920 | music TRACK START | old FROM TO (the wave from the original graphics) | then NAME (cut to that scene) | sound T PATH GAIN
+  #! size 1080x1920 | music TRACK START | old FROM TO (the wave from the original graphics) or old T:SHARE T:SHARE… (they keep that share of the width, left of a line) | then NAME (cut to that scene) | sound T PATH GAIN
   map KEY X,Y | length S | lag MS (how softly the camera follows) | npcs [but KEY...]
   actor NAME X,Y FACING LOOK [sit] | me CLASS X,Y FACING LOOK (needed to cast) | mob KIND X,Y FACING
     LOOK: body= armor= head= hair= right= left= mount=
-  hud (keeps the interface; the hero is `me`) | stall NUMBER NAME LOOK : WORDS (a seller on that booth) | bag SILVER ITEM[xAMOUNT]...
+  guards (those at their posts) | hud [PERCENT] (the whole interface, not names alone; the hero is `me`) | stall NUMBER NAME LOOK : WORDS (a seller on that booth) | bag SILVER ITEM[xAMOUNT]...
   cam T CELL|NAME ZOOM [DX,DY]
   T NAME jump X,Y | run X,Y... | walk X,Y... | turn X,Y|NAME | halt | act N (250 sits, 190 waves, 0 rises)
-         look LOOK | fx EFFECT | flies on|off | cast SKILL X,Y | swing ACTION X,Y MS | say WORDS | drop ITEM X,Y | gone
+         look LOOK | fx EFFECT | flies on|off | cast SKILL X,Y [mob] | swing ACTION X,Y MS | say WORDS | drop ITEM X,Y | gone
   T me shop NAME ITEM:CELL:PRICE... | me shut | me mouse X,Y | T NAME chat CHANNEL WORDS
-  T mobs prey NAME|none
+  T mobs prey NAME|none | T mobs hurt X,Y|NAME CELLS PERCENT | T me struck DAMAGE | T me life PERCENT | T me place SKILL X,Y
 `FILM_BUILT=1` films with the client as last built, `FILM_CELLS=FILE` lists the cells in view that can be stood on.
 """
 import os
@@ -39,19 +39,21 @@ PATCHES = [
     }
 """, 1),
     ("lib.rs", "#[cfg(test)]\nfn test_server", "fn test_server", 1),
-    ("lib.rs", "    fn hero_look(&self) -> Look {\n", "    fn hero_look(&self) -> Look {\n        if let Some(worn) = *film::WORN.lock().unwrap() { return worn; }\n", 1),
+    ("lib.rs", "    fn hero_look(&self) -> Look {\n", "    fn hero_look(&self) -> Look {\n        if self.status.ult.is_none() && let Some(worn) = *film::WORN.lock().unwrap() { return worn; }\n", 1),
     # The scene says which map it is on.
     ("lib.rs", "in [welcome, entered].into_iter()", "in [welcome].into_iter()", 1),
     ("lib.rs", "    #[cfg(test)]\n    fn new(args", "    fn new(args", 1),
     ("lib.rs", "vec![(hero_cell, Role::Hero)]", "if film::hides_hero() { Vec::new() } else { vec![(hero_cell, Role::Hero)] }", 1),
     ("lib.rs", "        self.build_ui(gfx, camera, pixels / ui, ui, now);\n",
-     "        if film::shows_hud() { self.build_ui(gfx, camera, pixels / ui, ui, now); } else { self.minimap = None; }\n", 1),
+     "        let ui = film::ui_scale(size, ui);\n        self.build_ui(gfx, camera, pixels / ui, ui, now);\n        if !film::shows_hud() { self.hud_frame.clear(); }\n", 1),
     ("lib.rs", "        look.sand = self.sandstorm(now);\n", """        look.sand = self.sandstorm(now);
         if *film::OLD {
             look = gfx::Graphics { filter: false, smooth_edges: false, sharpen: 0., smoothing: 1, light: 0., rim: 0., water: 0., soft_shadows: 0., clouds: 0., sand: 0., grade: 0., vsync: true };
         }
 """, 1),
     ("lib.rs", "let sky = w.id.get().air.as_ref().map", "let sky = w.id.get().air.as_ref().filter(|_| !*film::OLD).map", 1),
+    ("lib.rs", "            if hovered_role != Some(Unit::Hero) {\n", "            if !film::hides_hero() {\n", 1),
+    ("lib.rs", "let own = (!self.hero.dead()).then(|| {", "let own = (!film::hides_hero()).then(|| {", 1),
     ("lib.rs", "self.hovered = (!far).then(|| self.pointed(camera)).flatten();", "self.hovered = None;", 1),
     ("gfx.rs", "    if copies != Copies::Shrunk\n", """    if *crate::film::OLD
         && let Ok(bytes) = std::fs::read(format!("assets/originals/{path}"))
@@ -71,8 +73,8 @@ PATCHES = [
     # The original counts whole pixels; a film sees each of those as a jolt.
     ("hero.rs", """                }
                 .trunc();
-                if action == JUMP""", """                };
-                if action == JUMP""", 1),
+                let under""", """                };
+                let under""", 1),
     ("sound.rs", """        if self.sink.is_none() {
             return;
         }
@@ -143,7 +145,8 @@ def shoot(name, says):
     sources, graph, fds = raw(size, 60, f"pipe:{new.stdout.fileno()}"), "[0]format=gbrp", [new.stdout.fileno()]
     if "old" in says:
         # The original draws its pictures one to one; then a wave runs out from the hero.
-        a, b = (float(t) for t in says["old"])
+        line = [tuple(map(float, key.split(":"))) for key in says["old"] if ":" in key]
+        a, b = (line[0][0], line[-1][0]) if line else (float(t) for t in says["old"])
         small = (wide * 3 // 8, high * 3 // 8)
         old = take(name, small, 30, b + 0.1, old=True)
         sources += raw(small, 30, f"pipe:{old.stdout.fileno()}")
@@ -151,10 +154,17 @@ def shoot(name, says):
         w, h = wide // 4, high // 4
         far = f"hypot(X-{w * 0.45},Y-{h * 0.47})/{h}"
         x = f"clip((T-{a})/{b - a},0,1)"
+        mask = f"255*clip(({x}*{x}*0.95-{far})/0.16+0.0,0,1)"
+        if line:
+            left = str(line[0][1])
+            for (t, was), (u, share) in zip(line, line[1:]):
+                x = f"clip((T-{t})/{u - t},0,1)"
+                left += f"+{share - was}*{x}*{x}*(3-2*{x})"
+            mask = f"255*clip(X-({left})*{w}+0.5,0,1)"
         graph = (f"[0]format=gbrp[n];[1]scale={wide * 2}:{high * 2}:flags=neighbor,scale={wide}:{high}:flags=area,fps=60,"
                  f"tpad=stop_mode=clone:stop=-1,format=gbrp[o];"
-                 f"color=black:s={w}x{h}:r=60,format=gray,geq=lum='255*clip(({x}*{x}*0.95-{far})/0.16+0.0,0,1)',"
-                 f"gblur=3,scale={wide}:{high},format=gbrp[m];[o][n][m]maskedmerge")
+                 f"color=black:s={w}x{h}:r=60,format=gray,geq=lum='{mask}',"
+                 f"gblur={0.4 if line else 3},scale={wide}:{high},format=gbrp[m];[o][n][m]maskedmerge")
     subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-filter_complex",
                     graph + ",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-t", str(length),
                     "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "40M", "-bufsize", "40M", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709",

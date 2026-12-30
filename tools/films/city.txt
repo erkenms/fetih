@@ -3,26 +3,27 @@
 #! sound 0 sound/wind.wav 0.22
 map twin_city 330,300
 npcs
+guards
 lag 480
 length 11.2
 hud
-me 0 333,305 345,305 body=3 armor=188155 hair=330 right=410339 left=410339 name=Erken
-actor Kaan 290,292 310,300 body=2 armor=181365 hair=330
-actor Deniz 288,295 312,308 body=3 armor=181625 hair=331
-actor Luna 300,276 293,269 body=2 armor=182325 hair=330
-actor Falcon 304,279 307,287 body=3 armor=188175 hair=431
-actor Mavi 318,270 310,268 body=2 armor=182335 hair=431
-actor Ronin 290,268 289,264 body=3 armor=181655 hair=330
-actor Selin 312,276 329,282 body=3 armor=181365 hair=330 mount=300480
-actor Ares 307,270 326,286 body=2 armor=181325 hair=331
-actor Yildiz 322,262 318,262 body=3 armor=133033 hair=431
-actor Onyx 286,284 288,277 body=2 armor=188155 hair=431
-actor Baran 340,270 343,277 body=3 armor=130073 hair=331
-actor Mira 312,288 308,286 body=2 armor=181615 hair=332
-actor Drake 296,292 295,285 body=3 armor=188625 hair=431 mount=300440
-actor Asya 334,254 325,254 body=2 armor=181945 hair=431
-actor Raven 280,262 287,259 body=3 armor=130103 hair=332
-actor Tuna 345,262 349,262 body=2 armor=133073 hair=332
+me 0 333,305 345,305 body=3 armor=188155 hair=330 right=410339 left=410339 name=ShadowFury
+actor xXShadowXx 290,292 310,300 body=2 armor=181365 hair=330
+actor DarkSoul 288,295 312,308 body=3 armor=181625 hair=331
+actor IceQueen 300,276 293,269 body=2 armor=182325 hair=330
+actor NoMercy 304,279 307,287 body=3 armor=188175 hair=431
+actor BladeMaster 318,270 310,268 body=2 armor=182335 hair=431
+actor *Phoenix* 290,268 289,264 body=3 armor=181655 hair=330
+actor DragonHeart 312,276 329,282 body=3 armor=181365 hair=330 mount=300480
+actor SilentKill 307,270 326,286 body=2 armor=181325 hair=331
+actor ~Lucifer~ 322,262 318,262 body=3 armor=133033 hair=431
+actor Nightmare 286,284 288,277 body=2 armor=188155 hair=431
+actor Azrael 340,270 343,277 body=3 armor=130073 hair=331
+actor StormRider 312,288 308,286 body=2 armor=181615 hair=332
+actor BloodMoon 296,292 295,285 body=3 armor=188625 hair=431 mount=300440
+actor Ghost_Rider 334,254 325,254 body=2 armor=181945 hair=431
+actor LadyDeath 280,262 287,259 body=3 armor=130103 hair=332
+actor Sephiroth 345,262 349,262 body=2 armor=133073 hair=332
 -0.3 me run 344,305
 0.75 me jump 357,304
 1.75 me jump 357,290
@@ -33,127 +34,127 @@ cam 0 me 1.15 60,-20
 cam 4.2 me 1.05 -60,-20
 cam 10.8 306,268 0.24 0,0
 
-2.1 Luna jump 290,284
-3.4 Luna jump 280,290
-5.0 Luna run 268,300
-0.5 Selin run 300,282 290,300
-1.6 Baran jump 330,276
-2.7 Baran jump 320,284
-5.6 Baran jump 306,290
-3 Drake run 296,262 290,250
-4.1 Onyx run 300,284
-7 Onyx jump 312,280
-2.2 Asya run 330,276 316,290
-6 Mavi jump 306,272
-7.2 Mavi jump 294,270
-1 Raven run 300,262 318,262
-4 Ronin act 190
-1.2 Kaan act 190
-5.2 Ares act 200
+2.1 IceQueen jump 290,284
+3.4 IceQueen jump 280,290
+5.0 IceQueen run 268,300
+0.5 DragonHeart run 300,282 290,300
+1.6 Azrael jump 330,276
+2.7 Azrael jump 320,284
+5.6 Azrael jump 306,290
+3 BloodMoon run 296,262 290,250
+4.1 Nightmare run 300,284
+7 Nightmare jump 312,280
+2.2 Ghost_Rider run 330,276 316,290
+6 BladeMaster jump 306,272
+7.2 BladeMaster jump 294,270
+1 LadyDeath run 300,262 318,262
+4 *Phoenix* act 190
+1.2 xXShadowXx act 190
+5.2 SilentKill act 200
 
-actor Echo 336,255 336,257 body=3 armor=192325 hair=340
-4.0 Echo act 200
-actor Leyla 336,257 336,255 body=2 armor=181805 hair=431
-2.9 Leyla jump 324,262
-4.0 Leyla jump 313,265
-actor Viper 327,289 321,283 body=2 armor=181915 hair=331
-4.1 Viper jump 316,289
-6.7 Viper jump 306,297
-actor Emre 293,272 291,274 body=3 armor=133073 hair=431
-actor Jade 291,274 293,272 body=3 armor=131283 hair=331
-7.0 Jade act 200
-actor Poyraz 325,272 329,277 body=2 armor=181365 hair=431 mount=300280
-5.9 Poyraz jump 323,281
-8.5 Poyraz jump 331,277
-9.45 Poyraz jump 342,280
-10.55 Poyraz jump 329,279
-actor Storm 330,240 328,243 body=3 armor=188655 hair=332
-4.4 Storm act 190
-actor Nehir 328,243 331,237 body=3 armor=188155 hair=331
-2.0 Nehir jump 338,231
-4.6 Nehir jump 347,233
-5.7 Nehir jump 339,234
-actor Blaze 331,237 330,240 body=2 armor=181805 hair=332
-4.7 Blaze jump 326,248
-6.5 Blaze jump 318,242
-actor Arda 340,240 341,237 body=2 armor=181365 hair=330
-actor Willow 341,237 340,240 body=2 armor=182325 hair=332
-5.6 Willow act 200
-actor Cenk 311,278 308,284 body=2 armor=188175 hair=335
-3.1 Cenk jump 319,279
-4.2 Cenk jump 325,267
-6.0 Cenk jump 332,276
-8.6 Cenk jump 341,288
-actor Frost 312,271 309,269 body=2 armor=133073 hair=431
-4.7 Frost act 190
-actor Ece 309,269 312,271 body=2 armor=182325 hair=130
-actor Saga 309,286 312,286 body=3 armor=181365 hair=335
-5.5 Saga jump 316,296
-8.1 Saga jump 321,288
-actor Kuzey 295,295 301,289 body=3 armor=188155 hair=332
-5.5 Kuzey jump 301,285
-6.6 Kuzey jump 310,293
-9.2 Kuzey jump 299,293
-11.0 Kuzey jump 296,282
-actor Ivy 294,281 299,279 body=3 armor=181655 hair=335 mount=300280
-4.7 Ivy jump 292,273
-5.65 Ivy jump 294,265
-6.6 Ivy jump 302,271
-8.4 Ivy jump 299,261
-actor Bora 311,292 313,292 body=3 armor=188475 hair=330
-actor Nova 313,292 311,292 body=3 armor=181655 hair=430
-5.5 Nova jump 305,295
-8.1 Nova jump 314,289
-10.7 Nova jump 325,283
-actor Defne 344,282 345,284 body=3 armor=188545 hair=531
-actor Rogue 345,284 341,279 body=3 armor=188155 hair=531
-actor Alp 341,279 344,282 body=3 armor=188155 hair=330
-actor Pearl 322,278 320,276 body=3 armor=181365 hair=335
-actor Umut 320,276 322,278 body=3 armor=181365 hair=340
-3.2 Umut jump 332,274
-5.0 Umut jump 331,287
-6.8 Umut jump 322,278
-actor Shade 280,291 281,293 body=3 armor=192325 hair=130
-4.8 Shade jump 293,298
-6.6 Shade jump 303,294
-7.7 Shade jump 290,298
-actor Derya 281,293 283,294 body=2 armor=181805 hair=330
-5.0 Derya jump 273,304
-6.8 Derya jump 277,291
-actor Zen 283,294 280,291 body=2 armor=182325 hair=331
-actor Toprak 301,266 303,260 body=2 armor=181805 hair=335
-4.9 Toprak jump 314,265
-7.5 Toprak jump 317,252
-9.3 Toprak jump 304,243
-11.9 Toprak jump 315,241
-actor Iris 323,286 319,285 body=3 armor=134283 hair=430 mount=300480
-2.8 Iris jump 317,273
-3.75 Iris jump 325,281
-actor Ozan 336,278 338,279 body=3 armor=181665 hair=335
-actor Lotus 338,279 336,278 body=3 armor=181625 hair=130
-actor Efe 338,276 340,275 body=2 armor=182325 hair=335
-1.8 Efe jump 338,286
-3.6 Efe jump 351,285
-5.4 Efe jump 350,296
-actor Orion 340,275 338,276 body=3 armor=181685 hair=335
-actor Naz 344,277 345,275 body=3 armor=131283 hair=331
-actor Flint 345,275 344,277 body=3 armor=191605 hair=335
-5.7 Flint act 190
-actor Melis 291,285 289,284 body=3 armor=188155 hair=331
-actor Comet 289,284 292,283 body=2 armor=188175 hair=531
-actor Kerem 292,283 291,285 body=2 armor=181325 hair=331
-actor Sage 298,277 296,276 body=3 armor=181625 hair=431
-5.6 Sage act 200
-actor Idil 296,276 297,279 body=3 armor=188655 hair=531
-4.2 Idil jump 291,268
-6.8 Idil jump 287,260
-actor Titan 297,279 298,277 body=3 armor=181685 hair=330
-0.9 Titan jump 304,269
-2.0 Titan jump 309,261
-4.6 Titan jump 319,257
-7.2 Titan jump 310,259
-actor Lara 332,267 330,265 body=2 armor=192575 hair=335
-actor Hawk 330,265 335,266 body=2 armor=181675 hair=332
-8.2 Hawk act 190
-actor Sude 335,266 332,267 body=3 armor=181665 hair=332
-6.1 Sude act 190
+actor WhiteWolf 336,255 336,257 body=3 armor=192325 hair=340
+4.0 WhiteWolf act 200
+actor KingSlayer 336,257 336,255 body=2 armor=181805 hair=431
+2.9 KingSlayer jump 324,262
+4.0 KingSlayer jump 313,265
+actor DeathWish 327,289 321,283 body=2 armor=181915 hair=331
+4.1 DeathWish jump 316,289
+6.7 DeathWish jump 306,297
+actor Valkyrie 293,272 291,274 body=3 armor=133073 hair=431
+actor Hellboy 291,274 293,272 body=3 armor=131283 hair=331
+7.0 Hellboy act 200
+actor Legolas 325,272 329,277 body=2 armor=181365 hair=431 mount=300280
+5.9 Legolas jump 323,281
+8.5 Legolas jump 331,277
+9.45 Legolas jump 342,280
+10.55 Legolas jump 329,279
+actor SilverFox 330,240 328,243 body=3 armor=188655 hair=332
+4.4 SilverFox act 190
+actor Mystique 328,243 331,237 body=3 armor=188155 hair=331
+2.0 Mystique jump 338,231
+4.6 Mystique jump 347,233
+5.7 Mystique jump 339,234
+actor ZeroCool 331,237 330,240 body=2 armor=181805 hair=332
+4.7 ZeroCool jump 326,248
+6.5 ZeroCool jump 318,242
+actor xDrakex 340,240 341,237 body=2 armor=181365 hair=330
+actor Vendetta 341,237 340,240 body=2 armor=182325 hair=332
+5.6 Vendetta act 200
+actor Immortal 311,278 308,284 body=2 armor=188175 hair=335
+3.1 Immortal jump 319,279
+4.2 Immortal jump 325,267
+6.0 Immortal jump 332,276
+8.6 Immortal jump 341,288
+actor Anubis 312,271 309,269 body=2 armor=133073 hair=431
+4.7 Anubis act 190
+actor LoneWolf 309,269 312,271 body=2 armor=182325 hair=130
+actor Nemesis 309,286 312,286 body=3 armor=181365 hair=335
+5.5 Nemesis jump 316,296
+8.1 Nemesis jump 321,288
+actor Serenity 295,295 301,289 body=3 armor=188155 hair=332
+5.5 Serenity jump 301,285
+6.6 Serenity jump 310,293
+9.2 Serenity jump 299,293
+11.0 Serenity jump 296,282
+actor OldSchool 294,281 299,279 body=3 armor=181655 hair=335 mount=300280
+4.7 OldSchool jump 292,273
+5.65 OldSchool jump 294,265
+6.6 OldSchool jump 302,271
+8.4 OldSchool jump 299,261
+actor Kratos 311,292 313,292 body=3 armor=188475 hair=330
+actor Lilith 313,292 311,292 body=3 armor=181655 hair=430
+5.5 Lilith jump 305,295
+8.1 Lilith jump 314,289
+10.7 Lilith jump 325,283
+actor Assassin47 344,282 345,284 body=3 armor=188545 hair=531
+actor Eternity 345,284 341,279 body=3 armor=188155 hair=531
+actor Maximus 341,279 344,282 body=3 armor=188155 hair=330
+actor BlackRose 322,278 320,276 body=3 armor=181365 hair=335
+actor Reaper 320,276 322,278 body=3 armor=181365 hair=340
+3.2 Reaper jump 332,274
+5.0 Reaper jump 331,287
+6.8 Reaper jump 322,278
+actor Spartacus 280,291 281,293 body=3 armor=192325 hair=130
+4.8 Spartacus jump 293,298
+6.6 Spartacus jump 303,294
+7.7 Spartacus jump 290,298
+actor Sniper_Elf 281,293 283,294 body=2 armor=181805 hair=330
+5.0 Sniper_Elf jump 273,304
+6.8 Sniper_Elf jump 277,291
+actor Achilles 283,294 280,291 body=2 armor=182325 hair=331
+actor FrostBite 301,266 303,260 body=2 armor=181805 hair=335
+4.9 FrostBite jump 314,265
+7.5 FrostBite jump 317,252
+9.3 FrostBite jump 304,243
+11.9 FrostBite jump 315,241
+actor Hades 323,286 319,285 body=3 armor=134283 hair=430 mount=300480
+2.8 Hades jump 317,273
+3.75 Hades jump 325,281
+actor Obsidian 336,278 338,279 body=3 armor=181665 hair=335
+actor Tempest 338,279 336,278 body=3 armor=181625 hair=130
+actor Warlock 338,276 340,275 body=2 armor=182325 hair=335
+1.8 Warlock jump 338,286
+3.6 Warlock jump 351,285
+5.4 Warlock jump 350,296
+actor Zephyr 340,275 338,276 body=3 armor=181685 hair=335
+actor Ragnar 344,277 345,275 body=3 armor=131283 hair=331
+actor DeadEye 345,275 344,277 body=3 armor=191605 hair=335
+5.7 DeadEye act 190
+actor SwordSaint 291,285 289,284 body=3 armor=188155 hair=331
+actor Moonlight 289,284 292,283 body=2 armor=188175 hair=531
+actor Dr4gon 292,283 291,285 body=2 armor=181325 hair=331
+actor Pandora 298,277 296,276 body=3 armor=181625 hair=431
+5.6 Pandora act 200
+actor Inferno 296,276 297,279 body=3 armor=188655 hair=531
+4.2 Inferno jump 291,268
+6.8 Inferno jump 287,260
+actor RedLotus 297,279 298,277 body=3 armor=181685 hair=330
+0.9 RedLotus jump 304,269
+2.0 RedLotus jump 309,261
+4.6 RedLotus jump 319,257
+7.2 RedLotus jump 310,259
+actor Trinity 332,267 330,265 body=2 armor=192575 hair=335
+actor Vampiro 330,265 335,266 body=2 armor=181675 hair=332
+8.2 Vampiro act 190
+actor Odin 335,266 332,267 body=3 armor=181665 hair=332
+6.1 Odin act 190

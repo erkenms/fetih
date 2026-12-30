@@ -1,8 +1,10 @@
 #! size 1080x1920
 #! music mountain 19.1
+#! old 4.7 5.5
 map bird_island 820,620
 length 11
 npcs
+guards
 lag 420
 me 2 820,624 828,616 body=3 armor=133073 hair=330 right=500219
 mob birdman 823,637 822,622

@@ -1,0 +1,60 @@
+#! size 1080x1920
+#! music music03 0.1
+map desert_city 540,396
+length 10
+npcs
+guards
+me 0 531,387 540,396 body=3 armor=130283 hair=330 right=410339 left=410339 name=SoulReaver
+lag 260
+cam 0 me 1.0 90,60
+cam 2.1 me 0.95 110,60
+cam 3.6 me 0.95 0,40
+cam 5.2 me 0.92 -70,130
+cam 6.6 me 0.9 0,40
+cam 9.8 me 0.72 0,20
+-0.15 me jump 540,396
+-1.4 mobs:0-14 prey me
+0.75 me cast fast_blade 550,396
+1.1 mobs hurt 546,396 8 55
+1.95 me cast dragon_whirl 551,397
+2.5 mobs hurt me 6 25
+2.9 mobs hurt me 6 25
+3.4 mobs hurt me 9 100
+2.6 mobs:15-28 prey me
+3.75 me jump 553,405
+4.95 me cast fast_blade 553,415
+5.3 mobs hurt 553,412 9 70
+6.1 me jump 553,412
+6.95 me cast hercules 553,413
+7.3 mobs hurt me 12 100
+8.5 me jump 543,416
+9.4 me turn 553,412
+mob hill_monster 552,401 540,396
+mob hill_monster 557,394 540,396
+mob hill_monster 554,401 540,396
+mob hill_monster 556,402 540,396
+mob hill_monster 558,392 540,396
+mob hill_monster 556,396 540,396
+mob hill_monster 552,399 540,396
+mob hill_monster 557,400 540,396
+mob hill_monster 556,398 540,396
+mob hill_monster 559,394 540,396
+mob hill_monster 555,392 540,396
+mob hill_monster 549,396 540,396
+mob hill_monster 549,394 540,396
+mob hill_monster 558,397 540,396
+mob hill_monster 552,397 540,396
+mob hill_monster_elite 551,418 540,396
+mob hill_monster_elite 554,415 540,396
+mob hill_monster_elite 551,413 540,396
+mob hill_monster_elite 549,415 540,396
+mob hill_monster_elite 551,421 540,396
+mob hill_monster_elite 558,413 540,396
+mob hill_monster_elite 555,420 540,396
+mob hill_monster_elite 555,422 540,396
+mob hill_monster_elite 549,420 540,396
+mob hill_monster_elite 558,417 540,396
+mob hill_monster_elite 558,421 540,396
+mob hill_monster_elite 551,415 540,396
+mob hill_monster_elite 553,419 540,396
+mob hill_monster_elite 556,418 540,396

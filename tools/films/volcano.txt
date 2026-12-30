@@ -1,0 +1,36 @@
+#! size 1080x1920
+#! music mountain 17.15
+map mystic_castle 284,398
+length 8.4
+npcs
+me 6 278,392 284,398 body=3 armor=134293 hair=431 right=421339 name=Lord_Inferno
+lag 280
+cam 0 me 1.1 0,60
+cam 1.0 me 1.05 0,20
+cam 3.4 me 1.0 0,20
+cam 4.0 me 0.85 0,-40
+cam 9 me 0.7 0,-60
+-0.2 me jump 284,398
+-1 mobs prey me
+1.0 me cast tornado 293,401
+1.8 mobs hurt 290,400 6 40
+2.6 me jump 283,399
+3.6 me cast volcano 284,398
+4.4 mobs hurt me 14 45
+5.2 mobs hurt me 14 15
+5.8 me cast fire_meteor 289,401 mob
+6.7 mobs hurt me 16 100
+mob tomb_bat 290,397 284,398
+mob tomb_bat 283,405 284,398
+mob tomb_bat 289,403 284,398
+mob tomb_bat 278,400 284,398
+mob tomb_bat 284,392 284,398
+mob tomb_bat 292,401 284,398
+mob tomb_bat 287,407 284,398
+mob tomb_bat 279,406 284,398
+mob tomb_bat 292,393 284,398
+mob tomb_bat 294,406 284,398
+mob tomb_bat 296,399 284,398
+mob tomb_bat 285,410 284,398
+mob tomb_bat 278,394 284,398
+mob tomb_bat 296,394 284,398

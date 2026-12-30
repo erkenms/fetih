@@ -6,32 +6,32 @@
 map twin_city 225,225
 lag 420
 length 13.5
-actor girl 224,234 212,234 body=2 armor=188155 hair=431 sit
-actor man 250,246 236,240 body=3 armor=181625 hair=330
-actor c1 230,227 233,230 body=2 armor=181745 hair=330
-actor c2 233,229 230,226 body=3 armor=188175 hair=331
-actor c3 239,218 232,212 body=2 armor=181915 hair=431 sit
-actor rider 262,236 250,236 body=3 armor=188545 hair=330 mount=300480
-actor c4 240,232 246,236 body=3 armor=181655 hair=330
--0.15 man jump 239,240
-0.9 man jump 229,235
-2.0 girl act 0
-2.25 girl turn man
-2.15 man act 190
-3.1 girl act 190
-4.4 man act 0
-4.45 man run 227,238 224,237
-5.3 girl turn 212,234
-5.75 girl act 250
-6.0 man turn 212,237
-6.5 man act 250
-4.2 c4 run 247,240 254,246
-6.2 c2 act 190
-7.2 rider run 250,235 240,234 232,231
-8.3 c1 turn rider
-9.0 c2 turn rider
-10.2 rider turn c1
-10.8 c1 act 190
+actor xXShadowXx 224,234 212,234 body=2 armor=188155 hair=431 sit
+actor DarkSoul 250,246 236,240 body=3 armor=181625 hair=330
+actor IceQueen 230,227 233,230 body=2 armor=181745 hair=330
+actor NoMercy 233,229 230,226 body=3 armor=188175 hair=331
+actor BladeMaster 239,218 232,212 body=2 armor=181915 hair=431 sit
+actor *Phoenix* 262,236 250,236 body=3 armor=188545 hair=330 mount=300480
+actor DragonHeart 240,232 246,236 body=3 armor=181655 hair=330
+-0.15 DarkSoul jump 239,240
+0.9 DarkSoul jump 229,235
+2.0 xXShadowXx act 0
+2.25 xXShadowXx turn DarkSoul
+2.15 DarkSoul act 190
+3.1 xXShadowXx act 190
+4.4 DarkSoul act 0
+4.45 DarkSoul run 227,238 224,237
+5.3 xXShadowXx turn 212,234
+5.75 xXShadowXx act 250
+6.0 DarkSoul turn 212,237
+6.5 DarkSoul act 250
+4.2 DragonHeart run 247,240 254,246
+6.2 NoMercy act 190
+7.2 *Phoenix* run 250,235 240,234 232,231
+8.3 IceQueen turn *Phoenix*
+9.0 NoMercy turn *Phoenix*
+10.2 *Phoenix* turn IceQueen
+10.8 IceQueen act 190
 cam 0 224,234 1.35 0,-60
 cam 0.3 224,234 1.35 0,-60
 cam 2.5 226,235 1.1 10,-60

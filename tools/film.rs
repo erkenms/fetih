@@ -12,6 +12,7 @@ pub static HEARD: Mutex<Vec<(String, f32, f32, u64)>> = Mutex::new(Vec::new());
 /// What the hero wears, whatever is in its bag.
 pub static WORN: Mutex<Option<Look>> = Mutex::new(None);
 static HUD: AtomicU32 = AtomicU32::new(0);
+static LARGER: AtomicU32 = AtomicU32::new(0);
 static HIDDEN: AtomicU32 = AtomicU32::new(0);
 /// Zoom, focus x and y, as bits.
 static VIEW: [AtomicU32; 3] = [const { AtomicU32::new(0) }; 3];
@@ -22,6 +23,11 @@ pub fn hides_hero() -> bool {
 
 pub fn shows_hud() -> bool {
     HUD.load(Ordering::Relaxed) == 1
+}
+
+/// Names and lives alone are as large in the original's small picture as in ours.
+pub fn ui_scale(size: (u32, u32), usual: f32) -> f32 {
+    if shows_hud() { usual * LARGER.load(Ordering::Relaxed) as f32 / 100.0 } else { size.1 as f32 / 860.0 }
 }
 
 pub fn camera(size: (u32, u32)) -> Camera {
@@ -134,6 +140,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let (mut names, mut cues, mut keys) = (Vec::<String>::new(), Vec::new(), Vec::new());
     let (mut mobs, mut length, mut lag) = (Vec::<Mob>::new(), 10_000.0, 260.0);
     HIDDEN.store(1, Ordering::Relaxed);
+    game.ui.prefs.status = false;
     let mut next_id = 1000;
     let mut stalls: Vec<(u32, String, String)> = Vec::new();
     let mut lines = std::collections::VecDeque::from(lines);
@@ -149,7 +156,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
             "length" => length = words[0].parse::<f64>()? * 1000.0,
             "hud" => {
                 HUD.store(1, Ordering::Relaxed);
-                game.ui.prefs.status = false;
+                LARGER.store(words.get(1).map_or(Ok(100), |p| p.parse())?, Ordering::Relaxed);
             }
             // bag SILVER ITEM[xAMOUNT]...
             "bag" => {
@@ -191,11 +198,22 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     }
                 }
             }
+            // guards: those at their posts
+            "guards" => {
+                let map = game.world.id;
+                for s in data::get().spawns.iter().filter(|s| s.map == map && s.spread == 0) {
+                    next_id += 1;
+                    let life = game.kinds.get(&s.monster).context("guard")?.life;
+                    let kind = s.monster.clone();
+                    let facing = f32::from(s.dir) * 45.0;
+                    game.apply(net::Down::MonsterAppear { id: next_id, kind, from: s.at, cell: s.at, hp: life, life, facing }, 0.0);
+                }
+            }
             // me CLASS X,Y FACE [look]
             "me" => {
                 HIDDEN.store(0, Ordering::Relaxed);
                 game.become_class(words[0].parse()?, gm::Preset::Maxed);
-                game.hero.name = option(words, "name").unwrap_or_else(|| "Erken".to_owned());
+                game.hero.name = option(words, "name").unwrap_or_else(|| "ShadowFury".to_owned());
                 game.hero.teleport(&game.world, cell(&words[1]), 0.0);
                 let to = game.world.point_at(point(&words[2]).unwrap());
                 game.hero.turn_to(to);
@@ -390,7 +408,15 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                         game.hero.mp = 100_000;
                         game.hero.stop_gesture(now);
                         let aim = c.rest.get(1).and_then(|p| point(p));
-                        game.spell = Some((id, aim.map_or(Aim::Hero, Aim::Ground)));
+                        // Or at `mob`, the nearest to it.
+                        let near = |at: Vec2| {
+                            let at = game.world.point_at(at);
+                            let far = |i: &usize| game.monsters[*i].pos.distance_squared(at);
+                            (0..game.monsters.len()).filter(|&i| game.monsters[i].alive()).min_by(|a, b| far(a).total_cmp(&far(b)))
+                        };
+                        let role = aim.filter(|_| c.rest.get(2).is_some_and(|w| w == "mob")).and_then(near);
+                        let aim = aim.map_or(Aim::Hero, Aim::Ground);
+                        game.spell = Some((id, role.map_or(aim, |i| Aim::Role(Target::Monster(i)))));
                     }
                     // NAME swing ACTION X,Y MS
                     "swing" => {
@@ -411,6 +437,49 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                             }
                         }
                     }
+                    // mobs hurt X,Y|NAME CELLS PERCENT
+                    "hurt" => {
+                        let at = game.film_target(&names, &arg);
+                        let at = game.world.cell_at(at);
+                        let (cells, share): (f32, u32) = (c.rest[1].parse()?, c.rest[2].parse()?);
+                        for m in &mobs {
+                            let i = game.monsters.iter().position(|o| o.id == m.id).unwrap();
+                            let o = &game.monsters[i];
+                            if felled.contains(&m.id) || game.world.cell_at(o.pos).distance(at) > cells {
+                                continue;
+                            }
+                            let damage = o.kind.life * share / 100 + m.id * 37 % 211;
+                            let hp = if share >= 100 { 0 } else { o.hp.saturating_sub(damage) };
+                            let dealt = o.hp - hp;
+                            if hp == 0 {
+                                felled.insert(m.id);
+                            }
+                            let me = game.online.id;
+                            game.apply(net::Down::MonsterHurt { id: m.id, by: me, damage, dealt, hp, from: None, poison: false, fatal: false }, now);
+                        }
+                    }
+                    // me place SKILL X,Y: what the server would lay there
+                    "place" => {
+                        next_id += 1;
+                        let skill = data::get().skills.get(&arg).with_context(|| arg.clone())?.kind;
+                        let at = cell(&c.rest[1]);
+                        let by = game.online.id;
+                        game.apply(net::Down::Placed { id: next_id, by, skill, cell: at.to_array(), toward: [1.0, 0.0], gear: 0 }, now);
+                    }
+                    // me life PERCENT
+                    "life" => {
+                        let most = game.hero.stats(game.ui.worn_items()).max_hp;
+                        game.hero.hp = most * arg.parse::<u32>()? / 100;
+                    }
+                    // me struck DAMAGE: what the shield doesn't take
+                    "struck" => {
+                        let damage: u32 = arg.parse()?;
+                        let through = game.status.absorb(damage, now);
+                        let hp = game.hero.hp.saturating_sub(through).max(1);
+                        let by = net::Target::Monster(mobs[0].id);
+                        let id = game.online.id;
+                        game.apply(net::Down::Struck { id, by, damage: through, absorbed: damage - through, hp }, now);
+                    }
                     "say" => {
                         let id = who_id(&names, &c.who);
                         let body = c.rest.join(" ");
@@ -418,7 +487,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                     }
                     "drop" => {
                         next_id += 1;
-                        game.apply(net::Down::GroundItem { id: next_id, type_id: arg.parse()?, cell: cell(&c.rest[1]).to_array() }, now);
+                        game.apply(net::Down::GroundItem { id: next_id, type_id: arg.parse()?, cell: cell(&c.rest[1]).to_array(), plus: 0 }, now);
                     }
                     // me shop NAME ITEM:CELL:PRICE...
                     "shop" => {

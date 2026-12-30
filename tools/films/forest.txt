@@ -1,20 +1,21 @@
 #! size 1080x1920
 #! music snow 34.3
+#! old 4.0 4.8
 #! sound 0 sound/wind.wav 0.22
 #! sound 5.2 sound/bird.wav 0.06
 map phoenix_castle 165,250
 lag 300
 length 9.6
-actor girl 187,265 174,257 body=2 armor=181365 hair=330
-0.15 girl jump 173,257
-1.15 girl run 169,253
-1.75 girl jump 168,241
-2.8 girl run 162,240 157,240
-4.1 girl jump 151,245
-5.6 girl turn 140,241
-7.4 girl act 250
-cam 0 girl 1.15 -30,-50
-cam 2.0 girl 1.15 -10,-50
-cam 3.7 girl 1.2 -10,80
-cam 5.0 girl 1.2 -40,100
-cam 10 girl 1.3 -80,85
+actor Mystique 187,265 174,257 body=2 armor=181365 hair=330
+0.15 Mystique jump 173,257
+1.15 Mystique run 169,253
+1.75 Mystique jump 168,241
+2.8 Mystique run 162,240 157,240
+4.1 Mystique jump 151,245
+5.6 Mystique turn 140,241
+7.4 Mystique act 250
+cam 0 Mystique 1.15 -30,-50
+cam 2.0 Mystique 1.15 -10,-50
+cam 3.7 Mystique 1.2 -10,80
+cam 5.0 Mystique 1.2 -40,100
+cam 10 Mystique 1.3 -80,85

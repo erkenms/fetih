@@ -1,0 +1,31 @@
+#! size 1080x1920
+#! music centralplains 1.9
+#! old 0:1 1.6:1 2.6:0.5 5.6:0.5 6.6:0
+#! sound 0 sound/wind.wav 0.22
+#! sound 6.4 sound/bird.wav 0.06
+map twin_city 224,236
+npcs
+guards
+lag 420
+length 10
+actor DarkSoul 232,256 225,246 body=3 armor=188155 hair=330
+actor IceQueen 227,236 225,246 body=2 armor=181365 hair=330
+actor NoMercy 246,232 238,240 body=3 armor=188545 hair=330 mount=300480
+actor ~Lucifer~ 231,239 227,236 body=3 armor=188625 hair=431
+-0.5 DarkSoul jump 225,246
+0.7 DarkSoul turn IceQueen
+1.4 IceQueen act 190
+2.0 DarkSoul act 190
+3.3 DarkSoul jump 225,238
+2.1 NoMercy run 238,241 231,249 222,258
+4.3 IceQueen turn DarkSoul
+4.4 DarkSoul turn IceQueen
+4.7 ~Lucifer~ act 200
+5.9 ~Lucifer~ run 238,240 246,236
+6.6 IceQueen turn 212,221
+7.0 DarkSoul turn 210,223
+7.3 IceQueen act 250
+8.0 DarkSoul act 250
+cam 0 223,239 0.76 0,-40
+cam 6.6 223,239 0.76 0,-40
+cam 10.5 224,234 0.52 50,-200
