@@ -5665,7 +5665,7 @@ impl Game {
             let Some([a, b]) = w.gate_at(c).filter(|_| slot >= visible.len()) else {
                 continue;
             };
-            let wall = |i: usize| visible.get(i).is_some_and(|s| s.base.near(a, b, 4));
+            let wall = |i: usize| visible.get(i).is_some_and(|s| s.base.of_gate(a, b));
             let from = order.iter().position(|&i| i == slot);
             let to = order[decks..]
                 .iter()

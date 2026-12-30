@@ -610,7 +610,7 @@ impl World {
 
     /// Whether who stands on `c` is drawn before `s`, so under it.
     fn hidden_by(&self, c: IVec2, s: &Base) -> bool {
-        self.gate_at(c).is_some_and(|[a, b]| s.near(a, b, 4))
+        self.gate_at(c).is_some_and(|[a, b]| s.of_gate(a, b))
             || Base::new(c.x, c.y, (1, 1)).before(s)
     }
 
@@ -657,12 +657,18 @@ impl World {
             if !near || !solid || behind == self.hidden_by(to, &s.base) {
                 continue;
             }
-            if gate.is_some_and(|[a, b]| s.base.near(a, b, 4)) {
+            if let Some([a, b]) = gate.filter(|&[a, b]| s.base.of_gate(a, b)) {
+                let out = |c: IVec2| (c - b).dot(along(a, b)) > 0;
+                let crosses = out(first) != out(to);
                 through.push(Pass {
                     sprite: i,
-                    behind,
-                    at: front(behind).unwrap_or_default() as f32 / STEPS as f32,
-                    through: true,
+                    behind: behind || !crosses,
+                    // Short of its front, the wall is over the hero all the way.
+                    at: match front(behind) {
+                        Some(step) if crosses => step as f32 / STEPS as f32,
+                        _ => f32::INFINITY,
+                    },
+                    through: crosses,
                 });
                 continue;
             }
@@ -1793,6 +1799,12 @@ fn world_to_cell(width: i32, p: Vec2) -> IVec2 {
         .as_ivec2()
 }
 
+/// Which way one goes out through the gate from `a` to `b`: toward the viewer.
+fn along(a: IVec2, b: IVec2) -> IVec2 {
+    let size = b - a;
+    if size.y > size.x { IVec2::Y } else { IVec2::X }
+}
+
 /// A map object's base: cells x in (x − w, x], y in (y − h, y].
 #[derive(Clone, Copy)]
 pub struct Base {
@@ -1821,12 +1833,14 @@ impl Base {
         (y - h + 1..=y).flat_map(move |y| (x - w + 1..=x).map(move |x| IVec2::new(x, y)))
     }
 
-    /// Whether it comes within `cells` of the cells from `a` to `b`.
-    pub fn near(&self, a: IVec2, b: IVec2, cells: i32) -> bool {
-        self.x >= a.x - cells
-            && self.x - self.w < b.x + cells
-            && self.y >= a.y - cells
-            && self.y - self.h < b.y + cells
+    /// Whether it is a piece of the wall whose gate is the cells from `a` to `b`, and not of what
+    /// leads there.
+    pub fn of_gate(&self, a: IVec2, b: IVec2) -> bool {
+        self.x >= a.x - 4
+            && self.x - self.w < b.x + 4
+            && self.y >= a.y - 4
+            && self.y - self.h < b.y + 4
+            && (IVec2::new(self.x, self.y) - a).dot(along(a, b)) >= 0
     }
 
     /// The client's rule: a base wholly past the other on x, then on y, is in front;
