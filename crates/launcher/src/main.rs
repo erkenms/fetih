@@ -225,7 +225,7 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
     }
 }
 
-fn browse(url: &str) {
+fn browse(url: &'static str) {
     let mut open = if cfg!(target_os = "macos") {
         Command::new("open")
     } else if cfg!(windows) {
@@ -235,9 +235,11 @@ fn browse(url: &str) {
     } else {
         Command::new("xdg-open")
     };
-    if let Err(e) = open.arg(url).spawn() {
-        eprintln!("opening {url}: {e}");
-    }
+    std::thread::spawn(move || match open.arg(url).status() {
+        Ok(status) if status.success() => {}
+        Ok(status) => eprintln!("opening {url}: {status}"),
+        Err(e) => eprintln!("opening {url}: {e}"),
+    });
 }
 
 /// Starts the game, and says whether it kept running or was closed in order.
