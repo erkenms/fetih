@@ -1,0 +1,31 @@
+#! size 1080x1920
+#! then hunt3
+map bird_island 830,612
+length 2.1
+lag 420
+me 2 822,628 832,618 body=3 armor=133073 hair=330 right=500219
+mob birdman 833,628 822,628
+mob birdman 829,626 822,628
+mob birdman 823,621 822,628
+mob birdman 830,613 822,628
+mob birdman 830,619 822,628
+mob birdman 829,621 822,628
+mob birdman 831,627 822,628
+mob birdman 833,626 822,628
+mob birdman 824,617 822,628
+mob birdman 827,625 822,628
+mob birdman 830,623 822,628
+mob birdman 833,618 822,628
+mob birdman 822,618 822,628
+mob birdman 833,623 822,628
+mob birdman 830,615 822,628
+mob birdman 836,624 822,628
+mob birdman 824,623 822,628
+mob birdman 827,622 822,628
+mob birdman 830,617 822,628
+mob birdman 828,617 822,628
+-1.2 mobs prey me
+-1.1 me flies on
+0.55 me cast scatter 830,620
+cam 0 me 1.0 170,20
+cam 3 me 0.95 190,30

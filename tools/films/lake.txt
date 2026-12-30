@@ -1,0 +1,27 @@
+#! size 1080x1920
+#! music desert 0.1
+#! sound 0 sound/wind.wav 0.22
+#! sound 0.3 sound/bird.wav 0.05
+#! sound 7.2 sound/bird.wav 0.05
+map twin_city 225,225
+lag 420
+length 12
+actor girl 224,234 212,234 body=2 armor=188155 hair=431 sit
+actor man 250,246 236,240 body=3 armor=181625 hair=330
+-0.15 man jump 239,240
+0.9 man jump 229,235
+2.0 girl act 0
+2.25 girl turn man
+2.15 man act 190
+3.1 girl act 190
+4.4 man act 0
+4.45 man run 227,238 224,237
+5.3 girl turn 212,234
+5.75 girl act 250
+6.0 man turn 212,237
+6.5 man act 250
+cam 0 224,234 1.35 0,-60
+cam 0.3 224,234 1.35 0,-60
+cam 2.5 226,235 1.15 0,-40
+cam 5.2 226,235 1.15 0,-40
+cam 11.6 223,234 0.88 0,-150

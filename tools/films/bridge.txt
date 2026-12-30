@@ -1,0 +1,12 @@
+#! size 1080x1920
+#! music bigmap 49.65
+#! old 2.5 3.4
+#! sound 0 sound/wind.wav 0.22
+map bird_island 700,486
+lag 420
+length 10.3
+actor man 645,486 700,486 body=3 armor=188155 hair=330 mount=300280
+-0.9 man run 780,486
+cam 0 man 1.25 60,0
+cam 4 man 1.25 60,0
+cam 10.5 man 0.5 60,-60

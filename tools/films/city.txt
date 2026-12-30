@@ -1,0 +1,51 @@
+#! size 1920x1080
+#! music jianan 28.8
+#! sound 0 sound/wind.wav 0.22
+map twin_city 330,300
+npcs
+lag 480
+length 11.2
+actor man 333,305 345,305 body=3 armor=188155 hair=330
+actor p0 290,292 310,300 body=2 armor=181365 hair=330
+actor p1 288,295 312,308 body=3 armor=181625 hair=331
+actor p2 300,276 293,269 body=2 armor=182325 hair=330
+actor p3 304,279 307,287 body=3 armor=188175 hair=431
+actor p4 318,270 310,268 body=2 armor=182335 hair=431
+actor p5 290,268 289,264 body=3 armor=181655 hair=330
+actor p6 312,276 329,282 body=3 armor=181365 hair=330 mount=300480
+actor p7 307,270 326,286 body=2 armor=181325 hair=331
+actor p8 322,262 318,262 body=3 armor=133033 hair=431
+actor p9 286,284 288,277 body=2 armor=188155 hair=431
+actor p10 340,270 343,277 body=3 armor=130073 hair=331
+actor p11 312,288 308,286 body=2 armor=181615 hair=332
+actor p12 296,292 295,285 body=3 armor=188625 hair=431 mount=300440
+actor p13 334,254 325,254 body=2 armor=181945 hair=431
+actor p14 280,262 287,259 body=3 armor=130103 hair=332
+actor p15 345,262 349,262 body=2 armor=133073 hair=332
+-0.3 man run 344,305
+0.75 man jump 357,304
+1.75 man jump 357,290
+2.8 man run 357,284
+3.35 man jump 357,268
+4.4 man turn 330,250
+cam 0 man 1.15 60,-20
+cam 4.2 man 1.05 -60,-20
+cam 10.8 306,268 0.24 0,0
+
+2.1 p2 jump 290,284
+3.4 p2 jump 280,290
+5.0 p2 run 268,300
+0.5 p6 run 300,282 290,300
+1.6 p10 jump 330,276
+2.7 p10 jump 320,284
+5.6 p10 jump 306,290
+3 p12 run 296,262 290,250
+4.1 p9 run 300,284
+7 p9 jump 312,280
+2.2 p13 run 330,276 316,290
+6 p4 jump 306,272
+7.2 p4 jump 294,270
+1 p14 run 300,262 318,262
+4 p5 act 190
+1.2 p0 act 190
+5.2 p7 act 200

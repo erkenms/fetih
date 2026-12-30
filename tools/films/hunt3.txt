@@ -1,0 +1,42 @@
+#! size 1080x1920
+map bird_island 806,612
+length 5.8
+lag 420
+me 2 806,617 815,626 body=3 armor=133073 hair=330 right=500219
+mob birdman 809,624 806,617
+mob birdman 817,619 806,617
+mob birdman 810,618 806,617
+mob birdman 806,625 806,617
+mob birdman 811,625 806,617
+mob birdman 810,620 806,617
+mob birdman 804,626 806,617
+mob birdman 807,623 806,617
+mob birdman 812,620 806,617
+mob birdman 819,618 806,617
+mob birdman 817,617 806,617
+mob birdman 808,630 806,617
+mob birdman 812,618 806,617
+mob birdman 812,622 806,617
+mob birdman 806,629 806,617
+mob birdman 812,627 806,617
+mob birdman 810,622 806,617
+mob birdman 813,624 806,617
+mob birdman 815,618 806,617
+mob birdman 815,622 806,617
+mob birdman 816,615 806,617
+mob birdman 810,628 806,617
+mob birdman 808,626 806,617
+mob birdman 806,627 806,617
+mob birdman 815,620 806,617
+-1.2 mobs prey me
+-1.1 me flies on
+1.0 me cast scatter 815,626
+1.75 me drop 711449 818,619
+1.85 me drop 1090010 807,624
+1.95 me drop 1088001 815,628
+3.1 me flies off
+3.35 me jump 811,624
+4.3 me turn 816,629
+cam 0 me 0.8 0,130
+cam 1.8 me 0.8 0,130
+cam 4.6 813,626 1.4 0,-40
