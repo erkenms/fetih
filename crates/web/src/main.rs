@@ -184,29 +184,57 @@ fn selection(req: &Request) -> Option<Lang> {
         })
 }
 
+fn weighted<'a>(req: &'a Request, field: &'static str) -> impl Iterator<Item = (&'a str, f32)> {
+    req.headers()
+        .iter()
+        .filter(move |h| h.field.equiv(field))
+        .flat_map(|h| h.value.as_str().split(','))
+        .map(|entry| {
+            let Some((name, q)) = entry.split_once(';') else {
+                return (entry.trim(), 1.0);
+            };
+            let weight = q
+                .trim()
+                .strip_prefix(['q', 'Q'])
+                .and_then(|s| s.strip_prefix('='))
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|n| (0.0..=1.0).contains(n))
+                .unwrap_or(0.0);
+            (name.trim(), weight)
+        })
+}
+
+fn gzip(req: &Request) -> Option<bool> {
+    let (mut gzip, mut identity, mut wildcard) = (None, None, None);
+    for (name, q) in weighted(req, "Accept-Encoding") {
+        if name.eq_ignore_ascii_case("gzip") || name.eq_ignore_ascii_case("x-gzip") {
+            gzip = Some(q);
+        } else if name.eq_ignore_ascii_case("identity") {
+            identity = Some(q);
+        } else if name == "*" {
+            wildcard = Some(q);
+        }
+    }
+    let gzip = gzip.or(wildcard).unwrap_or(0.0);
+    let identity = identity.unwrap_or(if wildcard == Some(0.0) { 0.0 } else { 1.0 });
+    if gzip > 0.0 && gzip >= identity {
+        Some(true)
+    } else if identity > 0.0 {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 fn preference(req: &Request) -> Lang {
     if let Some(lang) = Lang::by_code(cookie_value(req, "lang")) {
         return lang;
     }
     let mut best = Lang::En;
     let mut weight = 0.0;
-    let entries = req
-        .headers()
-        .iter()
-        .filter(|h| h.field.equiv("Accept-Language"))
-        .flat_map(|h| h.value.as_str().split(','));
-    for entry in entries {
-        let mut parts = entry.trim().split(';');
-        let code = parts.next().unwrap().trim().split('-').next().unwrap();
-        let q = parts.next().map_or(1.0, |q| {
-            q.trim()
-                .strip_prefix(['q', 'Q'])
-                .and_then(|s| s.strip_prefix('='))
-                .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(0.0)
-        });
+    for (language, q) in weighted(req, "Accept-Language") {
+        let code = language.split('-').next().unwrap();
         if q > weight
-            && q <= 1.0
             && let Some(lang) = Lang::by_code(&code.to_ascii_lowercase())
         {
             best = lang;
@@ -381,7 +409,7 @@ impl Site {
     fn handle(&self, req: &mut Request) -> Result<Reply> {
         let path = req.url().split('?').next().unwrap().to_owned();
         if matches!(req.method(), Method::Get | Method::Head)
-            && let Some(file) = self.file(&path)?
+            && let Some(file) = self.file(req, &path)?
         {
             return Ok(file);
         }
@@ -415,7 +443,7 @@ impl Site {
     }
 
     /// The stylesheet, script, text or art at `path`, if it is one.
-    fn file(&self, path: &str) -> Result<Option<Reply>> {
+    fn file(&self, req: &Request, path: &str) -> Result<Option<Reply>> {
         if let Some(face) = path
             .strip_prefix("/portrait/")
             .or_else(|| path.strip_prefix("/portre/"))
@@ -425,7 +453,12 @@ impl Site {
             return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
         }
         if let Some(path) = path.strip_prefix("/game/") {
-            let file = self.files.answer(path);
+            let Some(compress) = gzip(req) else {
+                return Ok(Some(
+                    text(406, "").with_header(header("Vary", "Accept-Encoding")),
+                ));
+            };
+            let file = self.files.answer(path, compress);
             return Ok(Some(file.unwrap_or_else(|| text(404, ""))));
         }
         let name = path

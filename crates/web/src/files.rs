@@ -58,7 +58,7 @@ impl Files {
         }
     }
 
-    pub fn answer(&self, path: &str) -> Option<Reply> {
+    pub fn answer(&self, path: &str, compress: bool) -> Option<Reply> {
         let (version, path) = path.split_once('/')?;
         if version != self.version {
             return None;
@@ -71,23 +71,22 @@ impl Files {
             "sheet_bg.wasm.bin" => "application/wasm",
             _ => "application/octet-stream",
         };
-        Some(
-            Response::from_data(self.packed(&path)?)
-                .with_header(header("Content-Type", mime))
-                .with_header(header("Content-Encoding", "gzip"))
-                .with_header(header(
-                    "Cache-Control",
-                    "public, max-age=31536000, immutable",
-                )),
-        )
+        let mut reply = if compress {
+            Response::from_data(self.packed(&path)?).with_header(header("Content-Encoding", "gzip"))
+        } else {
+            Response::from_data(self.read(&path)?)
+        };
+        reply.add_header(header("Vary", "Accept-Encoding"));
+        reply.add_header(header("Content-Type", mime));
+        reply.add_header(header(
+            "Cache-Control",
+            "public, max-age=31536000, immutable",
+        ));
+        Some(reply)
     }
 
-    fn packed(&self, path: &str) -> Option<Vec<u8>> {
-        let mut packed = self.packed.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(small) = packed.get(path) {
-            return Some(small.clone());
-        }
-        let bytes = match path.split_once('/') {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        Some(match path.split_once('/') {
             None => {
                 let [script, code] = program(&self.sheet);
                 let file = match path {
@@ -106,7 +105,15 @@ impl Files {
                     _ => return None,
                 }
             }
-        };
+        })
+    }
+
+    fn packed(&self, path: &str) -> Option<Vec<u8>> {
+        let mut packed = self.packed.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(small) = packed.get(path) {
+            return Some(small.clone());
+        }
+        let bytes = self.read(path)?;
         let mut small = GzEncoder::new(Vec::new(), Compression::default());
         small.write_all(&bytes).ok()?;
         let small = small.finish().ok()?;
