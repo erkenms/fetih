@@ -1730,7 +1730,10 @@ impl World {
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
         if let Err(e) = self.db.save(&p.hero) {
-            eprintln!("saving {}: {e:#}", p.hero.name);
+            eprintln!("saving {} on departure: {e:#}, retrying", p.hero.name);
+            if let Err(e) = self.db.save(&p.hero) {
+                eprintln!("failed to save {} on departure: {e:#}", p.hero.name);
+            }
         }
         self.tell_watchers(conn, Down::Gone(conn));
         let mut p = self.players.remove(&conn).expect("checked above");
