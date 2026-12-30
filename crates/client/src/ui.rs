@@ -2443,8 +2443,11 @@ pub struct Ui {
     level: u32,
     dead: bool,
     tree: Option<tree::TreeView>,
-    pub tree_acts: Vec<net::TreeAct>,
+    /// Trees the hero is to have, for the server.
+    pub tree_acts: Vec<net::Tree>,
     held_tree: net::Tree,
+    /// It with the points put on it that are not confirmed yet.
+    tree_plan: Option<net::Tree>,
     tree_search: TextInput,
     /// The nodes it finds.
     tree_found: Vec<usize>,
@@ -2644,6 +2647,7 @@ impl Ui {
             tree: None,
             tree_acts: Vec::new(),
             held_tree: Default::default(),
+            tree_plan: None,
             tree_search: TextInput::new(24),
             tree_found: Vec::new(),
             orbs,
@@ -4182,8 +4186,6 @@ impl Ui {
         }
         if self.subclass_ask.is_some() {
             self.subclass_click("452-ok");
-        } else if self.close_reset_question() {
-            self.tree_click("tree-reset-ok");
         } else if self.pm.removing.is_some() {
             self.remove_asked();
         } else if self.booth_ask.is_some() {

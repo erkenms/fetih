@@ -510,16 +510,6 @@ impl Monster {
         }
     }
 
-    /// Forgets the foes who fell or went out of its sight.
-    fn left(&mut self, players: &IdMap<u32, Player>) {
-        let (map, cell) = (self.map, self.cell);
-        self.foes.retain(|f| {
-            players.get(f).is_some_and(|p| {
-                !p.dead() && p.hero.map == map && far(p.cell(), cell) <= KEEP_SIGHT
-            })
-        });
-    }
-
     /// Moves to `cell`, facing the way it went unless born there.
     fn go(&mut self, cell: IVec2, gait: Gait, now: f64) {
         if matches!(gait, Gait::Born) {
@@ -3454,6 +3444,7 @@ impl World {
             Reply::Temper(gear) => self.forge(conn, npc_id, gear, false),
             Reply::Raise(gear) => self.forge(conn, npc_id, gear, true),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
+            Reply::Forget { item } => self.relearn(conn, npc_id, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
                 if p.dead() || p.hero.silver < fare {
@@ -4136,7 +4127,7 @@ impl World {
                 p.dirty = true;
             }
             Up::Subclass(act) => self.subclass(conn, act),
-            Up::Tree(act) => self.tree(conn, act),
+            Up::Tree(to) => self.grow_tree(conn, to),
             Up::Gesture(action) => {
                 let now = self.now();
                 let p = self.player(conn);
@@ -4852,69 +4843,56 @@ impl World {
         self.tell_near(id, Down::Rose(id));
     }
 
-    /// What the passive tree window asks: a rank more or less of a node, or every point back.
-    /// A skill node's skill comes, goes or changes level with it.
-    fn tree(&mut self, id: u32, act: net::TreeAct) {
-        let p = &self.players[&id];
-        if p.dead() {
+    /// Hero `id` confirmed the points it put on its tree: `to` is what it is to be. A skill
+    /// node's skill comes and rises with it.
+    fn grow_tree(&mut self, id: u32, to: net::Tree) {
+        let h = &self.players[&id].hero;
+        if self.players[&id].dead() || !h.tree.grows(&to, h.profession, h.level) {
             return;
         }
-        let takes_back = !matches!(act, net::TreeAct::Raise(_));
-        if takes_back && (p.bout.is_some() || self.now() < p.fight.fights_until) {
-            p.notice("not_in_fight");
-            return;
-        }
-        let profession = p.hero.profession;
-        let tree = &data::get().tree;
-        let mut t = p.hero.tree.clone();
-        let changed: Vec<usize> = match act {
-            net::TreeAct::Raise(key) => {
-                match tree
-                    .index(&key)
-                    .filter(|&node| t.raise(profession, p.hero.level, node))
-                {
-                    Some(node) => vec![node],
-                    None => return,
-                }
-            }
-            net::TreeAct::Lower(key) => {
-                match tree.index(&key).filter(|&node| t.lower(profession, node)) {
-                    Some(node) => vec![node],
-                    None => return,
-                }
-            }
-            net::TreeAct::Reset => {
-                let had = std::mem::take(&mut t);
-                let nodes = 0..tree.nodes.len();
-                nodes.filter(|&node| had.rank(node) > 0).collect()
-            }
-        };
-        let had = p.hero.skills.clone();
-        let mut skills = had.clone();
-        for node in changed {
-            if let Some(kind) = rules::tree::skill_of(node) {
+        let mut skills = h.skills.clone();
+        for node in 0..data::get().tree.nodes.len() {
+            let rank = to.rank(node);
+            if rank > h.tree.rank(node)
+                && let Some(kind) = rules::tree::skill_of(node)
+            {
                 skills.retain(|&(k, _)| k != kind);
-                if let Some(level) = t.rank(node).checked_sub(1) {
-                    skills.push((kind, usize::from(level)));
-                }
+                skills.push((kind, usize::from(rank) - 1));
             }
         }
-        self.set_tree(id, t, skills);
+        self.set_tree(id, to, skills);
+    }
+
+    /// Hero `id` forgets all it learned, for one of `item`, and has its points to spend again.
+    fn relearn(&mut self, id: u32, npc_id: u32, item: u32) {
+        let p = &self.players[&id];
+        if p.dead() || p.hero.tree.spent() == 0 || p.inv().count(item) == 0 {
+            return;
+        }
+        if p.trade.is_some() || p.booth.is_some() {
+            return self.npc_says(id, npc_id, npc::told("trade_first"));
+        }
+        if p.bout.is_some() || self.now() < p.fight.fights_until {
+            return p.notice("not_in_fight");
+        }
+        let mut skills = p.hero.skills.clone();
+        skills.retain(|&(kind, _)| {
+            (0..data::get().tree.nodes.len()).all(|node| rules::tree::skill_of(node) != Some(kind))
+        });
+        self.set_tree(id, net::Tree::default(), skills);
+        // A full bag has no room for the shield it can hold no more.
+        if self.players[&id].hero.tree.spent() > 0 {
+            return;
+        }
+        self.edit_items(id, |hero| take_items(&mut hero.bag, item, 1));
         let now = self.now();
         let p = self.player(id);
-        let keeps = |&(kind, level): &(u32, usize)| {
-            (p.hero.skills.iter()).any(|&(k, l)| k == kind && l >= level)
-        };
-        if !had.iter().all(keeps) {
-            p.fight.status.unlearn(now);
-            let most = p.known(rules::skill::AZURE_SHIELD).map(|(.., rank)| {
-                let lasts = f64::from(rank.step_secs) * 1000.0;
-                (p.stats().magic(rank.power), now + lasts)
-            });
-            p.fight.status.lower_shield(most);
-            self.refresh_look(id);
-            self.send_me(id);
-        }
+        p.fight.status.unlearn(now);
+        p.fight.status.lower_shield(None);
+        self.refresh_look(id);
+        self.send_me(id);
+        self.npc_says(id, npc_id, npc::told("sage_done"));
+        self.tell_near(id, Down::Rose(id));
     }
 
     fn set_tree(&mut self, id: u32, tree: net::Tree, mut skills: Vec<(u32, usize)>) {

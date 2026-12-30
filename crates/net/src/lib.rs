@@ -1135,7 +1135,7 @@ pub enum Up {
     /// What the hero's attacks may hit.
     PkMode(PkMode),
     Subclass(SubclassAct),
-    Tree(TreeAct),
+    Tree(Tree),
     /// Gets off the steed.
     Dismount,
     /// Only game masters are heard.
@@ -1152,16 +1152,6 @@ pub enum SubclassAct {
 }
 
 /// What the passive tree window asks of a node, by its key.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub enum TreeAct {
-    /// Spends a point on its next rank.
-    Raise(String),
-    /// Takes its last rank back.
-    Lower(String),
-    /// Gives every point back.
-    Reset,
-}
-
 /// Only status visible to the other players.
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
 pub struct Effects {

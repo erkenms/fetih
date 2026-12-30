@@ -6,11 +6,12 @@
 
 - Read `classes/rogue.md`, a new class with two daggers. Nothing of it is built until you say so.
 - Hunt for an evening and take what falls to ArtisanWind (market, 259 227): meteors raise the level, Dragon Balls the grade, and two pieces join into a plus. Does something worth having fall often enough?
-- Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
+- Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
-- Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
+- Look at the new people and their goods with the real art: ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
 - Play a new hero through its first errands and first day's jar, to about level 16. Are the keepers' words right? Then fill a jar at 40 and at 100: are 300 of one monster too many?
-- Is 10% of the silver you carry a fair price for being killed?
+- Read `systems/limits.md`, every small rule that the game never tells. Strike out what you don't want.
+- Take some points in the tree, undo, confirm, and have the WisdomSage (market, 195 180) make you forget them. Is a Dragon Ball the right price?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
 - Play the rope: the MountTrainer's horses (Twin City, 259 284, with no crop) and the thief in Tiger Cave. Is the throw fun on the tenth try? The two other caves wait for it.
@@ -28,5 +29,6 @@
 
 - Two sides and their three-lane battle, `systems/sides.md`. Only once enough people play in the same evening.
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
+- A shop for looks, for real money: the only thing ever sold.
 - Houses (`systems/friends.md`).
 - What the shops sell: `systems/shops.md`, "Weak".

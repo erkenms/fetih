@@ -5,7 +5,6 @@
 
 use data::{Gift, NodeKind};
 use glam::Vec2;
-use net::TreeAct;
 use rules::tree::class_of;
 
 use std::f32::consts::TAU;
@@ -29,7 +28,7 @@ const MOON_SIDE: f32 = 1620.0;
 /// Its light: the nodes and their paths stand out of it.
 const SKY_LIGHT: [f32; 4] = [0.68, 0.68, 0.72, 1.0];
 /// How far from the middle the view may look, in tree units.
-const REACH: f32 = 3700.0;
+const REACH: f32 = 4900.0;
 /// `BallFrame`'s ring across, a share of its picture (40 of 64 texels), and the picture in it,
 /// a little wider than its 22-texel hole.
 const RING: f32 = 0.62;
@@ -41,7 +40,7 @@ const LEFT: f32 = 215.0;
 const MARGIN: Vec2 = Vec2::new(15.0, 30.0);
 const MAP: f32 = 250.0;
 const BELOW: f32 = 140.0;
-const ZOOM: (f32, f32, f32) = (0.12, 0.5, 1.0);
+const ZOOM: (f32, f32, f32) = (0.09, 0.5, 1.0);
 const PX: f32 = 13.0;
 const RANK_PX: f32 = 11.0;
 const SEARCH: Vec2 = Vec2::new(170.0, 20.0);
@@ -68,8 +67,6 @@ pub(super) struct TreeView {
     grab: Option<(Vec2, Vec2)>,
     /// Whether the sum of what it took shows.
     sums: bool,
-    /// Whether it asks before a reset.
-    resetting: bool,
     /// The node under the mouse when the window was last drawn.
     hover: Option<usize>,
 }
@@ -280,6 +277,7 @@ fn first_look(class: &str) -> Vec2 {
 
 impl Ui {
     pub fn toggle_tree(&mut self) -> Hit {
+        self.tree_plan = None;
         self.tree = match self.tree {
             Some(_) => None,
             None => Some(TreeView {
@@ -290,7 +288,6 @@ impl Ui {
                 slot: None,
                 grab: None,
                 sums: false,
-                resetting: false,
                 hover: None,
             }),
         };
@@ -346,6 +343,7 @@ impl Ui {
     pub(super) fn tree_window(&mut self, pen: &mut Pen, hero: &Hero) {
         if self.held_tree != hero.tree {
             self.held_tree = hero.tree.clone();
+            self.tree_plan = None;
         }
         let Some(mut view) = self.tree else { return };
         let class = class_of(self.profession);
@@ -389,7 +387,9 @@ impl Ui {
             gfx.upload(GLOW, &glow_picture());
             gfx.upload(DISC, &disc_picture());
         }
-        let t = &hero.tree;
+        let plan = self.tree_plan.clone();
+        let t = plan.as_ref().unwrap_or(&hero.tree);
+        let planned = |i: usize| t.rank(i) > hero.tree.rank(i);
         let left = t.left(self.profession, self.level);
         let holds = |i: usize| t.holds(self.profession, i);
         let open_to = |i: usize| rules::tree::open_to(self.profession, i);
@@ -546,6 +546,7 @@ impl Ui {
                 } else if held || open {
                     let color = match (&n.kind, held) {
                         (_, false) => [0.45, 0.6, 1.0, 0.25 + 0.25 * pulse],
+                        _ if planned(i) => [WAY[0], WAY[1], WAY[2], 0.75],
                         (NodeKind::Keystone, _) => [1.0, 0.35, 0.2, 0.8],
                         (NodeKind::Skill(_), _) => [0.75, 0.45, 1.0, 0.75],
                         _ => [1.0, 0.75, 0.3, 0.7],
@@ -680,8 +681,8 @@ impl Ui {
             view.hover = hover;
         }
 
-        // The band under the panels: the points left, the search, what it took and the
-        // button that gives them back.
+        // The band under the panels: the points left, the search, what it took, and what makes
+        // the points put down stay.
         let foot_y = at.y + window.y - FOOT;
         let points = format!("{} {}", data::text("tree_points"), left);
         let points_at = Vec2::new(at.x + 18.0, (foot_y - PX / 2.0).round());
@@ -698,15 +699,20 @@ impl Ui {
         let sums =
             (t.0.keys()).any(|key| tree().index(key).is_some_and(|i| gives(&tree().nodes[i])));
         let mut right = at.x + window.x - 18.0;
-        for (key, label) in [
-            ("tree-reset", data::text("tree_reset")),
+        let foot = [
+            ("tree-confirm", data::text("tree_confirm")),
+            ("tree-undo", data::text("tree_undo")),
             ("tree-sums", data::text("tree_sums")),
-        ] {
+        ];
+        for (key, label) in foot {
             let width = self.pill.width(label);
             right -= width;
             let pill_at = Vec2::new(right, (foot_y - PILL_H / 2.0).round());
-            // With no bonus yet there's nothing to sum up.
-            let off = key == "tree-sums" && !sums;
+            // Nothing to sum up yet, or to confirm.
+            let off = match key {
+                "tree-sums" => !sums,
+                _ => plan.is_none(),
+            };
             let look = if off {
                 Look::Off
             } else {
@@ -718,16 +724,6 @@ impl Ui {
             }
             right -= 6.0;
         }
-        if view.resetting {
-            let ask = data::text("tree_reset_ask").replace("%s", &t.spent().to_string());
-            let keys = ["tree-reset-ok", "tree-reset-cancel"];
-            self.question(pen, clip.0 + clip.1 / 2.0, &ask, keys);
-        }
-    }
-
-    /// Takes back the question whether to reset; false if it wasn't asked.
-    pub(super) fn close_reset_question(&mut self) -> bool {
-        (self.tree.as_mut()).is_some_and(|view| std::mem::take(&mut view.resetting))
     }
 
     /// The search field: what's typed, a caret while it has focus, how many nodes it finds.
@@ -793,6 +789,8 @@ impl Ui {
         lines.extend(keystones.into_iter().map(|k| (k, [1.0, 0.55, 0.4, 1.0])));
         lines.extend(
             sums.into_iter()
+                // Only whole ones count.
+                .map(|(g, v)| (g, v / 10 * 10))
                 .filter(|&(_, v)| v != 0)
                 .map(|(g, v)| (g.line(v), [0.86, 0.89, 0.96, 1.0])),
         );
@@ -1050,16 +1048,9 @@ impl Ui {
         match key {
             "tree-close" => return self.toggle_tree(),
             "tree-search" => self.chat_focus = ChatFocus::TreeSearch,
-            "tree-reset" if self.held_tree.spent() > 0 => {
-                if let Some(view) = &mut self.tree {
-                    view.resetting = true;
-                }
-            }
-            "tree-reset-ok" => {
-                self.close_reset_question();
-                self.tree_acts.push(TreeAct::Reset);
-            }
-            "tree-reset-cancel" => drop(self.close_reset_question()),
+            // The plan stands until the server's answer.
+            "tree-confirm" => self.tree_acts.extend(self.tree_plan.clone()),
+            "tree-undo" => self.tree_plan = None,
             "tree-sums" => {
                 if let Some(view) = &mut self.tree {
                     view.sums = !view.sums;
@@ -1073,19 +1064,17 @@ impl Ui {
                     return Hit::Handled;
                 };
                 // A node out of reach takes the cheapest way there, if there are the points.
-                let Some(steps) = self
-                    .held_tree
+                let mut plan = self.planned_tree().clone();
+                let Some(steps) = plan
                     .path_to(self.profession, i)
-                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.profession, self.level))
+                    .filter(|s| s.len() as u32 <= plan.left(self.profession, self.level))
                 else {
                     return Hit::Handled;
                 };
                 for i in steps {
-                    self.tree_acts
-                        .push(TreeAct::Raise(tree().nodes[i].key.clone()));
-                    // Shown now; the server's answer stands.
-                    self.held_tree.raise(self.profession, self.level, i);
+                    plan.raise(self.profession, self.level, i);
                 }
+                self.tree_plan = Some(plan);
                 self.sounds.push("sound/AddPoint.wav");
                 return Hit::Handled;
             }
@@ -1093,7 +1082,13 @@ impl Ui {
         Hit::Click
     }
 
-    /// A right click on a node takes its last rank back; true if the window took it.
+    /// The hero's tree with the points put on it that are not confirmed yet.
+    fn planned_tree(&self) -> &net::Tree {
+        self.tree_plan.as_ref().unwrap_or(&self.held_tree)
+    }
+
+    /// A right click on a node takes back a point that is not confirmed yet; true if the window
+    /// took it.
     pub fn tree_right(&mut self) -> bool {
         if self.tree.is_none() {
             return false;
@@ -1104,11 +1099,13 @@ impl Ui {
         if let Some(i) = key
             .strip_prefix("tree-node ")
             .and_then(|i| i.parse::<usize>().ok())
-            && self.held_tree.rank(i) > 0
+            && let Some(plan) = &mut self.tree_plan
+            && plan.rank(i) > self.held_tree.rank(i)
         {
-            if self.held_tree.lower(self.profession, i) {
-                self.tree_acts
-                    .push(TreeAct::Lower(tree().nodes[i].key.clone()));
+            if plan.lower(self.profession, i) {
+                if *plan == self.held_tree {
+                    self.tree_plan = None;
+                }
                 self.sounds.push("sound/AddPoint.wav");
             } else {
                 self.refuse("tree_holds");
@@ -1144,7 +1141,7 @@ impl Ui {
             .parse::<usize>()
             .ok()?;
         let n = &tree().nodes[i];
-        let t = &self.held_tree;
+        let t = self.planned_tree();
         let rank = t.rank(i);
         // What the next rank would change shows beside what this one gives.
         let rises = (1..n.ranks).contains(&rank);
@@ -1229,8 +1226,8 @@ impl Ui {
                 None => data::text("tree_owner").replace("%s", owner_name(n)),
             });
         }
-        if rank > 0 {
-            let key = match self.held_tree.clone().lower(self.profession, i) {
+        if rank > self.held_tree.rank(i) {
+            let key = match t.clone().lower(self.profession, i) {
                 true => "tree_refund",
                 false => "tree_holds",
             };

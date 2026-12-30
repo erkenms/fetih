@@ -114,6 +114,10 @@ pub enum Reply {
         to: u8,
         item: Option<u32>,
     },
+    /// Gives the hero all of its skill points back, for one of `item`.
+    Forget {
+        item: u32,
+    },
 }
 
 type Handler = Arc<dyn Fn(&Hero, u8, &str) -> Reply + Send + Sync>;
@@ -285,6 +289,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Horses => Reply::Horses(option),
         Job::Jars => Reply::Jars(option),
         Job::Tower => tower(hero, option),
+        Job::Forgets => sage(hero, option),
         Job::Forges => forge(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
@@ -434,6 +439,23 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(p.id, text);
     }
     Reply::Show(dialog.close("promote_later").build())
+}
+
+fn sage(hero: &Hero, option: u8) -> Reply {
+    let ball = data::get().items["dragon_ball"];
+    if hero.tree.spent() == 0 {
+        return Reply::Show(told("sage_nothing"));
+    }
+    let carried = hero.bag.iter().flatten().any(|&[id, ..]| id == ball);
+    if option == OPT_SURE && carried {
+        return Reply::Forget { item: ball };
+    }
+    let dialog = DialogBuilder::new().text(Line::new("sage_ask").with(Arg::Item(ball)));
+    if !carried {
+        return Reply::Show(dialog.understood());
+    }
+    let give = Line::new("sage_do").with(Arg::Item(ball));
+    Reply::Show(dialog.option(OPT_SURE, give).close("promote_later").build())
 }
 
 fn tower(hero: &Hero, option: u8) -> Reply {

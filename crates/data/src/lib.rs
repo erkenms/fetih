@@ -578,6 +578,8 @@ pub enum Job {
     Tower,
     /// Makes gear finer for meteors, and raises its level.
     Forges,
+    /// Makes heroes forget what they learned in the tree.
+    Forgets,
     Teleports(Teleporter),
 }
 
@@ -1463,15 +1465,11 @@ impl Gift {
         )
     }
 
-    /// `+12 HP`, `-30% Defense`.
+    /// `+12 HP`, `-2.5% Defense`, of an amount in tenths.
     pub fn line(self, amount: i32) -> String {
         let sign = if amount < 0 { '-' } else { '+' };
-        let n = amount.unsigned_abs();
-        let n = if self.percent() {
-            percent(n)
-        } else {
-            number(n)
-        };
+        let n = tenths(amount.unsigned_abs() as f32 / 10.0);
+        let n = if self.percent() { percent(n) } else { n };
         format!("{sign}{n} {}", self.label())
     }
 }
@@ -1531,7 +1529,7 @@ pub struct Node {
     /// Its own name, its skill's or its class's; none for a plain passive.
     pub name: String,
     pub ranks: u8,
-    /// A rank's bonuses.
+    /// A rank's bonuses, in tenths.
     pub give: Vec<(Gift, i32)>,
     /// Item kinds one of which must be held for it to give.
     pub weapons: Vec<String>,
@@ -1586,7 +1584,7 @@ struct RawNode {
     #[serde(default)]
     gate: bool,
     #[serde(default)]
-    give: BTreeMap<Gift, i32>,
+    give: BTreeMap<Gift, f32>,
     at: [f32; 2],
     #[serde(default)]
     links: Vec<String>,
@@ -1694,7 +1692,9 @@ fn load_tree(
             kind,
             name,
             ranks,
-            give: n.give.iter().map(|(&g, &v)| (g, v)).collect(),
+            give: (n.give.iter())
+                .map(|(&g, &v)| (g, (v * 10.0).round() as i32))
+                .collect(),
             weapons: n.weapons.clone().unwrap_or_default(),
             gate: n.gate,
             owner,
@@ -2190,6 +2190,8 @@ struct RawNpc {
     tower: bool,
     #[serde(default)]
     forges: bool,
+    #[serde(default)]
+    forgets: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2616,6 +2618,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.forges {
             jobs.push(Job::Forges);
+        }
+        if n.forgets {
+            jobs.push(Job::Forgets);
         }
         if n.bank {
             jobs.push(Job::Bank);

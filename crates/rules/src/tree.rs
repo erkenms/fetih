@@ -1,8 +1,8 @@
 //! The passive tree (`data/tree.toml`): what a hero took of it, what that costs and gives.
 //! A hero holds its class's start and takes a node next to one it holds, a point a rank; a
 //! class's skills are for that class alone, and Fire's and Water's for that path's taoists. A
-//! gate (a weapon's mastery) leads on only at its last rank. It gives a rank back only if all
-//! it still holds stays joined to the start.
+//! gate (a weapon's mastery) leads on only at its last rank. What it took stays, until its
+//! class's master makes it forget all.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -16,7 +16,8 @@ fn tree() -> &'static data::Tree {
 /// The points a hero of `profession` and `level` has in all: its levels', and its promotions'.
 pub fn points(profession: u8, level: u32) -> u32 {
     let t = tree();
-    let levels = t.first + level.saturating_sub(1).div_ceil(3) + level.saturating_sub(1) / 3;
+    let past = level.saturating_sub(1);
+    let levels = t.first + past + past / 4;
     levels + data::get().promotions.points * u32::from(profession % 10)
 }
 
@@ -87,6 +88,15 @@ impl Tree {
             *self.0.entry(tree().nodes[node].key.clone()).or_default() += 1;
         }
         ok
+    }
+
+    /// Whether it may become `to`: more of the same, all of it joined to the start and paid for.
+    pub fn grows(&self, to: &Tree, profession: u8, level: u32) -> bool {
+        let keeps = |(key, rank): (&String, &u8)| to.0.get(key).is_some_and(|r| r >= rank);
+        to != self
+            && self.0.iter().all(keeps)
+            && to.spent() <= points(profession, level)
+            && to.rooted(profession) == *to
     }
 
     pub fn lower(&mut self, profession: u8, node: usize) -> bool {
@@ -264,6 +274,8 @@ impl Tree {
                 }
             }
         }
+        // Nodes give tenths, a hero has whole ones.
+        gifts.0 = gifts.0.map(|tenths| tenths / 10);
         gifts
     }
 
@@ -425,8 +437,8 @@ mod tests {
         assert!(steps.len() < 40, "{}", steps.len());
         let shared = tree().nodes.iter().filter(|n| n.owner == 0);
         let whole: u32 = shared.map(|n| u32::from(n.ranks)).sum();
-        assert_eq!(points(55, TOP), 120);
-        assert!(whole > 6 * points(55, TOP));
+        assert_eq!(points(55, TOP), 200);
+        assert!(whole > 4 * points(55, TOP));
     }
 
     #[test]
@@ -440,7 +452,7 @@ mod tests {
             [(data.skills["twofold_blades"].kind, 1)]
         );
         let katana = data.item(data.items["metal_katana"]).unwrap();
-        assert_eq!(t.gifts([katana])[Gift::Breakthrough], 2);
+        assert_eq!(t.gifts([katana])[Gift::Breakthrough], 1);
         assert_eq!(t.gifts([])[Gift::Breakthrough], 0);
     }
 
@@ -453,9 +465,9 @@ mod tests {
             .all_items()
             .find(|i| i.kind_key == "throwing_knife")
             .unwrap();
-        assert_eq!(t.gifts([]).pace(), 1.05);
+        assert_eq!(t.gifts([]).pace(), 1.03);
         assert_eq!(t.gifts([]).swing_scale(), 1.0);
-        assert_eq!(t.gifts([knife]).swing_scale(), 100.0 / 106.0);
+        assert_eq!(t.gifts([knife]).swing_scale(), 100.0 / 104.0);
         assert_eq!(t.gifts([]).reach(), 0);
     }
 
@@ -497,17 +509,17 @@ mod tests {
     }
 
     #[test]
-    fn two_of_three_levels_earn_a_point() {
+    fn every_level_earns_a_point_and_every_fourth_two() {
         let at = |level| points(NINJA, level);
-        assert_eq!([1, 2, 40, 44, 45, 140].map(at), [12, 13, 38, 41, 41, 105]);
+        assert_eq!([1, 2, 40, 44, 45, 140].map(at), [12, 13, 60, 65, 67, 185]);
     }
 
     #[test]
     fn each_promotion_earns_points() {
         let given = data::get().promotions.points;
         let t = Tree::default();
-        assert_eq!(t.left(NINJA, TOP), 105);
-        assert_eq!(t.left(55, TOP), 105 + 5 * given);
-        assert_eq!(t.left(142, TOP), 105 + 2 * given);
+        assert_eq!(t.left(NINJA, TOP), 185);
+        assert_eq!(t.left(55, TOP), 185 + 5 * given);
+        assert_eq!(t.left(142, TOP), 185 + 2 * given);
     }
 }

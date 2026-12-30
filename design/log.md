@@ -2,6 +2,31 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The rules nobody had asked for are gone
+
+The owner read a list of what had been added without a word to them, and struck out:
+
+- The limit on burst, by which no fight took more than a quarter of a life at once.
+- The bow that was weak after a jump and up close.
+- Weaker blows, spells, heals and potions between heroes. Duels are shorter now.
+- The three seconds in which nothing could hold a hero again. Holds can follow each other now.
+- The boss whose life grew with each teammate. Its marks still pick among all who fight it.
+- The subclass lessons: a level gives study points again.
+- The CaravanTrader. Looks will be sold for real money, and nothing else will.
+
+Who is killed loses at most what a day's jar pays, or two or three for a bad name. Every small rule that is left stands in `systems/limits.md`.
+
+No person has fought with these numbers.
+
+## 2026-12-30: A tree of 200 points, and a choice that stays
+
+A point every level and two at every fourth, 200 at the end, before 120. An outer ring of 139 nodes runs behind the classes. Every bonus is three fifths of what it was, so that a full tree is no stronger. Points are planned first and stay once confirmed; the reset button is gone. The WisdomSage, in the market where the CaravanTrader stood, makes one forget all for a Dragon Ball.
+
+- From the owner. Path of Exile, too, has one plan points and then apply them, and asks for something of worth to take them back.
+- The sage is the original's own figure. How the original sold a reset we did not find out.
+
+A scripted ninja planned, undid, confirmed and forgot. No person has played it.
+
 ## 2026-12-30: Every turn of the wheel brings its round
 
 A jump in the middle of loading could turn the wheel and leave the chamber empty: now each round goes in as the wheel turns to it, and a turn once begun ends. The pistol slipped to and fro in his hand, and he looked past it to his right: it stays in his hand, and he looks at it.

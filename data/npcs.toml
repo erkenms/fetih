@@ -14,6 +14,7 @@
 # - `horses`, gives a riding crop for the horses that broke out;
 # - `jars`, gives jars to fill with the souls of monsters;
 # - `tower`, takes heroes into the tower (tower.toml);
+# - `forgets`, gives all skill points back for a Dragon Ball;
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
@@ -531,13 +532,12 @@ at = [190, 180]
 dir = 0
 sells = "florist"
 
-[caravan_trader]
-look = 993
+[wisdom_sage]
+look = 1257
 map = "market"
 at = [195, 180]
 dir = 0
-sells = "caravan"
-daily = 8
+forgets = true
 
 [artisan_wind]
 look = 24

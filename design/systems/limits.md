@@ -1,0 +1,57 @@
+# Small rules the game never tells
+
+A rule that a player can run into, but reads nowhere. Whoever adds one adds it here, and says so to the owner. What a page of its own tells is only named.
+
+## Fighting
+
+| Rule | Number |
+|---|---|
+| Dodge | At most 60%, and only plain blows; a skill, a marked blow and a guard never miss |
+| Lucky Time | 5% chance to double a blow, 5% to take one away |
+| Thunder | A monster it kills gives back 10% of the mana |
+| ShieldBlock | Its first half second stops a blow whole and makes the next Dash stun |
+| GapingWounds, on a king or in the tower | At most three blows' worth; on others a share of life |
+| Seven skills | Other numbers against monsters than against heroes |
+| A monk's blow on one he has thrown | +33% on a monster, +80% on a hero, for 1.2 seconds |
+| Kings, bosses, guards | Cannot be stunned, slowed or moved |
+| Last breath, from the tree | Once in 3 minutes |
+| Cooldowns, from the tree | At most 60% shorter |
+| Wealth, from the tree | Whole at 1,500,000 silver carried |
+| Potions | Over 5 seconds, the next after 20 |
+
+## Hunting and loot
+
+| Rule | Number |
+|---|---|
+| The day's jar | One for an account, not for a hero |
+| What monsters leave | Only one whose soul goes into a jar leaves anything; a boss always does |
+| Silver | One in four leaves a purse; a boss that of ten kills |
+| Refined, unique, elite, super | 1 in 70, 400, 1,800, 20,000; five times as often from those who lead |
+| A piece with a plus of one | 1 in 40; five times as often from those who lead |
+| A boss | Always a piece, 1 in 5 a plus stone, 1 in 20 a gem |
+| Experience | Less, the further the monster's level is from yours (`hero.md`) |
+| A king | Comes after 6 aides fall on its map, and leaves after 5 minutes without a fight |
+| On the ground | 20 seconds for its owner, gone after 60 |
+
+## Heroes
+
+| Rule | Number |
+|---|---|
+| Risen | 5 seconds unhurt |
+| Out of the game in a fight | The hero stays 10 seconds |
+| Killed by a hero | Nothing lost below level 40, nor again for 10 minutes (`pk.md`) |
+| PK points | One fades every 6 minutes, three in jail; a pirate gets half |
+| Off the steed | 60 seconds if an enemy threw you, 5 after your own blow |
+| Marriage | From level 20; a divorce costs 3 meteors |
+| Chat | A line a second, eight at once |
+| A jump | Lasts as long on the server as on the screen, against cheats |
+
+## Tower, arena, thieves
+
+| Rule | Number |
+|---|---|
+| Tower | From level 40; 3 floors a day, 9 wait at most. Every tenth gives 10 life and 1 attack |
+| Some of its floors | A fallen enemy rises after 8 seconds if another lives |
+| Arena | From level 40. The first 5 wins of a day give honor; only 2 over the same account count |
+| Struck by others as the arena calls | The second time that day, no queue for 10 minutes |
+| Saddle thieves | 3 a day, 9 wait at most |

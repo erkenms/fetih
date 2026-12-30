@@ -66,9 +66,9 @@ A potion that heals a whole life costs about what one kill of that level pays.
 | Storekeeper of each city | Seven hair dyes | 200 |
 | Florist | Flowers, presents | Up to 299,700 |
 | Stable, trainer | Steeds | 5,000 |
-| CaravanTrader, in the market | 8 garments and weapon looks a day, of 176 | 134 at 25,000, 42 at 60,000 |
+| WisdomSage, in the market | All skill points back | A Dragon Ball |
 
-- The CaravanTrader's goods change after midnight in Istanbul. Each comes back after 22 days. They give no power, are not bound, and may be sold on.
+- Garments and weapon looks are for no silver. They are to be the one thing sold for real money, and nothing else ever is: no power, no speed, no luck.
 - With the mouse on a look or a dye, you see your own hero in it.
 
 ## Want
@@ -80,4 +80,4 @@ A potion that heals a whole life costs about what one kill of that level pays.
 ## Weak
 
 - A weapon look is seen only over its own kind of weapon.
-- Only the CaravanTrader has something new each day.
+- No shop has something new each day.

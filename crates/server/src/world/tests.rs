@@ -1551,8 +1551,11 @@ fn tree_ranks_teach_skills_and_outlast_a_login() {
     let Some(mut world) = new_world() else { return };
     let _one = join_class(&mut world, 1, "Sapling", net::Role::Player, 100);
     world.player(1).hero.skills = rules::skill::starter();
-    let raise =
-        |w: &mut World, id, key: &str| w.handle(id, Up::Tree(net::TreeAct::Raise(key.into())));
+    let raise = |w: &mut World, id, key: &str| {
+        let mut to = w.hero(id).tree.clone();
+        *to.0.entry(key.into()).or_default() += 1;
+        w.handle(id, Up::Tree(to));
+    };
     raise(&mut world, 1, "fire");
     assert!(world.players[&1].known(1000).is_none());
     raise(&mut world, 1, "thunder");
@@ -1562,11 +1565,9 @@ fn tree_ranks_teach_skills_and_outlast_a_login() {
     let _again = join(&mut world, 2, "Sapling");
     assert_eq!(world.hero(2).tree.spent(), 2);
     assert_eq!(world.players[&2].known(1000).unwrap().0, 1);
-    world.handle(2, Up::Tree(net::TreeAct::Lower("thunder".into())));
-    assert_eq!(world.players[&2].known(1000).unwrap().0, 0);
-    world.handle(2, Up::Tree(net::TreeAct::Reset));
-    assert!(world.players[&2].known(1000).is_none());
-    assert_eq!(world.hero(2).tree.spent(), 0);
+    // What it learned stays learned.
+    world.handle(2, Up::Tree(net::Tree::default()));
+    assert_eq!(world.hero(2).tree.spent(), 2);
 }
 
 #[test]
