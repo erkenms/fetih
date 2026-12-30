@@ -282,8 +282,21 @@ fn say(key: &str, fills: &[String]) -> String {
     line
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Installation {
+    Missing,
+    Incomplete,
+    Playable,
+}
+
 /// The window for a stage; `rate` is in bytes a second.
-fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool) -> View {
+fn view(
+    stage: &Stage,
+    done: u64,
+    total: u64,
+    rate: Option<f64>,
+    installation: Installation,
+) -> View {
     let how_far = done as f32 / total.max(1) as f32;
     let amount = [bytes(done), bytes(total)];
     let (line, bar) = match stage {
@@ -328,14 +341,17 @@ fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool)
     let (buttons, links) = match stage {
         Stage::Ready(_) => (vec![Action::Play], vec![Action::Language, Action::Repair]),
         Stage::Failed(Problem::Busy) => (vec![Action::Retry], vec![Action::Language]),
-        Stage::Failed(Problem::Unsupported) if playable => {
+        Stage::Failed(Problem::Unsupported) if installation == Installation::Playable => {
             (vec![Action::Play, Action::Get], vec![Action::Language])
         }
         Stage::Failed(Problem::Unsupported) => (vec![Action::Get], vec![Action::Language]),
-        Stage::Failed(_) if playable => (
+        Stage::Failed(_) if installation == Installation::Playable => (
             vec![Action::Play, Action::Retry],
             vec![Action::Language, Action::Repair],
         ),
+        Stage::Failed(_) if installation == Installation::Incomplete => {
+            (vec![Action::Retry], vec![Action::Language, Action::Repair])
+        }
         Stage::Failed(_) => (vec![Action::Retry], vec![Action::Language]),
         _ => (vec![], vec![Action::Language]),
     };
@@ -380,8 +396,14 @@ impl App {
         let time = (now - since).as_secs_f64();
         let rate = (time > 1.0).then(|| (done - had) as f64 / time);
         let stage = self.shared.stage.lock().unwrap();
-        let playable = matches!(*stage, Stage::Failed(_)) && self.shared.home.playable().is_some();
-        let view = view(&stage, done, total, rate, playable);
+        let installation = match *stage {
+            Stage::Failed(_) if self.shared.home.playable().is_some() => Installation::Playable,
+            Stage::Failed(_) if self.shared.home.state().current.is_some() => {
+                Installation::Incomplete
+            }
+            _ => Installation::Missing,
+        };
+        let view = view(&stage, done, total, rate, installation);
         drop(stage);
         if view != self.view {
             self.view = view;
@@ -541,27 +563,39 @@ impl ApplicationHandler<Told> for App {
 fn draw_all(dir: &Path) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let mut art = Art::load()?;
+    use Installation::*;
     let stages = [
-        ("checking", Stage::Checking, false),
-        ("launcher", Stage::Launcher, false),
-        ("updating", Stage::Updating, false),
-        ("repairing", Stage::Repairing, false),
-        ("ready", Stage::Ready("launcher_ready"), true),
-        ("rolled-back", Stage::Ready("launcher_rolled_back"), true),
-        ("broken", Stage::Ready("launcher_broken"), true),
-        ("offline", Stage::Failed(Problem::Offline), true),
+        ("checking", Stage::Checking, Missing),
+        ("launcher", Stage::Launcher, Missing),
+        ("updating", Stage::Updating, Missing),
+        ("repairing", Stage::Repairing, Missing),
+        ("ready", Stage::Ready("launcher_ready"), Playable),
+        (
+            "rolled-back",
+            Stage::Ready("launcher_rolled_back"),
+            Playable,
+        ),
+        ("broken", Stage::Ready("launcher_broken"), Playable),
+        ("offline", Stage::Failed(Problem::Offline), Playable),
+        ("incomplete", Stage::Failed(Problem::Offline), Incomplete),
         (
             "disk",
             Stage::Failed(Problem::DiskFull(2_300_000_000)),
-            false,
+            Missing,
         ),
-        ("refused", Stage::Failed(Problem::Refused), true),
-        ("busy", Stage::Failed(Problem::Busy), true),
+        ("refused", Stage::Failed(Problem::Refused), Playable),
+        ("busy", Stage::Failed(Problem::Busy), Playable),
     ];
     for lang in data::Lang::ALL {
         data::set_lang(lang);
-        for (name, stage, playable) in &stages {
-            let view = view(stage, 1_284_000_000, 3_512_000_000, Some(11.8e6), *playable);
+        for (name, stage, installation) in &stages {
+            let view = view(
+                stage,
+                1_284_000_000,
+                3_512_000_000,
+                Some(11.8e6),
+                *installation,
+            );
             let file = dir.join(format!("{name}-{}.png", lang.code()));
             art.draw(&view, 2.0, None, false).save(file)?;
         }
