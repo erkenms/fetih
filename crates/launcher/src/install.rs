@@ -233,15 +233,20 @@ impl Home {
         if !self.version(version).join("pack/lock").is_file() {
             return false;
         }
-        let is_size = |path: PathBuf, size| fs::metadata(path).is_ok_and(|m| m.len() == size);
+        let is_size =
+            |path: PathBuf, size| fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() == size);
         folders.iter().all(|(folder, files)| {
+            let dir = self.version(version).join(folder);
             files.iter().all(|file| {
-                let path = self.version(version).join(folder).join(&file.path);
+                let path = dir.join(&file.path);
                 if !file.split {
                     return is_size(path, file.size());
                 }
                 let mut parts = file.parts.iter();
-                path.with_added_extension("parts").exists()
+                // The reader prefers a whole file over the split index.
+                !path.exists()
+                    && fs::read_to_string(path.with_added_extension("parts"))
+                        .is_ok_and(|list| list == self.part_list(&dir, file))
                     && parts.all(|p| is_size(self.part(p), u64::from(p.1)))
             })
         })
@@ -489,15 +494,10 @@ impl Home {
             && state.current == Some(version)
             && folders.iter().all(|(folder, files)| {
                 let dir = self.version(version).join(folder);
-                files.iter().all(|file| {
-                    let path = dir.join(&file.path);
-                    if file.split {
-                        fs::read_to_string(path.with_added_extension("parts"))
-                            .is_ok_and(|list| list == self.part_list(&dir, file))
-                    } else {
-                        matches(&path, file)
-                    }
-                })
+                files
+                    .iter()
+                    .filter(|file| !file.split)
+                    .all(|file| matches(&dir.join(&file.path), file))
             })
             && self.whole(version);
         if right {
