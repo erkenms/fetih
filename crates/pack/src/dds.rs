@@ -117,7 +117,16 @@ pub fn put(game: &Path, picture: &Path, path: &str) -> Result<()> {
     let (w, h, times) = match info(&now) {
         Some(i) => {
             ensure!(i.border == 0, "{path} is ground, drawn with its neighbours");
-            (i.width, i.height, i.width / i.original.0)
+            let (w, h) = i.original;
+            let times = i.width.checked_div(w).unwrap_or(0);
+            ensure!(
+                times > 0
+                    && i.height > 0
+                    && w * times == i.width
+                    && h.checked_mul(times) == Some(i.height),
+                "{path} has inconsistent texture dimensions"
+            );
+            (i.width, i.height, times)
         }
         None => {
             let now = tq::tex::decode(&now)?;
