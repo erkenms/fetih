@@ -653,6 +653,8 @@ struct Player {
     ground: IdSet,
     talking_npc: Option<u32>,
     displaced_until: f64,
+    /// Its Fatal Strikes that its client hasn't answered: till then it moves from where it was.
+    flashes: u32,
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
     move_savings: f64,
@@ -1592,6 +1594,7 @@ impl World {
             ground: IdSet::default(),
             talking_npc: None,
             displaced_until: 0.0,
+            flashes: 0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
             walk: rules::geo::Walk::default(),
@@ -4013,7 +4016,7 @@ impl World {
             Up::Move { cell, step } => {
                 let now = self.now();
                 let p = &self.players[&conn];
-                if now < p.displaced_until {
+                if now < p.displaced_until || p.flashes > 0 {
                     return;
                 }
                 let (map, from) = (p.hero.map, p.cell());
@@ -4137,6 +4140,10 @@ impl World {
                 self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }
+            Up::Flashed => {
+                let p = self.player(conn);
+                p.flashes = p.flashes.saturating_sub(1);
+            }
             Up::Portal { map, cell } => {
                 // The client goes through within a cell of a portal, before telling of its
                 // last step, and lands on the nearest walkable cell to where it leads.
@@ -4150,7 +4157,8 @@ impl World {
                     })
                 });
                 let stunned = self.players[&conn].fight.status.stunned(self.now());
-                if !through || stunned || !self.walkable(map, to) {
+                let flashed = self.players[&conn].flashes > 0;
+                if !through || stunned || flashed || !self.walkable(map, to) {
                     self.restore_place(conn);
                     return;
                 }

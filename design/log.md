@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: FatalStrike never strikes from afar
+
+A ninja could hurt from 18 paces without leaving its place: kings, guards, thieves and practice targets always, anyone else if it walked or jumped just as it struck. Now it always lands beside whom it strikes, and what it did before it saw itself there counts for nothing.
+
+- From the owner, who found it by playing.
+
 ## 2026-12-30: A critical strike shows
 
 It had only a wrong sound, then nothing. Now the enemy flashes and a large white number grows over it, after "Critical Strike" in red. A kick of three blows shows it once, with all its damage. Everyone near sees it.

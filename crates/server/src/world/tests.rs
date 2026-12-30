@@ -3888,6 +3888,25 @@ fn fatal_strike_flashes_to_a_foe_once_in_five_seconds() {
 }
 
 #[test]
+fn a_step_sent_before_a_fatal_strike_was_seen_does_not_undo_it() {
+    use rules::skill::*;
+    let Some((mut world, ..)) = duel(8, &[FATAL_STRIKE], &[601, 601]) else {
+        return;
+    };
+    let from = world.players[&1].cell();
+    cast_at(&mut world, FATAL_STRIKE, Aim::Me);
+    world.player(1).fight.next_swing = 0.0;
+    swing_at_two(&mut world);
+    let landed = world.players[&1].cell();
+    assert_ne!(landed, from);
+    world.moves(1, from, Step::Jump);
+    assert_eq!(world.players[&1].cell(), landed);
+    world.handle(1, Up::Flashed);
+    world.moves(1, from, Step::Jump);
+    assert_eq!(world.players[&1].cell(), from);
+}
+
+#[test]
 fn twofold_blades_is_its_super_form_only_while_fatal_strike_lasts() {
     use rules::skill::*;
     let Some((mut world, _, two)) = duel(2, &[FATAL_STRIKE, TWOFOLD], &[601, 601]) else {

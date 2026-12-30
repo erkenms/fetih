@@ -2767,17 +2767,8 @@ impl World {
     fn flash(&mut self, id: u32, target: Target, at: IVec2, share: u32, now: f64) {
         let p = &self.players[&id];
         let (cell, map, no_crop) = (p.cell(), p.hero.map, p.worn().crop().is_none());
-        let stays = match target {
-            Target::Monster(m) => self.monsters[&m].kind.immovable(),
-            Target::Hero(_) => false,
-        };
         let Some(grid) = self.map(map) else { return };
-        let landing = if stays {
-            Some(cell)
-        } else {
-            geo::strike_landing(cell, at, |c| grid.walkable(c))
-        };
-        let Some(landing) = landing else {
+        let Some(landing) = geo::strike_landing(cell, at, |c| grid.walkable(c)) else {
             return;
         };
         if no_crop {
@@ -2798,6 +2789,8 @@ impl World {
         );
         let p = self.player(id);
         p.gesture = 0;
+        p.flashes += 1;
+        p.displaced_until = 0.0;
         p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
         p.fight.status.invisible_until = 0.0;
         p.fight
@@ -3120,6 +3113,7 @@ impl World {
             || st.stunned(now) && data::get().skill_of(skill_id).is_none_or(|s| !frees(s))
             || st.held(now) && data::get().skill_of(skill_id).is_none_or(|s| !harmless(s))
             || (matches!(skill_id, BLESS | FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
+            || p.flashes > 0 && (data::get().skill_of(skill_id)).is_some_and(|s| dashes(s.sort))
         {
             return;
         }

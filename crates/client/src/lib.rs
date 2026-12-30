@@ -3692,15 +3692,15 @@ impl Game {
             && let Some(cell) = self.target_cell(target)
             && rules::geo::near(cell, self.hero.cell, reach)
         {
-            if self.hero.airborne() || now < self.next_swing || !self.target_alive(target) {
+            if self.hero.airborne()
+                || self.status.held(now)
+                || now < self.next_swing
+                || !self.target_alive(target)
+            {
                 return;
             }
-            let stays = matches!(target, Target::Monster(i) if self.monsters[i].kind.immovable());
-            let landing = if stays {
-                Some(self.hero.cell)
-            } else {
-                rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c))
-            };
+            let landing =
+                rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c));
             if landing.is_none() {
                 return;
             }

@@ -1653,6 +1653,9 @@ impl Game {
                 }
             }
             Down::FatalStrike { id, cell, facing } => {
+                if id == o.id {
+                    o.send(Up::Flashed);
+                }
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
             Down::Critical { by, target } => self.critical = Some((by, target, now)),

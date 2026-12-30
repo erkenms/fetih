@@ -996,6 +996,8 @@ pub enum Up {
         cell: Cell,
         step: Step,
     },
+    /// Its hero is where its own `Down::FatalStrike` put it: what it sent before was from elsewhere.
+    Flashed,
     /// Went through a portal.
     Portal {
         map: MapId,
