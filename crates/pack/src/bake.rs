@@ -78,7 +78,9 @@ pub fn grids(maps: &[(&[Option<String>], u32)]) -> HashMap<String, Grid> {
 /// folder, to `times` their size (2 or 4). One the model can't redraw stays out.
 pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, root: &Path) -> Result<()> {
     let cache = root.join("build/upscale");
-    let _ = std::fs::remove_dir_all(&cache);
+    if cache.try_exists()? {
+        std::fs::remove_dir_all(&cache)?;
+    }
     let (input, output) = (cache.join("in"), cache.join("out"));
     for d in [&input, &output] {
         std::fs::create_dir_all(d)?;
