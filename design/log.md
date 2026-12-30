@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-30: The pistol is loaded by hand
 
-The pistol's big steel cylinder was a phone game's: gone, with its falling cases. In its place stands the pistol itself, as small as the steed's button, with six rounds under it. A jump or a blow no longer begins the loading anew, so its sound and motion no longer come again and again. The original has no motion for loading; ours is made from how he stands in a fight, and others see it too. A plain shot had the sound of a bullet that lands, and loading that of an item dropped: both now have the original pirate's own.
+The pistol's cylinder looked like a phone game's: big, of smooth steel, with falling cases. It is now as small as the steed's button, of the same old bronze and jade as the ring round his life, and only turns and fills. (The pistol's own icon stood there first, with rounds under it: the owner liked the cylinder, and that looked like any other button.) A jump or a blow no longer begins the loading anew, so its sound and motion no longer come again and again. The original has no motion for loading; ours is made from how he stands in a fight, and others see it too. A plain shot had the sound of a bullet that lands, and loading that of an item dropped: both now have the original pirate's own.
 
 - From League of Legends, Jhin: an empty gun takes its 2.5 seconds, and a rest fills it (his 10 seconds, here 8). From Conquer, its own tables of sounds.
 

@@ -38,6 +38,7 @@ mod friends;
 pub mod gifts;
 mod nobility;
 pub mod path;
+mod pistol;
 mod pm;
 pub mod profile;
 mod quest;
@@ -359,9 +360,6 @@ const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 const CHAT_X: f32 = 2.0;
 const XP_BAR_HEIGHT: f32 = 10.0;
 const VIGOR_H: f32 = 5.0;
-/// A round of a pistol, and the last, always a critical one.
-const ROUND: [f32; 4] = kit::rgb(0xc8, 0x82, 0x1e);
-const LAST_ROUND: [f32; 4] = kit::rgb(0xc8, 0x1e, 0x14);
 /// The word on the Walk/Run button, its figure's blue but lighter.
 const GAIT: [f32; 4] = kit::rgb(0xe2, 0xf4, 0xff);
 /// A boss on the maps.
@@ -2246,8 +2244,8 @@ pub struct Ui {
     arrow_icon: Option<String>,
     /// Whether Q throws a rope.
     pub rope: bool,
-    /// The rounds of the pistol the hero shoots, if any.
-    pub cylinder: Option<rules::gear::Cylinder>,
+    /// The cylinder of the pistol the hero shoots, if any, and when its last shot goes off.
+    pub cylinder: Option<(rules::gear::Cylinder, f64)>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
     /// When the Lucky Time card's knot comes to rest.
@@ -3753,47 +3751,6 @@ impl Ui {
         }
     }
 
-    /// The pistol in hand at `x` by the life orb, its rounds in a row under it.
-    fn pistol(&self, pen: &mut Pen, x: f32, cylinder: &rules::gear::Cylinder) {
-        use rules::gear::Cylinder;
-        let panel = Vec2::new(bar::STEED, bar::STEED + VIGOR_H + bar::LINE);
-        let pos = Vec2::new(x, self.screen.y - ROWS_BOTTOM - panel.y);
-        bar::plate(pen, pos, panel);
-        let (at, side) = (pos + bar::LINE, bar::STEED - 2.0 * bar::LINE);
-        let well = Vec2::splat(side);
-        pen.fill(at, well, kit::WELL);
-        if let Some(path) = self.inv.worn(Gear::Left).and_then(|id| self.icon(id)) {
-            pen.gfx.texture_size(path);
-            pen.picture(path, at, well);
-        }
-        let (rounds, loaded) = match cylinder.loading(self.clock) {
-            Some(since) => {
-                let loaded = (since / Cylinder::LOAD_MS) as f32;
-                ((loaded * Cylinder::ROUNDS as f32) as u32, loaded)
-            }
-            None => (cylinder.rounds(self.clock), 1.0),
-        };
-        if loaded < 1.0 {
-            let drained = (side * loaded).round();
-            let shade = Vec2::new(side, side - drained);
-            pen.fill(at + Vec2::Y * drained, shade, COOL_SHADE);
-        }
-        // Six with a pixel between and round them fill the row.
-        let step = (side - 1.0) / Cylinder::ROUNDS as f32;
-        for k in 0..rounds {
-            let round_at = at + Vec2::new(1.0 + k as f32 * step, side + bar::LINE);
-            let color = if k == 0 { LAST_ROUND } else { ROUND };
-            pen.fill(round_at, Vec2::new(step - 1.0, VIGOR_H), color);
-        }
-        bar::brass(
-            pen,
-            (pos, panel),
-            &[],
-            &[bar::STEED - bar::LINE],
-            kit::BRASS,
-        );
-    }
-
     /// How far the hero is through its level, between the orbs, where the client had its XP; and
     /// the steed and the quiver by the life orb.
     fn exp_bar(&mut self, pen: &mut Pen, hero: &Hero) {
@@ -3852,8 +3809,9 @@ impl Ui {
             self.touch("vigor", bar_at, bar, false);
             side_x += panel.x + bar::ORB_GAP;
         }
-        if let Some(cylinder) = &self.cylinder {
-            self.pistol(pen, side_x, cylinder);
+        if let Some((cylinder, shot)) = &self.cylinder {
+            let foot = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM);
+            pistol::draw(pen, foot, cylinder, *shot, now);
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon

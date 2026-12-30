@@ -767,6 +767,8 @@ struct Game {
     ground: Vec<GroundItem>,
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
+    /// When its last shot leaves the barrel.
+    shot_at: f64,
     /// When the empty pistol is heard to be loaded.
     loaded_sound: Option<f64>,
     /// The keg the hero was told to shoot.
@@ -1167,6 +1169,7 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             ground_names: Vec::new(),
+            shot_at: f64::NEG_INFINITY,
             loaded_sound: None,
             keg_shot: None,
             ropes: Vec::new(),
@@ -3768,6 +3771,7 @@ impl Game {
         if pistol {
             let last = self.fire_pistol(now, gap);
             let release = now + hit;
+            self.shot_at = release;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
                 target,
@@ -3944,6 +3948,7 @@ impl Game {
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
         self.fire_pistol(now, gap);
+        self.shot_at = now + hit;
         if let Some(sound) = self.pistol_art(false).sound {
             self.sound.impact(&self.vfs, &sound, now + hit);
         }
@@ -4084,7 +4089,9 @@ impl Game {
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
-        self.ui.cylinder = self.pistol().then_some(self.status.cylinder);
+        self.ui.cylinder = self
+            .pistol()
+            .then_some((self.status.cylinder, self.shot_at));
         if self.ui.cylinder.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }

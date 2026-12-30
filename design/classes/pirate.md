@@ -22,7 +22,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 - **Six rounds.** The sixth is always critical, and its bullet glows. No other plain shot ever is; skills keep their own chance.
 - **Loading.** Empty, he loads for 2.5 seconds whatever else he does: he may run, jump, cast and use the rapier, but not shoot. On his feet one sees it: the pistol goes up before his chest, the other hand takes powder and ball from the belt, rams them down, and he levels it. It is heard once, as it is ready.
 - **Resting.** Eight seconds without a blow or a skill fill a half empty pistol, silently.
-- Beside his life stands the pistol he holds, as large as the steed's button, with its rounds in a row under it. The red one is the sixth.
+- Beside his life is his pistol's cylinder, as large as the steed's button and of the same old bronze as the ring round his life. The round at its top goes next: each shot empties a chamber and turns the wheel by one, and loading fills it round by round. The red one is the sixth.
 - Killing an innocent gives a pirate only half the PK points.
 
 ## Skills
