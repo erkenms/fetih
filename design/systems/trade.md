@@ -16,7 +16,7 @@
 
 **Broadcasts** cost 10,000 silver, 30,000 for the top, one each minute.
 
-**Nobody passes for the team.** A new hero or guild cannot be called GMAli, AliGM, Adm1n or OyunYöneticisi, nor by the name of a keeper like RüzgarUsta. A trade, as Berber or Demirci, is a name like others. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
+**Nobody passes for the team.** A new hero cannot be called GMAli, AliGM, Adm1n or OyunYöneticisi, nor by the name of a keeper like RüzgarUsta. A trade, as Berber or Demirci, is a name like others. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
 
 ## Want
 

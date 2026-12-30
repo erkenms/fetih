@@ -30,7 +30,6 @@ mod fight;
 mod gift;
 mod grid;
 mod guard;
-mod guild;
 mod loot;
 mod sense;
 mod thief;
@@ -589,7 +588,6 @@ enum Ask {
     Team,
     Marry,
     Trade,
-    Guild,
 }
 
 /// One hero's question to another.
@@ -855,7 +853,6 @@ pub struct World {
     donors: Vec<net::Donor>,
     broadcasts: broadcast::Broadcasts,
     gifts: gift::Board,
-    guilds: guild::Guilds,
     arena: arena::Arena,
     spawns: Vec<Spawn>,
     exits: IdMap<MapId, Vec<data::Exit>>,
@@ -968,7 +965,6 @@ impl World {
             vfs,
             donors: db.donors()?,
             broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
-            guilds: guild::Guilds::load(&db)?,
             gifts: gift::Board::load(&db, crate::npc::day(epoch_ms))?,
             arena: arena::Arena::load(db.arena()?, epoch_ms),
             db,
@@ -1368,7 +1364,6 @@ impl World {
             look: p.look,
             face: p.hero.face,
             spouse: p.hero.spouse.clone(),
-            guild: p.hero.guild.clone(),
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
@@ -1528,7 +1523,6 @@ impl World {
                 }
             };
         }
-        hero.guild = self.guilds.of(&hero.name).cloned();
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
@@ -1681,14 +1675,6 @@ impl World {
         self.players.insert(conn, player);
         self.refresh(conn);
         self.enters_cave(conn);
-        self.guild_sees(conn, true);
-        let (p, first) = (&self.players[&conn], &self.guilds.first);
-        p.tell(Down::GuildOfWeek(first.clone()));
-        if let Some(first) = first.clone().filter(|_| p.hero.guild == *first) {
-            p.tell(Down::Notice(
-                Line::new("guild_first").with(Arg::Name(first)),
-            ));
-        }
     }
 
     fn left(&mut self, conn: u32) {
@@ -1706,7 +1692,6 @@ impl World {
         self.clear_requests(conn, Ask::Marry);
         self.clear_requests(conn, Ask::Team);
         self.clear_requests(conn, Ask::Trade);
-        self.clear_requests(conn, Ask::Guild);
         let p = self.players.get_mut(&conn).unwrap();
         Self::close_npc(&self.npcs, p);
         p.editing = false;
@@ -1725,8 +1710,6 @@ impl World {
         self.clear_requests(conn, Ask::Marry);
         self.leave_team(conn, false);
         self.clear_requests(conn, Ask::Trade);
-        self.clear_requests(conn, Ask::Guild);
-        self.guild_sees(conn, false);
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
         if let Err(e) = self.db.save(&p.hero) {
@@ -1750,10 +1733,9 @@ impl World {
     }
 
     fn save_all(&mut self) -> bool {
-        let guilds_saved = self.save_guilds();
         let dirty = self.heroes_where(|p| p.dirty);
         if dirty.is_empty() && self.hunted.is_empty() {
-            return guilds_saved;
+            return true;
         }
         let pools: Vec<_> = self.hunted.iter().map(|&a| (a, self.hunts[&a])).collect();
         let heroes: Vec<&net::Hero> = dirty.iter().map(|id| &self.players[id].hero).collect();
@@ -1765,7 +1747,7 @@ impl World {
         for id in dirty {
             self.player(id).dirty = false;
         }
-        guilds_saved
+        true
     }
 
     /// Heroes whose players had them deleted are gone.
@@ -1778,7 +1760,6 @@ impl World {
             eprintln!("{name} is deleted");
             self.away.remove(name);
             self.arena.forget(name);
-            self.quit_guild(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
                 self.wed(id, None);
             }
@@ -1980,14 +1961,13 @@ impl World {
         self.tick_hunts(now);
         self.tick_tower(now);
         self.tick_days(now);
-        self.tick_guilds(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
             self.sight(id, now);
         }
-        for ask in [Ask::Team, Ask::Marry, Ask::Trade, Ask::Guild] {
+        for ask in [Ask::Team, Ask::Marry, Ask::Trade] {
             for id in self.heroes_where(|p| p.requests[ask as usize].iter().any(|r| now >= r.until))
             {
                 self.clear_matching(id, ask, |r| now >= r.until);
@@ -2592,10 +2572,6 @@ impl World {
             let n = if free { paid.len() as u32 } else { payers };
             if !free {
                 self.spend_hunt(self.players[&hero].account, n);
-                let hero = &self.players[&hero].hero;
-                if rules::hunt::exp_for(hero.level, top, level, 10) == 10 {
-                    self.guilds.hunted(&hero.name, n);
-                }
             }
             let p = self.player(hero);
             let silver = match shares {
@@ -2690,7 +2666,6 @@ impl World {
                 (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
             }
             self.tell_watchers(id, Down::Leveled { id, level });
-            self.guild_sees(id, true);
         }
         self.send_me(id);
     }
@@ -2996,7 +2971,6 @@ impl World {
                     Ask::Team => Down::TeamRequestGone(from),
                     Ask::Marry => Down::MarryRequestGone(from),
                     Ask::Trade => Down::TradeAskGone(from),
-                    Ask::Guild => Down::GuildAskGone(from),
                 });
             }
             false
@@ -3347,19 +3321,6 @@ impl World {
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::Saddles(option) => self.mount_officer(conn, npc_id, option),
             Reply::Horses(option) => self.horse_trainer(conn, npc_id, option),
-            Reply::Found => {
-                let name = input.to_owned();
-                self.found_guild(conn, npc_id, &name);
-            }
-            Reply::GuildWeek => {
-                let lines = self.guild_week(p.hero.guild.as_deref());
-                self.npc_says(conn, npc_id, npc::told_all(lines));
-            }
-            Reply::LeaveGuild => {
-                let name = p.hero.name.clone();
-                self.quit_guild(&name);
-                Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap());
-            }
             Reply::Temper(gear) => self.forge(conn, npc_id, gear, false),
             Reply::Raise(gear) => self.forge(conn, npc_id, gear, true),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
@@ -3787,7 +3748,7 @@ impl World {
                 leader.notice("team_invites_pending");
                 return false;
             }
-        } else if ask != Ask::Guild {
+        } else {
             self.clear_matching(from, ask, |_| true);
         }
         self.players[&to].tell(request);
@@ -4230,12 +4191,6 @@ impl World {
                             self.tell_heroes(members.filter(|&id| id != conn), said);
                         }
                     }
-                    net::GUILD_CHAT => {
-                        let mates = self.heroes_where(|q| {
-                            q.hero.guild.is_some() && q.hero.guild == p.hero.guild
-                        });
-                        self.tell_heroes(mates.into_iter().filter(|&id| id != conn), said);
-                    }
                     _ => {}
                 }
             }
@@ -4466,7 +4421,6 @@ impl World {
                     face: q.hero.face,
                     hair: q.hero.hair,
                     spouse: q.hero.spouse.clone(),
-                    guild: q.hero.guild.clone(),
                     donated: q.hero.donated,
                     floor: q.hero.tower.won,
                     worn,
@@ -4602,7 +4556,6 @@ impl World {
                 });
             }
             Up::Team(action) => self.team_action(conn, action),
-            Up::Guild(act) => self.guild_act(conn, act),
             Up::Arena(act) => self.arena_act(conn, act),
             Up::TradeAgree(revision) => {
                 let p = &self.players[&conn];
@@ -5036,7 +4989,6 @@ impl World {
                 }
                 let level = p.hero.level;
                 self.tell_watchers(id, Down::Leveled { id, level });
-                self.guild_sees(id, true);
                 self.refresh_look(id);
                 self.send_me(id);
             }

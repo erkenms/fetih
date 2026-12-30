@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 27;
+const SCHEMA: i64 = 28;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -60,6 +60,8 @@ const STEPS: &[&str] = &[
     "UPDATE hero SET
         tree = trim(replace(replace(',' || tree, ',reflect:', ',earth_splitter:'), ',fire_of_hell:', ',fire_wall:'), ','),
         skills = trim(replace(replace(',' || skills, ',3060:', ',31022:'), ',1165:', ',31023:'), ',')",
+    "DROP TABLE guild_member;
+     DROP TABLE guild_of_week",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -226,20 +228,6 @@ CREATE TABLE item (
     PRIMARY KEY (hero, worn, slot)
 );
 CREATE INDEX hero_account ON hero(account);
-/* Longest in the guild first; the first leads. Kills are of `week` and the one before it. */
-CREATE TABLE guild_member (
-    place INTEGER PRIMARY KEY AUTOINCREMENT,
-    hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
-    guild TEXT NOT NULL,
-    week INTEGER NOT NULL DEFAULT 0,
-    kills INTEGER NOT NULL DEFAULT 0,
-    kills_before INTEGER NOT NULL DEFAULT 0
-);
-/* The guild that wears gold in each week, for the one before it. */
-CREATE TABLE guild_of_week (
-    week INTEGER PRIMARY KEY,
-    guild TEXT NOT NULL
-);
 CREATE TABLE game_status (
     id INTEGER PRIMARY KEY CHECK(id=1),
     online INTEGER NOT NULL,

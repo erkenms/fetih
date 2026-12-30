@@ -77,13 +77,6 @@ pub fn told(line: impl Into<Line>) -> NpcDialog {
     DialogBuilder::new().text(line).understood()
 }
 
-pub fn told_all(lines: Vec<Line>) -> NpcDialog {
-    let dialog = lines
-        .into_iter()
-        .fold(DialogBuilder::new(), DialogBuilder::text);
-    dialog.understood()
-}
-
 /// What an NPC handler asks the world to do in response to a hero talking or picking an option.
 pub enum Reply {
     Show(NpcDialog),
@@ -111,10 +104,6 @@ pub enum Reply {
     Highest,
     /// Takes the hero out of it.
     /// Shows the hero's client the way.
-    /// Founds a guild of the name typed.
-    Found,
-    LeaveGuild,
-    GuildWeek,
     /// Puts a meteor into what the hero wears there, or raises it to the hero's level.
     Temper(usize),
     Raise(usize),
@@ -299,7 +288,6 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Horses => Reply::Horses(option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
-        Job::Guilds => guild(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -466,56 +454,6 @@ fn tower(hero: &Hero, option: u8) -> Reply {
         _ => (dialog.text("tower_story")).option(1, "tower_climb"),
     };
     Reply::Show(dialog.option(2, "tower_highest").close("not_yet").build())
-}
-
-fn guild(hero: &Hero, option: u8) -> Reply {
-    use rules::guild::{FROM_LEVEL, NAME, PRICE};
-    const WEEK: u8 = 4;
-    if option == WEEK {
-        return Reply::GuildWeek;
-    }
-    if let Some(guild) = &hero.guild {
-        let named = |key| Line::new(key).with(Arg::Name(guild.clone()));
-        return match option {
-            1 => Reply::Show(
-                (DialogBuilder::new().text(named("guild_leave_sure")))
-                    .option(2, "guild_leave")
-                    .close("not_yet")
-                    .build(),
-            ),
-            2 => Reply::LeaveGuild,
-            _ => Reply::Show(
-                (DialogBuilder::new().text(named("guild_yours")))
-                    .option(WEEK, "guild_week")
-                    .option(1, "guild_leave")
-                    .close("understood")
-                    .build(),
-            ),
-        };
-    }
-    let dialog = DialogBuilder::new().text("guild_story");
-    if hero.level < FROM_LEVEL {
-        let low = Line::new("promote_level").with(Arg::Number(FROM_LEVEL));
-        return Reply::Show(dialog.text(low).option(WEEK, "guild_week").understood());
-    }
-    match option {
-        1 => Reply::Show(NpcDialog {
-            input: Some(net::DialogInput {
-                id: 3,
-                max_len: *NAME.end() as u16,
-                prompt: "guild_name".into(),
-            }),
-            ..DialogBuilder::new().text("guild_which").build()
-        }),
-        3 => Reply::Found,
-        _ => Reply::Show(
-            (dialog.text(Line::new("guild_price").with(Arg::Number(PRICE))))
-                .option(1, "guild_found")
-                .option(WEEK, "guild_week")
-                .close("not_yet")
-                .build(),
-        ),
-    }
 }
 
 /// What the smith does to a piece: options `TEMPER` and `RAISE` ask which, those past them do it.

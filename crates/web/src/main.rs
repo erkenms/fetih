@@ -711,7 +711,7 @@ impl Site {
         }
         let query = if path == "/rankings" { query } else { "" };
         let board = matches!(path, "/" | "/rankings")
-            .then(|| characters::rankings(c, data::of(lang), query, |tower| self.ranked(c, tower)))
+            .then(|| characters::rankings(data::of(lang), query, |tower| self.ranked(c, tower)))
             .transpose()?;
         let mut env = Environment::new();
         env.set_undefined_behavior(UndefinedBehavior::Strict);

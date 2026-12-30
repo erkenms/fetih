@@ -1,6 +1,6 @@
 # What waits
 
-**The game opens about 2027-01-12.** Until then only what stands under "Before opening" is worked on, best first. Good enough and in players' hands beats perfect: we learn the rest from them. A step takes hours, not days.
+**The game opens about 2027-01-06.** Until then only what stands under "Before opening" is worked on, best first. Good enough and in players' hands beats perfect: we learn the rest from them. A step takes hours, not days.
 
 ## For the owner
 
@@ -8,8 +8,8 @@
 - Hunt for an evening: monsters leave finer gear now. Is a refined piece in 100 kills too rare, or too common?
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
-- Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the GuildDirector (Twin City, 284 271), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
-- Found a guild with a friend. Is it easy to find how to invite? And is 10% of the silver you carry a fair price for being killed?
+- Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
+- Is 10% of the silver you carry a fair price for being killed?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
 - Play the rope: the MountTrainer's horses (Twin City, 259 284, with no crop) and the thief in Tiger Cave. Is the throw fun on the tenth try? The two other caves wait for it.
@@ -24,7 +24,8 @@
 
 ## After opening
 
+- Two sides and their three-lane battle, `systems/sides.md`. Only once enough people play in the same evening.
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
-- Houses, for a hero and for a guild (`systems/friends.md`).
+- Houses (`systems/friends.md`).
 - What the shops sell: `systems/shops.md`, "Weak".
 - Three pieces of level 100 in `items.toml`, phoenix_dress among them, have several times the defense of any other. Nobody sells or drops them; mend them before anybody does.

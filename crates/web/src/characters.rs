@@ -1,4 +1,3 @@
-use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -56,48 +55,12 @@ pub fn everybody(c: &Connection, by_tower: bool) -> Result<Vec<Ranked>> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Guilds by what they hunted this week, and which of them won the last one.
-fn guilds(c: &Connection) -> Result<Vec<Value>> {
-    use rules::guild::{Kills, best, week};
-    let day = c.query_row("SELECT (unixepoch()+3*3600)/86400", [], |r| r.get(0))?;
-    let week = week(day);
-    let mut guilds = BTreeMap::<String, Vec<Kills>>::new();
-    let first: Option<String> = c
-        .query_row(
-            "SELECT guild FROM guild_of_week WHERE week=?",
-            [week],
-            |r| r.get(0),
-        )
-        .optional()?;
-    let mut stmt = c.prepare("SELECT guild,week,kills,kills_before FROM guild_member")?;
-    let mut rows = stmt.query([])?;
-    while let Some(row) = rows.next()? {
-        let (of, now, before) = (row.get(1)?, row.get(2)?, row.get(3)?);
-        let kills = Kills {
-            week: of,
-            now,
-            before,
-        }
-        .in_week(week);
-        guilds.entry(row.get(0)?).or_default().push(kills);
-    }
-    let mut guilds: Vec<_> = (guilds.iter())
-        .map(|(name, all)| (best(all.iter().map(|k| k.now).collect()), name, all.len()))
-        .collect();
-    guilds.sort_by_key(|&(kills, name, _)| (Reverse(kills), name));
-    let rows = guilds.iter().map(|&(kills, name, members)| {
-        context! { name, members, kills, gold => Some(name) == first.as_ref() }
-    });
-    Ok(rows.collect())
-}
-
 fn profession(data: &Data, id: u8) -> &str {
     data.profession(id).map_or("", |p| &p.name)
 }
 
 /// The rankings that `query` asks for, out of what `all` gives by level or by tower.
 pub fn rankings(
-    c: &Connection,
     data: &Data,
     query: &str,
     all: impl FnOnce(bool) -> Result<Arc<Vec<Ranked>>>,
@@ -114,7 +77,6 @@ pub fn rankings(
     let needle = store::fold(search);
     let class = get("class", "sinif");
     let by_tower = get("by", "") == "tower";
-    let guilds = (get("by", "") == "guild").then(|| guilds(c)).transpose()?;
     let page = get("page", "sayfa").parse::<usize>().unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(PAGE);
     let mut classes = BTreeMap::new();
@@ -124,8 +86,8 @@ pub fn rankings(
     }
     let mut ranks = Vec::new();
     let mut count = 0;
-    let heroes = guilds.is_none().then(|| all(by_tower)).transpose()?;
-    for hero in heroes.iter().flat_map(|list| list.iter()) {
+    let heroes = all(by_tower)?;
+    for hero in heroes.iter() {
         if !class.is_empty() && data.class(hero.profession).key != class {
             continue;
         }
@@ -158,11 +120,8 @@ pub fn rankings(
         _ => format!("/rankings?{}", filters(tower, 1)),
     };
     Ok(context! {
-        classes, class, search, by_tower, guilds, ranks, count, page,
-        filters => match guilds {
-            Some(_) => Some("by=guild".to_string()),
-            None => (page > 1 || by_tower || !search.is_empty() || !class.is_empty()).then(|| filters(by_tower, page)),
-        },
+        classes, class, search, by_tower, ranks, count, page,
+        filters => (page > 1 || by_tower || !search.is_empty() || !class.is_empty()).then(|| filters(by_tower, page)),
         pages => count.div_ceil(PAGE),
         by_level => order(false), tower => order(true),
         prev => link(page - 1), next => link(page.saturating_add(1)),
@@ -226,20 +185,11 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
             }
         }
     }
-    let guild: Option<String> = tx
-        .query_row(
-            "SELECT guild FROM guild_member WHERE hero=?",
-            [&name],
-            |r| r.get(0),
-        )
-        .optional()?;
     tx.commit()?;
     let level = ch.level;
     let profession = profession(data, ch.profession);
     let sheet = Value::from_serialize(&ch);
-    Ok(Some(
-        context! {name, place, guild, profession, level, face, sheet},
-    ))
+    Ok(Some(context! {name, place, profession, level, face, sheet}))
 }
 
 #[cfg(test)]
@@ -258,7 +208,7 @@ mod tests {
             INSERT INTO item(hero,worn,slot,type,amount) VALUES
             ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
         )?;
-        let board = rankings(&c, data::get(), "search=ipek&class=trojan", |tower| {
+        let board = rankings(data::get(), "search=ipek&class=trojan", |tower| {
             Ok(Arc::new(everybody(&c, tower)?))
         })?;
         assert_eq!(board.get_attr("count")?, Value::from(1));
