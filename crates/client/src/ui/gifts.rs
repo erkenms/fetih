@@ -306,6 +306,7 @@ impl Ui {
         mark: net::FlowerMark,
         top: Vec2,
         left: f32,
+        px: f32,
         dpi: f32,
         now: f64,
     ) {
@@ -321,13 +322,12 @@ impl Ui {
         } else {
             1
         };
-        const GAP: f32 = 6.0;
-        let side = 32.0;
+        let (side, gap) = (32.0 * px / PX, 6.0 * px / PX);
         let snap = |v: f32| pen.snap(v);
-        let half_w = snap(self.font.width(name, PX) / 2.0);
+        let half_w = snap(self.font.width(name, px) / 2.0);
         let at = Vec2::new(
-            top.x - half_w - snap(side + GAP + left),
-            top.y - snap((side - PX) / 2.0),
+            top.x - half_w - snap(side + gap + left),
+            top.y - snap((side - px) / 2.0),
         );
         draw_part(
             pen,

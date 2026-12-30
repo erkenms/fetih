@@ -138,6 +138,7 @@ impl Ui {
         name: &str,
         total: u64,
         top: Vec2,
+        px: f32,
         dpi: f32,
     ) -> f32 {
         let pen = &mut Pen::new(gfx, f, dpi);
@@ -149,15 +150,15 @@ impl Ui {
             .find(|(_, d)| d.name == name);
         let i = tier(total, donor.map_or(0, |(idx, _)| idx + 1));
         if i > 0 {
-            let side = 24.;
+            let (side, gap) = (24. * px / crate::text::PX, 4. * px / crate::text::PX);
             let snap = |v: f32| pen.snap(v);
-            let half_w = snap(self.font.width(name, crate::text::PX) / 2.0);
+            let half_w = snap(self.font.width(name, px) / 2.0);
             let at = Vec2::new(
-                top.x - half_w - snap(side + 4.0),
-                top.y - snap((side - crate::text::PX) / 2.0),
+                top.x - half_w - snap(side + gap),
+                top.y - snap((side - px) / 2.0),
             );
             badge(pen, at, side, i, donor.is_some_and(|(_, d)| d.woman));
-            side + 4.
+            side + gap
         } else {
             0.
         }

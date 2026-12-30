@@ -6408,7 +6408,12 @@ impl Game {
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);
-        let name_top = |head: Vec2| Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+        // What hangs over a head grows as one when the camera nears, but slower than the figure.
+        let near = (camera.scale * WORLD_HEIGHT / (screen.y * dpi)).max(1.0);
+        let grown = near.sqrt();
+        // Whole pixels, or every step of a zoom would rasterize the letters anew.
+        let tag_px = snap(text::PX * grown * dpi);
+        let name_top = |head: Vec2| Vec2::new(head.x, head.y - snap(4.0 * grown * dpi) - tag_px);
         let on_screen = |head: Vec2| {
             head.x >= -100.0
                 && head.x <= screen.x + 100.0
@@ -6416,7 +6421,7 @@ impl Game {
                 && head.y <= screen.y + 40.0
         };
         // `ShowLife`'s bar of 50 × 4 px, zoomed: how much of it, and where it hangs under a head.
-        let bar = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
+        let bar = (Vec2::new(50.0, 4.0) * camera.scale * grown / near).round() / dpi;
         let part = |share: f32| Vec2::new(snap(bar.x * dpi * share), bar.y);
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
         if let Some((at, size)) = self.settings.bounds(screen) {
@@ -6467,10 +6472,10 @@ impl Game {
         let pad = |a: Vec2, b: Vec2| (a - Vec2::new(4.0, 2.0), b + Vec2::new(4.0, 2.0));
         let join = |a: Rect2, b: Rect2| (a.0.min(b.0), a.1.max(b.1));
         let name_box = |name: &str, top: Vec2| -> Rect2 {
-            let half = snap(self.ui.role_name_width(name) * dpi / 2.0);
+            let half = snap(self.ui.role_name_width(name, tag_px) * dpi / 2.0);
             (
                 Vec2::new(top.x - half, top.y),
-                Vec2::new(top.x + half, top.y + line),
+                Vec2::new(top.x + half, top.y + tag_px),
             )
         };
         let monster_layout = |m: &Monster, lift_y: f32| {
@@ -6479,10 +6484,10 @@ impl Game {
             let bar_size = bar * large;
             let bar_at = Vec2::new(
                 head.x - snap(bar_size.x * dpi / 2.0),
-                head.y - snap(4.0 * dpi) - bar_size.y,
+                head.y - snap(4.0 * grown * dpi) - bar_size.y,
             );
             let gap = if m.kind.guard { 5.0 } else { 7.0 };
-            let top = Vec2::new(head.x, bar_at.y - snap((gap + text::PX) * dpi));
+            let top = Vec2::new(head.x, bar_at.y - snap(gap * grown * dpi) - tag_px);
             let b = (bar_at, bar_at + bar_size);
             let n = name_box(&m.kind.name, top);
             let pair = if self.ui.prefs.monsters {
@@ -6494,7 +6499,7 @@ impl Game {
         };
         let role_name =
             |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top| {
-                (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, dpi);
+                (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, tag_px, dpi);
             };
         let draw_monster_tag = |gfx: &mut Gfx,
                                 ui_frame: &mut gfx::Frame,
@@ -6567,14 +6572,18 @@ impl Game {
                 name_colors(hero.infamy, now)
             };
             // From the name outwards: the nobility, the face, the flower.
-            let mut left = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            let mut left = self
+                .ui
+                .noble_badge(gfx, ui_frame, name, donated, top, tag_px, dpi);
             if face {
-                let (looks, size) = ((hero.body, looks), camera.scale);
-                left += (self.ui).role_face(gfx, ui_frame, name, looks, top, left, size, dpi);
+                let looks = (hero.body, looks);
+                let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
+                left +=
+                    (self.ui).role_face(gfx, ui_frame, name, looks, top, under, left, tag_px, dpi);
             }
             if let Some(mark) = flowers {
                 self.ui
-                    .flower_mark(gfx, ui_frame, name, mark, top, left, dpi, now);
+                    .flower_mark(gfx, ui_frame, name, mark, top, left, tag_px, dpi, now);
             }
             role_name(gfx, ui_frame, name, colors, top);
         };
@@ -6793,7 +6802,7 @@ impl Game {
                     gfx,
                     &mut self.ui_frame,
                     bubble.as_ref(),
-                    to_screen(head),
+                    to_screen(head) - Vec2::Y * snap((4.0 + text::PX) * (grown - 1.0) * dpi),
                     dir,
                     screen,
                     dpi,
