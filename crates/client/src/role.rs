@@ -382,6 +382,8 @@ pub struct Model {
     pub dangle: Option<Dangle>,
     /// How far the head is raised toward the viewer, and turned to the screen's right, in radians.
     pub glance: Vec2,
+    /// How far it draws itself up, chest out and shoulders back, 0 to 1.
+    pub drawn_up: f32,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -1357,28 +1359,21 @@ impl Model {
         {
             sample_skin(sm, motion(i), frame, bones);
             dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
-            if let Some((rig, turns)) = &dangling {
-                for (sm, at) in self.body.iter().zip(&mut marks) {
-                    let bone = match sm.lower.as_str() {
-                        "v_armet" => rig.head,
-                        "v_l_weapon" => rig.arms[0].start + HAND,
-                        "v_r_weapon" => rig.arms[1].start + HAND,
-                        _ => continue,
-                    };
-                    *at = at.map(|at| turns[bone] * at);
-                }
-            }
-        } else if self.glance != Vec2::ZERO
+        } else if (self.glance != Vec2::ZERO || self.drawn_up != 0.0)
             && let Some((i, sm)) = trunk
         {
             sample_skin(sm, motion(i), frame, bones);
-            dangling = glance_pose(sm, bones, self.glance);
-            if let Some((rig, turns)) = &dangling {
-                for (sm, at) in self.body.iter().zip(&mut marks) {
-                    if sm.lower == "v_armet" {
-                        *at = at.map(|at| turns[rig.head] * at);
-                    }
-                }
+            dangling = glance_pose(sm, bones, self.glance, self.drawn_up);
+        }
+        if let Some((rig, turns)) = &dangling {
+            for (sm, at) in self.body.iter().zip(&mut marks) {
+                let bone = match sm.lower.as_str() {
+                    "v_armet" => rig.head,
+                    "v_l_weapon" => rig.arms[0].start + HAND,
+                    "v_r_weapon" => rig.arms[1].start + HAND,
+                    _ => continue,
+                };
+                *at = at.map(|at| turns[bone] * at);
             }
         }
         let place = |name| mark(&self.body, &marks, name).unwrap_or(Mat4::IDENTITY);
@@ -3046,6 +3041,70 @@ const FLAILS: [Flail; 2] = [
     },
 ];
 
+/// Where a posed body's bones meet, by the vertices they move.
+struct Joints {
+    /// Each bone's vertices: their sum, count, and least and greatest height.
+    own: Vec<(Vec3, f32, f32, f32)>,
+    /// The sum and count of those two bones share.
+    links: HashMap<(usize, usize), (Vec3, f32)>,
+}
+
+impl Joints {
+    fn of(sm: &SubMesh, bones: &[Mat4]) -> Self {
+        let n = bones.len();
+        let mut own = vec![(Vec3::ZERO, 0.0, f32::MAX, f32::MIN); n];
+        let mut links: HashMap<(usize, usize), (Vec3, f32)> = HashMap::new();
+        for v in &sm.mesh.vertices {
+            let p = Vec3::from(skin(bones, sm.mesh.initial, v));
+            let [b0, b1] = v.bones.map(|b| b as usize);
+            if let Some((sum, count, lo, hi)) = own.get_mut(b0) {
+                (*sum, *count) = (*sum + p, *count + 1.0);
+                (*lo, *hi) = (lo.min(p.z), hi.max(p.z));
+            }
+            if v.weights[1] > 0.0 && b0.max(b1) < n && b0 != b1 {
+                let (sum, count) = links.entry((b0.min(b1), b0.max(b1))).or_default();
+                (*sum, *count) = (*sum + p, *count + 1.0);
+            }
+        }
+        Self { own, links }
+    }
+
+    fn own(&self, b: usize) -> Option<(Vec3, f32, f32)> {
+        let (sum, count, lo, hi) = self.own[b];
+        (count > 0.0).then(|| (sum / count, lo, hi))
+    }
+
+    fn center(&self, b: usize) -> Option<Vec3> {
+        self.own(b).map(|(at, ..)| at)
+    }
+
+    fn top(&self, b: usize) -> Option<Vec3> {
+        self.own(b).map(|(at, lo, _)| at.with_z(lo))
+    }
+
+    fn bottom(&self, b: usize) -> Option<Vec3> {
+        self.own(b).map(|(at, _, hi)| at.with_z(hi))
+    }
+
+    fn link(&self, a: usize, b: usize) -> Option<Vec3> {
+        let &(sum, count) = self.links.get(&(a.min(b), a.max(b)))?;
+        Some(sum / count)
+    }
+
+    /// Where a limb's bone hangs from the one before it.
+    fn next(&self, b: usize) -> Option<Vec3> {
+        self.link(b - 1, b).or_else(|| self.top(b))
+    }
+
+    fn shoulders(&self, rig: &Rig) -> Option<[Vec3; 2]> {
+        let at = |side: usize| {
+            let upper = rig.arms[side].start + UPPER_ARM;
+            self.link(rig.chest, upper).or_else(|| self.next(upper))
+        };
+        Some([at(0)?, at(1)?])
+    }
+}
+
 /// Computes world-space FK delta matrices per bone for a hero suspended by the collar in mid-air:
 /// pendulum swing from the grab point, supple spine counter-twist, expressive arm flailing,
 /// asynchronous backward-bending leg kicks, head look-around, and trailing cloth/cape sway.
@@ -3057,37 +3116,14 @@ fn dangle_pose(
 ) -> Option<(&'static Rig, Vec<Mat4>)> {
     let n = bones.len();
     let rig = Rig::of(n)?;
-    // Each bone's vertices: their sum, count, and least and greatest height.
-    let mut own = vec![(Vec3::ZERO, 0.0, f32::MAX, f32::MIN); n];
-    let mut links: HashMap<(usize, usize), (Vec3, f32)> = HashMap::new();
-    for v in &sm.mesh.vertices {
-        let p = Vec3::from(skin(bones, sm.mesh.initial, v));
-        let [b0, b1] = v.bones.map(|b| b as usize);
-        if let Some((sum, count, lo, hi)) = own.get_mut(b0) {
-            (*sum, *count) = (*sum + p, *count + 1.0);
-            (*lo, *hi) = (lo.min(p.z), hi.max(p.z));
-        }
-        if v.weights[1] > 0.0 && b0.max(b1) < n && b0 != b1 {
-            let (sum, count) = links.entry((b0.min(b1), b0.max(b1))).or_default();
-            (*sum, *count) = (*sum + p, *count + 1.0);
-        }
-    }
-    let own = |b: usize| Some(own[b]).filter(|&(_, count, _, _)| count > 0.0);
-    let center = |b: usize| own(b).map(|(sum, count, _, _)| sum / count);
-    let top = |b: usize| own(b).map(|(sum, count, lo, _)| (sum / count).with_z(lo));
-    let bottom = |b: usize| own(b).map(|(sum, count, _, hi)| (sum / count).with_z(hi));
-    let link = |a: usize, b: usize| {
-        let &(sum, count) = links.get(&(a.min(b), a.max(b)))?;
-        Some(sum / count)
-    };
-    // Where a limb's bone hangs from the one before it.
-    let next = |bone: usize| link(bone - 1, bone).or_else(|| top(bone));
+    let joints = Joints::of(sm, bones);
+    let center = |b| joints.center(b);
+    let top = |b| joints.top(b);
+    let bottom = |b| joints.bottom(b);
+    let link = |a, b| joints.link(a, b);
+    let next = |b| joints.next(b);
 
-    let [left, right] = [0, 1].map(|side| {
-        let upper = rig.arms[side].start + UPPER_ARM;
-        link(rig.chest, upper).or_else(|| next(upper))
-    });
-    let shoulders = [left?, right?];
+    let shoulders = joints.shoulders(rig)?;
     let between = (shoulders[0] + shoulders[1]) * 0.5;
     let chest_c = center(rig.chest).unwrap_or(between);
     let pelvis_c = center(rig.pelvis)
@@ -3238,23 +3274,65 @@ fn dangle_pose(
     Some((rig, turns))
 }
 
-/// The head turned by `Model::glance`; all else as it is.
-fn glance_pose(sm: &SubMesh, bones: &[Mat4], glance: Vec2) -> Option<(&'static Rig, Vec<Mat4>)> {
+/// The head turned by `Model::glance`, and the body drawn up by `up`, 0 to 1.
+fn glance_pose(
+    sm: &SubMesh,
+    bones: &[Mat4],
+    glance: Vec2,
+    up: f32,
+) -> Option<(&'static Rig, Vec<Mat4>)> {
+    /// How far the chest leans back and rises, the shoulders go back, and the arms open and
+    /// bend at the elbow: in radians, the rise in the model's units.
+    const LEAN: f32 = 0.07;
+    const RISE: f32 = 1.5;
+    const SHOULDERS: f32 = 0.16;
+    const OPEN: f32 = 0.06;
+    const ELBOW: f32 = 0.09;
+
     let rig = Rig::of(bones.len())?;
-    let (mut sum, mut n, mut chin) = (Vec3::ZERO, 0.0, f32::MIN);
-    for v in &sm.mesh.vertices {
-        if v.bones[0] as usize == rig.head {
-            let p = Vec3::from(skin(bones, sm.mesh.initial, v));
-            (sum, n, chin) = (sum + p, n + 1.0, chin.max(p.z));
+    let joints = Joints::of(sm, bones);
+    let neck = joints.bottom(rig.head)?;
+    let mut turns = vec![Mat4::IDENTITY; bones.len()];
+    let mut carried = Vec3::ZERO;
+    if up != 0.0
+        && let Some(shoulders) = joints.shoulders(rig)
+        && let Some(pelvis) = joints.center(rig.pelvis).or(joints.center(rig.pelvis_hi))
+    {
+        let between = (shoulders[0] + shoulders[1]) * 0.5;
+        let across = (shoulders[0] - shoulders[1]).with_z(0.0);
+        let side = across.try_normalize().unwrap_or(Vec3::X);
+        let back = side.cross(Vec3::NEG_Z);
+        let waist = pelvis.lerp(between, 0.3);
+        let lean = |k: f32| {
+            Mat4::from_translation(Vec3::NEG_Z * RISE * up * k)
+                * rot_around(waist, side, LEAN * up * k)
+        };
+        let chest = lean(1.0);
+        turns[rig.spine] = lean(0.4);
+        turns[rig.mid_spine] = lean(if rig.mid_spine == rig.spine { 0.5 } else { 0.7 });
+        turns[rig.chest] = chest;
+        turns[rig.cape.clone()].fill(chest);
+        carried = chest.transform_point3(neck) - neck;
+        turns[rig.neck] = Mat4::from_translation(carried);
+        for (i, out) in [1.0, -1.0].into_iter().enumerate() {
+            let (arm, shoulder) = (&rig.arms[i], shoulders[i]);
+            let collar = chest * rot_around(between, Vec3::NEG_Z, SHOULDERS * up * out);
+            // Moved with the shoulder, not turned: a shield would swing round, crossed arms sink in.
+            let moved = collar.transform_point3(shoulder) - chest.transform_point3(shoulder);
+            let upper =
+                Mat4::from_translation(moved) * chest * rot_around(shoulder, back, OPEN * up * out);
+            turns[arm.clone()].fill(upper);
+            turns[arm.start] = collar;
+            if let Some(elbow) = joints.next(arm.start + FOREARM) {
+                let fore = upper * rot_around(elbow, side, ELBOW * up);
+                turns[arm.start + FOREARM..arm.end].fill(fore);
+            }
         }
     }
-    if n == 0.0 {
-        return None;
-    }
     // About the screen's axis, not the shoulders': in a turned stance the head still faces us.
-    let mut turns = vec![Mat4::IDENTITY; bones.len()];
-    let neck = (sum / n).with_z(chin);
-    turns[rig.head] = rot_around(neck, Vec3::X, glance.x) * rot_around(neck, Vec3::Z, glance.y);
+    turns[rig.head] = Mat4::from_translation(carried)
+        * rot_around(neck, Vec3::X, glance.x)
+        * rot_around(neck, Vec3::Z, glance.y);
     Some((rig, turns))
 }
 

@@ -62,8 +62,8 @@ const MENU_SHEET: Vec2 = Vec2::new(256.0, 32.0);
 const MENU_SIDE: f32 = 34.0;
 const MENU_LEAST: f32 = 32.0;
 const MENU_PX: f32 = 12.0;
-/// A hero looks up at the player while the mouse is on it: how far its head goes up, in
-/// radians, and how long each turn of it takes.
+/// A hero draws itself up and looks at the player while the mouse is on it: how far its head
+/// goes up, in radians, and how long each turn of it takes.
 const LOOK_UP: f32 = 0.4;
 const LOOK_MS: f32 = 420.0;
 /// The mouse gone, it first looks after it: how far aside, how long, and how much of the way
@@ -1174,6 +1174,7 @@ impl Select {
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
                 model.glance = self.gazes[i].at * Vec2::new(LOOK_UP, ASIDE);
+                model.drawn_up = self.gazes[i].at.x;
                 let (action, frame, facing_deg) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing)
