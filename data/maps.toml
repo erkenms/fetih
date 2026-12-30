@@ -31,7 +31,7 @@ sandstorm = { shelters = [
 revive = { map = "desert_city", at = [499, 650] }
 exits = [
     { at = [77, 319], to = "mystic_castle", land = [312, 646] },
-    { at = [977, 668], to = "twin_city", land = [68, 351] },
+    { at = [964, 662], to = "twin_city", land = [68, 351] },
 ]
 
 [[desert_city.music]]
@@ -80,9 +80,9 @@ exits = [
     { at = [273, 286], to = "job_center", land = [51, 71] },
     { at = [274, 184], to = "subclass_center", land = [51, 71] },
     { at = [254, 287], to = "stable", land = [40, 31] },
-    { at = [528, 328], to = "bird_island", land = [1013, 708] },
+    { at = [528, 328], to = "bird_island", land = [1005, 704] },
     { at = [523, 811], to = "ape_city", land = [381, 11] },
-    { at = [67, 350], to = "desert_city", land = [971, 666] },
+    { at = [67, 350], to = "desert_city", land = [959, 659] },
     { at = [811, 523], to = "phoenix_castle", land = [11, 376] },
 ]
 
@@ -253,7 +253,7 @@ clouds = true
 feathers = true
 revive = { map = "bird_island", at = [717, 577] }
 exits = [
-    { at = [1014, 706], to = "twin_city", land = [526, 330] },
+    { at = [1006, 702], to = "twin_city", land = [526, 330] },
 ]
 
 [[bird_island.music]]

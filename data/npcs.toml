@@ -48,7 +48,7 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_twin_city_portal", map = "desert_city", at = [971, 666] },
+    { text = "to_twin_city_portal", map = "desert_city", at = [959, 659] },
     { text = "to_mystic_castle_portal", map = "desert_city", at = [85, 323] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
@@ -91,7 +91,7 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_twin_city_portal", map = "bird_island", at = [1010, 710] },
+    { text = "to_twin_city_portal", map = "bird_island", at = [1002, 706] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"

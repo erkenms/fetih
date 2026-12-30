@@ -502,8 +502,8 @@ bird_island = [
     { monster = "gate_guard", at = [733, 625], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "gate_guard", at = [748, 625], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "city_guard", at = [714, 561], spread = 0, amount = 1, respawn = 60 },
-    { monster = "road_guard", at = [1009, 703], spread = 6, amount = 1, respawn = 60 },
-    { monster = "road_guard", at = [1009, 713], spread = 6, amount = 1, respawn = 60 },
+    { monster = "road_guard", at = [1001, 699], spread = 6, amount = 1, respawn = 60 },
+    { monster = "road_guard", at = [1001, 709], spread = 6, amount = 1, respawn = 60 },
 ]
 
 phoenix_castle = [
@@ -1456,8 +1456,8 @@ desert_city = [
     { monster = "gate_guard", at = [490, 699], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "gate_guard", at = [505, 699], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "city_guard", at = [505, 646], spread = 0, amount = 1, respawn = 60, dir = 0 },
-    { monster = "road_guard", at = [967, 665], spread = 6, amount = 1, respawn = 60 },
-    { monster = "road_guard", at = [957, 677], spread = 6, amount = 1, respawn = 60 },
+    { monster = "road_guard", at = [955, 658], spread = 6, amount = 1, respawn = 60 },
+    { monster = "road_guard", at = [945, 672], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [84, 315], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [84, 326], spread = 6, amount = 1, respawn = 60 },
 ]
