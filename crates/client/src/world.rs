@@ -41,7 +41,7 @@ pub struct Sprite {
     pub base: Base,
     /// Scene parts host the roles standing on their base; covers don't.
     pub part: bool,
-    /// A part one can walk on, as a bridge: it is ground to all that stands or lies there.
+    /// What one can walk on, as a bridge: it is ground to all that stands or lies there.
     pub deck: bool,
     pub plant: Option<crate::air::Plant>,
 }
@@ -291,12 +291,24 @@ impl World {
             }
         }
 
-        for s in sprites.iter_mut().filter(|s| s.part) {
-            s.deck = s.base.cells().any(|c| {
-                (0..width).contains(&c.x)
-                    && (0..height).contains(&c.y)
-                    && dmap.cells[(c.y * width + c.x) as usize].access == 0
-            });
+        let cell = |x: i32, y: i32| {
+            let inside = (0..width).contains(&x) && (0..height).contains(&y);
+            inside.then(|| &dmap.cells[(y * width + x) as usize])
+        };
+        let open = |x, y| cell(x, y).is_some_and(|c| c.access == 0);
+        for s in &mut sprites {
+            let Base { x, y, w, h } = s.base;
+            s.deck = if s.part {
+                s.base.cells().any(|c| open(c.x, c.y))
+            } else {
+                // Planks painted as a cover along a bridge's far rail, with nobody behind it.
+                w > 3
+                    && h == 1
+                    && (x - w + 1..=x).all(|x| {
+                        let bridge = cell(x, y + 1).is_some_and(|c| c.surface == 15);
+                        bridge && open(x, y + 1) && !open(x, y - 1)
+                    })
+            };
         }
 
         let effects: Vec<MapEffect> = std::mem::take(&mut dmap.effects)
