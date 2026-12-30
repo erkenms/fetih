@@ -19,9 +19,10 @@
 
 ## Before opening
 
-1. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
-2. **The website** [web]: the first news.
-3. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
+1. **Levels, strength and silver** [growth]: `systems/growth.md`, all of it before opening, once the owner agrees.
+2. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
+3. **The website** [web]: the first news.
+4. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
 
 ## After opening
 
