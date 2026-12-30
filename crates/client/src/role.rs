@@ -913,6 +913,11 @@ impl Model {
         let ahead = up.cross(across);
         let reach = arms[0][0].distance(arms[0][1]) + arms[0][1].distance(arms[0][2]);
         let chest = (arms[0][0] + arms[1][0]) / 2.0;
+        // Where his face looks: at rest, square to his shoulders.
+        let rest = |bone: usize| Some(sm.joints.iter().find(|j| j.bone == bone)?.at);
+        let shoulder = |side: usize| rest(rig.arms[side].start + UPPER_ARM);
+        let front = (rest(rig.head)? - rest(rig.pelvis)?).cross(shoulder(0)? - shoulder(1)?);
+        let face = bones[rig.head].transform_vector3(front).truncate();
         // From how the hand is to how it holds the pistol level, straight ahead.
         let hand = rig.arms[0].start + HAND;
         let turn = |m: &Mat4| m.to_scale_rotation_translation().1;
@@ -965,6 +970,8 @@ impl Model {
                 // Back, shoulders and head bend one from the other.
                 const BENDS: [f32; 4] = [0.14, 0.14, 0.12, 0.5];
                 let spine = [rig.spine, rig.mid_spine, rig.chest, rig.head];
+                let pistol = chest + (across * key.hands[0].0.x + ahead * key.hands[0].0.y) * reach;
+                let aside = face.angle_to((pistol - pivots[3]).truncate());
                 let mut bend = Mat4::IDENTITY;
                 let mut bends = BENDS
                     .iter()
@@ -972,6 +979,9 @@ impl Model {
                     .zip(pivots)
                     .map(|((by, bone), pivot)| {
                         bend *= rot_around(pivot, across, -by * key.stoop);
+                        if bone == rig.head {
+                            bend *= rot_around(pivot, Vec3::Z, aside * key.stoop);
+                        }
                         (bone, bend)
                     });
                 let bends: [(usize, Mat4); 4] = std::array::from_fn(|_| bends.next().unwrap());
@@ -1289,7 +1299,25 @@ impl Model {
                 match &cast {
                     Some(c) => {
                         let upper = dummy_matrix(sm, Some(c.clip), stand, i, c.frame, bones);
-                        c.over.grip(at, c.shift * upper)
+                        let upper = c.shift * upper;
+                        // While he loads, what his hands and head hold stays on them: the bone it
+                        // moves least against changes as he moves.
+                        let hand = |side: usize| c.rig.arms[side].start + HAND;
+                        let on = match sm.lower.as_str() {
+                            _ if pose.upper.is_none_or(|u| u.action != LOADS) => None,
+                            "v_l_weapon" => Some(hand(0)),
+                            "v_r_weapon" => {
+                                let t = c.frame / (c.clip.frames - 1) as f32;
+                                let hung = Loading::hung(t) > 0.5;
+                                Some(if hung { c.rig.pelvis } else { hand(1) })
+                            }
+                            "v_armet" => Some(c.rig.head),
+                            _ => None,
+                        };
+                        match on {
+                            Some(on) => c.over.grip_on(std::iter::once(on), at, upper),
+                            None => c.over.grip(at, upper),
+                        }
                     }
                     None => at,
                 }
@@ -2244,11 +2272,13 @@ impl<'a> Between<'a> {
     /// Fades a grip from `b` to `a` along with the bone that holds it: the one it moves least
     /// against between the two.
     fn grip(&self, a: Mat4, b: Mat4) -> Mat4 {
+        self.grip_on(self.joints.iter().map(|j| j.bone), a, b)
+    }
+
+    /// The same along one of `on`.
+    fn grip_on(&self, on: impl Iterator<Item = usize>, a: Mat4, b: Mat4) -> Mat4 {
         let bones = [&self.to, &self.from, &self.now];
-        let held = self
-            .joints
-            .iter()
-            .map(|j| j.bone)
+        let held = on
             .filter(|&i| bones.iter().all(|m| m.get(i).is_some_and(turns)))
             .map(|i| (i, self.to[i].inverse() * a, self.from[i].inverse() * b))
             .min_by(|(_, a, b), (_, c, d)| {
@@ -2828,7 +2858,7 @@ impl Loading {
         let next = keys.iter().position(|key| t < key.0);
         let next = next.unwrap_or(keys.len() - 1);
         let (a, b) = (&keys[next - 1], &keys[next]);
-        let hung = crate::air::smooth(0.1, 0.14, t) - crate::air::smooth(0.83, 0.87, t);
+        let hung = Self::hung(t);
         let t = crate::air::smooth(a.0, b.0, t);
         let mix = |a: f32, b: f32| a + (b - a) * t;
         let hand = |a: (Vec3, f32), b: (Vec3, f32)| (a.0.lerp(b.0, t), mix(a.1, b.1));
@@ -2840,6 +2870,10 @@ impl Loading {
             stoop,
             hung,
         }
+    }
+
+    fn hung(t: f32) -> f32 {
+        crate::air::smooth(0.1, 0.14, t) - crate::air::smooth(0.83, 0.87, t)
     }
 }
 

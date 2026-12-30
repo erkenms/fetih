@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Every turn of the wheel brings its round
+
+A jump in the middle of loading could turn the wheel and leave the chamber empty: now each round goes in as the wheel turns to it, and a turn once begun ends. The pistol slipped to and fro in his hand, and he looked past it to his right: it stays in his hand, and he looks at it.
+
+- From the owner, who played it.
+
+A scripted pirate was filmed from all sides, standing and running. No person has played it.
+
 ## 2026-12-30: A key let go casts, whatever the skill
 
 "Cast skills on key release" held back only skills that show a reach; the rest went off at the press. Now all wait for the key to be let go, the step back to ShadowStep's shadow and the rope too, so one can hold the key for the right moment.

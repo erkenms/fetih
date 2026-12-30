@@ -1164,6 +1164,8 @@ impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
     pub const RESTED_MS: f64 = 8000.0;
+    /// How long it turns to the next chamber.
+    pub const TURN_MS: f64 = 180.0;
 
     /// On another clock, `by` ms ahead.
     pub fn shifted(self, by: f64) -> Self {
@@ -1191,9 +1193,7 @@ impl Cylinder {
     fn missing(&self, now: f64) -> u32 {
         match self.loading(now) {
             _ if now >= self.loaded_at => 0,
-            Some((fired, through)) if fired < Self::ROUNDS => {
-                fired - (f64::from(fired) * through) as u32
-            }
+            Some((fired, through)) if fired < Self::ROUNDS => fired - Self::put(fired, through).0,
             _ => self.fired,
         }
     }
@@ -1211,6 +1211,16 @@ impl Cylinder {
         (self.fired > 0 && (0.0..1.0).contains(&through)).then_some((self.fired, through))
     }
 
+    /// How many of `fired` rounds went in as he is `through`, all while he rams them down, and how
+    /// long ago the last did. Each goes in as the wheel turns to its chamber.
+    pub fn put(fired: u32, through: f64) -> (u32, f64) {
+        const FROM: f64 = 0.25;
+        let each = 0.55 / f64::from(fired);
+        let gone = (through - FROM) / each + 0.5;
+        let put = gone.clamp(0.0, f64::from(fired)).floor();
+        (put as u32, (gone - put) * each * Self::LOAD_MS)
+    }
+
     /// The hero fights until then. An empty one is loaded all the same.
     pub fn hold(&mut self, now: f64, until: f64) {
         if self.fired < Self::ROUNDS || now >= self.loaded_at {
@@ -1225,7 +1235,14 @@ impl Cylinder {
     /// The hero is in the air from `now` to `until`.
     pub fn jump(&mut self, now: f64, until: f64) {
         let left = self.left(now);
-        let from = now + (left - Self::LOAD_MS).max(0.0);
+        let turn =
+            self.loading(now)
+                .map_or(0.0, |(fired, through)| match Self::put(fired, through) {
+                    (0, _) => 0.0,
+                    (_, since) => (Self::TURN_MS - since).max(0.0),
+                });
+        // The round that goes in as he leaves the ground still does.
+        let from = now + (left - Self::LOAD_MS).max(0.0) + turn;
         if self.fired == 0 || left <= 0.0 || from >= until {
             return;
         }

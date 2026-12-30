@@ -15,20 +15,20 @@ const ROUNDS: usize = Cylinder::ROUNDS as usize;
 /// last. Apart, those not shown for a while would have to load again as it turns.
 const ART: &str = "art/pistol.png";
 const TURNS: usize = 4;
-const TURN_MS: f64 = 180.0;
 
 /// Draws `cylinder`, whose last shot goes off at `shot`, up and right from `foot`.
 pub(super) fn draw(pen: &mut Pen, foot: Vec2, cylinder: &Cylinder, shot: f64, now: f64) {
-    let part = |t: f64| (t / TURN_MS).clamp(0.0, 1.0);
+    let part = |t: f64| (t / Cylinder::TURN_MS).clamp(0.0, 1.0);
     // The chambers lie in the order they are shot; each is at the top once those before it are.
     // Loading turns the wheel back over the empty ones.
     let (full, turn) = match cylinder.loading(now) {
         Some((fired, through)) => {
-            let each = Cylinder::LOAD_MS / f64::from(fired);
-            let at = through * Cylinder::LOAD_MS;
-            let (k, into) = ((at / each).floor(), at % each);
-            let empty = fired as usize - k as usize - usize::from(into > each / 2.0);
-            (empty..ROUNDS, f64::from(fired) - k - part(into))
+            let (put, since) = Cylinder::put(fired, through);
+            let turning = if put > 0 { 1.0 - part(since) } else { 0.0 };
+            (
+                (fired - put) as usize..ROUNDS,
+                f64::from(fired - put) + turning,
+            )
         }
         None => match ROUNDS - cylinder.rounds(now) as usize {
             0 => (0..ROUNDS, 0.0),
