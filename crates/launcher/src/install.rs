@@ -283,9 +283,14 @@ impl Home {
         progress: &Progress,
     ) -> Result<(), Problem> {
         let mut state = self.state();
-        let old = manifest.version < state.seen || state.bad == Some(manifest.version);
-        if old && self.playable().is_some() {
-            return Ok(());
+        if manifest.version < state.seen || state.bad == Some(manifest.version) {
+            if self.playable().is_some() {
+                return Ok(());
+            }
+            if manifest.version < state.seen {
+                return Err(Problem::Refused);
+            }
+            return self.repair(source, progress).map(|_| ());
         }
         if state.current == Some(manifest.version)
             && fs::read(self.version(manifest.version).join("manifest"))
@@ -293,9 +298,6 @@ impl Home {
             && self.intact(manifest)
         {
             return Ok(());
-        }
-        if manifest.version < state.seen {
-            return Err(Problem::Refused);
         }
         wanted(manifest)?;
         self.clean(manifest)?;
@@ -471,7 +473,7 @@ impl Home {
             .map_or_else(
                 || {
                     let (sealed, manifest) = source.manifest()?;
-                    if manifest.version < state.seen {
+                    if manifest.version < state.seen || state.bad == Some(manifest.version) {
                         return Err(Problem::Refused);
                     }
                     Ok::<_, Problem>((manifest.version, (sealed, manifest)))
