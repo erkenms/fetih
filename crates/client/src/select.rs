@@ -9,7 +9,7 @@ use glam::Vec2;
 use tq::Vfs;
 use winit::keyboard::KeyCode;
 
-use crate::create::{GOLD, Pen, inside};
+use crate::create::{GOLD, Pen, STAGE, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
 use crate::kit::{self, Pill, WHOLE, part_of};
@@ -122,6 +122,13 @@ const PART: [(f32, f32); 3] = [(232.9, -151.1), (112.4, -43.7), (0.0, 0.0)];
 /// them, and where its last one has the upper bar's dragon.
 const OPENING: usize = 24;
 const OPENING_DRAGON: Vec2 = Vec2::new(258.0, 326.0);
+/// The frames over which it draws back from filling the screen, and the bars light up.
+const OPENING_BACK: [usize; 2] = [7, 15];
+const OPENING_BARS: [usize; 2] = [15, 20];
+/// The largest it's drawn, so a very wide screen doesn't cut the dragons off, and how much of
+/// an edge inside the screen fades out.
+const OPENING_MOST: f32 = 1.4;
+const OPENING_FADE: f32 = 140.0;
 /// The most the opening waits for the first screen to load.
 const OPENING_WAIT_MS: f64 = 3000.0;
 /// Where the dragon sits on the upper bar, at the movie's size.
@@ -943,7 +950,7 @@ impl Select {
     }
 
     /// The opening's frame at `now`, once all of them are loaded; till then the opening waits.
-    fn opening_frame(&mut self, pen: &mut Pen, now: f64) -> Option<String> {
+    fn opening_frame(&mut self, pen: &mut Pen, now: f64) -> Option<(usize, String)> {
         if !self.opening(now) {
             self.opening = false;
             return None;
@@ -957,39 +964,63 @@ impl Select {
         }
         let ready = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
         match opening_index(&mut self.opened, &mut self.playing, ready, now) {
-            Some(i) => frames.into_iter().nth(i),
-            None => Some(String::new()),
+            Some(i) => frames.into_iter().nth(i).map(|frame| (i, frame)),
+            None => Some((0, String::new())),
         }
     }
 
-    /// A frame of the opening, its dragon on the shut bars' and its edges drawn out sideways
-    /// on wide screens.
-    fn draw_opening(pen: &mut Pen, frame: &str, [left, right]: [f32; 2]) {
+    /// Frame `i` of the opening. It fills the screen while the dragons fly in, then draws back
+    /// till its dragon is on the shut bars', which light up past its sides.
+    fn draw_opening(pen: &mut Pen, i: usize, frame: &str, [left, right]: [f32; 2]) {
+        let width = right - left;
+        let dark = [left, -BEYOND, width, 768.0 + 2.0 * BEYOND];
         let Some((size, [u0, v0, u1, v1])) = pen.gfx.ground_tile(frame) else {
-            pen.stretch("", [left, -BEYOND, right - left, 768.0 + 2.0 * BEYOND], 1.0);
+            pen.stretch("", dark, 1.0);
             return;
         };
-        let size = size * BARS;
-        let at = dragon(SHUT.0) - OPENING_DRAGON * BARS;
-        let (du, dv) = ((u1 - u0) * 0.5 / size.x, (v1 - v0) * 0.5 / size.y);
-        let cols = [
-            (left, at.x, u0 + du, u0 + du),
-            (at.x, at.x + size.x, u0, u1),
-            (at.x + size.x, right, u1 - du, u1 - du),
-        ];
-        let rows = [
-            (-BEYOND, at.y, v0 + dv, v0 + dv),
-            (at.y, at.y + size.y, v0, v1),
-            (at.y + size.y, 768.0 + BEYOND, v1 - dv, v1 - dv),
-        ];
-        for (x0, x1, ua, ub) in cols {
-            for (y0, y1, va, vb) in rows {
-                if x1 > x0 && y1 > y0 {
-                    let (p, s) = (Vec2::new(x0, y0), Vec2::new(x1 - x0, y1 - y0));
-                    pen.f.quad(frame, p, s, [ua, va, ub, vb], [1.0; 4]);
-                }
-            }
+        let part = |[from, to]: [usize; 2]| {
+            let t = (i as f32 - from as f32) / (to - from) as f32;
+            let t = t.clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let lit = part(OPENING_BARS);
+        if lit > 0.0 {
+            draw_bars(pen, [left, right], SHUT.0, SHUT.1);
         }
+        pen.stretch("", dark, 1.0 - lit);
+        let back = part(OPENING_BACK);
+        let full = size * (width / size.x).clamp(1.0, OPENING_MOST);
+        let shown = full.lerp(size * BARS, back);
+        let rest = dragon(SHUT.0) - OPENING_DRAGON * BARS;
+        let at = ((STAGE - full) / 2.0).lerp(rest, back);
+        // An edge inside the screen fades out. A narrow screen shows more above and below.
+        let over = if width > STAGE.x { 0.0 } else { BEYOND };
+        const STEPS: u32 = 8;
+        const LAST: u32 = 2 * STEPS + 1;
+        // Where a line of the grid is, and how much of the picture is left there.
+        let line = |n: u32, at: f32, long: f32, from: f32, to: f32| {
+            let end = at + long;
+            let (n, edge, inward, inside) = if n <= STEPS {
+                (n, at, 1.0, at - from)
+            } else {
+                (LAST - n, end, -1.0, to - end)
+            };
+            let t = n as f32 / STEPS as f32;
+            (edge + inward * t * inside.clamp(0.0, OPENING_FADE), t)
+        };
+        pen.f.soft_grid(frame, LAST, LAST, |x, y| {
+            let (x, across) = line(x, at.x, shown.x, left, right);
+            let (y, down) = line(y, at.y, shown.y, -over, STAGE.y + over);
+            let p = Vec2::new(x, y);
+            let t = (p - at) / shown;
+            let left = across * down;
+            crate::gfx::Vertex {
+                pos: p.extend(0.0).into(),
+                uv: [u0 + (u1 - u0) * t.x, v0 + (v1 - v0) * t.y],
+                // Fire goes out through red; yellow only dimmed is green.
+                color: [1.0, left, left, left * left],
+            }
+        });
     }
 
     /// Draws the screen: `span` is the stage's left and right edge on screen, `dpi` its
@@ -1013,8 +1044,8 @@ impl Select {
                 // Under the opening too, so they're loaded when the bars part.
                 Self::draw_sky(&mut pen, span);
                 self.draw_heroes(&mut pen, now);
-                if let Some(frame) = self.opening_frame(&mut pen, now) {
-                    Self::draw_opening(&mut pen, &frame, span);
+                if let Some((i, frame)) = self.opening_frame(&mut pen, now) {
+                    Self::draw_opening(&mut pen, i, &frame, span);
                     self.sizes = sizes;
                     return;
                 }
