@@ -12,7 +12,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 - **`net`**, **`rules`**: Shared by client and server. After a change to either, the server refuses older clients: build both.
 - **`data`**: Embeds and checks `data/`.
 - **`tq`**: Reads the original client's file formats.
-- **`pack`**: Makes `build/pack`, all that the game reads, from `assets/game`: run it after any change there. `pack take` brings in what is newly needed; `pack put PICTURE PATH` replaces a picture; `pack list` says what uses each asset.
+- **`pack`**: Makes `build/pack`, all that the game reads, from `assets/game`: run it after any change there. `pack take` brings in what is newly needed; `pack put PICTURE PATH` replaces a picture; `pack list` says what uses each asset; `pack tower` makes the tower's rooms anew, always the same.
 - **`publish`**: `push` and `pull` sync `assets/` with the private bucket `fetihoyun-source`; `release` publishes to `fetihoyun-download`. Keys come only from the environment. Never change `cut.rs`'s numbers: every player would download everything again.
 - **`launcher`**: Installs, updates and starts the game. Raise `manifest::FORMAT` if older launchers would install a manifest wrongly.
 

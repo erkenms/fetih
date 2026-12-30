@@ -4,7 +4,7 @@
 
 **The Seal Tower.** The old kings could not be killed, for they rose again. So each was sealed on a floor of a tower, and the next floor built on top of him. A palace was set before its door. Now the seals fail from the bottom up, one after another. That is why a king waits on every tenth floor, why the fallen there stand up again, and why only a few more floors are open each day.
 
-`data/tower.toml` has seventy written floors: rooms, halls, enemies, marked blows. **All thousand floors are made from them by a rule** (`crates/data/src/tower.rs`): after floor 70, floors 31 to 70 come round again, stronger by their level.
+A rule (`crates/data/src/tower.rs`) makes every floor from a room, a company and a twist, the same for each hero, except the ten of the sealed kings.
 
 - The TowerKeeper stands at the palace door in Twin City, on the north-east island. He opens the door from level 40, and says who went the highest. He never goes in.
 - Each hero climbs alone, in rooms of its own. Behind the entrance is the gate back to the city. Behind the last fight stands the gate up: sealed while an enemy lives, and also when the day's floors are used up.
@@ -12,11 +12,30 @@
 - Who falls can rise after 6 seconds instead of 23, at the entrance, and the floor begins anew. Who leaves, signs out or uses a scroll is back at the palace, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.
 - Nobody can follow a hero in. Its team sees it at the palace door.
-- Floors 1 to 9 show one trick each, 11 to 19 two, 21 to 29 two or three together and more enemies. On floors 10, 20 and 30 the ghost king, the bandit king and the monkey king wait alone in the first hall.
-- **Twins**, from floor 31: two of a kind that fall only together. When one falls, it stands up after 8 seconds where it lay with its whole life, unless the other fell too. So bring both low, then finish both. Every odd floor to 39 has twins, among others or alone; the even ones slow, hook and shake. Floor 40 is two SnowApes.
-- **What falls burns**, from floor 41: where an enemy falls, a circle of 3 paces burns from one second later, 3 times, about as long as its body lies there. One small flame on the fallen enemy shows whose circle it is until the last strike. So choose where you fell it, and step away. Where one burns already no other does, and when the last enemy of its hall falls all its fires go out. Twins that fall lie in their own fire. The next fight is 33 to 39 paces away from the entrance or the last hall’s center, close enough to see the pack on the map. Floor 50 leads straight to the Eidolon King with four spirits that burn when they fall.
-- **The hall burns from the rim**, from floor 51: once a pack in a hall wakes, a ring of fire up to 22 paces from the hall's center closes inward in three steps — leaving a safe eye of 10, then 8, then 6 paces — warning for 1.5 seconds and striking 5 times at each step. It goes out as soon as the last enemy of that hall falls, so fighting inside the eye and not being pushed out matters. Floors 51 to 59 layer it with shoves, frost, fallen fires, hooks, waves and twins; floor 60 leads straight to the ThunderApeKing inside the closing rim.
-- **Slick ice, no jumping**, from floor 61: the glacier forbids jumping until the floor is won — jump orders walk on foot and the server rejects jump steps — while each class's dash skill still works. So dodging frost, lances, hooks, quakes, waves and fallen fires turns on footwork and dash timing. Odd floors descend from the moonlit summit and even floors climb back up; floor 70 pits the hero against the SnakemanKing on the summit under the moon.
+- **Rooms**: a hundred maps, `tower_001` to `tower_100`. `pack tower` made them once from pieces of the nine mazes and the six ice crypts, joined only as the old maps join them, and wrote where their entrance, halls, side ways and gate are to `data/tower_rooms.toml`. One to three halls, two or three side ways that end. The look changes every five floors: dark rock, ice, lava. After a hundred floors the rooms come again, with other enemies and another twist. The hundredth floors are the kings', so no floor uses `tower_100` yet.
+- **Company**: seventeen kinds of the world: plain ones, their messengers, an elite. A floor has one or two kinds, never one of the floor before or of the same room a hundred floors lower. Sometimes a few wait at the end of a side way.
+- **Every tenth floor**: one of thirty strong enemies alone in the last hall; fifteen others pass before one comes back.
+- **Twists.** Each comes first alone, and once more two floors later, before it is mixed. From floor 61 two may meet, from 701 three. Never the twist of the floor before, and never two fires of the hall at once, or one with no jumping.
+  - **Embers**, from floor 11, most in lava: where an enemy falls, a circle of 3 paces burns a second later, 3 times. So choose where you fell it.
+  - **Twins**, from 16: two that fall only together. The first stands up again after 8 seconds unless the other fell too.
+  - **No jumping**, from 21, most on ice: walk, or use your dash.
+  - **The ward**, from 31: nothing hurts the others within a golden circle of 6 paces round its bearer. Fell the bearer, or draw the others out.
+  - **The rim**, from 41: fire closes in from 22 paces to a safe eye of 10, 8, then 6.
+  - **The light**, from 46: all of the hall burns but one circle of 6 paces, which moves each time.
+  - **The chain**, from 51: a burning line between two elites, wherever the hero stands. Keep from between them.
+  - **The hand**, from 56: a quarter of the hall burns, and then the next, round and round. Walk behind it.
+- The fires of a hall go out when its last enemy falls. Each twist is a mark on the ground that one can walk out of, so no class needs a skill for it.
+- **The sealed kings**, in `data/tower.toml`, each in a place of its own:
+  - 100, the HollowKing, in a mine: his dead get up for as long as he stands.
+  - 200, the ElderBrother and the YoungerBrother, under the great tree: a chain between them, and they fall only together.
+  - 300, the DrownedKing, on water terraces: the flood takes one half of his cave, then the other.
+  - 400, the WhiteKing, on a glacier: no jumping, and the ice breaks near him, then farther, then farthest.
+  - 500, the ThunderKing, in a cave: thunder where one stood; below 60% of his life the storm turns round the cave.
+  - 600, the ChainedKing, in a prison: four jailers with wards. Free him of them, or draw him out.
+  - 700, the ManyFacedKing, in a garden: four of him. The false ones get up again; only the true one marks the ground.
+  - 800, the StormKing, by the sea: a wind that goes round the shore and throws whom it finds.
+  - 900, the LanternKing, over lava: all burns but where his lantern shines; below half his life the fire closes in.
+  - 1,000, the FirstKing, in his palace: quake and wave, then the flood, then the light, then the hand.
 - The ten other blows: stone, fire, frost and venom fall under the hero; lance, hook, sweep and shove go straight ahead; the quake is all round (go out), the wave is a ring (go in).
 - A hero's floor stands in its status window, in the window that shows its equipment to others, and in the website's rankings, which can be ordered by it. Of two on the same floor, the first there stands higher.
 
@@ -36,17 +55,4 @@
 - A won floor pays as much as 10 plain monsters of its level, every tenth as much as 30. It takes nothing from the hunting pool.
 - A list shows the highest heroes, and a hero's floor can be seen by others.
 
-## How a thousand floors stay fresh
-
-Nobody can draw a thousand floors by hand, and nobody has to. A floor is a **room**, a **company** and a **twist**.
-
-- **Rooms**: each hundred floors should have its own look.
-- **Company**: the kinds that players know, in mixtures the world does not have. Bandits' nets with fire spirits' fire.
-- **Twists**: one rule for some floors. Twins that fall only together (built). What falls burns (built). The hall burns from the rim (built). No jumps (built).
-- **Every 10th floor** is one strong enemy alone. **Every 100th** is made by hand and people talk about it.
-
-New tricks come early, alone and easy; later floors mix them. A floor that stops a hero says why: it hit me with that, I can do better, or I must grow first.
-
-## Not decided
-
-What the hundredth floors are, made by hand.
+A floor that stops a hero says why: it hit me with that, I can do better, or I must grow first.

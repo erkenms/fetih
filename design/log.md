@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: A thousand floors, and ten sealed kings
+
+Seventy floors were written by hand and came round again. Now a rule makes them in a hundred new rooms, with four new twists (the ward, the light, the chain, the hand), and a king by hand waits on every hundredth.
+
+- From Conquer's Evil Labyrinth and Lineage 2's Tower of Insolence, a guardian on set floors; from Diablo 3's elites, the chain and the turning fire; from Path of Exile, the bearer who must fall first and the light in Delve's dark.
+
+Scripted heroes played ten floors and the ten kings. No person has.
+
 ## 2026-12-30: Six weak skills, and a cylinder of six rounds
 
 The owner found many skills empty, and the pirate's rounds a bare number beside a gun.
@@ -64,14 +72,9 @@ Floors 61 to 70 alternate between climbing the glacier and descending from its s
 
 A level 47 trojan in shop gear without tree points or potions entered all ten floors safely. He cleared 61 in 24.4 seconds and 70 in 43.3, but fell when a SnowApe revived its twin on 65. Both languages showed the warning. In review, a level 139 trojan had a jump refused on 61 and cleared 65 and 70. We have yet to measure slower classes.
 
-## 2026-12-29: Big-map names stay clear of the top-right controls
-
-The big map (`Shift+M`) is drawn under the minimap, Walk/Run and Pathfinding buttons, so gate labels near a map's top-right corner — notably `Twin City` in Ape City and `Tiger Cave` in Phoenix Castle — could sit behind `Pathfinding`. Landmark placement now reserves the minimap frame, Walk/Run and Pathfinding rectangles and tries diagonal and HUD-edge fallbacks beside top-right marks so those labels remain readable.
-
-A scripted GM opened `Shift+M` in Ape City (English, Turkish, and with the minimap hidden via `M`), Phoenix Castle, Twin City, Desert City and Bird Island at 1280×800 and 1024×768 and saw every gate and landmark label clear of the top-right controls. We did not test opening the Pathfinding dropdown over the big map.
-
 ## Older
 
+- 2026-12-29: Big-map names stay clear of the top-right controls.
 - 2026-12-29: Fairer assassin PvP damage and fixed monster shares.
 - 2026-12-29: Music on every map, leveled across whole pieces.
 - 2026-12-29: A pirate's Q thrusts with the rapier up close.
