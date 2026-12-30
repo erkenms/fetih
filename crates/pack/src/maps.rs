@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use anyhow::{Context, Result};
 use tq::Vfs;
-use tq::map::{DMap, MapInfo, Puzzle, ani, scene};
+use tq::map::{DMap, MapInfo, Puzzle, ani, art_name, scene};
 
 pub struct Art {
     pub tile_px: u32,
@@ -20,7 +20,7 @@ pub struct Art {
 }
 
 pub fn art(vfs: &Vfs, info: &MapInfo) -> Result<Art> {
-    let dmap = DMap::load(&vfs.read(&info.file).context("missing")?)?;
+    let (_, dmap) = DMap::find(vfs, &art_name(&info.file))?;
     let puzzle = Puzzle::parse(&vfs.read(&dmap.puzzle).context("no puzzle")?)?;
     let mut anis: HashMap<String, HashMap<String, Vec<String>>> = HashMap::new();
     let mut frames = |file: &str, section: &str| -> Option<Vec<String>> {

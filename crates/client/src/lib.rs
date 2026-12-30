@@ -5675,6 +5675,32 @@ impl Game {
                 order[to..=from].rotate_right(1);
             }
         }
+        // One who jumps over a wall goes before it only once clear of it.
+        for (&slot, &(_, role)) in slots.iter().zip(&roles) {
+            let hero = match role {
+                Role::Hero => &self.hero,
+                Role::Peer(i) => &self.online.peers[i].hero,
+                _ => continue,
+            };
+            if slot < visible.len() {
+                continue;
+            }
+            for (sprite, behind) in hero.sides(now) {
+                let Some(sprite) = w.sprites.get(sprite) else {
+                    continue;
+                };
+                let wall = |&i: &usize| visible.get(i).is_some_and(|s| std::ptr::eq(*s, sprite));
+                let at = order.iter().position(|&i| i == slot);
+                let Some((at, wall)) = at.zip(order.iter().position(wall)) else {
+                    continue;
+                };
+                if behind && wall < at {
+                    order[wall..=at].rotate_right(1);
+                } else if !behind && at < wall {
+                    order[at..=wall].rotate_left(1);
+                }
+            }
+        }
         if !wraps.is_empty() {
             let role_cells: Vec<(usize, IVec2)> = slots
                 .iter()
@@ -5915,6 +5941,7 @@ impl Game {
                         };
                         let (cell, dead) = (hero.cell, hero.dead());
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
+                        let shown = hero.shown(now);
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
@@ -5923,7 +5950,7 @@ impl Game {
                             draw_model_alpha(model, &pose, gfx, f, 0.45, sunlit)
                         } else {
                             let alpha = if effects.protected { 0.7 } else { 1.0 };
-                            let tint = [1.0, 1.0, 1.0, alpha];
+                            let tint = [1.0, 1.0, 1.0, alpha * shown];
                             let (layer, built) =
                                 draw_model_with(model, &pose, gfx, f, tint, sunlit, true);
                             *hull_out = built;

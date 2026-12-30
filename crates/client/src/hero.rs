@@ -7,9 +7,11 @@ use glam::{IVec2, Vec2};
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
 use crate::skill::Skill;
-use crate::world::{self, Body, GAP, JUMP_RANGE, World, cells_between};
+use crate::world::{self, Body, GAP, JUMP_RANGE, Pass, World, cells_between};
 use rules::stroke::Stroke;
 
+/// How long before and after it passes a gate's front a jumper fades.
+const GATE_MS: f32 = 180.0;
 pub const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
 const WALK: [u32; 2] = [110, 111];
@@ -526,6 +528,8 @@ pub struct Hero {
     /// Since when it has stood deep in another role.
     stacked: Option<f64>,
     queued_jump: Option<IVec2>,
+    /// The walls this jump goes over.
+    passes: Vec<Pass>,
     /// Charges rather than gallops while mounted with vigor.
     charge: bool,
     queued_turn: Option<f32>,
@@ -1888,6 +1892,14 @@ impl Hero {
             } else {
                 (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0
             };
+            let (peak, passes) = world.passes(
+                &db.vfs,
+                (from, cell),
+                [h(self.cell), h(cell), peak],
+                self.mounted,
+                !aloft,
+            );
+            self.passes = passes;
             self.face(facing(to - from));
             self.act = Act::Jump {
                 action: JUMP,
@@ -2324,18 +2336,14 @@ impl Hero {
                     let caster_h = end_h + (peak - end_h) * rules::skill::knockup_arc(t);
                     let base_h = end_h + self.fly_height;
                     caster_h.max(base_h)
-                } else if t <= 0.5 {
-                    start_h + (peak - start_h) * (PI * t).sin()
                 } else {
-                    end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
+                    world::arc([start_h, end_h, peak], t)
                 }
                 .trunc();
-                let under = h(self.visual_cell(world));
                 if action == JUMP {
-                    let room = world.headroom(origin, world.cell_to_world(to), self.pos);
-                    self.lift = self.lift.min(under + room) + self.fly_height;
+                    self.lift += self.fly_height;
                 }
-                self.ground = self.lift.min(under);
+                self.ground = self.lift.min(h(self.visual_cell(world)));
             }
             Act::Dash {
                 origin,
@@ -2661,6 +2669,34 @@ impl Hero {
         self.halt();
         self.face(facing);
         self.last_battle = Some(now);
+    }
+
+    /// The sprites a jump goes over, each with whether the hero is still or already behind it.
+    pub fn sides(&self, now: f64) -> impl Iterator<Item = (usize, bool)> {
+        self.passing(now)
+            .map(|(p, since)| (p.sprite, p.behind == (since < 0.0)))
+    }
+
+    /// How much of the hero shows as a jump passes a gate's front.
+    pub fn shown(&self, now: f64) -> f32 {
+        self.passing(now)
+            .find(|(p, _)| p.through)
+            .map_or(1.0, |(_, since)| (since.abs() / GATE_MS).min(1.0))
+    }
+
+    /// The walls of the jump it is in, and the ms since it passed each.
+    fn passing(&self, now: f64) -> impl Iterator<Item = (&Pass, f32)> {
+        let jump = match self.act {
+            Act::Jump {
+                action: JUMP,
+                start,
+                ms,
+                ..
+            } => Some(((now - start) as f32, ms)),
+            _ => None,
+        };
+        let passes = self.passes.iter();
+        passes.filter_map(move |p| jump.map(|(age, ms)| (p, age - p.at * ms)))
     }
 
     pub fn visual_cell(&self, world: &World) -> IVec2 {

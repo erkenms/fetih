@@ -80,6 +80,7 @@ pub struct Terrain {
     pub y: i32,
 }
 
+#[derive(Clone)]
 pub struct Cover {
     pub ani: String,
     pub section: String,
@@ -120,10 +121,21 @@ impl DMap {
     /// DMap; the first `ini/GameMap.dat` entry, where several maps share a file.
     pub fn find(vfs: &Vfs, art: &str) -> Result<(MapInfo, Self)> {
         let info = find_art(vfs, art)?;
-        let dmap = Self::load(
+        let mut dmap = Self::load(
             &vfs.read(&info.file)
                 .with_context(|| format!("no {}", info.file))?,
         )?;
+        // The client's map leaves out this piece of the south gate's top, right above ct080.
+        if art == "n-newplain"
+            && let Some(below) = dmap.covers.iter().find(|c| c.section == "ct080.tga")
+        {
+            let (x, y) = below.offset;
+            dmap.covers.push(Cover {
+                section: "ct081.tga".into(),
+                offset: (x, y + 116),
+                ..below.clone()
+            });
+        }
         Ok((info, dmap))
     }
 

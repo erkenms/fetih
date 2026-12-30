@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Over the wall, not through it
+
+A jump from behind a wall or a house went through its picture. Now it goes high enough to clear it, as it always did over a bridge, and takes no longer. Under Twin City's gates the low glide is gone, and the piece of the south gate's top that Conquer's map forgot is there, so no rider shows through it.
+
+- From Conquer, whose jump rises with the bridge under it.
+
 ## 2026-12-30: Weapons without luck
 
 A weapon's own effect came by a chance: a hammer stunned a hero out of nowhere, and the many kinds were nearly one. Now every blow does what its weapon does, and the enemy sees it grow; sword, blade, katana and bow have none but strike hardest. The tree's stuns became slows. A plus counts by tenths, gives HP only where the original did, and poisonous arrows are sold and poison.

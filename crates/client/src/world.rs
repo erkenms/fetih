@@ -8,6 +8,9 @@ use net::MapId;
 use tq::Vfs;
 use tq::map::{DMap, Puzzle, ani, scene};
 
+/// How much higher than usual a jump goes to clear a wall, in steps of 8 pixels.
+const RISE: u32 = 25;
+
 /// Another role the hero walks round: where it stands, in cells (`World::cell_at`), and whether
 /// the hero may pass through it once there's no way round (a hero or an NPC, not a monster).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +47,68 @@ pub struct Sprite {
     /// What one can walk on, as a bridge: it is ground to all that stands or lies there.
     pub deck: bool,
     pub plant: Option<crate::air::Plant>,
+    pub shape: OnceLock<Shape>,
+}
+
+/// Which of a picture's squares of `SQUARE` pixels are painted, row by row.
+#[derive(Default)]
+pub struct Shape {
+    wide: usize,
+    painted: Vec<bool>,
+}
+
+const SQUARE: usize = 8;
+
+impl Shape {
+    fn new(img: &tq::tex::Rgba) -> Self {
+        let (w, h) = (img.width as usize, img.height as usize);
+        let alpha = |x, y| img.pixels[(y * w + x) * 4 + 3];
+        let middles = |n| (SQUARE / 2..n).step_by(SQUARE);
+        Self {
+            wide: middles(w).count(),
+            painted: middles(h)
+                .flat_map(|y| middles(w).map(move |x| alpha(x, y) > 128))
+                .collect(),
+        }
+    }
+
+    /// How many painted squares have their middle between two points of the picture.
+    fn within(&self, min: Vec2, max: Vec2) -> usize {
+        if self.wide == 0 {
+            return 0;
+        }
+        let size = Vec2::new(self.wide as f32, (self.painted.len() / self.wide) as f32);
+        let at = |p: Vec2| {
+            (p / SQUARE as f32)
+                .round()
+                .clamp(Vec2::ZERO, size)
+                .as_uvec2()
+        };
+        let (a, b) = (at(min), at(max));
+        (a.y..b.y)
+            .map(|y| {
+                let row = y as usize * self.wide;
+                let row = &self.painted[row + a.x as usize..row + b.x.max(a.x) as usize];
+                row.iter().filter(|&&p| p).count()
+            })
+            .sum()
+    }
+}
+
+/// A sprite that a jump begins on one side of and ends on the other: `behind` it or before it
+/// until the share `at` of the jump.
+pub struct Pass {
+    pub sprite: usize,
+    pub behind: bool,
+    pub at: f32,
+    /// Through a gate's front, not over it.
+    pub through: bool,
+}
+
+/// How high a jump is after the share `t` of it, from its heights at take-off, landing and the top.
+pub fn arc([start, end, peak]: [f32; 3], t: f32) -> f32 {
+    let from = if t <= 0.5 { start } else { end };
+    from + (peak - from) * (std::f32::consts::PI * t).sin()
 }
 
 pub struct MapEffect {
@@ -273,6 +338,7 @@ impl World {
                         part: true,
                         deck: false,
                         plant: None,
+                        shape: OnceLock::new(),
                     });
                 }
             }
@@ -287,6 +353,7 @@ impl World {
                     base: Base::new(c.x, c.y, c.base),
                     part: false,
                     deck: false,
+                    shape: OnceLock::new(),
                 });
             }
         }
@@ -533,7 +600,6 @@ impl World {
         self.at(c).map_or(0, |i| self.altitude[i] as i32)
     }
 
-    /// Height of a bridge or stair above the map's own ground, in pixels.
     /// The way through a wall that `c` is in.
     pub fn gate_at(&self, c: IVec2) -> Option<[IVec2; 2]> {
         let mut gates = self.id.get().gates.iter();
@@ -542,28 +608,116 @@ impl World {
             .map(|gate| gate.map(IVec2::from))
     }
 
-    /// How high a jump between two points may be at `at`: low under each gate on its way.
-    pub fn headroom(&self, from: Vec2, to: Vec2, at: Vec2) -> f32 {
-        let cell = |p| cell_delta(p - self.cell_to_world(IVec2::ZERO));
-        let (from, to, at) = (cell(from), cell(to), cell(at));
-        let steps = (to - from).abs().max_element().ceil().max(1.0);
-        let gates = self
-            .id
-            .get()
-            .gates
-            .iter()
-            .map(|gate| gate.map(|c| IVec2::from(c).as_vec2()));
-        gates
-            .filter(|&[a, b]| {
-                (0..=steps as i32).any(|i| {
-                    let p = from.lerp(to, i as f32 / steps).round();
-                    p.cmpge(a).all() && p.cmple(b).all()
-                })
-            })
-            .map(|[a, b]| 12.0 * (at - at.clamp(a, b)).abs().max_element())
-            .fold(f32::INFINITY, f32::min)
+    /// Whether who stands on `c` is drawn before `s`, so under it.
+    fn hidden_by(&self, c: IVec2, s: &Base) -> bool {
+        self.gate_at(c).is_some_and(|[a, b]| s.near(a, b, 4))
+            || Base::new(c.x, c.y, (1, 1)).before(s)
     }
 
+    /// When a jump goes from behind each wall to before it, or back: as little as can be of the
+    /// hero is over its picture then. And the jump's top, high enough for that if it may `rise`.
+    pub fn passes(
+        &self,
+        vfs: &Vfs,
+        (from, to): (Vec2, IVec2),
+        [start, end, top]: [f32; 3],
+        mounted: bool,
+        rise: bool,
+    ) -> (f32, Vec<Pass>) {
+        const STEPS: usize = 48;
+        let (half, tall) = if mounted {
+            (56.0, 140.0)
+        } else {
+            (20.0, 100.0)
+        };
+        let first = self.world_to_cell(from);
+        let land = self.cell_to_world(to);
+        let feet: Vec<Vec2> = (0..=STEPS)
+            .map(|i| from.lerp(land, i as f32 / STEPS as f32))
+            .collect();
+        let (low, high) = (from.min(land), from.max(land));
+        // The way under a gate has a roof. All of its wall is passed at once, at its front.
+        let gate = feet
+            .iter()
+            .find_map(|&p| self.gate_at(self.world_to_cell(p)));
+        let under = |p: &Vec2| self.gate_at(self.world_to_cell(*p)).is_some();
+        let front = |behind| {
+            if behind {
+                feet.iter().rposition(under).map(|i| i + 1)
+            } else {
+                feet.iter().position(under)
+            }
+        };
+        let mut walls = Vec::new();
+        let mut through = Vec::new();
+        for (i, s) in self.sprites.iter().enumerate() {
+            let near = (s.pos - high).max_element() < 200.0 && (low - s.pos).max_element() < 800.0;
+            let behind = self.hidden_by(first, &s.base);
+            let solid = s.plant.is_none() && !s.part && !s.deck;
+            if !near || !solid || behind == self.hidden_by(to, &s.base) {
+                continue;
+            }
+            if gate.is_some_and(|[a, b]| s.base.near(a, b, 4)) {
+                through.push(Pass {
+                    sprite: i,
+                    behind,
+                    at: front(behind).unwrap_or_default() as f32 / STEPS as f32,
+                    through: true,
+                });
+                continue;
+            }
+            let shape = s.shape.get_or_init(|| {
+                let img = vfs.picture(&s.frames[0]);
+                img.map(|img| Shape::new(&img)).unwrap_or_default()
+            });
+            let crossed = feet
+                .iter()
+                .rposition(|&p| self.hidden_by(self.world_to_cell(p), &s.base) == behind)
+                .map_or(0, |i| i + 1);
+            walls.push((i, behind, crossed, s.pos, shape));
+        }
+        let at_top = |top: f32, near: usize| {
+            let mut over = 0;
+            let passes: Vec<Pass> = walls
+                .iter()
+                .map(|&(sprite, behind, crossed, pos, shape)| {
+                    let (painted, _, i) = feet
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| i.abs_diff(crossed) <= near)
+                        .map(|(i, &p)| {
+                            let lift = arc([start, end, top], i as f32 / STEPS as f32);
+                            let p = p - pos - Vec2::Y * lift;
+                            let painted =
+                                shape.within(p - Vec2::new(half, tall), p + Vec2::new(half, 0.0));
+                            (painted, i.abs_diff(crossed), i)
+                        })
+                        .min()
+                        .unwrap();
+                    over += painted;
+                    Pass {
+                        sprite,
+                        behind,
+                        at: i as f32 / STEPS as f32,
+                        through: false,
+                    }
+                })
+                .collect();
+            (over, passes)
+        };
+        if rise && gate.is_none() {
+            for more in (0..=RISE).map(|n| n as f32 * 8.0) {
+                let (over, passes) = at_top(top + more, STEPS / 4);
+                if over == 0 {
+                    return (top + more, passes);
+                }
+            }
+        }
+        through.extend(at_top(top, STEPS).1);
+        (top, through)
+    }
+
+    /// Height of a bridge or stair above the map's own ground, in pixels.
     pub fn stacked(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| {
             i32::from(self.altitude[i]) - i32::from(self.ground[i])
@@ -2437,6 +2591,7 @@ pub(crate) mod tests {
                 part: false,
                 deck: false,
                 plant: None,
+                shape: OnceLock::new(),
             },
             Sprite {
                 pos: Vec2::new(140.0, 90.0),
@@ -2446,6 +2601,7 @@ pub(crate) mod tests {
                 part: false,
                 deck: false,
                 plant: None,
+                shape: OnceLock::new(),
             },
             Sprite {
                 pos: Vec2::new(110.0, 60.0),
@@ -2455,6 +2611,7 @@ pub(crate) mod tests {
                 part: true,
                 deck: true,
                 plant: None,
+                shape: OnceLock::new(),
             },
         ];
         assert_eq!(

@@ -76,8 +76,8 @@ PATCHES = [
     # The original counts whole pixels; a film sees each of those as a jolt.
     ("hero.rs", """                }
                 .trunc();
-                let under""", """                };
-                let under""", 1),
+                if action""", """                };
+                if action""", 1),
     ("sound.rs", """        if self.sink.is_none() {
             return;
         }

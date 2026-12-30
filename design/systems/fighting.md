@@ -33,7 +33,7 @@ T is free. Every skill has a cooldown; there is no stamina.
 | Rule | Number |
 |---|---|
 | Plain blow | One a second |
-| Jump | Up to 16 cells, 0.7-1.6 seconds by its length |
+| Jump | Up to 16 cells, 0.7-1.6 seconds by its length. Higher where a wall or house stands in the way, in the same time |
 | Dodge | At most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 15% |
 | Holds | After one, no skill holds that hero for 3 seconds |
 | Burst from one hero | A quarter of a full life at once, an eighth more each second. What goes beyond counts a third. Each attacker has its own quarter |
