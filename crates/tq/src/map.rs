@@ -26,9 +26,17 @@ pub struct MapInfo {
 /// The `ini/GameMap.dat` entry of the client map whose file is named `art`.
 pub fn find_art(vfs: &Vfs, art: &str) -> Result<MapInfo> {
     let maps = game_maps(&vfs.read("ini/GameMap.dat").context("no GameMap.dat")?)?;
-    maps.into_iter()
-        .find(|m| art_name(&m.file) == art)
-        .with_context(|| format!("no client map {art}"))
+    if let Some(map) = maps.into_iter().find(|m| art_name(&m.file) == art) {
+        return Ok(map);
+    }
+    // A map of ours isn't in the client's list.
+    let file = format!("map/map/{art}.7z");
+    anyhow::ensure!(vfs.exists(&file), "no client map {art}");
+    Ok(MapInfo {
+        id: 0,
+        file,
+        puzzle_size: 128,
+    })
 }
 
 /// A map file's name without folder or extension: `map/map/desert.7z` is `desert`.
