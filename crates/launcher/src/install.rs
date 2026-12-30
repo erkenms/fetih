@@ -224,10 +224,13 @@ impl Home {
 
     /// Whether the version's files and parts are all there, at their sizes.
     fn whole(&self, version: u64) -> bool {
-        let Some((_, manifest)) = self.installed(version) else {
-            return false;
-        };
-        let Ok(folders) = wanted(&manifest) else {
+        self.installed(version)
+            .is_some_and(|(_, manifest)| self.intact(&manifest))
+    }
+
+    fn intact(&self, manifest: &Manifest) -> bool {
+        let version = manifest.version;
+        let Ok(folders) = wanted(manifest) else {
             return false;
         };
         if !self.version(version).join("pack/lock").is_file() {
@@ -284,7 +287,11 @@ impl Home {
         if old && self.playable().is_some() {
             return Ok(());
         }
-        if state.current == Some(manifest.version) && self.playable().is_some() {
+        if state.current == Some(manifest.version)
+            && fs::read(self.version(manifest.version).join("manifest"))
+                .is_ok_and(|cached| cached == sealed)
+            && self.intact(manifest)
+        {
             return Ok(());
         }
         if manifest.version < state.seen {
