@@ -1764,6 +1764,9 @@ pub struct ItemMesh {
 const ITEM_SPIN_DEG: f32 = 28.0;
 const ITEM_LEAN_DEG: f32 = -12.0;
 const ITEM_MIN_SIZE: f32 = 8.0;
+/// The GoldHook's model lies this far off its box's axes, where every other stands along one.
+const GOLD_HOOK: u32 = 430140;
+const GOLD_HOOK_SLANT_DEG: f32 = 40.0;
 /// How much larger a leant model must show to lean.
 const ITEM_LEAN_GAIN: f32 = 1.15;
 /// The body a garment's picture shows it on.
@@ -1854,7 +1857,13 @@ impl ItemMesh {
         let x = if x.cross(y).dot(z) < 0.0 { -x } else { x };
         let stand =
             Mat4::from_cols(x.extend(0.0), y.extend(0.0), z.extend(0.0), glam::Vec4::W).transpose();
-        let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians())
+        let slant = if plain == GOLD_HOOK {
+            GOLD_HOOK_SLANT_DEG
+        } else {
+            0.0
+        };
+        let turn = Mat4::from_rotation_y(-slant.to_radians())
+            * Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians())
             * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians())
             * stand;
         for p in places.iter_mut().flatten() {
