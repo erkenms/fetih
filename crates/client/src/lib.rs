@@ -7204,10 +7204,9 @@ impl Game {
         id == skill::SHADOW_STEP && self.status.shadow(now).is_some()
     }
 
-    /// A spell's key pressed with the mouse at `p`: aimed while held if it is to be, else cast.
+    /// A spell's key pressed with the mouse at `p`: held till it is let go if it is to be, else cast.
     fn spell_key(&mut self, id: u32, button: Button, p: Vec2, now: f64) -> bool {
-        let aimed = !self.goes_back(id, now) && self.reach_shape(id).is_some();
-        if self.ui.prefs.hold_aim && aimed {
+        if self.ui.prefs.hold_aim {
             self.aiming = Some((id, button));
             return false;
         }
@@ -7220,8 +7219,10 @@ impl Game {
             && held == button
         {
             self.aiming = None;
-            if let Some(p) = mouse {
-                self.aim_spell(id, p, now);
+            match mouse {
+                Some(p) if id == ROPE => _ = self.throw_rope(p, now),
+                Some(p) => _ = self.aim_spell(id, p, now),
+                None => {}
             }
         }
     }
@@ -7538,6 +7539,10 @@ impl Game {
             Sit => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             Attack => return self.perform_action(LandingAction::Attack, now),
             PickUp => return self.pick_up_nearest(now),
+            Skill(0) if self.ui.rope && self.ui.prefs.hold_aim => {
+                self.aiming = Some((ROPE, button));
+                return false;
+            }
             Skill(0) if self.ui.rope => {
                 return mouse.is_some_and(|p| self.throw_rope(p, now));
             }
@@ -8063,6 +8068,8 @@ fn wrap_roles(order: &mut [usize], effects: &[(usize, IVec2, i32)], roles: &[(us
 /// What Flame Step leaves burning.
 const FLAMES: &str = "fire4";
 const SMOKE: &str = "replaceappear";
+/// The rope's id among spells held to aim.
+const ROPE: u32 = 0;
 /// A Shield Wall's shields, held before they flare up.
 const SHIELD: &str = "zs_dpgd_dong";
 const SHIELD_HELD_MS: f64 = 85.0;

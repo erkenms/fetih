@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: A key let go casts, whatever the skill
+
+"Cast skills on key release" held back only skills that show a reach; the rest went off at the press. Now all wait for the key to be let go, the step back to ShadowStep's shadow and the rope too, so one can hold the key for the right moment.
+
+- From the owner, who played it.
+
+A scripted ninja held ShadowStep and FatalStrike and let them go. The rope was not tried.
+
 ## 2026-12-30: He looks at what his hands do
 
 Loading, he stared at the sky with a straight back; now he bends over the pistol. In a jump his legs turned over and his chest stayed upright, still loading: in the air he now leaves it, and goes on when he lands. The cartridges are larger and clearer, with less metal and black between them. The cylinder no longer vanishes as it turns: its pictures were forgotten between shots and read again.

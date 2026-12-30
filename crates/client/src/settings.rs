@@ -255,7 +255,7 @@ pub(crate) struct Preferences {
     pub monsters: bool,
     pub status: bool,
     pub kills: bool,
-    /// A skill's key shows where it lands while held, and casts it when let go.
+    /// Every skill's key casts it when let go, and shows where it lands while held.
     pub hold_aim: bool,
     keys: std::collections::BTreeMap<String, Binding>,
 }

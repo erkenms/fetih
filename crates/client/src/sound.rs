@@ -261,8 +261,8 @@ impl Sound {
     /// The ms of silence some begin with, too long for what they are played at.
     fn silence(path: &str) -> u64 {
         match path {
-            "sound/ninjamagic-03ain.wav" => 165,
-            crate::skill::STEP_BACK_SOUND => 120,
+            "sound/ninjamagic-03bout.wav" => 120,
+            crate::skill::STEP_BACK_SOUND => 165,
             _ => 0,
         }
     }

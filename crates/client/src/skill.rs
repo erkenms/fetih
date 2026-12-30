@@ -185,7 +185,7 @@ impl Rank {
 }
 
 /// Shadow Step's way back.
-pub const STEP_BACK_SOUND: &str = "sound/ninjamagic-03bout.wav";
+pub const STEP_BACK_SOUND: &str = "sound/ninjamagic-03ain.wav";
 
 /// The client's motions, effects and sounds that our own skills are shown with.
 fn dress(id: u32, art: &mut Art) {
@@ -193,7 +193,7 @@ fn dress(id: u32, art: &mut Art) {
         SHADOW_STEP => (
             crate::hero::SHADOW_DASH,
             "",
-            "sound/ninjamagic-03ain.wav",
+            "sound/ninjamagic-03bout.wav",
             "zf2-e001",
             "sound/twoknife_hit.wav",
         ),
