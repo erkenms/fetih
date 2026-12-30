@@ -29,6 +29,8 @@ SCENES = ROOT / "tools/films"
 OUT = ROOT / "build/Reels/Films"
 # The game's own sounds beside the music.
 GAME = 0.8
+# The last scene plays on this long after its length, while the picture goes dark.
+TAIL = 1.5
 
 # File, what stands there, what comes there, how often.
 PATCHES = [
@@ -137,11 +139,11 @@ def raw(size, fps, source):
     return ["-f", "rawvideo", "-pixel_format", "rgba", "-video_size", f"{size[0]}x{size[1]}", "-framerate", str(fps), "-i", source]
 
 
-def shoot(name, says):
+def shoot(name, says, last):
     """One scene without sound."""
     wide, high = size = [int(n) for n in says["size"][0].split("x")]
     out = WORK / f"{name}.mp4"
-    length = float(says["length"])
+    length = float(says["length"]) + last * TAIL
     new = take(name, size, 60, length)
     sources, graph, fds = raw(size, 60, f"pipe:{new.stdout.fileno()}"), "[0]format=gbrp", [new.stdout.fileno()]
     if "old" in says:
@@ -164,7 +166,7 @@ def shoot(name, says):
                  f"color=black:s={w}x{h}:r=60,format=gray,geq=lum='{mask}',"
                  f"gblur=0.4,scale={wide}:{high},format=gbrp[m];[o][n][m]maskedmerge")
     subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-filter_complex",
-                    graph + ",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-t", str(length),
+                    graph + f",fade=out:st={length - TAIL}:d={TAIL - 0.1}" * last + ",scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-t", str(length),
                     "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "40M", "-bufsize", "40M", "-bf", "2", "-colorspace", "bt709", "-color_primaries", "bt709",
                     "-color_trc", "bt709", "-movflags", "+faststart", out], pass_fds=fds, check=True)
     return out
@@ -185,20 +187,21 @@ def film(name):
                 says["length"] = words[1]
         all_says.append(says)
         names += says.get("then", [])
-    cuts = [shoot(n, s) for n, s in zip(names, all_says)]
+    cuts = [shoot(n, s, n == names[-1]) for n, s in zip(names, all_says)]
     for n, says in zip(names, all_says):
         for line in (WORK / f"{n}.heard").read_text().splitlines():
             ms, path, gain, speed = line.split()
             sounds.append((start * 1000 + float(ms), path, float(gain), float(speed)))
         start += float(says["length"])
+    start += TAIL
     track, at = all_says[0]["music"]
     inputs = ["-ss", at, "-i", ROOT / f"assets/game/sound/{track}.mp3"]
-    graph = f"[1]aresample=48000,aformat=channel_layouts=stereo,afade=in:d=0.08,afade=out:st={start - 1.2}:d=1.2[m];"
+    graph = f"[1]aresample=48000,aformat=channel_layouts=stereo,afade=in:d=0.08[m];"
     for i, (ms, path, gain, speed) in enumerate(sounds):
         inputs += ["-i", ROOT / "assets/game" / path]
         graph += (f"[{i + 2}]aresample=48000,asetrate={int(48000 * speed)},aresample=48000,aformat=channel_layouts=stereo,"
                   f"volume={gain * GAME:.3f},adelay={ms:.0f}:all=1[s{i}];")
-    graph += "[m]" + "".join(f"[s{i}]" for i in range(len(sounds))) + f"amix={len(sounds) + 1}:normalize=0:duration=first,atrim=0:{start}"
+    graph += "[m]" + "".join(f"[s{i}]" for i in range(len(sounds))) + f"amix={len(sounds) + 1}:normalize=0:duration=first,atrim=0:{start},afade=out:st={start - 2.2}:d=2.2"
     sound = WORK / f"{name}.wav"
     listing = WORK / f"{name}.cuts"
     listing.write_text("".join(f"file '{c}'\n" for c in cuts))

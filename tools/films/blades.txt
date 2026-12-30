@@ -1,7 +1,7 @@
 #! size 1080x1920
 #! music desert 14
 map desert_city 862,722
-length 10
+length 8.8
 npcs
 me 0 853,713 862,722 body=3 armor=130283 hair=330 right=410339 left=410339 name=SoulReaver
 lag 260
@@ -10,7 +10,7 @@ cam 2.0 me 0.95 110,60
 cam 3.4 me 0.95 0,40
 cam 5.0 me 0.95 -70,120
 cam 6.6 me 0.95 0,30
-cam 10 me 0.8 0,10
+cam 9.6 me 0.8 0,10
 -0.15 me jump 862,722
 -1.4 mobs:0-11 prey me
 0.75 me cast fast_blade 872,723
@@ -26,8 +26,8 @@ cam 10 me 0.8 0,10
 6.1 me jump 875,739
 6.95 me cast hercules 875,740
 7.3 mobs hurt me 6 100
-8.4 me jump 866,739
-9.2 me turn 875,740
+7.9 me jump 866,739
+8.7 me turn 875,740
 mob hill_monster 872,727 862,722
 mob hill_monster 871,724 862,722
 mob hill_monster 876,720 862,722
