@@ -685,6 +685,10 @@ pub fn write(client: &Path, root: &Path) -> Result<()> {
     Ok(())
 }
 
+pub fn ignored(path: &Path) -> bool {
+    path.ends_with(".DS_Store") || path.extension().is_some_and(|ext| ext == "tmp")
+}
+
 pub fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -692,7 +696,7 @@ pub fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> Result<()>
         if path.is_dir() {
             walk(root, &path, out)?;
         } else {
-            if entry.file_name() == ".DS_Store" {
+            if ignored(&path) {
                 continue;
             }
             let name = path

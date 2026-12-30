@@ -95,9 +95,11 @@ fn build(root: &Path) -> Result<()> {
         std::fs::create_dir_all(loose.join(dir))?;
         for file in std::fs::read_dir(game.join(dir))? {
             let file = file?;
-            if file.file_name() != ".DS_Store" {
-                std::fs::copy(file.path(), loose.join(dir).join(file.file_name()))?;
+            let path = file.path();
+            if list::ignored(&path) {
+                continue;
             }
+            std::fs::copy(path, loose.join(dir).join(file.file_name()))?;
         }
     }
     let [maps, ui, roles] = tq::vfs::BLOBS;
