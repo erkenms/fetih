@@ -1168,7 +1168,9 @@ impl Model {
                 * Mat4::from_translation(Vec3::new(0.0, 0.0, height))
         };
         let (pitch, roll) = drop.map_or((0.0, 0.0), |m| (m.rider_pitch, m.rider_roll));
-        let horse_lean = lean(38.0, drop.map_or(0.0, |m| m.horse_pitch), 0.0);
+        let horse_turn = drop.map_or(0.0, |m| m.horse_turn.to_radians());
+        let horse_lean = Mat4::from_rotation_z(horse_turn)
+            * lean(38.0, drop.map_or(0.0, |m| m.horse_pitch), 0.0);
         let rider_lean = lean(42.0, pitch, roll);
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
         skins.retain(|s| s.sm.texture.is_some());
@@ -2845,6 +2847,8 @@ pub struct MountOffset {
     pub alpha: f32,
     /// Vertical settle offset on the horse in screen pixels (positive = up, negative = dip).
     pub horse_lift: f32,
+    /// How far the horse is turned from the way the rider faces, in degrees.
+    pub horse_turn: f32,
     /// Horse nose-up/down pitch in degrees (positive = rear up, negative = dip/brake).
     pub horse_pitch: f32,
     /// Rider vertical offset above the saddle in screen pixels (0 = seated on `v_mount`).
@@ -2868,6 +2872,7 @@ impl Default for MountOffset {
         Self {
             feet: Vec2::ZERO,
             alpha: 1.0,
+            horse_turn: 0.0,
             horse_lift: 0.0,
             horse_pitch: 0.0,
             rider_lift: 0.0,

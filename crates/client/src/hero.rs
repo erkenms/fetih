@@ -395,6 +395,7 @@ const MOUNT_DROP_MAX_DIST: f32 = 220.0;
 const MOUNT_DROP_FADE_DIST: f32 = 90.0;
 const MOUNT_MS: f64 = 580.0;
 const RUN_IN: f32 = 315.0;
+const STEED_TURN_MS: f32 = 80.0;
 const SADDLE_HEIGHT: f32 = 52.0;
 
 struct Vault {
@@ -406,10 +407,65 @@ struct Vault {
     roll: f32,
 }
 
+/// The horse of a vault, on its own way: it runs up to the hero wherever it goes, and away
+/// from it straight ahead.
+#[derive(Clone, Copy)]
+struct Steed {
+    at: Vec2,
+    facing: f32,
+    /// The hero's place, the time and the vault's phase when it last moved.
+    hero: Vec2,
+    now: f64,
+    phase: f32,
+}
+
+impl Steed {
+    fn follow(&mut self, hero: &Hero, v: &Vault, now: f64) {
+        let turn = |from: f32, to: f32| (to - from + 180.0).rem_euclid(360.0) - 180.0;
+        if hero.mounted {
+            let left = run_in(v.phase) / run_in(self.phase).max(0.001);
+            let gap = self.at - hero.pos;
+            self.at = hero.pos + gap * left.min(1.0);
+            if gap.length() > 30.0 {
+                let ease = ((now - self.now) as f32 / STEED_TURN_MS).clamp(0.0, 1.0);
+                self.facing += turn(self.facing, facing(-gap)) * ease;
+            }
+            // Under the rider it comes round to the way they face.
+            let was = seat(self.phase);
+            let ease = ((v.seat - was) / (1.0 - was).max(0.001)).clamp(0.0, 1.0);
+            let ease = if v.seat >= 1.0 { 1.0 } else { ease };
+            self.facing += turn(self.facing, hero.facing) * ease;
+        } else {
+            let gone = (hero.pos - self.hero) * Vec2::new(1.0, 2.0);
+            let run = gone.length() + run_in(v.phase) - run_in(self.phase);
+            self.at += ahead(self.facing) * run.max(0.0);
+        }
+        (self.hero, self.now, self.phase) = (hero.pos, now, v.phase);
+    }
+}
+
+/// How far the horse is from the hero at a phase of the vault.
+fn run_in(phase: f32) -> f32 {
+    let u = (1.0 - phase / 0.72).max(0.0);
+    RUN_IN * u * u * (2.0 - u)
+}
+
+fn seat(phase: f32) -> f32 {
+    smooth((phase - 0.46) / 0.31)
+}
+
+/// The way `facing` degrees point on the ground.
+fn ahead(facing: f32) -> Vec2 {
+    let rad = facing.to_radians();
+    // Inverse of role::facing, in the map’s 2:1 projection.
+    Vec2::new(rad.sin(), 0.5 * rad.cos())
+}
+
 enum MountAnim {
     Drop(MountDrop),
     Vault {
         start: f64,
+        steed: Steed,
         correction: Option<Vault>,
         departing: Option<Box<Model>>,
     },
@@ -777,6 +833,10 @@ impl Hero {
             return;
         }
         let previous = self.vault(now);
+        let steed = match self.mount_anim {
+            Some(MountAnim::Vault { steed, .. }) => Some(steed),
+            _ => None,
+        };
         self.clear_mount_state();
         self.mounted = on;
         if on && self.airborne() {
@@ -786,7 +846,20 @@ impl Hero {
                 .as_ref()
                 .map_or(if on { 0.0 } else { 1.0 }, |v| v.phase);
             let elapsed = if on { phase } else { 1.0 - phase };
+            let behind = if on {
+                self.ahead() * RUN_IN
+            } else {
+                Vec2::ZERO
+            };
+            let steed = steed.unwrap_or(Steed {
+                at: self.pos - behind,
+                facing: self.facing,
+                hero: self.pos,
+                now,
+                phase,
+            });
             self.mount_anim = Some(MountAnim::Vault {
+                steed,
                 start: now - MOUNT_MS * f64::from(elapsed),
                 correction: previous,
                 departing: None,
@@ -804,14 +877,13 @@ impl Hero {
         };
         let t = ((now - *start) / MOUNT_MS).clamp(0.0, 1.0) as f32;
         let s = if self.mounted { t } else { 1.0 - t };
-        let seat = smooth((s - 0.46) / 0.31);
+        let seat = seat(s);
         let takeoff = if self.mounted { 0.13 } else { 0.19 };
         let arc = ((s - takeoff) / (0.78 - takeoff)).clamp(0.0, 1.0);
         let clearance = if self.mounted { 124.0 } else { 75.0 };
         let height = SADDLE_HEIGHT * arc + clearance * 4.0 * arc * (1.0 - arc);
         let travel = |phase: f32| {
-            let u = (1.0 - phase / 0.72).max(0.0);
-            let d = RUN_IN * u * u * (2.0 - u);
+            let d = run_in(phase);
             if self.mounted { -d } else { d }
         };
         let mut v = Vault {
@@ -1003,21 +1075,27 @@ impl Hero {
                 (model, pose)
             }
             Some(MountAnim::Vault { .. }) => {
-                let Some(Vault {
+                let Some(v) = self.vault(now) else {
+                    return (model, pose);
+                };
+                let Some(MountAnim::Vault { mut steed, .. }) = self.mount_anim else {
+                    return (model, pose);
+                };
+                steed.follow(self, &v, now);
+                if let Some(MountAnim::Vault { steed: kept, .. }) = &mut self.mount_anim {
+                    *kept = steed;
+                }
+                let Vault {
                     phase: s,
                     seat,
                     height,
                     distance,
                     jump,
                     roll,
-                }) = self.vault(now)
-                else {
-                    return (model, pose);
-                };
-                let path = self.ahead() * distance;
+                } = v;
+                let path = steed.at - self.pos;
                 let reach = world.reach(false, self.pos, self.pos + path);
-                let shown =
-                    smooth(s / 0.22) * (1.0 - smooth((1.0 - reach) * distance.abs() / 60.0));
+                let shown = smooth(s / 0.22) * (1.0 - smooth((1.0 - reach) * path.length() / 60.0));
                 let push = if self.mounted {
                     smooth(s / 0.10) * (1.0 - smooth((s - 0.10) / 0.07))
                 } else {
@@ -1040,6 +1118,7 @@ impl Hero {
                 let mut offset = role::MountOffset {
                     feet: path * reach,
                     alpha: shown,
+                    horse_turn: steed.facing - pose.facing_deg,
                     horse_lift: -2.0 * settle,
                     rider_lift: height - SADDLE_HEIGHT * seat - bend - 4.0 * settle,
                     rider_pitch: 9.0 * push + 5.0 * settle,
@@ -1139,9 +1218,7 @@ impl Hero {
 
     /// The way it faces on the ground.
     fn ahead(&self) -> Vec2 {
-        let rad = self.facing.to_radians();
-        // Inverse of role::facing, in the map’s 2:1 projection.
-        Vec2::new(rad.sin(), 0.5 * rad.cos())
+        ahead(self.facing)
     }
 
     pub fn lift(&self) -> f32 {
