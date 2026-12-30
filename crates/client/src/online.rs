@@ -795,18 +795,6 @@ impl Game {
         }
     }
 
-    fn contact(&mut self, critical: bool, now: f64) {
-        use crate::sound::Strike;
-        let strike = if self.shooter().is_some() {
-            Strike::Arrow
-        } else if self.hero.profession.0 >= 100 {
-            Strike::Magic
-        } else {
-            Strike::Melee
-        };
-        self.sound.contact(&self.vfs, strike, critical, now);
-    }
-
     /// Takes in what the server said and moves the other heroes on.
     pub(crate) fn hear_server(&mut self, now: f64) {
         let o = &mut self.online;
@@ -822,21 +810,8 @@ impl Game {
             o.heard = Instant::now();
         }
         let silent = o.heard.elapsed() > SILENT;
-        let mut spell_hit = false;
         for msg in said {
-            if let Down::MonsterImpact {
-                by,
-                impact: SkillImpact::Damage(1..),
-                ..
-            } = &msg
-            {
-                spell_hit |= *by == self.online.id;
-            }
             self.apply(msg, now);
-        }
-        // A confirmed crit in the same batch takes priority over an ordinary spell hit.
-        if spell_hit {
-            self.contact(false, now);
         }
         if self.back.is_some() {
             return;
@@ -1658,7 +1633,7 @@ impl Game {
             Down::FatalStrike { id, cell, facing } => {
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
-            Down::Contact { critical } => self.contact(critical, now),
+            Down::Contact { .. } => {}
             Down::Dodged { id, .. } | Down::Blocked { id } => {
                 let dodge = match msg {
                     Down::Dodged { facing, .. } => Some(facing),

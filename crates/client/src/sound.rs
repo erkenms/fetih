@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use crate::settings::Preferences;
 use glam::IVec2;
-use rodio::buffer::SamplesBuffer;
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use tq::Vfs;
 
@@ -65,47 +64,6 @@ fn music_scale(path: &str) -> f32 {
     gain_of(MUSIC_LOUD - lufs)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum Strike {
-    Melee,
-    Arrow,
-    Magic,
-}
-
-impl Strike {
-    fn resonance(self, critical: bool) -> SamplesBuffer {
-        use std::f32::consts::TAU;
-        // A short falling thump under the recording, then the material ringing out.
-        let (base, modes, decay) = match self {
-            Self::Melee => (97., [847., 2120., 3372.], 23.),
-            Self::Arrow => (128., [362., 604., 1455.], 47.),
-            Self::Magic => (79., [634., 1528., 2271.], 16.),
-        };
-        let mut samples = Vec::new();
-        let rate = 24000;
-        for i in 0..if critical { rate * 3 / 4 } else { rate / 3 } {
-            let t = i as f32 / rate as f32;
-            let phase = TAU * (base * t + 1.6 * (1. - (-85. * t).exp()));
-            let body = (phase.sin() + 0.32 * (phase * 2.05).sin()) * (-32. * t).exp();
-            let ring = |hz: f32| (TAU * hz * t).sin();
-            let edge = ring(modes[0]) + 0.6 * ring(modes[1]) + 0.32 * ring(modes[2]);
-            let dry = 0.19 * body + 0.049 * edge * (-decay * t).exp();
-            for side in [-1., 1.] {
-                let mut sample = dry;
-                if critical {
-                    let u = (t - 0.037).max(0.);
-                    let glint = (TAU * (1601. + side * 2.) * u).sin()
-                        + 0.5 * (TAU * (2579. - side * 4.) * u).sin()
-                        + 0.28 * (TAU * 4133. * u).sin();
-                    sample = 1.22 * dry + 0.091 * glint * (-8. * u).exp();
-                }
-                samples.push(sample);
-            }
-        }
-        SamplesBuffer::new(2.try_into().unwrap(), rate.try_into().unwrap(), samples)
-    }
-}
-
 /// How loud a sound is where it's loudest in its first seconds, near a real meter's LUFS
 /// (EBU R 128) played on two speakers, and how many tenths of a second in that is.
 fn loudness(source: impl Source) -> (f32, u64) {
@@ -154,12 +112,6 @@ pub struct Sound {
     region: Option<usize>,
     track: Option<Track>,
     impacts: HashMap<String, [f64; 2]>,
-    resonances: HashMap<(Strike, bool), SamplesBuffer>,
-    last_voice: f64,
-    last_cut: u32,
-    next_hit: f64,
-    next_critical: f64,
-    last_death: f64,
     variation: crate::monster::Rng,
 }
 
@@ -189,12 +141,6 @@ impl Sound {
             region: None,
             track: None,
             impacts: HashMap::new(),
-            next_critical: 0.,
-            resonances: HashMap::new(),
-            last_voice: f64::NEG_INFINITY,
-            last_cut: 0,
-            next_hit: 0.,
-            last_death: f64::NEG_INFINITY,
             variation: crate::monster::Rng(71),
         }
     }
@@ -331,53 +277,10 @@ impl Sound {
         }
     }
 
-    pub(crate) fn contact(&mut self, vfs: &Vfs, strike: Strike, critical: bool, now: f64) {
-        if self.sink.is_none() || now < self.next_critical || (!critical && now < self.next_hit) {
-            return;
-        }
-        self.next_hit = now + 100.;
-        let pitch = self.variation.range(94, 106) as f32 / 100.;
-        let (path, gain, speed) = match strike {
-            Strike::Melee => {
-                self.last_cut = (self.last_cut + self.variation.range(1, 2)) % 3;
-                match self.last_cut {
-                    0 => ("sound/attack024.wav", 0.33, 1.05),
-                    1 => ("sound/attack030.wav", 0.22, 0.85),
-                    _ => ("sound/attack012.wav", 0.36, 0.86),
-                }
-            }
-            Strike::Arrow => ("sound/attack012.wav", 0.34, 1.14),
-            Strike::Magic => ("sound/attack004.wav", 0.42, 0.84),
-        };
-        self.effect(vfs, path, gain, 1., speed * pitch, 0);
-        if critical {
-            self.next_critical = now + 140.;
-            self.effect(vfs, "sound/attack006.wav", 0.20, 1., 0.8 * pitch, 9);
-        }
-        let layer = self
-            .resonances
-            .entry((strike, critical))
-            .or_insert_with(|| strike.resonance(critical))
-            .clone();
-        self.playing
-            .extend(self.player(layer.speed(pitch), self.effects_gain));
-    }
-
+    /// The cry a monster of `look` dies with, once for all that die together.
     pub fn monster_death(&mut self, vfs: &Vfs, look: u32, now: f64) {
-        let gap = now - self.last_death;
-        if gap < 250. {
-            return;
-        }
-        self.last_death = now;
-        let pitch = self.variation.range(88, 104) as f32 / 100.;
-        if now - self.last_voice >= 3200.
-            && let Some(path) = action_sound(&self.actions, look, 999, 330).map(str::to_owned)
-        {
-            self.last_voice = now;
-            self.effect(vfs, &path, 0.18, 1., pitch, 115);
-        }
-        if gap > 650. {
-            self.effect(vfs, "sound/attack013.wav", 0.23, 1., 0.73 * pitch, 105);
+        if let Some(path) = action_sound(&self.actions, look, 999, 330).map(str::to_owned) {
+            self.impact(vfs, &path, now);
         }
     }
 
@@ -430,18 +333,17 @@ impl Sound {
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
         if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
-            let gain = match action {
-                130 | 131 => 0.42,
-                401..=409 => 0.35,
+            let gain = if matches!(action, 130 | 131) {
+                0.42
+            } else {
+                1.
+            };
+            // A weapon's swing is heard all day: never twice quite the same.
+            let speed = match action {
+                401..=409 => self.variation.range(97, 103) as f32 / 100.,
                 _ => 1.,
             };
-            if path.starts_with("sound/tsword_") {
-                let speed = self.variation.range(82, 102) as f32 / 100.;
-                self.effect(vfs, "sound/sword_m04.wav", 0.24, 1., speed, 0);
-                self.effect(vfs, &path, 0.085, 1., speed, 23);
-            } else {
-                self.effect(vfs, &path, gain, 1., 1., 0);
-            }
+            self.effect(vfs, &path, gain, 1., speed, 0);
         }
     }
 

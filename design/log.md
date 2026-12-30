@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The original's sounds again
+
+Since 28 December every blow and skill that landed also rang like metal, by one of three sounds at random, even a monk's RadiantPalm. That is gone, with the thump under each death and the changed sound of a pair of swords. Skills, swings and cries sound as in the original; only a swing differs a little each time.
+
+- From Conquer, its own tables of sounds; from most games since, the same swing never twice quite alike.
+
+A script counted what plays. No person has heard it.
+
 ## 2026-12-30: The pirate without Black Spots
 
 BlackSpot and Kraken'sRevenge are gone; what a hero spent on them comes back. Blackbeard'sRage moves from R to D and no longer waits together with CannonBarrage. EagleEye is ready again only after a dash or a keg.
@@ -112,16 +120,9 @@ Level 5 took 45 seconds and the last levels a week each; a full hero beat forty 
 
 A script followed every class through 140 levels, and scripted heroes hunted at level 1 and 139. No person has played it.
 
-## 2026-12-30: A thousand floors, and ten sealed kings
-
-Seventy floors were written by hand and came round again. Now a rule makes them in a hundred new rooms, with four new twists (the ward, the light, the chain, the hand), and a king by hand waits on every hundredth.
-
-- From Conquer's Evil Labyrinth and Lineage 2's Tower of Insolence, a guardian on set floors; from Diablo 3's elites, the chain and the turning fire; from Path of Exile, the bearer who must fall first and the light in Delve's dark.
-
-Scripted heroes played ten floors and the ten kings. No person has.
-
 ## Older
 
+- 2026-12-30: A thousand floors, and ten sealed kings.
 - 2026-12-30: No guilds.
 - 2026-12-30: Six weak skills, and a cylinder of six rounds.
 - 2026-12-29: A rope, six rounds and a finisher.

@@ -8,6 +8,16 @@ What a player hears, and what a scroll shows on landing in a city.
 
 What others cast is heard at a quarter of that. A new sound needs no number of its own, unless it should be quieter than the ceiling.
 
+**What sounds.** Every skill of the original has the sound that the original gives it, and no other. Agents can't hear: never add a sound or change one by a guess.
+
+| When | What is heard | From |
+|---|---|---|
+| A skill is cast, and where it lands | Its own two sounds, some have only one | `MagicEffect.ini` |
+| A weapon is swung | Its own, up to 3% higher or lower each time | `ActionSound.ini` |
+| A blow lands | Nothing more | |
+| A monster dies | Its cry, once for all that die together | `ActionSound.ini` |
+| A skill of our own | Sounds of the original that fit it, chosen in `skill.rs`, `dress` | |
+
 **Music.** Every map has a piece, each leveled across its whole length to -23 LUFS at a full slider, 8 decibels under the effects. Walking across a map does not start it anew.
 
 | Piece | Where |
@@ -41,5 +51,6 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 
 ## Weak
 
+- A critical strike has no sign of its own. The original has pictures for it, `Physicalcrit` and `Spellcrit`.
 - An ultimate is no louder than a main strike, for some classes even quieter.
 - Nobody has listened to the whole of it yet; the numbers are measured, not heard.
