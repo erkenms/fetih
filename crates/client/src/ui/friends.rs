@@ -46,8 +46,6 @@ pub(crate) struct Friends {
 
 enum Row {
     Heading(String),
-    /// A member of the hero's guild.
-    Mate(usize),
     Friend(usize),
     Talked(usize),
 }
@@ -112,18 +110,11 @@ impl Friends {
 }
 
 impl PmUi {
-    fn contact_rows(&self, me: &str) -> Vec<Row> {
+    fn contact_rows(&self) -> Vec<Row> {
         let mut rows = Vec::new();
         if !self.friends.all.is_empty() {
             rows.push(Row::Heading(data::text("pm_friends").into()));
             rows.extend((0..self.friends.all.len()).map(Row::Friend));
-        }
-        if let Some(guild) = &self.guild {
-            rows.push(Row::Heading(guild.name.clone()));
-            let mates = (0..guild.members.len()).filter(|&i| guild.members[i].name != me);
-            let mut mates: Vec<usize> = mates.collect();
-            mates.sort_by_key(|&i| !guild.members[i].online);
-            rows.extend(mates.into_iter().map(Row::Mate));
         }
         let talked: Vec<Row> = self
             .dock_indices()
@@ -238,17 +229,6 @@ impl Ui {
     pub(super) fn friends_activate(&mut self, key: &str) -> bool {
         if key == "2002-add" {
             self.add_typed_friend();
-        } else if let Some(i) = index::<usize>(key, "mate-out ") {
-            let mate = self.pm.guild.as_ref().and_then(|g| g.members.get(i));
-            self.pm.removing = mate.map(|m| Removing::Member(m.name.clone()));
-        } else if let Some(i) = index::<usize>(key, "mate ") {
-            if let Some(m) = self.pm.guild.as_ref().and_then(|g| g.members.get(i)) {
-                let (name, level, body, face) = (m.name.clone(), m.level, m.body, m.face);
-                let top = self.open_whisper(&name, Some(level));
-                let s = &mut self.pm.sessions[top];
-                (s.body, s.face) = (body, face);
-                self.chat_focus = ChatFocus::Whisper(top);
-            }
         } else if let Some(i) = index::<usize>(key, "friend-out ") {
             let friend = self.pm.friends.all.get(i).map(|f| f.name.clone());
             self.pm.removing = friend.map(Removing::Friend);
@@ -286,7 +266,7 @@ impl Ui {
         let inner = home + INNER_AT;
         pen.inset(inner, INNER_SIZE);
 
-        let rows = self.pm.contact_rows(&self.me);
+        let rows = self.pm.contact_rows();
         let tall = |r: &Row| match r {
             Row::Heading(_) => HEADING_H,
             _ => ROW.y,
@@ -335,25 +315,6 @@ impl Ui {
                 let at = at + Vec2::new(5.0, 5.0);
                 pen.text(&self.font, words, at, PX, arena::GOLD);
                 return;
-            }
-            Row::Mate(i) => {
-                let guild = self.pm.guild.as_ref().unwrap();
-                let m = &guild.members[i];
-                let unread = (self.pm.with(&m.name)).is_some_and(|i| self.pm.sessions[i].unread);
-                (
-                    format!("mate {i}"),
-                    format!("mate-out {i}"),
-                    if guild.members[0].name == self.me {
-                        "×"
-                    } else {
-                        ""
-                    },
-                    m.name.clone(),
-                    Some(m.online),
-                    m.level,
-                    profile::face(m.body, m.face),
-                    unread,
-                )
             }
             Row::Friend(i) => {
                 let p = &self.pm.friends.all[i];

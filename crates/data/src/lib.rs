@@ -587,8 +587,6 @@ pub enum Job {
     Tower,
     /// Makes gear finer for meteors, and raises its level.
     Forges,
-    /// Founds guilds, and takes members out of them.
-    Guilds,
     Teleports(Teleporter),
 }
 
@@ -2176,8 +2174,6 @@ struct RawNpc {
     tower: bool,
     #[serde(default)]
     forges: bool,
-    #[serde(default)]
-    guilds: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2599,9 +2595,6 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.forges {
             jobs.push(Job::Forges);
-        }
-        if n.guilds {
-            jobs.push(Job::Guilds);
         }
         if n.bank {
             jobs.push(Job::Bank);

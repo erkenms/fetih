@@ -5,7 +5,7 @@
 {% call box(t.character, "rank") %}
 <div class="identity">
   <img class="face" src="/portrait/{{ hero.face }}.png" alt="">
-  <div><strong>{{ hero.name }}</strong>{{ hero.profession }} · {{ t.level }} {{ hero.level }}{% if hero.guild %} · {{ hero.guild }}{% endif %}</div>
+  <div><strong>{{ hero.name }}</strong>{{ hero.profession }} · {{ t.level }} {{ hero.level }}</div>
   <a href="/rankings">{{ t.rankings }}{% if hero.place %} · #{{ hero.place }}{% endif %}</a>
 </div>
 <div class="sheet" data-version="{{ version }}" data-hero='{{ hero.sheet|tojson }}'>

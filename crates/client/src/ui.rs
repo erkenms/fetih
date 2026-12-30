@@ -1446,17 +1446,15 @@ enum Channel {
     Team,
     Broadcast,
     World,
-    Guild,
 }
 
 /// `CMenuTalk` (window `174`) buttons.
-const CHANNELS: [(Channel, &str); 6] = [
+const CHANNELS: [(Channel, &str); 5] = [
     (Channel::Talk, "174-1182"),
     (Channel::Whisper, "174-1183"),
     (Channel::Team, "174-1184"),
     (Channel::Broadcast, "174-1549"),
     (Channel::World, "174-2444"),
-    (Channel::Guild, "174-guild"),
 ];
 
 impl Channel {
@@ -1469,7 +1467,6 @@ impl Channel {
             Channel::Team => ["channel_team", "tag_team"],
             Channel::Broadcast => ["channel_broadcast", "tag_broadcast"],
             Channel::World => ["channel_world", "tag_world"],
-            Channel::Guild => ["channel_guild", "tag_guild"],
         }
     }
 
@@ -2376,9 +2373,6 @@ pub struct Ui {
     /// The garment or weapon look it is asked about before it is bought, and the shop.
     buying: Option<(u32, u32)>,
     pub marry_acts: Vec<(u32, bool)>,
-    pub guild_acts: Vec<net::GuildAct>,
-    /// Who wants the hero in its guild: their id, their name and the guild's.
-    guild_requests: Vec<(u32, String, String)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
     pub me: String,
@@ -2495,10 +2489,6 @@ impl Ui {
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
-        // GUI.ini's menu has no guild chat.
-        if let Some(row) = controls.get("174-2444").cloned() {
-            controls.insert("174-guild".into(), row);
-        }
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
@@ -2720,8 +2710,6 @@ impl Ui {
             dyeing: None,
             buying: None,
             marry_acts: Vec::new(),
-            guild_acts: Vec::new(),
-            guild_requests: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
             me_body: 3,
@@ -4092,7 +4080,6 @@ impl Ui {
             .or_else(|| self.buying.map(|(item, _)| (5, item)))
             .or_else(|| self.marry_requests.first().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
-            .or_else(|| self.guild_requests.first().map(|r| (6, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
     }
 
@@ -4759,10 +4746,6 @@ impl Ui {
             }
             None if self.outgoing_channel() == Channel::Team && self.team.is_empty() => {
                 self.refuse("team_none");
-                return false;
-            }
-            None if self.outgoing_channel() == Channel::Guild && self.pm.guild.is_none() => {
-                self.refuse("guild_none");
                 return false;
             }
             None => (self.outgoing_channel(), String::new(), body.to_string(), 0),
@@ -5615,18 +5598,6 @@ impl Ui {
         }
     }
 
-    pub fn guild_request(&mut self, from: u32, name: String, guild: String) {
-        if !self.pm.is_blacklisted(&name) {
-            self.guild_request_gone(from);
-            self.guild_requests.push((from, name, guild));
-            self.calls = self.calls.or(Some(UserAttentionType::Informational));
-        }
-    }
-
-    pub fn guild_request_gone(&mut self, from: u32) {
-        self.guild_requests.retain(|&(id, ..)| id != from);
-    }
-
     pub fn trade_request_gone(&mut self, from: u32) {
         self.trade_requests.retain(|&(id, _)| id != from);
     }
@@ -5784,8 +5755,6 @@ impl Ui {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
             Some((name.clone(), "trade_request"))
-        } else if let Some((_, name, _)) = self.guild_requests.first() {
-            Some((name.clone(), "guild_ask"))
         } else {
             let request = self.team_requests.first();
             request.map(|r| {
@@ -5801,11 +5770,9 @@ impl Ui {
         };
         if let Some((name, key)) = asked {
             let cost = self.buying.and_then(|(item, _)| data::get().item(item));
-            let of = match (cost, self.guild_requests.first()) {
-                (Some(item), _) => data::number(item.honor.max(item.price)),
-                (None, Some((_, _, guild))) => guild.clone(),
-                _ => String::new(),
-            };
+            let of = cost.map_or(String::new(), |item| {
+                data::number(item.honor.max(item.price))
+            });
             self.ask(pen, &name, &data::text(key).replace("%s", &of));
         }
     }
@@ -8354,9 +8321,6 @@ impl Ui {
                 } else if !self.trade_requests.is_empty() {
                     let (id, _) = self.trade_requests.remove(0);
                     self.trade_acts.push(TradeAct::Reply(id, yes));
-                } else if !self.guild_requests.is_empty() {
-                    let (from, ..) = self.guild_requests.remove(0);
-                    (self.guild_acts).push(net::GuildAct::Answer { from, accept: yes });
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(match yes {
@@ -8372,7 +8336,6 @@ impl Ui {
                 }
                 self.shop_bag = false;
             }
-            view::INVITE_KEY => self.invite_viewed(),
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,
             "357-1198" => {

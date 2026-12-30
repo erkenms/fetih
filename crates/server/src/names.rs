@@ -1,4 +1,4 @@
-//! Names of heroes and guilds that would pass for the game's own people.
+//! Names of heroes that would pass for the game's own people.
 
 /// Nobody's name holds these.
 const TEAM: [&str; 7] = [

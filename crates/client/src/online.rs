@@ -47,7 +47,6 @@ pub struct Online {
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
-    pub guild_of_week: Option<String>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -540,7 +539,6 @@ impl Online {
             sent,
             pinged: None,
             waiting: false,
-            guild_of_week: None,
             heard: Instant::now(),
             ping: None,
         }
@@ -1451,17 +1449,6 @@ impl Game {
                     p.spouse = spouse;
                 }
             }
-            Down::Guild(guild) => self.ui.pm.guild = guild,
-            Down::GuildOfWeek(guild) => o.guild_of_week = guild,
-            Down::GuildOf { id, guild } => {
-                if o.id == id {
-                    self.hero.guild = guild;
-                } else if let Some(p) = o.peer_mut(id) {
-                    p.hero.guild = guild;
-                }
-            }
-            Down::GuildAsk { from, name, guild } => self.ui.guild_request(from, name, guild),
-            Down::GuildAskGone(from) => self.ui.guild_request_gone(from),
             Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
             Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
             Down::ShopOpen { npc, items } => {
@@ -2001,7 +1988,6 @@ impl Game {
                 look,
                 face,
                 spouse,
-                guild,
                 cell,
                 gesture,
                 dead,
@@ -2023,7 +2009,6 @@ impl Game {
                 hero.effects = effects;
                 hero.infamy = infamy;
                 hero.spouse = spouse.clone();
-                hero.guild = guild;
                 if effects.flying {
                     hero.already_flying();
                 }
@@ -2398,7 +2383,6 @@ impl Game {
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
         out.extend(ui.team_acts.drain(..).map(Up::Team));
-        out.extend(ui.guild_acts.drain(..).map(Up::Guild));
         out.extend((ui.marry_acts.drain(..)).map(|(from, accept)| Up::MarryReply { from, accept }));
         out.extend(ui.subclass_acts.drain(..).map(Up::Subclass));
         out.extend(ui.tree_acts.drain(..).map(Up::Tree));
@@ -2608,7 +2592,6 @@ mod tests {
                 look: game.hero_look(),
                 face: 0,
                 spouse: None,
-                guild: None,
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,

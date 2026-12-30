@@ -6,7 +6,6 @@ pub mod day;
 pub mod forge;
 pub mod gear;
 pub mod geo;
-pub mod guild;
 pub mod hero;
 pub mod hunt;
 pub mod lesson;

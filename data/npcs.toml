@@ -498,13 +498,6 @@ dir = 0
 sells = "caravan"
 daily = 8
 
-[guild_director]
-look = 918
-map = "twin_city"
-at = [284, 271]
-dir = 0
-guilds = true
-
 [artisan_wind]
 look = 24
 map = "market"

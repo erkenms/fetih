@@ -5,8 +5,6 @@ use super::*;
 pub(super) const WINDOW_KEY: &str = "0-258";
 pub(super) const CLOSE_KEY: &str = "258-1384";
 pub(super) const BTN_KEY: &str = "580-4168";
-pub(super) const INVITE_KEY: &str = "guild-invite";
-const INVITE: Vec2 = Vec2::new(120.0, 22.0);
 
 const PAGE_OFFSET: Vec2 = Vec2::new(43.0, 54.0);
 pub(super) const CLOSE_AT: Vec2 = Vec2::new(239.0, 38.0);
@@ -24,8 +22,6 @@ pub struct PeerEquipView {
     level: u32,
     floor: u32,
     spouse: Option<String>,
-    guild: Option<String>,
-    hero: bool,
     pub look: rules::hero::Look,
     pub inv: Inventory,
     worn_pos: [[u8; 2]; net::WORN_SLOTS],
@@ -44,8 +40,6 @@ impl PeerEquipView {
             level: info.level,
             floor: info.floor,
             spouse: info.spouse,
-            guild: info.guild,
-            hero: true,
             look: rules::hero::look(&inv, info.body, info.hair),
             inv,
             worn_pos,
@@ -74,8 +68,6 @@ impl PeerEquipView {
             level: kind.level,
             floor: 0,
             spouse: None,
-            guild: None,
-            hero: false,
             look: rules::hero::Look::monster(kind.look),
             inv,
             worn_pos,
@@ -152,7 +144,6 @@ impl Ui {
         }
         let level = view.level;
         let spouse = view.spouse.clone();
-        let (guild, hero) = (view.guild.clone(), view.hero);
         let inv = view.inv;
         let worn_pos = view.worn_pos;
         let size = self.size(WINDOW_KEY);
@@ -178,22 +169,6 @@ impl Ui {
             let line = format!("{}: {spouse}", data::text("role_spouse"));
             let at = page + Vec2::new(1.0, 412.0);
             self.fitted(pen, &line, at, 198.0, PX, SUB_COLOR);
-        }
-        let at = page + Vec2::new(1.0, 430.0);
-        if let Some(guild) = guild {
-            let line = format!("{}: {guild}", data::text("guild"));
-            self.fitted(pen, &line, at, 198.0, PX, SUB_COLOR);
-        } else if hero && self.pm.guild.is_some() {
-            let word = data::text("guild_invite");
-            self.word_button(pen, INVITE_KEY, (at, INVITE), word, Look::Up);
-        }
-    }
-
-    /// Asks the hero looked at into the guild.
-    pub(super) fn invite_viewed(&mut self) {
-        if let Some(view) = &self.view_equip {
-            let name = view.name.clone();
-            self.guild_acts.push(net::GuildAct::Invite(name));
         }
     }
 }

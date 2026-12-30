@@ -10,6 +10,10 @@ Seventy floors were written by hand and came round again. Now a rule makes them 
 
 Scripted heroes played ten floors and the ten kings. No person has.
 
+## 2026-12-30: No guilds
+
+The owner took guilds out for good: they bring more drama than play. Their people, channel, names over heads and board on the website are gone. Two sides with a battle of three lanes are the idea that may follow (`systems/sides.md`), when there are players to fill it. Until then every new player's experience comes first.
+
 ## 2026-12-30: Six weak skills, and a cylinder of six rounds
 
 The owner found many skills empty, and the pirate's rounds a bare number beside a gun.
@@ -66,14 +70,9 @@ On the compact glacier map, placing Hall 1 only 17 to 19 paces from `start` let 
 
 A scripted level 47 trojan in shop gear (no tree points or potions) stood idle for 15 seconds at the entrance of all ten glacier floors (61 to 70) at full 1110/1110 HP, cleared floor 61 in 6.0 seconds (73% life left) with a jump rejected while active and accepted (`42,40`) after winning, and beat `SnakemanKing` on floor 70 in 38.6 seconds (21% life left).
 
-## 2026-12-29: Glacier floors 61 to 70 with no jumping
-
-Floors 61 to 70 alternate between climbing the glacier and descending from its summit. On slick ice, jumping gives way to running until the last enemy falls. Class dashes still work. The SnakemanKing waits at the summit on 70.
-
-A level 47 trojan in shop gear without tree points or potions entered all ten floors safely. He cleared 61 in 24.4 seconds and 70 in 43.3, but fell when a SnowApe revived its twin on 65. Both languages showed the warning. In review, a level 139 trojan had a jump refused on 61 and cleared 65 and 70. We have yet to measure slower classes.
-
 ## Older
 
+- 2026-12-29: Glacier floors 61 to 70 with no jumping.
 - 2026-12-29: Big-map names stay clear of the top-right controls.
 - 2026-12-29: Fairer assassin PvP damage and fixed monster shares.
 - 2026-12-29: Music on every map, leveled across whole pieces.
