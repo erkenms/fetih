@@ -358,6 +358,7 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
     let away = Vec2::splat(-1.0);
     let mut mouse = (away, away, 0.0, 1.0);
     let mut sum: Vec<u16> = Vec::new();
+    let mut held = None;
     for frame in 0..frames {
         for k in 0..sub {
             // The scene begins at 0; it has stood a while by then, so nothing pops in.
@@ -744,13 +745,18 @@ pub fn run(args: &Args, scene: &str) -> Result<()> {
                 let x = ((t - a) / (b - a)).clamp(0., 1.);
                 from + (to - from) * x * x * (3. - 2. * x)
             });
+            // The original was capped at 30 Hz. Only its side of the wipe holds frames.
+            let tick = (frame as f64 * 30. / fps).floor() as u64;
+            if share > 0. && held.as_ref().is_none_or(|(last, _)| *last != tick) {
+                held = Some((tick, shoot(original.as_mut().unwrap(), &mut game, args.size, now)?));
+            }
             let mut image = if share >= 1. {
-                shoot(original.as_mut().unwrap(), &mut game, args.size, now)?
+                held.as_ref().unwrap().1.clone()
             } else {
                 shoot(&mut gfx, &mut game, args.size, now)?
             };
             if share > 0. && share < 1. {
-                let old = shoot(original.as_mut().unwrap(), &mut game, args.size, now)?;
+                let old = &held.as_ref().unwrap().1;
                 let width = args.size.0 as usize;
                 let cut = (share * width as f64).round() as usize;
                 let span = if right { width - cut..width } else { 0..cut };

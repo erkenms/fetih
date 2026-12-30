@@ -40,6 +40,7 @@ def prepare(work):
         p.write_text(source.replace(before, after))
     patch("lib.rs", "let dt = 1000.0 / 144.0;", """
     let fps = 60;
+    let mut held = None;
     let mut original = std::env::var_os("FILM_COMPARE").map(|_| gfx.original(game.vfs.clone()));
     let dt = 1000.0 / fps as f64;
     let guest = std::env::var_os("FILM_GUEST").is_some();
@@ -75,12 +76,15 @@ def prepare(work):
             }
             // After one second of preroll, dissolve on the same frames as the HUD.
             let x = ((now - 3600.) / 700.).clamp(0., 1.);
-            let mut img = match original.as_mut() {
-                Some(old) if x == 0. => settle(old, game, args.size, now, false)?,
+            // Sample the original at 30 Hz on the same 60 Hz timeline.
+            if let Some(old) = original.as_mut() && x < 1. && index % 2 == 0 {
+                held = Some(settle(old, game, args.size, now, false)?);
+            }
+            let mut img = match held.as_ref() {
+                Some(before) if x == 0. => before.clone(),
                 _ => settle(&mut gfx, game, args.size, now, false)?,
             };
-            if let Some(old) = original.as_mut() && x > 0. && x < 1. {
-                let before = settle(old, game, args.size, now, false)?;
+            if let Some(before) = held.as_ref() && x > 0. && x < 1. {
                 let weight = (256. * x * x * (3. - 2. * x)).round() as u16;
                 for (pixel, &was) in img.as_mut().iter_mut().zip(before.as_raw()) {
                     *pixel = ((u16::from(*pixel)*weight + u16::from(was)*(256-weight) + 128) >> 8) as u8;
@@ -298,7 +302,7 @@ def film(work, name):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="""Render one reel under build/Reels/Five or build/Reels/V3.
     Edit SCENES to direct actors. The first second is preroll. Use live for combat,
-    ui for real windows, compare for an old-to-new dissolve, classic to add the original HUD.
+    ui for real windows, compare for a 30-to-60 fps dissolve, classic to add the original HUD.
     Requires the local pack, Rust, ffmpeg, and for HUD takes ImageMagick and client 5939.""")
     parser.add_argument("scene", choices=[*SCENES, "Hunt", "Overlook-HUD"])
     args = parser.parse_args()
