@@ -41,7 +41,7 @@ The quiver counts every arrow the bow can use, spare bundles in the bag too.
 
 **By themselves**
 
-- **PoisonousArrows**: With a bow: your arrows have a 10-18% chance to poison the target, taking 2% of its current HP every 2 seconds, 7-15 times.
+- With a bow, the arrows decide: poisonous ones poison (`../systems/gear.md`).
 - **KineticSpark**: With a knife: your blows have a 15-35% chance to leap to 4-6 more enemies, 20% weaker each time.
 
 ## Want

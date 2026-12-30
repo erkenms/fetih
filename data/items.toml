@@ -13477,7 +13477,7 @@ kind = "arrow"
 stack = 500
 needs = "intern_archer"
 level = 81
-price = 400
+price = 1000
 attack = [100, 100]
 range = 25
 
@@ -13487,7 +13487,7 @@ kind = "arrow"
 stack = 500
 needs = "intern_archer"
 level = 94
-price = 400
+price = 1500
 attack = [100, 100]
 range = 25
 
@@ -13497,7 +13497,7 @@ kind = "arrow"
 stack = 500
 needs = "intern_archer"
 level = 102
-price = 400
+price = 2000
 attack = [100, 100]
 range = 25
 
@@ -13507,7 +13507,7 @@ kind = "arrow"
 stack = 500
 needs = "intern_archer"
 level = 114
-price = 400
+price = 2500
 attack = [100, 100]
 range = 25
 

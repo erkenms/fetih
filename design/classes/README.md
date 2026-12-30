@@ -24,12 +24,12 @@ Multiply by 1 + (level - 1) / 100. Grades and pluses come on top (`../systems/ge
 | Class | Usual weapon | Hands | Attack | Magic attack | Reach | Armor: defense / magic | Hat: defense / magic |
 |---|---|---|---:|---:|---:|---:|---:|
 | Trojan | Blade | Two of them from 40 | 27 | | 2 | 12 / 6 | 6 / 1 |
-| Warrior | Glaive | Two-handed | 38 | | 3 | 12 / 5 | 7 / 1 |
-| Archer | Bow | Two-handed | 26 | | far | 8 / 6 | 4 / 1 |
+| Warrior | Glaive | Two-handed | 40 | | 3 | 12 / 5 | 7 / 1 |
+| Archer | Bow | Two-handed | 28 | | far | 8 / 6 | 4 / 1 |
 | Archer | Throwing knife | One | 22 | | far | 8 / 6 | 4 / 1 |
 | Ninja | Katana | Two of them | 21 | | 2 | 10 / 5 | 5 / 1 |
-| Monk | Prayer beads | Two of them from 40 | 26 | | 1 | 11 / 6 | 7 / 1 |
-| Pirate | Rapier | One, and a pistol (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
+| Monk | Prayer beads | Two of them from 40 | 30 | | 1 | 11 / 6 | 7 / 1 |
+| Pirate | Rapier | One, and a pistol (22) | 31 | | 3 | 12 / 6 | 7 / 1 |
 | Taoist | Backsword | One | 14 | 32 | 2 | 6 / 7, 6 magic attack | 4 / 2, 8 magic attack |
 
 ## What each has in plain gear
@@ -41,12 +41,12 @@ With the usual weapon above, the best plain gear of the level, and nothing from 
 | Class | Attack | Magic attack | Life | Mana | Defense | Magic defense |
 |---|---:|---:|---:|---:|---:|---:|
 | Trojan | 69-89 | | 670 | 110 | 24 | 9 |
-| Warrior | 77-105 | | 670 | 110 | 25 | 8 |
-| Archer, bow | 72-85 | | 670 | 110 | 17 | 9 |
+| Warrior | 79-109 | | 670 | 110 | 25 | 8 |
+| Archer, bow | 74-87 | | 670 | 110 | 17 | 9 |
 | Archer, knives | 67-79 | | 687 | 110 | 17 | 9 |
 | Ninja | 69-124 | | 670 | 110 | 20 | 8 |
-| Monk | 69-88 | | 670 | 110 | 24 | 9 |
-| Pirate | 69-89 | | 670 | 110 | 25 | 9 |
+| Monk | 72-93 | | 670 | 110 | 24 | 9 |
+| Pirate | 72-94 | | 670 | 110 | 25 | 9 |
 | Taoist | 56-65 | 61 | 670 | 330 | 9 | 10 |
 
 **Level 40**
@@ -54,12 +54,12 @@ With the usual weapon above, the best plain gear of the level, and nothing from 
 | Class | Attack | Magic attack | Life | Mana | Defense | Magic defense |
 |---|---:|---:|---:|---:|---:|---:|
 | Trojan | 111-148 | | 795 | 235 | 29 | 10 |
-| Warrior | 90-124 | | 795 | 235 | 31 | 9 |
-| Archer, bow | 83-97 | | 795 | 235 | 19 | 10 |
+| Warrior | 92-128 | | 795 | 235 | 31 | 9 |
+| Archer, bow | 86-100 | | 795 | 235 | 19 | 10 |
 | Archer, knives | 78-92 | | 816 | 235 | 19 | 10 |
 | Ninja | 79-144 | | 795 | 235 | 25 | 9 |
-| Monk | 107-144 | | 795 | 235 | 29 | 10 |
-| Pirate | 81-103 | | 795 | 235 | 31 | 10 |
+| Monk | 117-158 | | 795 | 235 | 29 | 10 |
+| Pirate | 85-109 | | 795 | 235 | 31 | 10 |
 | Taoist | 67-79 | 68 | 795 | 1,175 | 11 | 13 |
 
 **Level 140**
@@ -67,12 +67,12 @@ With the usual weapon above, the best plain gear of the level, and nothing from 
 | Class | Attack | Magic attack | Life | Mana | Defense | Magic defense |
 |---|---:|---:|---:|---:|---:|---:|
 | Trojan | 182-247 | | 1,295 | 735 | 50 | 18 |
-| Warrior | 146-204 | | 1,295 | 735 | 53 | 16 |
-| Archer, bow | 133-159 | | 1,295 | 735 | 36 | 18 |
+| Warrior | 150-210 | | 1,295 | 735 | 53 | 16 |
+| Archer, bow | 138-165 | | 1,295 | 735 | 36 | 18 |
 | Archer, knives | 125-149 | | 1,331 | 735 | 36 | 18 |
 | Ninja | 126-235 | | 1,295 | 735 | 43 | 16 |
-| Monk | 176-239 | | 1,295 | 735 | 50 | 18 |
-| Pirate | 130-169 | | 1,295 | 735 | 53 | 18 |
+| Monk | 192-263 | | 1,295 | 735 | 50 | 18 |
+| Pirate | 137-180 | | 1,295 | 735 | 53 | 18 |
 | Taoist | 102-115 | 118 | 1,295 | 5,880 | 26 | 24 |
 
 What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).

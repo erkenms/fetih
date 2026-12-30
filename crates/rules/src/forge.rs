@@ -22,9 +22,11 @@ fn meteors(level: u32) -> u32 {
 /// The highest plus. What each needs and gives in points is as for a steed's lineage.
 pub const MAX_PLUS: u32 = 12;
 
-/// Percent of its strength that each plus adds to a piece, and the life to one that isn't a weapon.
+/// Percent of its strength that each plus adds to a piece, and the life to one of the kinds that
+/// the original's `itemadd.ini` gives any.
 const PLUS_PERCENT: u32 = 3;
-const PLUS_LIFE: u32 = 4;
+const PLUS_LIFE: u32 = 8;
+const LIVELY: [&str; 4] = ["necklace", "taoist_bag", "scythe", "throwing_knife"];
 
 /// The next grade of item `id`, by its last digit, and the Dragon Balls it takes in all.
 pub fn next_grade(id: u32) -> Option<(u32, u32)> {
@@ -146,7 +148,7 @@ pub fn strong(piece: Stack) -> Option<&'static Item> {
     }
     let mut made = MADE.lock().unwrap();
     Some(made.entry((piece.id, piece.plus)).or_insert_with(|| {
-        let more = |v: u32| (v * (100 + PLUS_PERCENT * piece.plus) + 50) / 100;
+        let percent = 100 + PLUS_PERCENT * piece.plus;
         let mut item = plain.clone();
         for v in [
             &mut item.min_attack,
@@ -155,11 +157,11 @@ pub fn strong(piece: Stack) -> Option<&'static Item> {
             &mut item.magic_attack,
             &mut item.magic_defense,
             &mut item.dodge,
-            &mut item.hp,
         ] {
-            *v = more(*v);
+            *v *= percent as f32 / 100.0;
         }
-        if Gear::of(piece.id) != Some(Gear::Right) {
+        item.hp = (item.hp * percent + 50) / 100;
+        if LIVELY.contains(&item.kind_key.as_str()) {
             item.hp += PLUS_LIFE * piece.plus;
         }
         Box::leak(Box::new(item))
@@ -209,7 +211,7 @@ mod tests {
             }
             own.points = 0;
             assert_eq!(Stack::from(<[u32; 3]>::from(own)), own);
-            assert!(strong(own).unwrap().hp > strong(one).unwrap().hp);
+            assert!(strong(own).unwrap().defense > strong(Stack { plus, ..one }).unwrap().defense);
         }
         assert_eq!(join(own, one), None);
         assert_eq!(refuses(one, piece("van_sword")), Some("join_unlike"));

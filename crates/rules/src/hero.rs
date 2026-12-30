@@ -103,6 +103,7 @@ pub struct Stats {
     pub defense: u32,
     pub magic_attack: u32,
     pub magic_defense: u32,
+    /// In 1,000.
     pub dodge: u32,
 }
 
@@ -185,16 +186,26 @@ pub fn stats_and_gifts<'a>(
         magic_defense: 0,
         dodge: 0,
     };
+    let mut sums = [0.0; 6];
     for item in items() {
         s.max_hp += item.hp;
         s.max_mp += item.mp;
-        s.min_attack += item.min_attack;
-        s.max_attack += item.max_attack;
-        s.defense += item.defense;
-        s.magic_attack += item.magic_attack;
-        s.magic_defense += item.magic_defense;
-        s.dodge += item.dodge;
+        for (sum, of) in sums.iter_mut().zip([
+            item.min_attack,
+            item.max_attack,
+            item.defense,
+            item.magic_attack,
+            item.magic_defense,
+            item.dodge * 10.0,
+        ]) {
+            *sum += of;
+        }
     }
+    let [least, most, defense, magic_attack, magic_defense, dodge] = sums.map(|v| v.round() as u32);
+    s.min_attack += least;
+    s.max_attack += most;
+    (s.defense, s.magic_attack) = (defense, magic_attack);
+    (s.magic_defense, s.dodge) = (magic_defense, dodge);
     // Flat bonuses, then percents of the sum.
     let grow = |v: u32, flat: i64, percent: Gift, least: i64| {
         ((i64::from(v) + flat) * (100 + gift(percent)).max(0) / 100).max(least) as u32
@@ -221,7 +232,7 @@ pub fn stats_and_gifts<'a>(
         Gift::MagicDefensePercent,
         0,
     );
-    s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).clamp(0, MOST_DODGE) as u32;
+    s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge) * 10).clamp(0, MOST_DODGE) as u32;
     (s, gifts)
 }
 
@@ -243,7 +254,7 @@ pub fn level_exp(level: u32) -> u64 {
 pub const MAX_LEVEL: u32 = 140;
 
 /// Whatever a hero wears and learned, two plain blows of five still find it.
-const MOST_DODGE: i64 = 60;
+const MOST_DODGE: i64 = 600;
 
 /// How a role looks: its body, what it wears and how it holds its weapons.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]

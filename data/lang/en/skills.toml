@@ -33,26 +33,6 @@ about = "Passive. While SuperCyclone lasts, your blows have a {percent}% chance 
 name = "TwilightDance"
 about = "While SuperCyclone lasts: send {times} waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you."
 
-[phoenix]
-name = "Phoenix"
-about = "Passive. With a sword: your blows have a {percent}% chance to deal {share}% damage to a player and {monsters}% to a monster."
-
-[penetration]
-name = "Penetration"
-about = "Passive. With a dagger: your blows have a {percent}% chance to deal {share}% damage."
-
-[rage]
-name = "Rage"
-about = "Passive. With a club: your blows have a {percent}% chance to strike all enemies within {range} paces for {share}% damage."
-
-[seizer]
-name = "Seizer"
-about = "Passive. With a hook: your blows have a {percent}% chance to deal {share}% damage."
-
-[earthquake]
-name = "Earthquake"
-about = "Passive. With an axe: your blows have a {percent}% chance to keep the enemy from attacking."
-
 [dragon_whirl]
 name = "DragonWhirl"
 about = "Lunge up to {distance} paces through your enemies, then spin. The lunge and each turn strike for {share}% damage; the turns reach all enemies within {range} paces of you, wherever you walk."
@@ -84,26 +64,6 @@ about = "With a shield: stop any blow in the first half second; against a marked
 [charging_vortex]
 name = "ChargingVortex"
 about = "Charge up to {distance} paces and strike all enemies within {range} paces for {share}% damage."
-
-[speed_gun]
-name = "SpeedGun"
-about = "Passive. With a spear: your blows have a {percent}% chance to strike all enemies in a line of {range} paces for {share}% damage."
-
-[wide_strike]
-name = "WideStrike"
-about = "Passive. With a glaive: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
-
-[halt]
-name = "Halt"
-about = "Passive. With a long hammer: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
-
-[boreas]
-name = "Boreas"
-about = "Passive. With a poleaxe: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
-
-[stranded_monster]
-name = "StrandedMonster"
-about = "Passive. With a halbert: your blows have a {percent}% chance to strike all enemies in front of you within {range} paces for {share}% damage."
 
 [viper_fang]
 name = "ViperFang"
@@ -153,10 +113,6 @@ about = "With a knife: for {secs} seconds you move faster and blades fly out in 
 name = "Fly"
 about = "With a bow: fly for {secs} seconds without jumping. Plain blows can't reach you; arrows, knives, spells and marked blows can."
 
-[poisonous_arrows]
-name = "PoisonousArrows"
-about = "Passive. With a bow: your arrows have a {percent}% chance to poison the enemy, which takes {share}% of the HP it has left every {secs} seconds, {times} times."
-
 [star_arrow]
 name = "StarArrow"
 about = "With a bow: shoot an enemy for {share}% damage and knock it back; on foot, you also spring back."
@@ -201,10 +157,6 @@ about = "While FatalStrike lasts: strike an enemy twice, for {close}% damage wit
 name = "FatalSpin"
 about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance to strike all enemies within {distance} paces for {share}% damage."
 
-[triple_attack]
-name = "TripleAttack"
-about = "Passive. With prayer beads: your blows have a {percent}% chance to strike 3 times in a row; against players, a third of that."
-
 [oblivion]
 name = "Oblivion"
 about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage. When it ends, or you cast it again, all enemies within {range} paces take 100% damage, and {close}% more for each time you struck an enemy, up to {times} times."
@@ -221,17 +173,9 @@ about = "Clears poison, stun and all other ailments from you and your team withi
 name = "RadiantPalm"
 about = "With prayer beads: strike all enemies in a line of {distance} paces for {share}% damage."
 
-[celestial]
-name = "Celestial"
-about = "Passive. With a scepter: your blows have a {percent}% chance to deal {share}% damage."
-
 [crippling_palm]
 name = "CripplingPalm"
 about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
-
-[windstorm]
-name = "Windstorm"
-about = "Passive. With a rapier: your blows have a {percent}% chance to strike 3 times in a row; against players, a third of that."
 
 [blade_tempest]
 name = "BladeTempest"
@@ -256,14 +200,6 @@ about = "Passive. Your blows have a {percent}% chance to put a Black Spot on an 
 [blackbeards_rage]
 name = "Blackbeard'sRage"
 about = "With a pistol: a shot leaps between up to {times} enemies, for {share}% damage each."
-
-[roamer]
-name = "Roamer"
-about = "Passive. With a whip: your blows have a {percent}% chance to strike all enemies in a fan in front of you for {share}% damage."
-
-[boom]
-name = "Boom"
-about = "Passive. With a hammer: your blows have a {percent}% chance to stun the enemy for {secs} seconds."
 
 [thunder]
 name = "Thunder"
@@ -292,10 +228,6 @@ about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: {power
 [tornado]
 name = "Tornado"
 about = "Send a tornado {distance} paces out: it strikes all enemies in its way and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
-
-[snow]
-name = "Snow"
-about = "Passive. With a wand: your blows have a {percent}% chance to strike all enemies within {range} paces for {share}% damage."
 
 [heaven_blade]
 name = "HeavenBlade"
@@ -409,3 +341,6 @@ about = "Vanish and appear up to {distance} paces away. Where you stood burns fo
 name = "Tide"
 about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: {power}%. You and the teammates it meets recover {close}% of your M-Attack in HP. Its water stays on the ground for {times} seconds and carries Thunder. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
 
+[sweep]
+name = "Sweep"
+about = "Every fourth blow strikes all around."

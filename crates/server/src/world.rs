@@ -4078,6 +4078,7 @@ impl World {
                 }
                 let p = self.place_player(conn, map, cell);
                 p.walk = walk;
+                p.fight.front = rules::geo::facing(from, to);
                 p.jump = (step == net::Step::Jump).then(|| {
                     p.fight.jumped_at = now + air;
                     (from, to, air, now + air + AIR_SLACK_MS)

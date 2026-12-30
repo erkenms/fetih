@@ -170,7 +170,7 @@ pub(super) fn ball(gift: Gift) -> String {
         MaxLife | LifePercent | HealingPower | LifeRegen | LifeOnKill | PotionPower
         | LastBreath => 9,
         MaxMana | ManaPercent | ManaRegen | ManaLeech | ManaOnKill | ManaShield | Rest => 10,
-        Attack | PhysicalAttack | PhysicalAttackPercent | Stun | LifeToAttack | Cleave => 15,
+        Attack | PhysicalAttack | PhysicalAttackPercent | LifeToAttack | Cleave => 15,
         MagicAttack | MagicAttackPercent | ManaToMagic | HealingToMagic => 1,
         Defense | DefensePercent | Block | DamageReduction | Counter | Thorns | DefenseToAttack
         | Cornered => 3,

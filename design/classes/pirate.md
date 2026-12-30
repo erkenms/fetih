@@ -36,9 +36,6 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **By themselves**
 
-- **Windstorm**: With a rapier: a 40-60% chance to strike 3 times in a row; against players, a third of that.
-- **Roamer**: With a whip: each blow has a 45-53% chance to strike all enemies in a fan in front of you for 130-150% damage.
-- **Boom**: With a hammer: each blow has a 10-22% chance to stun the enemy for 2 seconds.
 - **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.
 
 ## Want

@@ -1656,53 +1656,37 @@ fn cast_at_two(world: &mut World, skill: u32) {
 }
 
 #[test]
-fn a_weapons_passive_fires_on_its_blows_alone() {
-    use rules::skill::*;
-    let blows =
-        |s: &&data::Skill| s.target == OWN_BLOWS && matches!(s.sort, STRIKE | FAN | AREA | LINE);
-    let passives: Vec<_> = data::get().skills.values().filter(blows).collect();
-    assert!(!passives.is_empty());
-    let Some((mut world, _, two)) = duel(1, &[], &[]) else {
+fn an_axe_breaks_armor_and_a_hook_bleeds() {
+    let Some((mut world, ..)) = duel(1, &[], &[]) else {
         return;
     };
-    for s in passives {
-        for (family, fires) in [(s.weapon, true), (410, false)] {
-            // A bow takes arrows.
-            let hands = [family, 1050];
-            arm(
-                &mut world,
-                &[s.kind],
-                &hands[..1 + usize::from(family == 500)],
-            );
-            two.forget();
-            let fired = (0..if fires { 300 } else { 20 }).any(|_| {
-                whole(&mut world);
-                swing_at_two(&mut world);
-                two.hears(|msg| match msg {
-                    Down::Cast { skill, .. } => skill == s.kind,
-                    Down::SkillImpact { spell, .. } => spell.is_some_and(|(k, _)| k == s.kind),
-                    _ => false,
-                })
-            });
-            assert_eq!(fired, fires, "{} with {family}", s.name);
-        }
+    arm(&mut world, &[], &[450]);
+    for times in 1..=6 {
+        whole(&mut world);
+        swing_at_two(&mut world);
+        assert_eq!(world.status(2).sundered.0, times.min(5));
     }
+    assert!(world.players[&2].fight.bleed.is_none());
+    arm(&mut world, &[], &[430]);
+    whole(&mut world);
+    swing_at_two(&mut world);
+    assert!(world.players[&2].fight.bleed.is_some());
 }
 
 #[test]
 fn a_hold_is_not_renewed_at_once_and_azure_shield_ends_it() {
     use rules::skill::*;
-    let Some((mut world, ..)) = duel(1, &[EARTHQUAKE, BOOM, AZURE_SHIELD], &[]) else {
+    let Some((mut world, ..)) = duel(1, &[AZURE_SHIELD], &[]) else {
         return;
     };
     let now = world.now();
     let two = Target::Hero(2);
-    world.hold(1, two, (EARTHQUAKE, 0), 2, true, now);
+    world.hold(1, two, (SNARE, 0), 2, true, now);
     let st = world.status(2);
     assert!(st.held(now) && !st.stunned(now));
-    world.hold(1, two, (BOOM, 0), 2, false, now + 4000.0);
+    world.hold(1, two, (DASH_ID, 0), 2, false, now + 4000.0);
     assert!(!world.status(2).held(now + 4000.0));
-    world.hold(1, two, (BOOM, 0), 60, false, now + 5100.0);
+    world.hold(1, two, (DASH_ID, 0), 60, false, now + 5100.0);
     assert!(world.status(2).stunned(now + 5100.0));
     cast_at_two(&mut world, AZURE_SHIELD);
     assert!(!world.status(2).stunned(now + 5100.0));

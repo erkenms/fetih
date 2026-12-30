@@ -180,6 +180,16 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     ] {
         add(face, data::text(name).into(), Some(until));
     }
+    let broken = |n: u32| data::percent(n * rules::edge::BREAK);
+    for ((times, until), picture, word) in [
+        (st.sundered, "explosionproof", "card_sundered"),
+        (st.unwarded, "magicpenetra", "card_unwarded"),
+    ] {
+        let name = data::text(word).replace("%s", &broken(times));
+        add(Picture(picture), name, Some(until));
+    }
+    let wounded = data::text("card_wounded").into();
+    add(Picture("maximumlife"), wounded, Some(st.wounded_until));
     let spot = skill::BLACK_SPOT_ID;
     add(Skill(spot), named(spot), Some(st.black_spot_until));
     let shackle = skill::SOUL_SHACKLE;

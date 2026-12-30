@@ -43,11 +43,9 @@ const SLACK_CELLS: i32 = 2;
 /// An arrow's flight, a world pixel.
 const ARROW_MS_PER_PIXEL: f64 = 0.7;
 
-/// What the tree's chances leave: a bleed's bites a second apart, a stun
-/// and a slow.
+/// What the tree's chances leave: a bleed's bites a second apart, and a slow.
 const BLEED_BITES: u32 = 3;
 const BLEED_EVERY_MS: f64 = 1000.0;
-const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
 /// How long a hit, given or taken, keeps a hero in the fight.
 const FIGHT_MS: f64 = 10_000.0;
@@ -273,6 +271,12 @@ pub(super) struct Fighter {
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
     pub bleed: Option<Bleed>,
+    /// Which way it last went or struck.
+    pub front: f32,
+    /// `Status::wounded_until` has not come.
+    wounded: bool,
+    /// Its blows since its last Sweep.
+    swept: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
@@ -364,6 +368,9 @@ impl Fighter {
             winded_at: f64::NEG_INFINITY,
             poisoner: None,
             bleed: None,
+            front: 0.0,
+            wounded: false,
+            swept: 0,
             potions: [None; 2],
             steady_at: 0.0,
             pierced: Vec::new(),
@@ -447,6 +454,7 @@ pub(super) struct Marks {
     pub black_spot_until: f64,
     pub bleed: Option<Bleed>,
     pub slow_until: f64,
+    pub sundered: rules::edge::Broken,
     /// As `Status::dared`.
     pub dared: Option<(u32, u32, f64)>,
     pub steady_at: f64,
@@ -470,6 +478,17 @@ pub(super) struct Bleed {
 }
 
 impl Bleed {
+    /// `harm` more of it by hero `by`, with what the last one had left.
+    fn deeper(old: Option<Self>, harm: u32, by: u32, now: f64) -> Self {
+        let left = old.map_or(0, |b| b.bite * b.left);
+        Self {
+            bite: (left + harm).div_ceil(BLEED_BITES),
+            left: BLEED_BITES,
+            next: old.map_or(now + BLEED_EVERY_MS, |b| b.next),
+            by,
+        }
+    }
+
     /// Its bite and whose it is, if one is due by `now`.
     fn tick(bleed: &mut Option<Self>, now: f64) -> Option<(u32, u32)> {
         let b = bleed.as_mut().filter(|b| now >= b.next)?;
@@ -498,6 +517,8 @@ pub(super) struct Fit {
     worn: Inventory,
     stats: Stats,
     gifts: Gifts,
+    /// What the weapons in its hands do besides.
+    edges: Vec<data::Edge>,
 }
 
 impl Fit {
@@ -511,7 +532,14 @@ impl Fit {
             &hero.tree,
             &hero.tower,
         );
-        Self { stats, gifts, worn }
+        let mut edges: Vec<_> = worn.worn_items().filter_map(|i| i.edge).collect();
+        edges.dedup();
+        Self {
+            stats,
+            gifts,
+            edges,
+            worn,
+        }
     }
 }
 
@@ -580,6 +608,10 @@ impl Player {
         self.fitted().stats
     }
 
+    fn has(&self, edge: data::Edge) -> bool {
+        self.fitted().edges.contains(&edge)
+    }
+
     pub(super) fn gifts(&self) -> &Gifts {
         &self.fitted().gifts
     }
@@ -610,6 +642,10 @@ impl Player {
 
     /// Gives it back so much life and mana, to its most.
     pub(super) fn restore(&mut self, hp: u32, mp: u32) {
+        let hp = match self.fight.wounded {
+            true => reduce(hp, rules::edge::WOUND),
+            false => hp,
+        };
         let hero = &mut self.hero;
         (hero.hp, hero.mp) = (hero.hp.saturating_add(hp), hero.mp.saturating_add(mp));
         self.fit_life();
@@ -1082,6 +1118,9 @@ impl World {
         }
         damage = damage * self.bow_scale(by, target, now) / 100;
         damage = damage * u64::from(self.fury(by, target)) / 100;
+        if self.players[&by].has(data::Edge::Backstab) && self.behind(by, target) {
+            damage = damage * u64::from(100 + rules::edge::BACKSTAB) / 100;
+        }
         if self.lucky(by, now) {
             damage *= 2;
         }
@@ -1089,6 +1128,15 @@ impl World {
             damage: damage.clamp(1, u64::from(u32::MAX)) as u32,
             critical,
         }
+    }
+
+    /// Whether hero `by` stands behind `target`.
+    fn behind(&self, by: u32, target: Target) -> bool {
+        let (front, at) = match target {
+            Target::Hero(q) => (self.players[&q].fight.front, self.players[&q].cell()),
+            Target::Monster(m) => (self.monsters[&m].duty.facing, self.monsters[&m].cell),
+        };
+        super::sense::behind(front, at, self.players[&by].cell())
     }
 
     /// How much of its life `target` has left, in percent.
@@ -1151,9 +1199,9 @@ impl World {
         self.players[&id].fight.status.luck.on(now) && self.below(100) < LUCK
     }
 
-    /// Whether hero `id`, whose chance is `dodge` in 100, dodges a blow from `from`.
+    /// Whether hero `id`, whose chance is `dodge` in 1,000, dodges a blow from `from`.
     fn dodges(&mut self, id: u32, from: IVec2, dodge: u32) -> bool {
-        let dodges = dodge > 0 && self.below(100) < dodge;
+        let dodges = dodge > 0 && self.below(1000) < dodge;
         if dodges {
             let facing = geo::facing(self.players[&id].cell(), from);
             self.tell_near(id, Down::Dodged { id, facing });
@@ -1307,55 +1355,142 @@ impl World {
         let Some(p) = self.players.get(&by) else {
             return;
         };
-        let [bleed, stun, slow] =
-            [data::Gift::Bleed, data::Gift::Stun, data::Gift::Slow].map(|g| p.share(g));
-        let bite = (u64::from(damage) * u64::from(bleed) / 100 / u64::from(BLEED_BITES)) as u32;
-        let bleed = (bite > 0).then_some(Bleed {
-            bite,
-            left: BLEED_BITES,
-            next: now + BLEED_EVERY_MS,
-            by,
-        });
-        let [stun, slow] = [stun, slow].map(|c| c > 0 && self.below(100) < c);
+        let [bleed, slow] = [data::Gift::Bleed, data::Gift::Slow].map(|g| p.share(g));
+        let harm = (u64::from(damage) * u64::from(bleed) / 100) as u32;
+        let slow = slow > 0 && self.below(100) < slow;
+        self.bleed(by, target, harm, now);
+        if slow {
+            self.slow(target, now + SLOW_MS);
+        }
+        self.cut(by, target, damage, now);
+    }
+
+    /// `target` bleeds for `harm` more, by hero `by`.
+    fn bleed(&mut self, by: u32, target: Target, harm: u32, now: f64) {
+        if harm == 0 {
+            return;
+        }
         match target {
             Target::Monster(id) => {
                 let Some(m) = self.monsters.get_mut(&id).filter(|m| m.hp > 0) else {
                     return;
                 };
-                if bleed.is_some() {
-                    m.marks.bleed = bleed;
-                }
-                let free = !m.kind.immovable();
-                let stun = stun && free && now >= m.marks.steady_at;
-                if stun {
-                    m.next_swing = m.next_swing.max(now + STUN_MS);
-                    m.next_step = m.next_step.max(now + STUN_MS);
-                    m.marks.steady_at = now + STUN_MS + STEADY_MS;
-                }
-                if slow && free {
-                    m.marks.slow_until = now + SLOW_MS;
-                }
-                if stun {
-                    self.unmark(id);
-                }
+                m.marks.bleed = Some(Bleed::deeper(m.marks.bleed, harm, by, now));
             }
             Target::Hero(id) => {
                 let open = |q: &&mut Player| !q.dead() && now >= q.fight.clear_until;
                 let Some(q) = self.players.get_mut(&id).filter(open) else {
                     return;
                 };
-                if bleed.is_some() {
-                    q.fight.bleed = bleed;
-                    q.fight.status.bleeding_until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
+                let harm = mitigate(harm, q.stats().defense);
+                q.fight.bleed = Some(Bleed::deeper(q.fight.bleed, harm, by, now));
+                q.fight.status.bleeding_until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
+            }
+        }
+    }
+
+    /// `target` walks slower until then.
+    fn slow(&mut self, target: Target, until: f64) {
+        let now = self.now();
+        match target {
+            Target::Monster(id) => {
+                if let Some(m) = self.monsters.get_mut(&id).filter(|m| !m.kind.immovable()) {
+                    m.marks.slow_until = m.marks.slow_until.max(until);
                 }
-                if slow {
-                    q.fight.status.slowed_until = now + SLOW_MS;
+            }
+            Target::Hero(id) => {
+                if let Some(q) = self.players.get_mut(&id)
+                    && !q.dead()
+                    && now >= q.fight.clear_until
+                {
+                    let st = &mut q.fight.status;
+                    st.slowed_until = st.slowed_until.max(until);
                 }
-                if stun && now >= q.fight.steady_at {
-                    q.fight.status.stunned_until = now + STUN_MS;
-                    q.fight.steady_at = now + STUN_MS + STEADY_MS;
-                    self.cancel_pending(id);
+            }
+        }
+    }
+
+    /// What the weapons of hero `by` do to `target` besides, with a blow or a skill of `damage`.
+    fn cut(&mut self, by: u32, target: Target, damage: u32, now: f64) {
+        use data::Edge;
+        use rules::edge;
+        if !self.alive(target) || !self.players.contains_key(&by) {
+            return;
+        }
+        for edge in self.players[&by].fitted().edges.clone() {
+            match edge {
+                Edge::Bleed => {
+                    let harm = scaled(damage, f64::from(edge::BLEED) / 100.0);
+                    self.bleed(by, target, harm, now);
                 }
+                Edge::Slow => self.slow(target, now + edge::SLOW_MS),
+                Edge::Sunder | Edge::Unward | Edge::Wound => match target {
+                    // A monster has one defense, for blows and spells alike, and heals nothing.
+                    Target::Monster(id) if edge != Edge::Wound => {
+                        let m = self.monster(id);
+                        m.marks.sundered = edge::broken_again(m.marks.sundered, now);
+                    }
+                    Target::Hero(id) if now >= self.players[&id].fight.clear_until => {
+                        let f = &mut self.player(id).fight;
+                        f.wounded |= edge == Edge::Wound;
+                        let st = &mut f.status;
+                        match edge {
+                            Edge::Sunder => st.sundered = edge::broken_again(st.sundered, now),
+                            Edge::Unward => st.unwarded = edge::broken_again(st.unwarded, now),
+                            _ => st.wounded_until = now + edge::WOUND_MS,
+                        }
+                    }
+                    _ => {}
+                },
+                Edge::Sweep | Edge::Pierce | Edge::Backstab => {}
+            }
+        }
+    }
+
+    /// Whom hero `by`'s plain blow of `damage` on `target` reaches besides: behind it, or all
+    /// round.
+    fn reach_on(&mut self, by: u32, target: Target, damage: u32, now: f64) {
+        use rules::edge;
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
+        let cell = p.cell();
+        if p.has(data::Edge::Pierce)
+            && let Some(at) = self.target_cell(target)
+        {
+            let far = paces(cell, at) as f32 + edge::PIERCE_CELLS;
+            let row = self.in_line(by, cell.as_vec2(), at.as_vec2(), far, LINE_WIDTH, now);
+            let past = |t: &Target| {
+                *t != target
+                    && self
+                        .target_cell(*t)
+                        .is_some_and(|c| paces(cell, c) >= paces(cell, at))
+            };
+            let next = row.into_iter().map(|(t, _)| t).find(past);
+            if let Some(next) = next.filter(|&t| !self.flies(t, now)) {
+                self.echo(by, next, ECHO, damage * edge::PIERCE / 100, now);
+            }
+        }
+        let p = self.player(by);
+        if !p.has(data::Edge::Sweep) {
+            return;
+        }
+        p.fight.swept += 1;
+        if p.fight.swept < edge::SWEEP_EVERY {
+            return;
+        }
+        p.fight.swept = 0;
+        self.tell_near(by, cast_told(by, SWEEP, 0, Aim::Me));
+        for next in self.around(
+            by,
+            cell.as_vec2(),
+            edge::SWEEP_CELLS,
+            geo::MOST,
+            Some(target),
+            now,
+        ) {
+            if !self.flies(next, now) {
+                self.echo(by, next, ECHO, damage, now);
             }
         }
     }
@@ -1508,7 +1643,8 @@ impl World {
         }
         self.meets_team(id, by);
         let m = &self.monsters[&id];
-        let damage = mitigate(damage, kind.defense);
+        let defense = rules::edge::left(kind.defense, m.marks.sundered, now);
+        let damage = mitigate(damage, defense);
         let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
         if dealt == 0 {
             return;
@@ -1894,13 +2030,15 @@ impl World {
         let damage = if physical {
             // Breakthrough goes through that much of its defense.
             let through = self.players[&by].share(data::Gift::Breakthrough);
-            let defense = stats.defense * (100 - through) / 100;
+            let defense = rules::edge::left(stats.defense, p.fight.status.sundered, now);
+            let defense = defense * (100 - through) / 100;
             self.block(id, mitigate(damage, defense), now)
         } else {
             // Penetration (a Sage's, the tree's) goes through that much of it.
             let penetration = self.players[&by].share(data::Gift::Penetration);
             let cut = p.share(data::Gift::MagicDamageReduction);
-            let damage = mitigate(damage, stats.magic_defense * (100 - penetration) / 100);
+            let ward = rules::edge::left(stats.magic_defense, p.fight.status.unwarded, now);
+            let damage = mitigate(damage, ward * (100 - penetration) / 100);
             reduce(damage, cut)
         };
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
@@ -2526,6 +2664,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, free);
+        p.fight.front = geo::facing(cell, at);
         let last = pistol && p.fight.cylinder.fire(now, gap);
         self.expose(id, now);
         self.sight(id, now);
@@ -2569,10 +2708,8 @@ impl World {
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
             return self.schedule(now + hit + flight, blow());
         }
-        // Monk Triple Attack (10490) and Pirate Windstorm (11140): two more blows, now and then.
         let p = &self.players[&id];
         let hands = p.hands();
-        let mut combo = None;
         let mut procs = [(0u32, 0usize, 0u32); 4];
         let mut proc_len = 0;
         let mut extra_procs = Vec::new();
@@ -2584,10 +2721,7 @@ impl World {
             if !held(s.weapon, hands.clone()) {
                 continue;
             }
-            if combo.is_none() && s.sort == TRIPLE_HIT {
-                combo = Some((kind, level, rank));
-            }
-            if replaces_blow(s) && kind != POISONOUS_ARROWS {
+            if replaces_blow(s) {
                 let entry = (kind, level, rank.percent);
                 if proc_len < procs.len() {
                     procs[proc_len] = entry;
@@ -2609,13 +2743,6 @@ impl World {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
         self.schedule(now + hit, spell.unwrap_or_else(blow));
-        if let Some((kind, level, rank)) = combo
-            && self.below(100) < combo_chance(rank.percent, matches!(target, Target::Hero(_)))
-        {
-            self.tell_near(id, cast_told(id, kind, level, Aim::Role(target)));
-            self.schedule(now + hit + 150.0, blow());
-            self.schedule(now + hit + 300.0, blow());
-        }
     }
 
     /// Fatal Strike: hero `id` flashes beside `target` and strikes it at once.
@@ -2802,7 +2929,9 @@ impl World {
         self.try_black_spot(by, target, false, now);
         if knife {
             self.spark(by, target, damage, now);
-        } else if !melee {
+        } else if melee {
+            self.reach_on(by, target, damage, now);
+        } else {
             self.try_arrows(by, target, now);
         }
         true
@@ -2850,25 +2979,21 @@ impl World {
         }
     }
 
-    /// An arrow that struck may poison: Poisonous Arrows.
+    /// A poisonous arrow struck.
     fn try_arrows(&mut self, by: u32, target: Target, now: f64) {
-        let Some((level, _, rank)) = self
-            .players
-            .get(&by)
-            .and_then(|p| p.known(POISONOUS_ARROWS))
-        else {
+        let worn = self.players.get(&by).and_then(|p| p.worn().arrows());
+        let Some(times) = worn.and_then(|s| rules::edge::venom(s.id)) else {
             return;
         };
-        if !self.alive(target) || self.below(100) >= rank.percent {
-            return;
+        if self.alive(target) {
+            let poison = SkillImpact::Poison {
+                share: rules::edge::VENOM,
+                step: rules::edge::VENOM_SECS,
+                times,
+                chance: 100,
+            };
+            self.impact(by, target, None, poison, now);
         }
-        let poison = SkillImpact::Poison {
-            share: rank.weapon_share().unwrap_or(0),
-            step: rank.step_secs,
-            times: rank.times,
-            chance: 100,
-        };
-        self.impact(by, target, Some((POISONOUS_ARROWS, level)), poison, now);
     }
 
     /// A monster's blow lands on what it swung at, unless it flew or got away.
@@ -2919,7 +3044,8 @@ impl World {
         if !p.hurtable(now) || !marked && p.fight.status.flying(now) && !kind.shoots() {
             return false;
         }
-        let (defense, dodge) = (p.stats().defense, p.stats().dodge);
+        let defense = rules::edge::left(p.stats().defense, p.fight.status.sundered, now);
+        let dodge = p.stats().dodge;
         let by = Target::Monster(monster);
         // A mark is stepped out of, not dodged by luck; nobody slips past a guard.
         if !marked && !kind.guard && self.dodges(id, cell, dodge) {
@@ -4061,9 +4187,6 @@ impl World {
         if !reaches && self.flies(target, now) {
             return;
         }
-        if s.sort == STRIKE && matches!(id, BOOM | EARTHQUAKE) {
-            return self.strike_and_hold(target, sp, rank, now);
-        }
         let (secs, chance, power) = (rank.step_secs, rank.percent, rank.power);
         if matches!(id, TIDE | FLYING_KICK)
             && let Target::Hero(q) = target
@@ -4223,31 +4346,13 @@ impl World {
                 self.conduct(by, target, damage, on_hero, now);
             }
             if !matches!(id, LIGHTNING | SOUL_BURST | ECHO) {
+                self.cut(by, target, damage, now);
                 self.arc(by, target, damage, on_hero, now);
             }
         } else if !hero {
             return;
         }
         self.post_hit(target, sp, s, marked, dealt, now);
-    }
-
-    /// Boom's or Earthquake's blow: a normal one that stuns, or keeps from attacking.
-    fn strike_and_hold(&mut self, target: Target, sp: &Spell, rank: &data::Rank, now: f64) {
-        let struck = self.land_blow(
-            sp.by,
-            target,
-            Blow::Melee(sp.swing_scale),
-            sp.stood(),
-            i32::MAX,
-            false,
-            true,
-            now,
-        );
-        if struck && self.alive(target) && self.alive(Target::Hero(sp.by)) {
-            let disarm = sp.id == EARTHQUAKE;
-            let spell = (sp.id, sp.level);
-            self.hold(sp.by, target, spell, rank.step_secs, disarm, now);
-        }
     }
 
     /// What follows a spell's blow: knock-ups and knock-backs, marks.
@@ -4644,6 +4749,7 @@ impl World {
             self.let_go(id, now);
         }
         let p = self.player(id);
+        p.fight.wounded = now < p.fight.status.wounded_until;
         p.fade_shadow(now);
         p.fight.praying &= p.gesture != 0;
         let p = &self.players[&id];

@@ -6421,7 +6421,7 @@ impl Ui {
             ("stat_defense", n(stats.defense)),
             ("stat_magic_attack", n(stats.magic_attack)),
             ("stat_magic_defense", n(stats.magic_defense)),
-            ("stat_dodge", n(stats.dodge)),
+            ("stat_dodge", data::tenths(stats.dodge as f32 / 10.0)),
             ("stat_accuracy", gift(Gift::Accuracy)),
             ("stat_critical", gift(Gift::CriticalStrike)),
             ("stat_magic_critical", gift(Gift::SkillCriticalStrike)),
@@ -7486,7 +7486,7 @@ impl Ui {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
         let worn = self.worn_with(hero, item, stack);
-        type Stat = fn(&Item) -> u32;
+        type Stat = fn(&Item) -> f32;
         type Total = fn(&rules::hero::Stats) -> u32;
         let gain = |total: Total| {
             worn.as_ref().map_or(0, |(now, then)| {
@@ -7495,6 +7495,7 @@ impl Ui {
         };
         let meets = |met: bool| if met { WHITE } else { RED };
         let says = |key: &str, shown: &str| data::text(key).replace("%s", shown);
+        const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
         let mut lines = vec![(stack_name(stack), title_color, 0)];
         if stack.bound {
             lines.push((data::text("tip_bound").into(), WHITE, 0));
@@ -7519,9 +7520,9 @@ impl Ui {
             let color = meets(rules::gear::cut_for(item.id, hero.body));
             lines.push((says("tip_sex", data::text(key)), color, 0));
         }
-        if item.max_attack > 0 {
+        if item.max_attack > 0.0 {
             let (least, most) = (item.min_attack, item.max_attack);
-            let range = format!("{}-{}", data::number(least), data::number(most));
+            let range = format!("{}-{}", data::tenths(least), data::tenths(most));
             let gain = gain(|s| s.min_attack.midpoint(s.max_attack));
             lines.push((says("tip_attack", &range), WHITE, gain));
         }
@@ -7533,21 +7534,23 @@ impl Ui {
                 |i| i.magic_defense,
                 |s| s.magic_defense,
             ),
-            ("tip_dodge", |i| i.dodge, |s| s.dodge),
-            ("tip_hp", |i| i.hp, |s| s.max_hp),
-            ("tip_mp", |i| i.mp, |s| s.max_mp),
+            ("tip_dodge", |i| i.dodge, |s| s.dodge / 10),
+            ("tip_hp", |i| i.hp as f32, |s| s.max_hp),
+            ("tip_mp", |i| i.mp as f32, |s| s.max_mp),
         ];
         for (key, stat, total) in stats {
             let (value, gain) = (stat(item), gain(total));
-            if value > 0 || gain != 0 {
-                lines.push((says(key, &data::number(value)), WHITE, gain));
+            if value > 0.0 || gain != 0 {
+                lines.push((says(key, &data::tenths(value)), WHITE, gain));
             }
+        }
+        if let Some(edge) = item.edge {
+            lines.push((rules::edge::says(edge), CYAN, 0));
         }
         if rules::gear::potion(item.id).is_some_and(|(hp, _)| hp > 0) {
             let most = data::percent(rules::gear::POTION_IN_DUEL);
             lines.push((says("tip_potion_duel", &most), WHITE, 0));
         }
-        const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
         let mut horse = |key, shown: String| lines.push((says(key, &shown), CYAN, 0));
         let id = item.id;
         if rules::gear::is_steed(id) {

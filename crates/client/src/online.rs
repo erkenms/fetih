@@ -1178,19 +1178,6 @@ impl Game {
             }
             (left.0, left.1, facing)
         };
-        if magic.sort == skill::TRIPLE_HIT && art.extra_command > 0.0 {
-            let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
-                return;
-            };
-            let hit = hero.triple_hit(art.extra_command);
-            let hit = hit.unwrap_or(now + rules::skill::BLOW_MS);
-            for beat in [0.5, 1.0] {
-                let at = hit + (beat - 0.25) * art.extra_command;
-                let pose = hero.pose(at - art.extra_command * 0.25, model, &self.db);
-                self.combo_images
-                    .push((by, pose, at, art.trace_lifetime, false));
-            }
-        }
         if leg.is_none() {
             let sound = if thrust {
                 "sound/WildSword.wav"
@@ -2534,37 +2521,6 @@ mod tests {
         assert_eq!(g.hero_numbers.len(), 2);
         assert_eq!(g.hero_numbers[0].color, crate::zoomnum::HEAL);
         assert_eq!(g.hero_numbers[1].value, 23);
-    }
-
-    #[test]
-    fn a_confirmed_combo_plays_three_attacks_without_extending_the_swing() {
-        let Some(mut g) = crate::test_game() else {
-            return;
-        };
-        g.apply(net::Down::Entered(g.world.id), 0.0);
-        for (class, key) in [(4, "triple_attack"), (5, "windstorm")] {
-            g.become_class(class, crate::gm::Preset::Maxed);
-            g.hero.play(0.0, 401, 0.0, &g.db, &mut g.model);
-            let skill = data::get().skills[key].kind;
-            g.apply(
-                net::Down::Cast {
-                    by: g.online.id,
-                    skill,
-                    level: 0,
-                    aim: net::Aim::Me,
-                },
-                0.0,
-            );
-            for (time, expected) in [(280.0, 401), (430.0, 402), (580.0, 403)] {
-                g.hero.update(time, &g.world, None, &g.db, &mut g.model);
-                assert_eq!(
-                    g.hero.pose(time, &mut g.model, &g.db).action,
-                    expected,
-                    "{key}"
-                );
-            }
-            assert!(!g.hero.busy());
-        }
     }
 
     #[test]

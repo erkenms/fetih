@@ -22,7 +22,7 @@
 # defense a spell goes through), breakthrough (% of defense a blow goes through, or more on a monster),
 # detoxication (% off poison), block (% chance a blow is halved), life_leech and mana_leech
 # (% of damage dealt won back), damage_reduction and magic_damage_reduction (% off blows and
-# spells taken), stun, slow and counter (% chance a blow does it), bleed (% of a
+# spells taken), slow and counter (% chance a blow does it), bleed (% of a
 # blow dealt again over time), attack_speed, move_speed, healing_power, poison_power,
 # cooldown_reduction, buff_duration, execute (% more on a foe below a third of its life),
 # thorns (% of a blow sent back). And the stranger ones, all in percent: life_to_attack,
@@ -1485,7 +1485,7 @@ links = ["ninja_trojan_6"]
 [trojan_leaf_w2]
 weapons = ["club"]
 ranks = 5
-give = { stun = 2, defense_percent = 1 }
+give = { slow = 4, defense_percent = 1 }
 at = [2014, -1464]
 links = ["ninja_trojan_5"]
 
@@ -1648,7 +1648,7 @@ links = ["pirate_e2", "pirate_e6"]
 [pirate_leaf_e1]
 weapons = ["hammer"]
 ranks = 5
-give = { stun = 3, physical_attack_percent = 1 }
+give = { slow = 6, physical_attack_percent = 1 }
 at = [1858, 1673]
 links = ["pirate_warrior_2"]
 
@@ -1741,7 +1741,7 @@ links = ["warrior_e5"]
 
 [warrior_e5]
 kind = "notable"
-give = { critical_damage = 5, stun = 3 }
+give = { critical_damage = 5, slow = 6 }
 at = [-140, 1752]
 links = ["warrior_e6", "warrior_taoist_mid2"]
 
@@ -1761,7 +1761,7 @@ links = ["warrior_e2", "warrior_e6"]
 [warrior_leaf_e1]
 weapons = ["long_hammer"]
 ranks = 5
-give = { stun = 3, physical_attack_percent = 1 }
+give = { slow = 6, physical_attack_percent = 1 }
 at = [0, 2500]
 links = ["warrior_taoist_2"]
 
@@ -1927,7 +1927,7 @@ links = ["monk_w2", "monk_w6"]
 
 [monk_leaf_w1]
 kind = "notable"
-give = { physical_attack_percent = 3, stun = 2 }
+give = { physical_attack_percent = 3, slow = 4 }
 at = [-2486, -261]
 links = ["taoist_monk_8"]
 
@@ -1976,7 +1976,7 @@ links = ["monk_e1"]
 [monk_mastery_e]
 weapons = ["scepter"]
 ranks = 5
-give = { physical_attack_percent = 1, stun = 1 }
+give = { physical_attack_percent = 1, slow = 2 }
 at = [-1628, -959]
 links = ["monk_e2", "monk_e6"]
 
@@ -2199,7 +2199,7 @@ links = ["trojan_pirate_wild2"]
 
 [trojan_pirate_wild_w2]
 kind = "notable"
-give = { potion_power = 15, stun = 2 }
+give = { potion_power = 15, slow = 4 }
 at = [2758, -111]
 links = ["trojan_pirate_wild_w1"]
 
@@ -2661,12 +2661,6 @@ for = "intern_archer"
 at = [-1356, -2341]
 links = ["rapid_fire"]
 
-[poisonous_arrows]
-skill = "poisonous_arrows"
-for = "intern_archer"
-at = [-1683, -2621]
-links = ["scatter"]
-
 [star_arrow]
 skill = "star_arrow"
 for = "intern_archer"
@@ -2840,41 +2834,11 @@ for = "intern_trojan"
 at = [2558, -831]
 links = ["fast_blade", "scent_sword"]
 
-[seizer]
-skill = "seizer"
-for = "intern_trojan"
-at = [2463, -1124]
-links = ["fast_blade"]
-
-[earthquake]
-skill = "earthquake"
-for = "intern_trojan"
-at = [2601, -1298]
-links = ["seizer"]
-
-[rage]
-skill = "rage"
-for = "intern_trojan"
-at = [2796, -1297]
-links = ["earthquake"]
-
-[phoenix]
-skill = "phoenix"
-for = "intern_trojan"
-at = [2653, -539]
-links = ["scent_sword"]
-
-[penetration]
-skill = "penetration"
-for = "intern_trojan"
-at = [2867, -479]
-links = ["phoenix"]
-
 [breath_focus]
 skill = "breath_focus"
 for = "intern_trojan"
-at = [3024, -595]
-links = ["penetration"]
+at = [2653, -539]
+links = ["scent_sword"]
 
 [dragon_whirl]
 skill = "dragon_whirl"
@@ -2931,24 +2895,6 @@ skill = "gale_bomb"
 for = "intern_pirate"
 at = [2330, 1345]
 links = ["eagle_eye", "blade_tempest"]
-
-[windstorm]
-skill = "windstorm"
-for = "intern_pirate"
-at = [2176, 1611]
-links = ["blade_tempest"]
-
-[roamer]
-skill = "roamer"
-for = "intern_pirate"
-at = [2285, 1793]
-links = ["windstorm"]
-
-[boom]
-skill = "boom"
-for = "intern_pirate"
-at = [2471, 1877]
-links = ["roamer"]
 
 [black_spot]
 skill = "black_spot"
@@ -3036,36 +2982,6 @@ for = "intern_warrior"
 at = [235, 3078]
 links = ["earth_splitter"]
 
-[speed_gun]
-skill = "speed_gun"
-for = "intern_warrior"
-at = [999, 2727]
-links = ["viper_fang"]
-
-[wide_strike]
-skill = "wide_strike"
-for = "intern_warrior"
-at = [1097, 2895]
-links = ["speed_gun"]
-
-[halt]
-skill = "halt"
-for = "intern_warrior"
-at = [1056, 3093]
-links = ["wide_strike"]
-
-[boreas]
-skill = "boreas"
-for = "intern_warrior"
-at = [806, 2806]
-links = ["viper_fang"]
-
-[stranded_monster]
-skill = "stranded_monster"
-for = "intern_warrior"
-at = [848, 3005]
-links = ["boreas"]
-
 [warrior_core]
 for = "intern_warrior"
 kind = "notable"
@@ -3131,23 +3047,11 @@ until = ["fire_taoist", "water_taoist"]
 at = [-1975, 1915]
 links = ["thunder"]
 
-[snow]
-skill = "snow"
-for = "intern_taoist"
-at = [-2170, 1935]
-links = ["thunder"]
-
 [radiant_palm]
 skill = "radiant_palm"
 for = "intern_monk"
 at = [-2382, -774]
 links = ["monk"]
-
-[triple_attack]
-skill = "triple_attack"
-for = "intern_monk"
-at = [-2628, -617]
-links = ["radiant_palm"]
 
 [serenity]
 skill = "serenity"
@@ -3161,18 +3065,12 @@ for = "intern_monk"
 at = [-2903, -1267]
 links = ["monk_mercy"]
 
-[celestial]
-skill = "celestial"
-for = "intern_monk"
-at = [-2620, -1239]
-links = ["serenity"]
-
 [monk_blows]
 for = "intern_monk"
 kind = "notable"
 give = { attack_speed = 6, critical_damage = 4 }
-at = [-2848, -537]
-links = ["triple_attack"]
+at = [-2628, -617]
+links = ["radiant_palm"]
 
 [crippling_palm]
 skill = "crippling_palm"

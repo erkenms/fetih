@@ -608,6 +608,21 @@ pub struct Teleporter {
     pub honors: Vec<u32>,
 }
 
+/// What a weapon's blows do besides hurting, in place of the most damage; `rules::edge` has the
+/// numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Edge {
+    Sunder,
+    Unward,
+    Bleed,
+    Sweep,
+    Pierce,
+    Backstab,
+    Slow,
+    Wound,
+}
+
 /// An item as one of its numbers has it: its grade's stats, and its text.
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -627,14 +642,16 @@ pub struct Item {
     pub honor: u32,
     /// How many one place in the bag holds; sold and given together.
     pub stack: u32,
-    pub min_attack: u32,
-    pub max_attack: u32,
-    pub defense: u32,
-    pub dodge: u32,
+    // Whole as it is sold; a plus gives fractions.
+    pub min_attack: f32,
+    pub max_attack: f32,
+    pub defense: f32,
+    pub dodge: f32,
     pub hp: u32,
     pub mp: u32,
-    pub magic_attack: u32,
-    pub magic_defense: u32,
+    pub magic_attack: f32,
+    pub magic_defense: f32,
+    pub edge: Option<Edge>,
     pub attack_range: u32,
     /// The hair it puts on the hero while worn.
     pub hair: Option<u32>,
@@ -848,6 +865,7 @@ struct GearKind {
     magic_defense: u32,
     /// Cells away a melee blow hits; shots have their range in `items.toml`.
     reach: Option<u32>,
+    edge: Option<Edge>,
     /// Percent a blow strays either side of `attack`, if not `gear.toml`'s.
     spread: Option<u32>,
 }
@@ -971,7 +989,8 @@ fn load_items(
                 let (suffix, past) = GRADES[grade];
                 (r.first + past, format!("{key}{suffix}"), called.clone())
             };
-            let [min_attack, max_attack] = Graded::at(&r.attack, grade);
+            let [min_attack, max_attack]: [u32; 2] = Graded::at(&r.attack, grade);
+            let whole = |of: &Option<Graded<u32>>| Graded::at(of, grade) as f32;
             let mut item = Item {
                 id,
                 name,
@@ -984,14 +1003,15 @@ fn load_items(
                 stack: r.stack,
                 price: r.price,
                 honor: r.honor,
-                min_attack,
-                max_attack,
-                defense: Graded::at(&r.defense, grade),
-                dodge: Graded::at(&r.dodge, grade),
+                min_attack: min_attack as f32,
+                max_attack: max_attack as f32,
+                defense: whole(&r.defense),
+                dodge: whole(&r.dodge),
                 hp: Graded::at(&r.hp, grade),
                 mp: Graded::at(&r.mp, grade),
-                magic_attack: Graded::at(&r.magic_attack, grade),
-                magic_defense: Graded::at(&r.magic_defense, grade),
+                magic_attack: whole(&r.magic_attack),
+                magic_defense: whole(&r.magic_defense),
+                edge: formula.and_then(|k| k.edge),
                 attack_range: r.range.as_ref().map_or(1, |g| g.of(grade)),
                 hair: r.hair,
                 teleport,
@@ -1004,13 +1024,13 @@ fn load_items(
                 let at = |base| gear.stat(base, r.level, id);
                 let attack = at(k.attack);
                 let spread = k.spread.unwrap_or(gear.spread);
-                item.min_attack = attack * (100 - spread) / 100;
-                item.max_attack = attack * (100 + spread) / 100;
-                item.defense = at(k.defense);
-                item.dodge = at(k.dodge);
+                item.min_attack = (attack * (100 - spread) / 100) as f32;
+                item.max_attack = (attack * (100 + spread) / 100) as f32;
+                item.defense = at(k.defense) as f32;
+                item.dodge = at(k.dodge) as f32;
                 item.hp = at(k.hp);
-                item.magic_attack = at(k.magic_attack);
-                item.magic_defense = at(k.magic_defense);
+                item.magic_attack = at(k.magic_attack) as f32;
+                item.magic_defense = at(k.magic_defense) as f32;
                 item.attack_range = k.reach.unwrap_or(item.attack_range);
             }
             if types.insert(id, item).is_some() {
@@ -1305,7 +1325,6 @@ pub enum Gift {
     /// % faster blows (daggers, throwing knives).
     AttackSpeed,
     /// Chance a blow stuns for a moment (clubs, hammers).
-    Stun,
     /// Chance to strike back at a melee attacker (swords, poleaxes).
     Counter,
     /// % more damage on a foe below a third of its life (rapiers, katanas).
@@ -1401,7 +1420,6 @@ impl Gift {
             CriticalDamage => "stat_critical_damage",
             Bleed => "stat_bleed",
             AttackSpeed => "stat_attack_speed",
-            Stun => "stat_stun",
             Counter => "stat_counter",
             Execute => "stat_execute",
             MoveSpeed => "stat_move_speed",
@@ -1797,6 +1815,15 @@ fn number_in(lang: Lang, n: impl std::fmt::Display) -> String {
         out.push_str(frac);
     }
     out
+}
+
+/// `n` to a tenth, if it has one.
+pub fn tenths(n: f32) -> String {
+    let tenths = (n * 10.0).round() as i64;
+    match tenths % 10 {
+        0 => number(tenths / 10),
+        rest => number(format!("{}.{}", tenths / 10, rest.abs())),
+    }
 }
 
 /// A percentage as the language writes it: `12.5%`, or in Turkish `%12,5`.
@@ -2854,15 +2881,12 @@ mod tests {
     fn gear_stats_follow_the_formula() {
         let data = of(Lang::En);
         let sword = |key: &str| &data.item_types[&data.items[key]];
-        // Level 5: 24 * (100 + 4) / 100; level 45 super: 24 * (100 + 44) / 100 * 120%.
+        // Level 5: 27 * (100 + 4) / 100; level 45 super: 27 * (100 + 44) / 100 * 120%.
         // A sword strays 20% either side of its middle.
-        assert_eq!(sword("van_sword").min_attack, 25 * 80 / 100);
-        assert_eq!(sword("van_sword").max_attack, 25 * 120 / 100);
+        assert_eq!(sword("van_sword").min_attack, 22.0);
+        assert_eq!(sword("van_sword").max_attack, 33.0);
         let peace = sword("peace_sword_super");
-        assert_eq!(
-            (peace.min_attack, peace.max_attack),
-            (41 * 80 / 100, 41 * 120 / 100)
-        );
+        assert_eq!((peace.min_attack, peace.max_attack), (37.0, 56.0));
     }
 
     /// Every item key the code names is in `items.toml`.

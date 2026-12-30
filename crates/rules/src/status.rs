@@ -2,6 +2,7 @@
 //! may not cast yet. The server keeps it; the client is sent it to show. Times are in the
 //! keeper's milliseconds; `shifted` moves them to another clock.
 
+use crate::edge::Broken;
 use glam::IVec2;
 use serde::{Deserialize, Serialize};
 
@@ -149,6 +150,11 @@ pub struct Status {
     pub slowed_until: f64,
     /// It can't attack until then (Earthquake).
     pub disarmed_until: f64,
+    /// Its defense and its magic defense, broken (`edge`).
+    pub sundered: Broken,
+    pub unwarded: Broken,
+    /// It is healed less until then.
+    pub wounded_until: f64,
     /// It bleeds until then.
     pub bleeding_until: f64,
     /// Soul Shackle holds its ghost until then.
@@ -195,6 +201,9 @@ impl Default for Status {
             slowed_until: 0.0,
             disarmed_until: 0.0,
             bleeding_until: 0.0,
+            sundered: (0, 0.0),
+            unwarded: (0, 0.0),
+            wounded_until: 0.0,
             shackled_until: 0.0,
             protected_until: 0.0,
             barrier: None,
@@ -258,6 +267,9 @@ impl Status {
             slowed_until: t(self.slowed_until),
             disarmed_until: t(self.disarmed_until),
             bleeding_until: t(self.bleeding_until),
+            sundered: (self.sundered.0, t(self.sundered.1)),
+            unwarded: (self.unwarded.0, t(self.unwarded.1)),
+            wounded_until: t(self.wounded_until),
             shackled_until: t(self.shackled_until),
             protected_until: t(self.protected_until),
             barrier: timed(self.barrier),
@@ -441,6 +453,7 @@ impl Status {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
         self.bleeding_until = 0.0;
+        (self.sundered, self.unwarded, self.wounded_until) = Default::default();
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
         self.dared = None;

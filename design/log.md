@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Weapons without luck
+
+A weapon's own effect came by a chance: a hammer stunned a hero out of nowhere, and the many kinds were nearly one. Now every blow does what its weapon does, and the enemy sees it grow; sword, blade, katana and bow have none but strike hardest. The tree's stuns became slows. A plus counts by tenths, gives HP only where the original did, and poisonous arrows are sold and poison.
+
+- From Conquer, its four poisonous arrows and the HP of a plus; from World of Warcraft, whose maces' chance to stun became less armor for the enemy; from League of Legends, the Black Cleaver's armor worn down blow by blow.
+
+Scripted heroes fought with nearly every kind. No person has.
+
 ## 2026-12-30: Gear to +12
 
 Gear stopped at +9, where Conquer first stopped too; its later versions go to +12, and so do our steeds. Now gear does as well, for the same points.
@@ -72,12 +80,9 @@ Seventy floors were written by hand and came round again. Now a rule makes them 
 
 Scripted heroes played ten floors and the ten kings. No person has.
 
-## 2026-12-30: No guilds
-
-The owner took guilds out for good: they bring more drama than play. Their people, channel, names over heads and board on the website are gone. Two sides with a battle of three lanes are the idea that may follow (`systems/sides.md`), when there are players to fill it. Until then every new player's experience comes first.
-
 ## Older
 
+- 2026-12-30: No guilds.
 - 2026-12-30: Six weak skills, and a cylinder of six rounds.
 - 2026-12-29: A rope, six rounds and a finisher.
 - 2026-12-29: Monsters leave gear.

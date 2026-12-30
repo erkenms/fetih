@@ -3,6 +3,7 @@
 # `quality` percent. `attack` is the middle of a blow, `spread` percent either side of it (a kind's
 # own `spread` if it has one). `reach` is how many cells away a melee blow hits, 1 if left out: as
 # far as the weapon's longest swing is drawn, a cell being 64 pixels wide.
+# `edge` is what its blows do besides (`rules::edge`); such a kind has a tenth less attack.
 # Items of a kind here take no stats in `items.toml`.
 
 growth = 100
@@ -17,50 +18,57 @@ attack = 27
 spread = 20
 [kinds.sword]
 reach = 2
-attack = 24
+attack = 27
 spread = 20
 [kinds.rapier]
 reach = 3
-attack = 27
+attack = 31
 spread = 20
 [kinds.katana]
 reach = 2
-attack = 25
+attack = 27
 spread = 25
 [kinds.hook]
 reach = 2
-attack = 25
+attack = 24
+edge = "bleed"
 spread = 25
 [kinds.whip]
 reach = 2
-attack = 24
+attack = 28
+edge = "slow"
 spread = 20
 [kinds.club]
 reach = 2
-attack = 28
+attack = 24
+edge = "sweep"
 spread = 50
 [kinds.axe]
 reach = 2
-attack = 28
+attack = 24
+edge = "sunder"
 spread = 50
 [kinds.hammer]
 reach = 2
 attack = 28
+edge = "slow"
 spread = 50
 [kinds.scepter]
 reach = 2
-attack = 28
+attack = 27
+edge = "wound"
 spread = 50
 [kinds.dagger]
 reach = 2
-attack = 18
+attack = 24
+edge = "backstab"
 spread = 10
 [kinds.ninja_weapon]
 reach = 2
 attack = 21
 spread = 50
 [kinds.prayer_beads]
-attack = 26
+attack = 30
 spread = 20
 [kinds.backsword]
 reach = 2
@@ -71,27 +79,32 @@ magic_attack = 32
 # Two-handed and ranged weapons.
 [kinds.glaive]
 reach = 3
-attack = 38
+attack = 40
 spread = 25
 [kinds.halbert]
 reach = 3
-attack = 38
+attack = 36
+edge = "bleed"
 spread = 25
 [kinds.poleaxe]
 reach = 3
-attack = 40
+attack = 36
+edge = "sunder"
 spread = 60
 [kinds.long_hammer]
 reach = 3
-attack = 40
+attack = 36
+edge = "sweep"
 spread = 60
 [kinds.spear]
 reach = 3
-attack = 38
+attack = 36
+edge = "pierce"
 spread = 25
 [kinds.wand]
 reach = 3
 attack = 38
+edge = "unward"
 spread = 25
 magic_attack = 26
 [kinds.scythe]
@@ -100,7 +113,7 @@ attack = 38
 spread = 40
 hp = 15
 [kinds.bow]
-attack = 26
+attack = 28
 spread = 10
 [kinds.pistol]
 attack = 22

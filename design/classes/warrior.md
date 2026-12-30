@@ -37,11 +37,6 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 **By themselves**
 
 - **Perseverance**: You can hold a shield together with a two-handed weapon.
-- **SpeedGun**: With a spear: a 20-36% chance to cause 100-140% damage to all targets in a line of 4-6 paces.
-- **WideStrike**: With a glaive: a 20-36% chance to deal 100-140% damage to targets in front of you.
-- **Halt**: With a long hammer: a 20-36% chance to deal 100-140% physical damage to targets in front of you.
-- **Boreas**: With a poleaxe: a 20-36% chance to deal 100-140% physical damage to targets in front of you.
-- **StrandedMonster**: With a halbert: a 20-36% chance to cause 130-150% damage to all targets in front of you within 3-5 paces.
 
 ## Want
 
@@ -52,7 +47,7 @@ He plays on six keys, looks at the enemy's blow, and holds the line.
 
 ## Weak
 
-His long weapons all have nearly the same passive (20-36% to strike more enemies). The choice between them has little meaning. Superman no longer doubles the blow as old players remember; at its best it is 2.1 times. Against a player in a 1v1 duel, Challenge's 40-80% reduction for 4 seconds is strong and worth watching.
+Superman no longer doubles the blow as old players remember; at its best it is 2.1 times. Against a player in a 1v1 duel, Challenge's 40-80% reduction for 4 seconds is strong and worth watching.
 
 ---
 

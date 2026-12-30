@@ -154,59 +154,6 @@ close = 35
 range = 5
 percent = { base = 25, step = 5 }
 
-[phoenix]
-type = 5030
-sort = 16
-target = 8
-weapon = 420
-represent = 1
-levels = 5
-power = { base = 30125, step = 5 }
-monsters = { base = 200, step = 10 }
-percent = { base = 40, step = 3 }
-
-[penetration]
-type = 1290
-sort = 16
-target = 8
-weapon = 490
-represent = 1
-levels = 5
-power = { base = 30195, step = 10 }
-percent = { base = 26, step = 2 }
-
-[rage]
-type = 7020
-sort = 5
-target = 8
-weapon = 480
-represent = 3
-levels = 5
-power = { base = 30130, step = 5 }
-range = 2
-percent = { base = 45, step = 2 }
-
-[seizer]
-type = 7000
-sort = 16
-target = 8
-weapon = 430
-represent = 3
-levels = 5
-power = { base = 30130, step = 10 }
-percent = { base = 45, step = 3 }
-
-[earthquake]
-type = 7010
-sort = 16
-target = 8
-weapon = 450
-represent = 1
-levels = 5
-power = 30100
-secs = 2
-percent = { base = 26, step = 2 }
-
 [breath_focus]
 type = 11960
 sort = 70
@@ -340,61 +287,6 @@ distance = 8
 percent = 100
 secs = 4
 cooldown = { base = 18000, step = -1000 }
-
-[speed_gun]
-type = 1260
-sort = 14
-target = 8
-weapon = 560
-represent = 3
-levels = 5
-power = { base = 30100, step = 10 }
-range = [4, 4, 5, 5, 6]
-percent = { base = 20, step = 4 }
-
-[wide_strike]
-type = 1250
-sort = 4
-target = 8
-weapon = 510
-represent = 3
-levels = 5
-power = { base = 30100, step = 10 }
-range = [3, 3, 4, 4, 5]
-percent = { base = 20, step = 4 }
-
-[halt]
-type = 1300
-sort = 4
-target = 8
-weapon = 540
-represent = 3
-levels = 5
-power = { base = 30100, step = 10 }
-range = [3, 3, 4, 4, 5]
-percent = { base = 20, step = 4 }
-
-[boreas]
-type = 5050
-sort = 4
-target = 8
-weapon = 530
-represent = 3
-levels = 5
-power = { base = 30100, step = 10 }
-range = [3, 3, 4, 4, 5]
-percent = { base = 20, step = 4 }
-
-[stranded_monster]
-type = 5020
-sort = 4
-target = 8
-weapon = 580
-represent = 3
-levels = 5
-power = { base = 30130, step = 5 }
-range = [3, 3, 4, 4, 5]
-percent = { base = 20, step = 4 }
 
 [perseverance]
 type = 10311
@@ -578,18 +470,6 @@ percent = { base = 15, step = 5 }
 secs = 1000000
 times = [4, 4, 5, 6, 6]
 trace = [8, 2]
-
-[poisonous_arrows]
-type = 5002
-sort = 16
-target = 8
-weapon = 500
-represent = 1
-levels = 5
-power = 30002
-secs = 2
-times = { base = 7, step = 2 }
-percent = { base = 10, step = 2 }
 
 [snare]
 type = 31018
@@ -879,28 +759,6 @@ secs = 1
 cooldown = { base = 15000, step = -1000 }
 target_delay = 500
 
-[triple_attack]
-type = 10490
-sort = 55
-target = 8
-weapon = 610
-represent = 108
-levels = 5
-range = 30
-percent = { base = 25, step = 5 }
-secs = 1000000
-trace_delay = 300
-
-[celestial]
-type = 7030
-sort = 16
-target = 8
-weapon = 481
-represent = 3
-levels = 5
-power = { base = 30125, step = 10 }
-percent = { base = 45, step = 3 }
-
 [soul_shackle]
 type = 10405
 sort = 6
@@ -1001,18 +859,6 @@ times = [3, 4, 4, 4, 5]
 trace = [8, 2]
 cooldown = { base = 70000, step = -5000 }
 
-[windstorm]
-type = 11140
-sort = 55
-target = 8
-weapon = 611
-represent = 108
-levels = 5
-range = 30
-percent = { base = 40, step = 5 }
-secs = 1000000
-trace_delay = 300
-
 [black_spot]
 type = 11120
 sort = 58
@@ -1022,28 +868,6 @@ represent = 1
 levels = 5
 percent = { base = 20, step = 5 }
 secs = { base = 8, step = 1 }
-
-[roamer]
-type = 7040
-sort = 4
-target = 8
-weapon = 440
-represent = 3
-levels = 5
-power = { base = 30130, step = 5 }
-range = [3, 3, 4, 4, 5]
-percent = { base = 45, step = 2 }
-
-[boom]
-type = 5040
-sort = 16
-target = 8
-weapon = 460
-represent = 1
-levels = 5
-power = 30100
-secs = 2
-percent = { base = 10, step = 3 }
 
 [krakens_revenge]
 type = 11100
@@ -1245,17 +1069,6 @@ cooldown = { base = 14000, step = -1000 }
 target_delay = 500
 wound_delay = 500
 
-[snow]
-type = 5010
-sort = 5
-target = 8
-weapon = 561
-represent = 1
-levels = 5
-power = { base = 30110, step = 10 }
-range = 2
-percent = { base = 20, step = 5 }
-
 [bless]
 type = 9876
 market = true
@@ -1382,5 +1195,14 @@ art_after = [0, 1100]
 sort = 16
 target = 8
 represent = 1
+levels = 1
+percent = 100
+
+[sweep]
+type = 31004
+art_after = [0, 7020]
+sort = 16
+target = 8
+represent = 3
 levels = 1
 percent = 100

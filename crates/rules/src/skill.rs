@@ -67,7 +67,6 @@ pub const RADIANT_PALM: u32 = 48;
 pub const SHIELD_BLOCK: u32 = 52;
 pub const OBLIVION: u32 = 53;
 pub const WHIRLWIND_KICK: u32 = 54;
-pub const TRIPLE_HIT: u32 = 55;
 /// Pirate skill sorts.
 pub const CANNON_BARRAGE: u32 = 57;
 pub const BLACK_SPOT: u32 = 58;
@@ -323,9 +322,6 @@ pub const TOXIC_FOG: u32 = 6001;
 pub const PERVADE_ID: u32 = 3090;
 pub const AZURE_SHIELD: u32 = 30000;
 pub const BLESS: u32 = 9876;
-pub const BOOM: u32 = 5040;
-pub const EARTHQUAKE: u32 = 7010;
-pub const POISONOUS_ARROWS: u32 = 5002;
 /// Skills of the reborn, whose misses Breath Focus gives nothing back for.
 pub const REBORN: [u32; 5] = [HEAVEN_BLADE_ID, 10313, WHIRL_ID, PERVADE_ID, AZURE_SHIELD];
 /// Half of a weapon passive's cone, in degrees.
@@ -354,6 +350,8 @@ pub const LIGHTNING: u32 = 31000;
 pub const SOUL_BURST: u32 = 31001;
 pub const ECHO: u32 = 31002;
 pub const LAST_BREATH: u32 = 31003;
+/// A club's fourth blow.
+pub const SWEEP: u32 = 31004;
 
 /// First target effect, then the extra time before a wound (both in ms).
 pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
@@ -551,10 +549,6 @@ pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
             sort,
             VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG | STEP | LEAP_KICK
         )
-}
-
-pub fn combo_chance(chance: u32, player: bool) -> u32 {
-    if player { chance / 3 } else { chance }
 }
 
 /// `ClientRepresent`: a trace thrown at the cell aimed at, then its `TerrainEffect` there

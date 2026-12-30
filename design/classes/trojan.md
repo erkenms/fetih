@@ -16,7 +16,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 ## What makes it special
 
-- His weapon decides his passive: club for many enemies, sword for monsters, dagger for one strong blow, axe to disarm.
+- He chooses by weapon: blade or sword for the most attack, club for many enemies, axe against armor, hook to bleed, dagger from behind (`../systems/gear.md`).
 - **BloodDebt is the heart.** For 4 seconds he remembers the life he loses, then pays it back in damage and healing around him—winning long fights among many and losing to one great blow.
 
 ## Skills
@@ -35,11 +35,6 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **By themselves**
 
-- **Seizer**: With a hook: a 45-57% chance to cause 130-170% damage to a target.
-- **Earthquake**: With an axe: a 26-34% chance to prevent your target from attacking.
-- **Rage**: With a club: a 45-53% chance to cause 130-150% damage to all targets within 2 paces.
-- **Phoenix**: With a sword: a 40-52% chance to deal 125-145% damage to a player, and 200-240% damage to a monster.
-- **Penetration**: With a dagger: a 26-34% chance to cause 195-235% damage to a target.
 - **BreathFocus**: A skill that misses has a 50-70% chance to give back half its mana.
 - **MortalStrike**: While SuperCyclone lasts, your blows have a 25-45% chance to strike all enemies in front of you for 200-300% damage.
 
@@ -58,7 +53,7 @@ FastBlade and ScentSword are twins, but they are the heart of this game for old 
 
 He clears a camp of the bandits (an aide, an elite, a messenger and four more) in 19 to 21 seconds at level 32 in shop gear, where an archer needs 30 to 40 and a ninja 35 to 50. Without his ultimate, by a script.
 
-Two weapons give him two passives at once. Check that it is not worth more than a warrior's two-handed weapon in every fight.
+Two weapons give him both their effects at once. Check that it is not worth more than a warrior's two-handed weapon in every fight.
 
 ---
 

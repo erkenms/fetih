@@ -35,7 +35,6 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 **By itself**
 
-- **Snow**: With a wand: a 20-40% chance to strike all targets within 2 paces for 110-150% damage.
 
 ## Fire
 

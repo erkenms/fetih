@@ -32,26 +32,6 @@ about = "Pasif. SüperKasırga sürerken vuruşların %{percent} şansla önünd
 name = "AlacakaranlıkDansı"
 about = "SüperKasırga sürerken: ilerinde yerden, her biri öncekinden güçlü {times} kılıç dalgası çıkarırsın. Her düşmanı bir kez havaya kaldırır, dibindekileri ıskalar."
 
-[phoenix]
-name = "Anka"
-about = "Pasif. Kılıçla: vuruşların %{percent} şansla oyunculara %{share}, canavarlara %{monsters} hasar verir."
-
-[penetration]
-name = "Penetrasyon"
-about = "Pasif. Hançerle: vuruşların %{percent} şansla %{share} hasar verir."
-
-[rage]
-name = "Gazap"
-about = "Pasif. Gürzle: vuruşların %{percent} şansla {range} adım içindeki tüm düşmanlara %{share} hasar verir."
-
-[seizer]
-name = "Kıskaç"
-about = "Pasif. Kancayla: vuruşların %{percent} şansla %{share} hasar verir."
-
-[earthquake]
-name = "Deprem"
-about = "Pasif. Baltayla: vuruşların %{percent} şansla düşmanı saldıramaz hâle getirir."
-
 [dragon_whirl]
 name = "EjderGirdabı"
 about = "Düşmanlarının arasından {distance} adıma kadar atılır, sonra dönmeye başlarsın. Atılışın ve her dönüşün %{share} hasar verir; dönüşlerin, nereye yürürsen yürü, {range} adım çevrendeki tüm düşmanlara ulaşır."
@@ -83,26 +63,6 @@ about = "Kalkanla: ilk yarım saniyede gelen her vuruşu tamamen durdurursun; i�
 [charging_vortex]
 name = "AtılımGirdabı"
 about = "{distance} adıma kadar atılır, {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
-
-[speed_gun]
-name = "HızlıSilah"
-about = "Pasif. Mızrakla: vuruşların %{percent} şansla {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verir."
-
-[wide_strike]
-name = "GenişDarbe"
-about = "Pasif. Kazıklı Kılıçla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
-
-[halt]
-name = "Durdurma"
-about = "Pasif. Uzun Tokmakla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
-
-[boreas]
-name = "Poyraz"
-about = "Pasif. Uzun Baltayla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
-
-[stranded_monster]
-name = "ÇaresizCanavar"
-about = "Pasif. Teberle: vuruşların %{percent} şansla önünde {range} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [viper_fang]
 name = "EngerekDişi"
@@ -152,10 +112,6 @@ about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne b
 name = "Uç"
 about = "Yayla: zıplamadan {secs} saniye uçarsın. Düz vuruşlar sana ulaşamaz; oklar, bıçaklar, büyüler ve işaretli vuruşlar ulaşır."
 
-[poisonous_arrows]
-name = "ZehirliOk"
-about = "Pasif. Yayla: okların %{percent} şansla düşmanı zehirler; {times} kez, her {secs} saniyede kalan HP'sinin %{share} kadarını alır."
-
 [star_arrow]
 name = "YıldızOk"
 about = "Yayla: bir düşmana %{share} hasar verir ve onu geri iter; yayayken sen de geri sıçrarsın."
@@ -200,10 +156,6 @@ about = "ÖlümcülVuruş sürerken: bir düşmana iki kez vurursun; 3 adım iç
 name = "ÖlümcülDönüş"
 about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla {distance} adım içindeki tüm düşmanlara %{share} hasar verir."
 
-[triple_attack]
-name = "ÜçlüSaldırı"
-about = "Pasif. Tespihle: vuruşların %{percent} şansla art arda 3 kez iner; oyunculara karşı bu şansın üçte biri kadar."
-
 [oblivion]
 name = "HafızaKaybı"
 about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir. Bittiğinde ya da yeniden kullandığında {range} adım çevrendeki tüm düşmanlar %100 hasar alır; düşmana indirdiğin her vuruş buna %{close} ekler, en çok {times} kez."
@@ -220,17 +172,9 @@ about = "Senin ve {range} adım içindeki takımının üzerindeki zehir, afalla
 name = "IşıyanAvuç"
 about = "Tespihle: {distance} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
-[celestial]
-name = "Göksel"
-about = "Pasif. Kral Asasıyla: vuruşların %{percent} şansla %{share} hasar verir."
-
 [crippling_palm]
 name = "SakatlayanAvuç"
 about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına çeker, %{share} hasar verir ve {secs} saniye afallatırsın. Yolda başkalarına çarparsa hepsi yaralanır. Bir sonraki darben yeni savurduğun canavara üçte bir, oyuncuya beşte dört fazla hasar verir."
-
-[windstorm]
-name = "Fırtına"
-about = "Pasif. Flöreyle: vuruşların %{percent} şansla art arda 3 kez iner; oyunculara karşı bu şansın üçte biri kadar."
 
 [blade_tempest]
 name = "KılıçFırtınası"
@@ -255,14 +199,6 @@ about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine K
 [blackbeards_rage]
 name = "Karasakal'ınÖfkesi"
 about = "Tabancayla: atışın en çok {times} düşman arasında sıçrar, her birine %{share} hasar verir."
-
-[roamer]
-name = "Serseri"
-about = "Pasif. Kamçıyla: vuruşların %{percent} şansla önündeki yelpaze alandaki tüm düşmanlara %{share} hasar verir."
-
-[boom]
-name = "Bum"
-about = "Pasif. Tokmakla: vuruşların %{percent} şansla düşmanı {secs} saniye afallatır."
 
 [thunder]
 name = "Yıldırım"
@@ -291,10 +227,6 @@ about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldı
 [tornado]
 name = "Hortum"
 about = "{distance} adım giden bir hortum gönderirsin; yolundaki tüm düşmanlara çarpar ve her birinde kendi alevini bırakır. B-Saldırı: %{power}. Yarısı hemen vurur; alev 6 saniye boyunca her saniye onda birini verir, düşman ölünce yanındakine sıçrar."
-
-[snow]
-name = "Kar"
-about = "Pasif. Asayla: vuruşların %{percent} şansla {range} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [heaven_blade]
 name = "CennetKılıcı"
@@ -408,3 +340,6 @@ about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer
 name = "Gelgit"
 about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: %{power}. Sen ve dalganın değdiği takım arkadaşların B-Saldırının %{close} kadarı HP kazanırsınız. Suyu {times} saniye yerde kalır ve Yıldırım'ı iletir. Başka bir kahramanla dövüşen daha azını alır: sensen üçte birini, arkadaşınsa yarısını."
 
+[sweep]
+name = "Süpürme"
+about = "Her dördüncü vuruş çevredeki herkese iner."

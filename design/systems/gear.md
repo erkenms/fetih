@@ -17,10 +17,9 @@ Where it comes from: `shops.md` and `loot.md`. What each class wears: `../classe
 | Plus | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 | +11 | +12 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Strength | 103% | 106% | 109% | 112% | 115% | 118% | 121% | 124% | 127% | 130% | 133% | 136% |
-| HP added | 4 | 8 | 12 | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 44 | 48 |
 
-- **Strength** multiplies every number the piece has.
-- **HP added** is plain hit points on top, not a percent. Every piece but the weapon gives it: a +12 hat adds 48 HP to its hero.
+- **Strength** multiplies every number the piece has: attack, defense, magic defense, dodge. Tenths count, so no plus is lost.
+- **HP** comes from the plus of four things only, as in the original: necklace, taoist's bag, scythe and throwing knife. Each plus gives them 8 HP, so 96 at +12.
 
 Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 attack.
 
@@ -28,19 +27,28 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 | Weapon | Attack | Uneven by | Reach | Also |
 |---|---:|---:|---:|---|
-| Blade, rapier | 27 | 20% | 2, rapier 3 | |
-| Sword, whip | 24 | 20% | 2 | |
-| Katana, hook | 25 | 25% | 2 | |
-| Club, axe, hammer, scepter | 28 | 50% | 2 | |
-| Dagger | 18 | 10% | 2 | |
+| Blade | 27 | 20% | 2 | |
+| Sword | 27 | 20% | 2 | |
+| Rapier | 31 | 20% | 3 | |
+| Katana | 27 | 25% | 2 | |
+| Hook | 24 | 25% | 2 | Bleeding |
+| Whip | 28 | 20% | 2 | Slow |
+| Club | 24 | 50% | 2 | Sweep |
+| Axe | 24 | 50% | 2 | Armor break |
+| Hammer | 28 | 50% | 2 | Slow |
+| Scepter | 27 | 50% | 2 | Deep wound |
+| Dagger | 24 | 10% | 2 | Backstab |
 | Ninja's katana | 21 | 50% | 2 | |
-| Prayer beads | 26 | 20% | 1 | |
+| Prayer beads | 30 | 20% | 1 | |
 | Backsword | 14 | 15% | 2 | 32 magic attack |
-| Glaive, halbert, spear (two hands) | 38 | 25% | 3 | |
-| Poleaxe, long hammer (two hands) | 40 | 60% | 3 | |
-| Wand (two hands) | 38 | 25% | 3 | 26 magic attack |
+| Glaive (two hands) | 40 | 25% | 3 | |
+| Halbert (two hands) | 36 | 25% | 3 | Bleeding |
+| Spear (two hands) | 36 | 25% | 3 | Pierce |
+| Poleaxe (two hands) | 36 | 60% | 3 | Armor break |
+| Long hammer (two hands) | 36 | 60% | 3 | Sweep |
+| Wand (two hands) | 38 | 25% | 3 | 26 magic attack, magic break |
 | Scythe (two hands) | 38 | 40% | 4 | 15 life |
-| Bow | 26 | 10% | far | |
+| Bow | 28 | 10% | far | |
 | Pistol | 22 | 25% | far | 15 life |
 | Throwing knife | 22 | 10% | far | 15 life |
 
@@ -55,32 +63,32 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 ## What a weapon does by itself
 
-Only weapons have a passive; armor and jewellery have none. It is a skill of the class, taken in the passive tree, and works only with that weapon in hand. The chances and damage are on the class's page, under "By themselves".
+**There is no luck in it.** Every blow does it, skills with that weapon too, and it needs no point in the tree. The plain weapons have the most attack instead.
 
-| Weapon | Passive | Its blows sometimes | Class |
-|---|---|---|---|
-| Sword | Phoenix | Strike harder, most of all monsters | Trojan |
-| Club | Rage | Strike all around | Trojan |
-| Axe | Earthquake | Keep the enemy from attacking | Trojan |
-| Hook | Seizer | Strike harder, often | Trojan |
-| Dagger | Penetration | Strike much harder, seldom | Trojan |
-| Spear | SpeedGun | Strike all in a line | Warrior |
-| Glaive | WideStrike | Strike all in front | Warrior |
-| Halbert | StrandedMonster | Strike all in front | Warrior |
-| Poleaxe | Boreas | Strike all in front | Warrior |
-| Long hammer | Halt | Strike all in front | Warrior |
-| Bow | PoisonousArrows | Poison | Archer |
-| Throwing knife | KineticSpark | Leap to more enemies | Archer |
-| Prayer beads | TripleAttack | Strike three times | Monk |
-| Scepter | Celestial | Strike harder | Monk |
-| Rapier | Windstorm | Strike three times | Pirate |
-| Pistol | BlackSpot | Mark the enemy | Pirate |
-| Whip | Roamer | Strike all in front | Pirate |
-| Hammer | Boom | Stun | Pirate |
-| Wand | Snow | Strike all around | Taoist |
-| Ninja's katana, scythe | GapingWounds | Take a part of the enemy's HP after a ShadowStep | Ninja |
+| Effect | Weapons | What a blow does |
+|---|---|---|
+| None | Sword, blade, glaive, katana, bow, prayer beads, rapier, backsword | The most attack |
+| Armor break | Axe, poleaxe | 4% less defense for 5 seconds, five times at most: 20% |
+| Magic break | Wand | The same with magic defense |
+| Bleeding | Hook, halbert | 30% of the blow again, over 3 seconds; what is left of the last one is added |
+| Sweep | Club, long hammer | Every fourth plain blow strikes all within 2 paces |
+| Pierce | Spear | A plain blow strikes those up to 3 paces behind too, for half |
+| Backstab | Dagger | 40% more from behind |
+| Slow | Whip, hammer | The enemy walks slower for 1.5 seconds |
+| Deep wound | Scepter | The enemy heals 30% less for 5 seconds |
 
-The blade and the backsword have none.
+- Two weapons bring both their effects, but two of one kind bring it once.
+- **Where one's back is**: opposite to where one last went or struck.
+- Three weapons keep a skill of their class instead, taken in the passive tree: BlackSpot of the pistol, KineticSpark of the throwing knife, GapingWounds of the ninja.
+
+**Poisonous arrows** poison whom they hit: 2% of the HP left, every 2 seconds.
+
+| Arrow | Level | Bites | Price |
+|---|---:|---:|---:|
+| Poisonous | 81 | 3 | 1,000 |
+| Cruel | 94 | 4 | 1,500 |
+| Tracing | 102 | 5 | 2,000 |
+| Fatal | 114 | 6 | 2,500 |
 
 ## The forge
 

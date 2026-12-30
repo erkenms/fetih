@@ -34,7 +34,7 @@ T is free. Every skill has a cooldown; there is no stamina.
 |---|---|
 | Plain blow | One a second |
 | Jump | Up to 16 cells, 0.7-1.6 seconds by its length |
-| Dodge | At most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 9% |
+| Dodge | At most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 15% |
 | Holds | After one, no skill holds that hero for 3 seconds |
 | Burst from one hero | A quarter of a full life at once, an eighth more each second. What goes beyond counts a third. Each attacker has its own quarter |
 | Potion | Heals over 5 seconds, one every 20. In a fight with a hero at most 30% of a life |
