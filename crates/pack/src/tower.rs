@@ -61,7 +61,12 @@ const LOOKS: [Look; 3] = [
             ("icecrypt36.tga", "link/02/pic051"),
             ("icecrypt37.tga", "link/02/pic217"),
         ],
-        again: &[("link/02/pic128", "link/02/pic151")],
+        again: &[
+            ("link/02/pic128", "link/02/pic151"),
+            ("link/02/pic008", "link/02/pic038"),
+            ("link/02/pic032", "link/02/pic062"),
+            ("link/02/pic056", "link/02/pic086"),
+        ],
         pillars: &[
             "icecrypt26.tga",
             "icecrypt30.tga",
@@ -75,7 +80,12 @@ const LOOKS: [Look; 3] = [
         from: &["icecrypt-lev1", "icecrypt-lev2"],
         void: None,
         leaning: &[],
-        again: &[],
+        again: &[
+            ("link/01/pic060", "link/01/pic124"),
+            ("link/01/pic084", "link/01/pic148"),
+            ("link/01/pic108", "link/01/pic172"),
+            ("link/01/pic132", "link/01/pic196"),
+        ],
         pillars: &[
             "icecrypt17.tga",
             "icecrypt18.tga",
@@ -665,6 +675,8 @@ struct Plan {
     ground: BTreeSet<(i32, i32)>,
     start: IVec2,
     halls: Vec<IVec2>,
+    /// Where the side ways end.
+    sides: Vec<IVec2>,
     end: IVec2,
 }
 
@@ -738,16 +750,20 @@ fn plan(dice: &mut Dice, halls: usize) -> Plan {
             }
         }
         let main = rooms.len();
-        for _ in 0..dice.from(1, 3) {
-            for _ in 0..8 {
+        let mut sides = Vec::new();
+        for _ in 0..dice.from(2, 3) {
+            let grown = (0..24).any(|_| {
                 let from = dice.below(main - 2);
                 let long = dice.from(3, 5);
                 let turn = TURNS[dice.below(4)];
-                let bend = (dice.below(2) == 0).then(|| IVec2::new(2, 2));
-                if grow(&mut rooms, dice, from, turn, long, bend) {
-                    break;
-                }
+                let end = [IVec2::new(2, 2), IVec2::new(3, 2), IVec2::new(2, 3)][dice.below(3)];
+                let bend = (dice.below(3) > 0).then_some(end);
+                grow(&mut rooms, dice, from, turn, long, bend)
+            });
+            if !grown {
+                continue 'again;
             }
+            sides.push(rooms.len() - 1);
         }
         // Halls aren't boxes: corners that lead nowhere fall away.
         for &h in &hall_at {
@@ -781,6 +797,7 @@ fn plan(dice: &mut Dice, halls: usize) -> Plan {
             ground,
             start: rooms[0].middle(),
             halls: hall_at.iter().map(|&h| rooms[h].middle()).collect(),
+            sides: sides.iter().map(|&s| rooms[s].middle()).collect(),
             end: rooms[main - 1].middle(),
         };
     }
@@ -932,6 +949,7 @@ struct Map {
     size: IVec2,
     start: IVec2,
     halls: Vec<IVec2>,
+    sides: Vec<IVec2>,
     end: IVec2,
 }
 
@@ -1071,6 +1089,7 @@ fn build(kits: &[Kit], n: usize) -> Result<Map> {
             size,
             start: moved(plan.start),
             halls: plan.halls.iter().map(|&h| moved(h)).collect(),
+            sides: plan.sides.iter().map(|&s| moved(s)).collect(),
             end: moved(plan.end),
         };
         for i in 0..cells * cells {
@@ -1171,7 +1190,13 @@ fn finish(map: &mut Map, kit: &Kit, tiles: &[usize], dice: &mut Dice) -> Option<
     for i in 0..map.halls.len() {
         map.halls[i] = near(&map.dmap, map.halls[i], 3, 6)?;
     }
+    for i in 0..map.sides.len() {
+        map.sides[i] = near(&map.dmap, map.sides[i], 2, 8)?;
+    }
     let reached = walk(&map.dmap, map.start);
+    if !map.sides.iter().all(|s| reached.contains_key(s)) {
+        return None;
+    }
     // Pillars stand in the halls, off their middle, where the ground is flat all round.
     for hall in map.halls.clone() {
         if kit.pillars.is_empty() {
@@ -1474,17 +1499,26 @@ pub fn make(root: &Path, which: &[&str]) -> Result<()> {
     made.sort_by_key(|m| m.0);
     let out = root.join("build/tower");
     std::fs::create_dir_all(&out)?;
+    let mut places = String::from(
+        "# The tower's rooms, the maps `tower001` and on. `pack tower` writes this: don't change it by hand.\n",
+    );
     for (n, map) in made {
         let map = map?;
         let files = files(&map, &kits[map.look])?;
         let (steps, cells) = prove(&map, files.each_ref().map(|f| &f.1[..]), &mut pictures)
             .with_context(|| name(n))?;
-        println!(
-            "{}: {steps} steps, all {cells} cells good; {} {:?} {}",
-            name(n),
-            map.start,
-            map.halls,
-            map.end
+        println!("{}: {steps} steps, all {cells} cells good", name(n));
+        let list = |all: &[IVec2]| {
+            let all: Vec<String> = all.iter().map(|c| format!("[{}, {}]", c.x, c.y)).collect();
+            all.join(", ")
+        };
+        places += &format!(
+            "\n[[rooms]]\nlook = \"{}\"\nstart = {}\nhalls = [{}]\nsides = [{}]\nend = {}\n",
+            LOOKS[map.look].name,
+            list(&[map.start]),
+            list(&map.halls),
+            list(&map.sides),
+            list(&[map.end]),
         );
         for (path, data) in files {
             crate::dds::save(&root.join("assets/game").join(path), &data)?;
@@ -1494,6 +1528,9 @@ pub fn make(root: &Path, which: &[&str]) -> Result<()> {
                 image::DynamicImage::ImageRgba8(draw(&map, &mut pictures, 4, cells)).to_rgb8();
             picture.save(out.join(format!("{}{end}.jpg", name(n))))?;
         }
+    }
+    if which.len() == COUNT {
+        std::fs::write(root.join("data/tower_rooms.toml"), places)?;
     }
     println!("drawn in {}", out.display());
     Ok(())
