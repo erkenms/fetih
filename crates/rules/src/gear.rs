@@ -1151,12 +1151,12 @@ pub fn thrust(stance: u32) -> u32 {
 }
 
 /// The six rounds of a pistol. Empty, it is loaded again at once; not empty, once the hero has
-/// neither struck nor cast for a while. In the air his hands are slow at it.
+/// neither struck nor cast for a while. In the air he doesn't get on with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Cylinder {
     fired: u32,
     loaded_at: f64,
-    /// Of the last jump, the part in which he loads.
+    /// Of the last jump, the part in which he would load.
     air: (f64, f64),
 }
 
@@ -1164,8 +1164,6 @@ impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
     pub const RESTED_MS: f64 = 8000.0;
-    /// How many times as long loading takes in the air.
-    const AIR: f64 = 3.0;
 
     /// On another clock, `by` ms ahead.
     pub fn shifted(self, by: f64) -> Self {
@@ -1203,16 +1201,8 @@ impl Cylinder {
     /// How much is left to do, in ms on the ground.
     fn left(&self, now: f64) -> f64 {
         let (from, to) = self.air;
-        let work = |at: f64| {
-            (self.loaded_at - to).max(0.0) + (self.loaded_at.min(to) - at).max(0.0) / Self::AIR
-        };
-        if now < from {
-            from - now + work(from)
-        } else if now < to {
-            work(now)
-        } else {
-            (self.loaded_at - now).max(0.0)
-        }
+        let still = (to - now.max(from)).max(0.0);
+        (self.loaded_at - now - still).max(0.0)
     }
 
     /// While it is loaded: how many rounds go in, and how far that is, 0 to 1.
@@ -1235,18 +1225,11 @@ impl Cylinder {
     /// The hero is in the air from `now` to `until`.
     pub fn jump(&mut self, now: f64, until: f64) {
         let left = self.left(now);
-        let wait = (left - Self::LOAD_MS).max(0.0);
-        let from = now + wait;
+        let from = now + (left - Self::LOAD_MS).max(0.0);
         if self.fired == 0 || left <= 0.0 || from >= until {
             return;
         }
-        let done = (until - from) / Self::AIR;
-        let work = left - wait;
-        self.loaded_at = if work > done {
-            until + work - done
-        } else {
-            from + work * Self::AIR
-        };
+        self.loaded_at = now + left + until - from;
         self.air = (from, until);
     }
 

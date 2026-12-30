@@ -901,7 +901,13 @@ impl Model {
             let part = |part| at(rig.arms[side].start + part);
             Some([part(UPPER_ARM)?, part(FOREARM)?, part(HAND)?])
         };
-        let (arms, neck) = ([arm(0)?, arm(1)?], at(rig.head)?);
+        let arms = [arm(0)?, arm(1)?];
+        let pivots = [
+            at(rig.spine)?,
+            at(rig.mid_spine)?,
+            at(rig.chest)?,
+            at(rig.head)?,
+        ];
         let up = Vec3::NEG_Z;
         let across = (arms[0][0] - arms[1][0]).with_z(0.0).normalize();
         let ahead = up.cross(across);
@@ -930,7 +936,6 @@ impl Model {
             .map(|frame| {
                 let key = key(frame);
                 let mut turns = vec![Mat4::IDENTITY; bones.len()];
-                turns[rig.head] = rot_around(neck, across, key.nod);
                 for (side, (joints, (to, w))) in arms.iter().zip(key.hands).enumerate() {
                     let &[shoulder, elbow, wrist] = joints;
                     let to = chest + (across * to.x + ahead * to.y + up * to.z) * reach;
@@ -956,6 +961,28 @@ impl Model {
                     turns[arm.start + FOREARM] = forearm;
                     let held = moved(forearm.transform_point3(wrist), held, wrist);
                     turns[arm.start + HAND..arm.end].fill(held);
+                }
+                // Back, shoulders and head bend one from the other.
+                const BENDS: [f32; 4] = [0.14, 0.14, 0.12, 0.5];
+                let spine = [rig.spine, rig.mid_spine, rig.chest, rig.head];
+                let mut bend = Mat4::IDENTITY;
+                let mut bends = BENDS
+                    .iter()
+                    .zip(spine)
+                    .zip(pivots)
+                    .map(|((by, bone), pivot)| {
+                        bend *= rot_around(pivot, across, -by * key.stoop);
+                        (bone, bend)
+                    });
+                let bends: [(usize, Mat4); 4] = std::array::from_fn(|_| bends.next().unwrap());
+                for (bone, turn) in turns.iter_mut().enumerate() {
+                    let above = bends.iter().filter(|&&(from, _)| match from == rig.head {
+                        true => bone == rig.head,
+                        false => (from..rig.cape.end).contains(&bone),
+                    });
+                    if let Some((_, bend)) = above.last() {
+                        *turn = *bend * *turn;
+                    }
                 }
                 turns
             })
@@ -2760,7 +2787,8 @@ struct Loading {
     /// How far the barrel is up from level, and over to the other hand.
     raise: f32,
     tilt: f32,
-    nod: f32,
+    /// How far he bends over it.
+    stoop: f32,
     /// How far the other hand's weapon is put up.
     hung: f32,
 }
@@ -2768,17 +2796,17 @@ struct Loading {
 impl Loading {
     /// `t` of the way through, 0 to 1, with the other hand's weapon put up at `hilt`.
     fn at(t: f32, hilt: Vec3) -> Self {
-        const UP: Vec3 = Vec3::new(0.1, 0.58, -0.45);
-        const PUSHED: Vec3 = Vec3::new(0.1, 0.54, -0.52);
-        const LIFTED: Vec3 = Vec3::new(0.1, 0.5, -0.3);
+        const UP: Vec3 = Vec3::new(0.08, 0.5, -0.68);
+        const PUSHED: Vec3 = Vec3::new(0.08, 0.48, -0.74);
+        const LIFTED: Vec3 = Vec3::new(0.1, 0.52, -0.5);
         const OUT: Vec3 = Vec3::new(0.2, 0.9, -0.12);
         const BELT: Vec3 = Vec3::new(-0.45, 0.12, -0.98);
-        const MUZZLE: Vec3 = Vec3::new(0.03, 0.74, 0.24);
-        const RAMMED: Vec3 = Vec3::new(0.05, 0.72, -0.05);
+        const MUZZLE: Vec3 = Vec3::new(0.02, 0.62, -0.02);
+        const RAMMED: Vec3 = Vec3::new(0.04, 0.6, -0.3);
         const ASIDE: Vec3 = Vec3::new(-0.45, 0.3, -0.5);
         const LEVEL: [f32; 3] = [0.0; 3];
-        const RAISED: [f32; 3] = [1.65, 0.25, 0.35];
-        const LOOKS: [f32; 3] = [1.65, 0.25, 0.45];
+        const RAISED: [f32; 3] = [1.65, 0.25, 0.85];
+        const LOOKS: [f32; 3] = [1.65, 0.25, 1.0];
         let keys: [(f32, (Vec3, f32), (Vec3, f32), [f32; 3]); 16] = [
             (0.0, (UP, 0.0), (hilt, 0.0), LEVEL),
             (0.12, (UP, 1.0), (hilt, 1.0), RAISED),
@@ -2791,8 +2819,8 @@ impl Loading {
             (0.61, (PUSHED, 1.0), (RAMMED, 1.0), LOOKS),
             (0.68, (UP, 1.0), (MUZZLE, 1.0), RAISED),
             (0.74, (PUSHED, 1.0), (RAMMED, 1.0), LOOKS),
-            (0.82, (LIFTED, 1.0), (hilt, 1.0), [1.5, 0.2, 0.1]),
-            (0.85, (LIFTED, 1.0), (hilt, 1.0), [1.5, 0.2, 0.1]),
+            (0.82, (LIFTED, 1.0), (hilt, 1.0), [1.5, 0.2, 0.7]),
+            (0.85, (LIFTED, 1.0), (hilt, 1.0), [1.5, 0.2, 0.5]),
             (0.91, (OUT, 1.0), (ASIDE, 0.6), LEVEL),
             (0.95, (OUT, 1.0), (ASIDE, 0.1), LEVEL),
             (1.0, (OUT, 0.0), (ASIDE, 0.0), LEVEL),
@@ -2804,12 +2832,12 @@ impl Loading {
         let t = crate::air::smooth(a.0, b.0, t);
         let mix = |a: f32, b: f32| a + (b - a) * t;
         let hand = |a: (Vec3, f32), b: (Vec3, f32)| (a.0.lerp(b.0, t), mix(a.1, b.1));
-        let [raise, tilt, nod] = std::array::from_fn(|i| mix(a.3[i], b.3[i]));
+        let [raise, tilt, stoop] = std::array::from_fn(|i| mix(a.3[i], b.3[i]));
         Self {
             hands: [hand(a.1, b.1), hand(a.2, b.2)],
             raise,
             tilt,
-            nod,
+            stoop,
             hung,
         }
     }

@@ -617,8 +617,8 @@ pub struct Hero {
     cast_anim: Option<Overlay>,
     /// Its pistol's rounds, for others only guessed from what they do.
     pub cylinder: rules::gear::Cylinder,
-    /// Since when its hands are free to load it.
-    hands_free: f64,
+    /// How much of its loading it shows.
+    loads: f32,
     /// Most recent mounted stride `(action, frame, step_ms, at)` so a dash can carry it on
     /// even after `halt()` drops `Act::Move` earlier in the same frame.
     last_mount_stride: Option<(u32, f32, f32, f64)>,
@@ -809,15 +809,6 @@ impl Hero {
             Act::Move { .. } => false,
             Act::Gesture { action, .. } => gesture_loop(action).is_none(),
             _ => self.held(self.last_update),
-        }
-    }
-
-    /// Whether its hands are free to load its pistol.
-    fn loads(&self) -> bool {
-        match self.act {
-            Act::Stand { .. } | Act::Move { .. } | Act::Jump { action: JUMP, .. } => true,
-            Act::Gesture { action, .. } => action == SIT,
-            _ => false,
         }
     }
 
@@ -1832,9 +1823,16 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
-        if self.cylinder.loading(now).is_none() || !self.loads() {
-            self.hands_free = now;
-        }
+        const LOADS_MS: f32 = 200.0;
+        self.loads = match self.act {
+            _ if self.cylinder.loading(now).is_none() => 0.0,
+            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { action: SIT, .. } => {
+                (self.loads + elapsed / LOADS_MS).min(1.0)
+            }
+            // Gone before it turns over in the air.
+            Act::Jump { .. } => (self.loads - elapsed / (0.5 * LOADS_MS)).max(0.0),
+            _ => 0.0,
+        };
         self.lean = match self.act {
             Act::Attack {
                 start,
@@ -2809,7 +2807,7 @@ impl Hero {
         };
         if let Some((_, through)) = self.cylinder.loading(now)
             && upper.is_none()
-            && self.loads()
+            && self.loads > 0.0
             && !(flying || spins)
             && model.stance() == rules::gear::PISTOL_STANCE
         {
@@ -2819,7 +2817,7 @@ impl Hero {
             upper = Some(UpperPose {
                 action: role::LOADS,
                 frame: through as f32 * (frames - 1.0),
-                weight: smooth(((now - self.hands_free).min(left) / FADE_MS) as f32),
+                weight: smooth(self.loads.min((left / FADE_MS) as f32)),
                 turn: 0.0,
             });
         }

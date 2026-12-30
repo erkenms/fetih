@@ -8,16 +8,13 @@ use super::{Pen, WHITE};
 /// As high as the steed's button.
 const WIDE: f32 = 45.0;
 /// Of the wheel's half: from its middle to a chamber's, and half a round.
-const CHAMBER: f32 = 0.545;
-const ROUND: f32 = 0.195;
+const CHAMBER: f32 = 0.572;
+const ROUND: f32 = 0.262;
 const ROUNDS: usize = Cylinder::ROUNDS as usize;
-/// The wheel as it turns to the next chamber, picture by picture.
-const TURNS: [&str; 4] = [
-    "art/pistol_0.png",
-    "art/pistol_1.png",
-    "art/pistol_2.png",
-    "art/pistol_3.png",
-];
+/// In one picture, three to a row: the wheel as it turns to the next chamber, a round, and the
+/// last. Apart, those not shown for a while would have to load again as it turns.
+const ART: &str = "art/pistol.png";
+const TURNS: usize = 4;
 const TURN_MS: f64 = 180.0;
 
 /// Draws `cylinder`, whose last shot goes off at `shot`, up and right from `foot`.
@@ -39,26 +36,28 @@ pub(super) fn draw(pen: &mut Pen, foot: Vec2, cylinder: &Cylinder, shot: f64, no
             fired => (fired..ROUNDS, fired as f64 - 1.0 + part(now - shot)),
         },
     };
-    let step = (turn * TURNS.len() as f64).floor() as usize;
-    let size = Vec2::splat(WIDE);
-    let at = foot - Vec2::Y * size.y;
-    let wheel = TURNS[step % TURNS.len()];
-    pen.gfx.texture_size(wheel);
-    pen.picture(wheel, at, size);
+    if pen.gfx.texture_size(ART).is_none() {
+        return;
+    }
+    let mut part = |n: usize, middle: Vec2, half: f32| {
+        let at = Vec2::new((n % 3) as f32, (n / 3) as f32);
+        let uv = [
+            at.x / 3.0,
+            at.y / 2.0,
+            (at.x + 1.0) / 3.0,
+            (at.y + 1.0) / 2.0,
+        ];
+        let half = Vec2::splat(half);
+        pen.f.quad(ART, middle - half, half * 2.0, uv, WHITE);
+    };
+    let step = (turn * TURNS as f64).floor() as usize;
     let half = WIDE / 2.0;
     let middle = foot + Vec2::new(half, -half);
-    let turned = step as f32 / TURNS.len() as f32;
+    part(step % TURNS, middle, half);
+    let turned = step as f32 / TURNS as f32;
     for k in full {
         let angle = (k as f32 - turned) * std::f32::consts::TAU / ROUNDS as f32;
         let place = middle + Vec2::from_angle(angle).rotate(Vec2::NEG_Y) * CHAMBER * half;
-        let path = match k + 1 {
-            ROUNDS => "art/pistol_last.png",
-            _ => "art/pistol_round.png",
-        };
-        if pen.gfx.texture_size(path).is_some() {
-            let round = Vec2::splat(ROUND * half);
-            let whole = [0.0, 0.0, 1.0, 1.0];
-            pen.f.quad(path, place - round, round * 2.0, whole, WHITE);
-        }
+        part(TURNS + usize::from(k + 1 == ROUNDS), place, ROUND * half);
     }
 }
