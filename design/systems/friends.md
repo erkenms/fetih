@@ -7,8 +7,7 @@
 | Size | 5 |
 | Invitations | Up to four at once, 30 seconds to answer; the first to accept get the places |
 | Asking a team | One at a time. After no answer, again after 30 seconds |
-| Experience and cost of a kill | Shared among those near (`../game.md`, "The hunting pool") |
-| Extra experience for fighting side by side | 10, 15, 20 or 25% with 1, 2, 3 or 4 friends |
+| A kill | Counts whole for each of the team nearby (`hero.md`, "Levels") |
 | To fight is | To strike, or to heal one who does |
 | Silver and things | The leader decides whether they are shared |
 | Meteors, Dragon Balls | Never shared |

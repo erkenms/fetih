@@ -444,10 +444,9 @@ struct Monster {
     kind: &'static data::Monster,
     life: u32,
     hp: u32,
-    /// The heroes who struck it, if it is a boss, and the life they had to take: see
+    /// The heroes who struck it, if it is a boss, and so make it bigger: see
     /// `World::meets_team`.
     foes: Vec<u32>,
-    worth: u32,
     home: IVec2,
     cell: IVec2,
     /// The cell it last stepped from, and when: its client draws it walking between them.
@@ -489,7 +488,6 @@ impl Monster {
             life: place.kind.life,
             hp: place.kind.life,
             foes: Vec::new(),
-            worth: place.kind.life,
             home,
             cell: home,
             left: home,
@@ -1536,7 +1534,7 @@ impl World {
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
-        let hunts = pool.kills();
+        let hunts = pool.left;
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
@@ -2535,25 +2533,21 @@ impl World {
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
     }
 
-    /// Pays for monster `id`, which `killer` killed: its experience and what it leaves.
-    /// Teammates by its side share the experience. The kill comes out of the hunting pools of those paid, in equal parts;
-    /// one with an empty pool, or whom the monster is beneath, gets nothing and has no part. The drops are for one of them, by chance.
+    /// Pays for monster `id`, which `killer` killed: it counts as a kill for each of its team
+    /// nearby. One with an empty pool, or whom the monster is beneath, gets nothing. What it
+    /// leaves is for one of those paid, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
-        let (map, cell) = (m.map, m.cell);
-        let (kind, worth) = (m.kind, u64::from(m.worth));
-        let level = kind.level;
+        let (map, cell, kind) = (m.map, m.cell, m.kind);
         let top = data::get().top_ground();
         let team = self.players[&killer].team;
-        // Else a hero kept below that level could hunt the higher monsters without end.
-        let easy = m.kind.level < rules::hunt::FROM_LEVEL;
-        let free = |p: &Player| easy && p.hero.level < rules::hunt::FROM_LEVEL;
+        let free = |p: &Player| p.hero.level < rules::hunt::FROM_LEVEL;
         let paid: Vec<(u32, bool)> = (self.players.iter())
             .filter(|&(&hero, p)| {
                 let mate = team.is_some() && p.team == team;
                 let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
                 (hero == killer || !p.dead() && mate && near)
-                    && (kind.boss || !rules::hunt::beneath(p.hero.level, top, level))
+                    && !rules::hunt::beneath(p.hero.level, top, kind.level)
                     && (free(p) || self.hunts[&p.account].left > 0)
             })
             .map(|(&hero, p)| (hero, free(p)))
@@ -2561,23 +2555,11 @@ impl World {
         if paid.is_empty() {
             return;
         }
-        // What a boss grew by is paid to those who are still there for it.
-        let worth = worth.min(fight::grown(kind, paid.len()));
-        let exp = (u64::from(kind.exp) * worth / u64::from(kind.life)) as u32;
-        let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
-        let mates = self.fighting(killer, (map, cell), now);
         for &(hero, free) in &paid {
-            // A low friend's share costs the others nothing.
-            let n = if free { paid.len() as u32 } else { payers };
             if !free {
-                self.spend_hunt(self.players[&hero].account, n);
+                self.spend_hunt(self.players[&hero].account);
             }
-            let exp = rules::hunt::exp_for(self.players[&hero].hero.level, top, level, exp);
-            let more = match mates.contains(&hero) {
-                true => rules::hunt::company(mates.len()),
-                false => 0,
-            };
-            self.earn(hero, u64::from(exp * (100 + more) / 100 / n));
+            self.earn(hero, u64::from(kind.exp));
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
@@ -2596,15 +2578,13 @@ impl World {
         mates
     }
 
-    fn spend_hunt(&mut self, account: i64, among: u32) {
+    fn spend_hunt(&mut self, account: i64) {
         let pool = self.hunts.get_mut(&account).unwrap();
-        let before = pool.kills();
-        pool.spend(among);
+        // Two heroes of one account may share its last kill.
+        pool.left = pool.left.saturating_sub(1);
+        let left = pool.left;
         self.hunted.insert(account);
-        let left = pool.kills();
-        if left != before {
-            self.tell_hunt(account, left);
-        }
+        self.tell_hunt(account, left);
     }
 
     fn tell_hunt(&self, account: i64, left: u32) {
@@ -2623,7 +2603,7 @@ impl World {
         for (&account, pool) in &mut self.hunts {
             if pool.day < day {
                 pool.fill(day);
-                filled.push((account, pool.kills()));
+                filled.push((account, pool.left));
             }
         }
         for (account, left) in filled {
@@ -2667,7 +2647,7 @@ impl World {
         let fortune = (100 + fortune).max(0) as u32;
         let below = rules::hunt::FROM_LEVEL;
         // These kills cost no spirit: only so many a day leave a material, or bots would live on them.
-        let spent = kind.level < below && p.hero.level < below && {
+        let spent = p.hero.level < below && {
             let today = npc::day(now);
             let (day, kills) = self.early.entry(p.account).or_default();
             if *day != today {
@@ -3483,7 +3463,7 @@ impl World {
         let p = self.player(id);
         let lesson = Lesson::of(p.hero.lessons.day);
         if p.hero.lessons.left == 0
-            || rules::hunt::exp_for(p.hero.level, top, kind.level, 10) < 10
+            || rules::hunt::beneath(p.hero.level, top, kind.level)
             || lesson == Lesson::Messengers && !kind.messenger
         {
             return;

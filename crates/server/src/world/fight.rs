@@ -704,7 +704,7 @@ impl Player {
 }
 
 /// The whole life of a boss of `kind` that `mates` of one team fight.
-pub(super) fn grown(kind: &data::Monster, mates: usize) -> u64 {
+fn grown(kind: &data::Monster, mates: usize) -> u64 {
     let more = mates.saturating_sub(1) as u64 * BOSS_GROWS;
     u64::from(kind.life) * (100 + more) / 100
 }
@@ -1461,7 +1461,6 @@ impl World {
         if life > u64::from(m.life) {
             // As much of it is left as before, so that nobody comes too late to help.
             let hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
-            m.worth += hp - m.hp;
             (m.hp, m.life) = (hp, life as u32);
             self.tell_grew(id);
         }
@@ -1473,7 +1472,7 @@ impl World {
         m.left(&self.players);
         if m.foes.is_empty() && m.life > m.kind.life {
             let hp = u64::from(m.hp) * u64::from(m.kind.life) / u64::from(m.life);
-            (m.hp, m.life, m.worth) = ((hp as u32).max(1), m.kind.life, m.kind.life);
+            (m.hp, m.life) = ((hp as u32).max(1), m.kind.life);
             self.tell_grew(id);
         }
     }

@@ -88,7 +88,7 @@ drops = { pheasant_egg = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 304
 level = 7
 life = 258
-exp = 100
+exp = 160
 size = 80
 attack = [13, 15]
 reach = 1
@@ -100,7 +100,7 @@ drops = { turtledove_egg = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 132
 level = 12
 life = 290
-exp = 100
+exp = 210
 size = 70
 attack = [14, 15]
 reach = 1
@@ -112,7 +112,7 @@ drops = { robin_feather = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 108
 level = 17
 life = 330
-exp = 100
+exp = 260
 size = 100
 attack = [14, 16]
 reach = 1
@@ -123,7 +123,7 @@ drops = { soul_stone = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 108
 level = 22
 life = 360
-exp = 100
+exp = 310
 size = 100
 attack = [15, 16]
 reach = 1
@@ -134,7 +134,7 @@ drops = { soul_bead = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 203
 level = 27
 life = 410
-exp = 100
+exp = 360
 size = 100
 attack = [15, 17]
 reach = 1
@@ -145,7 +145,7 @@ drops = { snake_scale = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 201
 level = 32
 life = 450
-exp = 100
+exp = 410
 size = 100
 attack = [16, 17]
 reach = 1
@@ -182,7 +182,7 @@ blows = [{ area = { circle = { radius = 2 } }, warn = 800, every = 6500, harm = 
 look = 202
 level = 37
 life = 500
-exp = 100
+exp = 460
 size = 80
 attack = [16, 18]
 reach = 1
@@ -193,7 +193,7 @@ drops = { ratling_fur = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 202
 level = 42
 life = 550
-exp = 100
+exp = 510
 size = 120
 attack = [17, 18]
 reach = 1
@@ -204,7 +204,7 @@ drops = { fire_crystal = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 156
 level = 47
 life = 580
-exp = 100
+exp = 560
 size = 80
 attack = [18, 20]
 reach = 1
@@ -216,7 +216,7 @@ drops = { ape_bone = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 156
 level = 52
 life = 610
-exp = 100
+exp = 610
 size = 100
 attack = [20, 22]
 reach = 1
@@ -228,7 +228,7 @@ drops = { ape_claw = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 103
 level = 57
 life = 650
-exp = 100
+exp = 660
 size = 100
 attack = [21, 23]
 reach = 1
@@ -240,7 +240,7 @@ drops = { ape_skin = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 204
 level = 62
 life = 690
-exp = 100
+exp = 710
 size = 100
 attack = [23, 25]
 reach = 1
@@ -252,7 +252,7 @@ drops = { snake_fang = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 131
 level = 67
 life = 720
-exp = 100
+exp = 760
 size = 80
 attack = [25, 27]
 reach = 1
@@ -263,7 +263,7 @@ drops = { sand_essence = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 105
 level = 72
 life = 760
-exp = 100
+exp = 810
 size = 100
 attack = [27, 30]
 reach = 1
@@ -274,7 +274,7 @@ drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/150", dragon_ball = 
 look = 105
 level = 77
 life = 800
-exp = 100
+exp = 860
 size = 110
 attack = [29, 32]
 reach = 1
@@ -285,7 +285,7 @@ drops = { euxenite_ore = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 200
 level = 82
 life = 850
-exp = 100
+exp = 910
 size = 120
 attack = [31, 35]
 reach = 1
@@ -296,7 +296,7 @@ drops = { ghost_crystal = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 205
 level = 87
 life = 890
-exp = 100
+exp = 960
 size = 100
 attack = [34, 38]
 reach = 1
@@ -307,7 +307,7 @@ drops = { birdman_feather = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 205
 level = 92
 life = 940
-exp = 100
+exp = 1010
 size = 120
 attack = [37, 41]
 reach = 1
@@ -318,7 +318,7 @@ drops = { hawk_claw = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 206
 level = 102
 life = 1030
-exp = 100
+exp = 1110
 size = 60
 attack = [43, 47]
 reach = 1
@@ -329,7 +329,7 @@ drops = { bat_wing = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 304
 level = 3
 life = 3810
-exp = 1610
+exp = 1930
 boss = true
 blows = [
     { area = { line = { length = 9, width = 2 } }, warn = 1300, every = 10500, harm = 310 },
@@ -345,7 +345,7 @@ drops = { pheasant_egg = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 304
 level = 10
 life = 3390
-exp = 2290
+exp = 4350
 boss = true
 blows = [
     { area = { line = { length = 12, width = 2 } }, warn = 1000, every = 10500, harm = 500, does = { push = 4 } },
@@ -362,7 +362,7 @@ drops = { turtledove_egg = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 332
 level = 15
 life = 4410
-exp = 2400
+exp = 5760
 boss = true
 blows = [
     { area = { line = { length = 12, width = 2 } }, warn = 1000, every = 10500, harm = 420, does = { push = 4 } },
@@ -379,7 +379,7 @@ drops = { robin_feather = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 308
 level = 20
 life = 6030
-exp = 2400
+exp = 6960
 boss = true
 blows = [
     { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 290, does = { slow = 3 } },
@@ -395,7 +395,7 @@ drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 308
 level = 25
 life = 7380
-exp = 2400
+exp = 8160
 boss = true
 blows = [
     { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 360, does = { slow = 3 } },
@@ -411,7 +411,7 @@ drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 308
 level = 23
 life = 1340
-exp = 370
+exp = 1180
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7500, harm = 260, does = { slow = 3 } },
     { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5500, harm = 380 },
@@ -426,7 +426,7 @@ drops = { soul_bead = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 603
 level = 28
 life = 1500
-exp = 370
+exp = 1370
 blows = [
     { area = { line = { length = 9, width = 1.5 } }, warn = 900, every = 7500, harm = 200, does = { poison = { share = 3, times = 4 } } },
     { area = { circle = { radius = 2 } }, warn = 900, every = 5500, harm = 170, times = 3 },
@@ -441,7 +441,7 @@ drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 601
 level = 33
 life = 1670
-exp = 370
+exp = 1550
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 9000, harm = 60, does = { stun = 2 } },
     { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5000, harm = 300, does = { push = 4 } },
@@ -458,7 +458,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 602
 level = 38
 life = 1860
-exp = 370
+exp = 1740
 # Leaves a trail of fire and scorches whoever stays beside it.
 blows = [
     { area = { line = { length = 9.0, width = 1.8 } }, warn = 900, every = 7000, harm = 260, times = 4 },
@@ -474,7 +474,7 @@ drops = { ratling_fur = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 look = 602
 level = 43
 life = 2000
-exp = 370
+exp = 1920
 # Rings itself in fire and scorches a cone ahead: dive in or stay far, and step to its flank.
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1000, every = 7500, harm = 260, times = 4 },
@@ -490,7 +490,7 @@ drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 556
 level = 48
 life = 2110
-exp = 370
+exp = 2110
 blows = [
     { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
     { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
@@ -506,7 +506,7 @@ drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 556
 level = 53
 life = 2240
-exp = 370
+exp = 2290
 blows = [
     { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
     { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
@@ -522,7 +522,7 @@ drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 503
 level = 58
 life = 2360
-exp = 370
+exp = 2480
 blows = [
     { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
     { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
@@ -538,7 +538,7 @@ drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 604
 level = 63
 life = 2490
-exp = 370
+exp = 2660
 blows = [
     { area = { line = { length = 10, width = 1.5 } }, warn = 900, every = 7500, harm = 370, does = { poison = { share = 3, times = 4 } } },
     { area = { circle = { radius = 2 } }, warn = 900, every = 5500, harm = 250, times = 3 },
@@ -554,7 +554,7 @@ drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 531
 level = 68
 life = 2630
-exp = 370
+exp = 2850
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 8000, harm = 280, does = { pull = 7 } },
     { area = { fan = { reach = 4, half = 80 } }, warn = 1000, every = 5500, harm = 680 },
@@ -569,7 +569,7 @@ drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 505
 level = 73
 life = 2770
-exp = 370
+exp = 3030
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7500, harm = 640 },
     { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 620 },
@@ -584,7 +584,7 @@ drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "
 look = 505
 level = 78
 life = 2920
-exp = 370
+exp = 3220
 blows = [
     { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 8000, harm = 370, times = 2 },
     { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 620 },
@@ -599,7 +599,7 @@ drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 240
 level = 83
 life = 3080
-exp = 370
+exp = 3400
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 650 },
     { area = { fan = { reach = 4, half = 70 } }, warn = 800, every = 5500, harm = 560 },
@@ -614,7 +614,7 @@ drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 605
 level = 88
 life = 3240
-exp = 370
+exp = 3590
 blows = [
     { area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 7500, harm = 380, does = { push = 6 } },
     { area = { line = { length = 11, width = 1.5 } }, warn = 900, every = 5500, harm = 620 },
@@ -629,7 +629,7 @@ drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 605
 level = 93
 life = 3410
-exp = 370
+exp = 3770
 blows = [
     { area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 7500, harm = 380, does = { push = 6 } },
     { area = { line = { length = 11, width = 1.5 } }, warn = 900, every = 5500, harm = 620 },
@@ -644,7 +644,7 @@ drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 606
 level = 103
 life = 3760
-exp = 370
+exp = 4140
 blows = [
     { area = { circle = { radius = 2 } }, warn = 900, every = 6500, harm = 280, times = 3 },
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 8000, harm = 380, does = { slow = 2 } },
@@ -659,7 +659,7 @@ drops = { bat_wing = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 403
 level = 30
 life = 9720
-exp = 1500
+exp = 5850
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 220, times = 3, does = { poison = { share = 3, times = 4 } } },
@@ -675,7 +675,7 @@ drops = { snake_scale = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 401
 level = 35
 life = 11410
-exp = 1200
+exp = 5280
 boss = true
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 200, does = { stun = 2 } },
@@ -693,7 +693,7 @@ drops = { meteor = "1/4", dragon_ball = "1/8" }
 look = 402
 level = 40
 life = 12320
-exp = 1290
+exp = 6320
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 6 } }, warn = 1050, every = 12000, harm = 380, times = 4 },
@@ -709,7 +709,7 @@ drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 402
 level = 45
 life = 14660
-exp = 1390
+exp = 7510
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 7 } }, warn = 1050, every = 11250, harm = 380, times = 4 },
@@ -725,7 +725,7 @@ drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 356
 level = 50
 life = 18620
-exp = 1480
+exp = 8730
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 880 },
@@ -742,7 +742,7 @@ drops = { ape_bone = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 356
 level = 55
 life = 19160
-exp = 1580
+exp = 10110
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 850 },
@@ -759,7 +759,7 @@ drops = { ape_claw = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 303
 level = 60
 life = 20770
-exp = 1660
+exp = 11450
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 850 },
@@ -776,7 +776,7 @@ drops = { ape_skin = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 404
 level = 65
 life = 20940
-exp = 1750
+exp = 12950
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 310, times = 3, does = { poison = { share = 3, times = 4 } } },
@@ -792,7 +792,7 @@ drops = { snake_fang = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 131
 level = 70
 life = 22050
-exp = 1840
+exp = 14540
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 10 } }, warn = 1100, every = 13500, harm = 260, does = { pull = 7 } },
@@ -808,7 +808,7 @@ drops = { sand_essence = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 305
 level = 75
 life = 22140
-exp = 1930
+exp = 16210
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 1040 },
@@ -824,7 +824,7 @@ drops = { iron_ore = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 305
 level = 80
 life = 23980
-exp = 2020
+exp = 17980
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 1020 },
@@ -840,7 +840,7 @@ drops = { euxenite_ore = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 400
 level = 85
 life = 24130
-exp = 2100
+exp = 19740
 boss = true
 blows = [
     { area = { line = { length = 14, width = 2 } }, warn = 900, every = 7500, harm = 1010 },
@@ -856,7 +856,7 @@ drops = { ghost_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 405
 level = 90
 life = 26320
-exp = 2180
+exp = 21580
 boss = true
 blows = [
     { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 640, does = { push = 7 } },
@@ -872,7 +872,7 @@ drops = { birdman_feather = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 405
 level = 95
 life = 26770
-exp = 2270
+exp = 23610
 boss = true
 blows = [
     { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 640, does = { push = 7 } },
@@ -888,7 +888,7 @@ drops = { hawk_claw = "100%", meteor = "1/4", dragon_ball = "1/8" }
 look = 246
 level = 102
 life = 26500
-exp = 2390
+exp = 26530
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 9000, harm = 380, times = 3 },
@@ -904,7 +904,7 @@ drops = { bat_wing = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "10
 look = 201
 level = 97
 life = 980
-exp = 100
+exp = 1060
 size = 100
 attack = [40, 44]
 reach = 1
@@ -917,7 +917,7 @@ drops = { meteor = "1/150", dragon_ball = "1/1500" }
 look = 601
 level = 98
 life = 3580
-exp = 370
+exp = 3960
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 9000, harm = 60, does = { stun = 2 } },
     { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5000, harm = 560, does = { push = 4 } },
@@ -934,7 +934,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 108
 level = 22
 life = 530
-exp = 130
+exp = 403
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -948,7 +948,7 @@ drops = { soul_bead = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 108
 level = 22
 life = 1130
-exp = 320
+exp = 992
 king = "ghost_king"
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7000, harm = 280, does = { slow = 3 } },
@@ -966,7 +966,7 @@ drops = { soul_bead = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 108
 level = 22
 life = 6370
-exp = 2400
+exp = 7440
 boss = true
 blows = [
     { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 220, does = { slow = 3 } },
@@ -983,7 +983,7 @@ drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "1
 look = 243
 level = 27
 life = 590
-exp = 130
+exp = 468
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 650 }]
 size = 100
@@ -996,7 +996,7 @@ drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 243
 level = 27
 life = 1260
-exp = 320
+exp = 1150
 king = "winged_snake_king"
 blows = [{ area = { line = { length = 9, width = 1.5 } }, warn = 900, every = 6500, harm = 220, does = { poison = { share = 3, times = 4 } } }]
 size = 100
@@ -1010,7 +1010,7 @@ drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 443
 level = 27
 life = 6210
-exp = 2400
+exp = 8640
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 150, times = 3, does = { poison = { share = 3, times = 4 } } },
@@ -1027,7 +1027,7 @@ drops = { snake_scale = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = 
 look = 241
 level = 32
 life = 660
-exp = 130
+exp = 533
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 450 }]
 size = 100
@@ -1042,7 +1042,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 241
 level = 32
 life = 1410
-exp = 320
+exp = 1310
 king = "bandit_king"
 # Its net: who stands in it when the lightning falls is held there.
 blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { stun = 2 } }]
@@ -1059,7 +1059,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 241
 level = 32
 life = 6880
-exp = 1140
+exp = 4670
 boss = true
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 130, does = { stun = 2 } },
@@ -1078,7 +1078,7 @@ drops = { meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 look = 242
 level = 37
 life = 730
-exp = 130
+exp = 598
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 500 }]
 size = 80
@@ -1091,7 +1091,7 @@ drops = { ratling_fur = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 242
 level = 37
 life = 1560
-exp = 320
+exp = 1470
 king = "rat_king"
 # Leaves a lane of fire across the ground that burns four times.
 blows = [{ area = { line = { length = 8.0, width = 1.8 } }, warn = 900, every = 6500, harm = 260, times = 4 }]
@@ -1106,7 +1106,7 @@ drops = { ratling_fur = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 442
 level = 37
 life = 6520
-exp = 1240
+exp = 5700
 boss = true
 blows = [
     { area = { line = { length = 10.0, width = 2.0 } }, warn = 950, every = 9000, harm = 280, times = 4 },
@@ -1123,7 +1123,7 @@ drops = { ratling_fur = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = 
 look = 242
 level = 42
 life = 800
-exp = 130
+exp = 663
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 500 }]
 size = 120
@@ -1136,7 +1136,7 @@ drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 242
 level = 42
 life = 1700
-exp = 320
+exp = 1630
 king = "eidolon_king"
 # Scorches a cone ahead that keeps burning: flank it or step clear.
 blows = [{ area = { fan = { reach = 5, half = 45 } }, warn = 900, every = 6000, harm = 260, times = 4 }]
@@ -1151,7 +1151,7 @@ drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 442
 level = 42
 life = 6520
-exp = 1330
+exp = 6780
 boss = true
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1000, every = 10500, harm = 280, times = 4 },
@@ -1168,7 +1168,7 @@ drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box =
 look = 196
 level = 47
 life = 840
-exp = 130
+exp = 728
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 80
@@ -1182,7 +1182,7 @@ drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 196
 level = 47
 life = 1800
-exp = 320
+exp = 1790
 king = "monkey_king"
 blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 80
@@ -1197,7 +1197,7 @@ drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 196
 level = 47
 life = 6800
-exp = 1430
+exp = 8010
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 660 },
@@ -1215,7 +1215,7 @@ drops = { ape_bone = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "10
 look = 196
 level = 52
 life = 890
-exp = 130
+exp = 793
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -1229,7 +1229,7 @@ drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 196
 level = 52
 life = 1900
-exp = 320
+exp = 1950
 king = "giant_ape_king"
 blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 100
@@ -1244,7 +1244,7 @@ drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 196
 level = 52
 life = 7300
-exp = 1520
+exp = 9270
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 640 },
@@ -1262,7 +1262,7 @@ drops = { ape_claw = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "10
 look = 103
 level = 57
 life = 940
-exp = 130
+exp = 858
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -1276,7 +1276,7 @@ drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 103
 level = 57
 life = 2010
-exp = 320
+exp = 2110
 king = "thunder_ape_king"
 blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 100
@@ -1291,7 +1291,7 @@ drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 103
 level = 57
 life = 7480
-exp = 1610
+exp = 10630
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 620 },
@@ -1309,7 +1309,7 @@ drops = { ape_skin = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "10
 look = 244
 level = 62
 life = 990
-exp = 130
+exp = 923
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -1323,7 +1323,7 @@ drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 244
 level = 62
 life = 2120
-exp = 320
+exp = 2270
 king = "snakeman_king"
 blows = [{ area = { line = { length = 10, width = 1.5 } }, warn = 900, every = 6500, harm = 400, does = { poison = { share = 3, times = 4 } } }]
 size = 100
@@ -1338,7 +1338,7 @@ drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 244
 level = 62
 life = 8110
-exp = 1700
+exp = 12070
 boss = true
 blows = [
     { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 230, times = 3, does = { poison = { share = 3, times = 4 } } },
@@ -1356,7 +1356,7 @@ drops = { snake_fang = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "
 look = 171
 level = 67
 life = 1050
-exp = 130
+exp = 988
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 80
@@ -1369,7 +1369,7 @@ drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 171
 level = 67
 life = 2240
-exp = 320
+exp = 2430
 king = "sand_monster_king"
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 7000, harm = 300, does = { pull = 7 } },
@@ -1386,7 +1386,7 @@ drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 171
 level = 67
 life = 8150
-exp = 1790
+exp = 13600
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 10 } }, warn = 1100, every = 13500, harm = 180, does = { pull = 7 } },
@@ -1403,7 +1403,7 @@ drops = { sand_essence = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box =
 look = 145
 level = 72
 life = 1110
-exp = 130
+exp = 1050
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -1416,7 +1416,7 @@ drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "
 look = 145
 level = 72
 life = 2360
-exp = 320
+exp = 2590
 king = "hill_monster_king"
 blows = [
     { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 6500, harm = 700 },
@@ -1433,7 +1433,7 @@ drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "
 look = 145
 level = 72
 life = 8620
-exp = 1870
+exp = 15150
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 730 },
@@ -1450,7 +1450,7 @@ drops = { iron_ore = "100%", emerald = "1/100", meteor = "1/4", dragon_ball = "1
 look = 145
 level = 77
 life = 1170
-exp = 130
+exp = 1120
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 110
@@ -1463,7 +1463,7 @@ drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 145
 level = 77
 life = 2490
-exp = 320
+exp = 2750
 king = "rock_monster_king"
 blows = [
     { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 7000, harm = 400, times = 2 },
@@ -1480,7 +1480,7 @@ drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 145
 level = 77
 life = 8610
-exp = 1960
+exp = 16860
 boss = true
 blows = [
     { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 760 },
@@ -1497,7 +1497,7 @@ drops = { euxenite_ore = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box =
 look = 240
 level = 82
 life = 1230
-exp = 130
+exp = 1180
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 120
@@ -1510,7 +1510,7 @@ drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 240
 level = 82
 life = 2620
-exp = 320
+exp = 2910
 king = "blade_ghost_king"
 blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 6000, harm = 720 }]
 size = 120
@@ -1524,7 +1524,7 @@ drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 240
 level = 82
 life = 9260
-exp = 2050
+exp = 18660
 boss = true
 blows = [
     { area = { line = { length = 14, width = 2 } }, warn = 900, every = 7500, harm = 750 },
@@ -1541,7 +1541,7 @@ drops = { ghost_crystal = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box 
 look = 245
 level = 87
 life = 1290
-exp = 130
+exp = 1250
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
@@ -1554,7 +1554,7 @@ drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 245
 level = 87
 life = 2760
-exp = 320
+exp = 3070
 king = "birdman_king"
 blows = [{ area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 6500, harm = 420, does = { push = 6 } }]
 size = 100
@@ -1568,7 +1568,7 @@ drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 245
 level = 87
 life = 9370
-exp = 2130
+exp = 20450
 boss = true
 blows = [
     { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 470, does = { push = 7 } },
@@ -1585,7 +1585,7 @@ drops = { birdman_feather = "100%", meteor = "1/4", dragon_ball = "1/8", moon_bo
 look = 245
 level = 92
 life = 1360
-exp = 130
+exp = 1310
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 120
@@ -1598,7 +1598,7 @@ drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 245
 level = 92
 life = 2900
-exp = 320
+exp = 3230
 king = "hawk_boss"
 blows = [{ area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 6500, harm = 420, does = { push = 6 } }]
 size = 120
@@ -1612,7 +1612,7 @@ drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 245
 level = 92
 life = 10240
-exp = 2220
+exp = 22420
 boss = true
 blows = [
     { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 470, does = { push = 7 } },
@@ -1629,7 +1629,7 @@ drops = { hawk_claw = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "1
 look = 241
 level = 97
 life = 1430
-exp = 130
+exp = 1380
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 110
@@ -1644,7 +1644,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 241
 level = 97
 life = 3050
-exp = 320
+exp = 3390
 king = "robber_king"
 blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { stun = 2 } }]
 size = 110
@@ -1660,7 +1660,7 @@ drops = { meteor = "1/40", dragon_ball = "1/300" }
 look = 241
 level = 97
 life = 10330
-exp = 2300
+exp = 24380
 boss = true
 blows = [
     { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 210, does = { stun = 2 } },
@@ -1679,7 +1679,7 @@ drops = { meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 look = 246
 level = 102
 life = 1500
-exp = 130
+exp = 1440
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 60
@@ -1692,7 +1692,7 @@ drops = { bat_wing = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 look = 246
 level = 102
 life = 3200
-exp = 320
+exp = 3550
 king = "bat_king"
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 6000, harm = 300, times = 3 }]
 size = 60

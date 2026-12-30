@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 29;
+const SCHEMA: i64 = 30;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -64,6 +64,8 @@ const STEPS: &[&str] = &[
      DROP TABLE guild_of_week",
     "ALTER TABLE hero DROP COLUMN forge_left;
      ALTER TABLE hero DROP COLUMN forge_day",
+    // It was counted in sixtieths of a kill.
+    "UPDATE account SET hunt_left = (hunt_left + 59) / 60",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 

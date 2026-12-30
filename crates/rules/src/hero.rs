@@ -1,5 +1,7 @@
 //! A hero's numbers: what its profession, level and gear make of it.
 
+use std::sync::LazyLock;
+
 use serde::{Deserialize, Serialize};
 
 use data::Gift;
@@ -228,14 +230,13 @@ pub fn mitigate(damage: u32, defense: u32) -> u32 {
     (u64::from(damage) * 100 / (100 + u64::from(defense))).max(1) as u32
 }
 
-/// What a plain monster of any level is worth.
-const KILL: u64 = 100;
-
-/// The experience a level takes to the next: a few minutes' hunt at first, and from 40 on a day's
-/// for every level alike.
+/// The experience a level takes to the next, in kills of plain monsters of that level: 30 at
+/// first, and from 40 on 330. Above the highest ground they are its.
 pub fn level_exp(level: u32) -> u64 {
-    let l = level.max(1) as u64;
-    KILL * (30 + (l - 1) * 300 / 39).min(330)
+    static TOP: LazyLock<u32> = LazyLock::new(|| data::get().top_ground());
+    let level = level.max(1);
+    let kills = (30 + (level - 1) * 300 / 39).min(330);
+    u64::from(kills) * u64::from(data::tower::exp(level.min(*TOP)))
 }
 
 pub const MAX_LEVEL: u32 = 140;

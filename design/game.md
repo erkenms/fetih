@@ -57,9 +57,9 @@ Only a paid kill gives experience, silver or drops.
 | Belongs to | The account, not the hero |
 | A paid kill | Takes 1 |
 | Empty | Monsters fight as before and give nothing |
-| Hero and monster below level 40 | Always paid, the pool is not touched |
-| A common monster more than 10 levels lower | Gives nothing, takes nothing. Kings and bosses always count |
-| Two friends who share a kill | Take half a kill each |
+| Hero below level 40 | Always paid, the pool is not touched |
+| A monster more than 10 levels lower | Gives nothing, takes nothing |
+| A kill of the team | A whole kill for each of it nearby |
 | A friend with an empty pool | Gets nothing, costs nothing |
 | What a shared kill leaves | Belongs to one of those it paid, by chance |
 

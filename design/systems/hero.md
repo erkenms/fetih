@@ -4,43 +4,46 @@ What each class has at each level is in `../classes/README.md`. Why the numbers 
 
 ## Levels
 
-A plain monster of any level gives **100 experience**. A level L takes:
+Four rules, and no more:
 
-> **100 x min(330, 30 + (L - 1) x 300 / 39)**, so 30 kills at level 1, a few more each level, and 330 from level 40 to the end.
+1. Stronger monsters give more.
+2. Monsters far below the hero give nothing.
+3. From level 40, 300 kills a day count (`game.md`, "The hunting pool").
+4. What the team kills counts as a kill for each of it nearby.
 
-| Level | Kills to the next | Experience to the next | Kills in all to get here | Paid days in all, from 40 | Tree points |
-|---:|---:|---:|---:|---:|---:|
-| 1 | 30 | 3,000 | 0 | | 12 |
-| 2 | 37 | 3,700 | 30 | | 13 |
-| 3 | 45 | 4,500 | 67 | | 13 |
-| 5 | 60 | 6,000 | 165 | | 15 |
-| 10 | 99 | 9,900 | 543 | | 18 |
-| 15 | 137 | 13,700 | 1,114 | | 24 |
-| 20 | 176 | 17,600 | 1,877 | | 28 |
-| 30 | 253 | 25,300 | 3,980 | | 34 |
-| 40 | 330 | 33,000 | 6,852 | 0 | 44 |
-| 50 | 330 | 33,000 | 10,152 | 11 | 51 |
-| 70 | 330 | 33,000 | 16,752 | 33 | 67 |
-| 100 | 330 | 33,000 | 26,652 | 66 | 90 |
-| 120 | 330 | 33,000 | 33,252 | 88 | 106 |
-| 140 | the last | | 39,852 | 110 | 120 |
+> A plain monster of level M gives **90 + 10 x M**. Level 40: 490.
 
-A paid day is 300 plain kills (`game.md`, "The hunting pool"). Leaders and bosses give more, so it goes quicker:
+> Level L takes **min(330, 30 + (L - 1) x 300 / 39)** plain monsters of that level. Level 40: 330 x 490 = 161,700.
 
-| Kill | Experience |
+| Level | A plain monster gives | Kills to the next | Experience to the next | Kills in all to get here | Paid days in all, from 40 | Tree points |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 100 | 30 | 3,000 | 0 |  | 12 |
+| 2 | 110 | 37 | 4,070 | 30 |  | 13 |
+| 3 | 120 | 45 | 5,400 | 67 |  | 13 |
+| 5 | 140 | 60 | 8,400 | 165 |  | 15 |
+| 10 | 190 | 99 | 18,810 | 543 |  | 18 |
+| 15 | 240 | 137 | 32,880 | 1,114 |  | 24 |
+| 20 | 290 | 176 | 51,040 | 1,877 |  | 28 |
+| 30 | 390 | 253 | 98,670 | 3,980 |  | 34 |
+| 40 | 490 | 330 | 161,700 | 6,852 | 0 | 44 |
+| 50 | 590 | 330 | 194,700 | 10,152 | 11 | 51 |
+| 70 | 790 | 330 | 260,700 | 16,752 | 33 | 67 |
+| 100 | 1,090 | 330 | 359,700 | 26,652 | 66 | 90 |
+| 120 | 1,290 | 330 | 369,600 | 33,252 | 88 | 106 |
+| 140 | 1,490 | the last | | 39,852 | 110 | 120 |
+
+- The highest ground has monsters of level 103. Above it a level takes what level 103 does.
+- "Far below" is more than 10 levels, for bosses too. Heroes above 103 count as 103.
+- Leaders and bosses give more, so it goes quicker than the table:
+
+| Kill | Times a plain monster |
 |---|---:|
-| Plain monster | 100 |
-| Messenger | 130 |
-| Aide | 320 |
-| Elite | 370 |
-| King or boss | 1,100-2,400 |
+| Messenger | 1.3 |
+| Aide | 3.2 |
+| Elite | 3.7 |
+| King or boss | 11-24 |
 
-| It changes when | To |
-|---|---|
-| The monster is more than 5 levels lower | A tenth less for each level more |
-| A common one is more than 10 levels lower | Nothing, and it takes nothing from the pool |
-| A boss is lower | At least a tenth |
-| Friends fight beside you | 10, 15, 20 or 25% more with 1, 2, 3 or 4 |
+There is no rule against a strong friend's help. Below 40 it carries a hero up in an evening; from 40 the pool stops it.
 
 ## The body
 

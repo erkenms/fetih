@@ -2025,8 +2025,9 @@ fn monsters_hurt_heroes_and_only_kills_give_experience() {
     assert!(world.monsters[&monster].hp < life);
     assert_eq!(world.hero(1).exp, 0);
     world.monster(monster).hp = life;
-    world.earn(1, 150);
-    assert_eq!((world.hero(1).level, world.hero(1).exp), (2, 115));
+    let needed = rules::hero::level_exp(1);
+    world.earn(1, needed + 5);
+    assert_eq!((world.hero(1).level, world.hero(1).exp), (2, 5));
     let bite = |world: &mut World| {
         let now = world.now();
         world.monster_swings(monster, Target::Hero(1), rules::skill::MONSTER_BLOW_MS, now);

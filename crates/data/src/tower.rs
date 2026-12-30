@@ -162,8 +162,10 @@ pub fn level(floor: u32) -> u32 {
     BASE + floor / 10
 }
 
-/// The experience a plain monster gives, of any level.
-pub const EXP: u32 = 100;
+/// The experience a plain monster of `level` gives. `monsters.toml` follows it.
+pub fn exp(level: u32) -> u32 {
+    90 + 10 * level
+}
 
 /// Whether `map` is one of its rooms.
 pub fn is_room(map: MapId) -> bool {

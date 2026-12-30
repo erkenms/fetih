@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Four rules for experience
+
+Seven rules decided what a kill pays, and nobody could tell them to a friend. Now stronger monsters give more, far weaker ones nothing, 300 kills a day count from level 40, and what the team kills counts whole for each. A level takes as many kills as before.
+
+- From Conquer, where a strong friend carries a new one up; Path of Exile and WoW Classic cut that by the gap in levels, and there it also hurt friends of nearly one level.
+
+Two scripted heroes of levels 42 and 1 hunted as a team. No person has played it.
+
 ## 2026-12-30: Upgraded gear is free to trade
 
 What the forge touched was bound, against bots and sold weapons. The owner wants trade to live, so only starter gear, looks for honor, saddles and the trainer's crop stay bound. The pages were rewritten too: numbers in tables, one topic to a page, experience and class values where one can find them.
@@ -68,16 +76,9 @@ Scripted heroes caught thieves in 7 to 15 seconds. Two kegs went off a quarter s
 
 Hunting gave silver, experience and a rare meteor, and never a thing to look at. Now a monster can leave a refined, unique, elite or super piece of its own level, for any class, and a king always leaves one. `systems/gear.md` has the chances. We saw them fall with the chances raised for the test; how it feels over a real day is not known.
 
-## 2026-12-29: Ready for a crowd
-
-A crowd of 256 scripted heroes fought on one meadow, all in sight of each other: 99 of 100 answers came within 5 ms, for a processor and a half. `cargo run --release -p server --example crowd` repeats it. An address may now hold 256 connections in place of 8, since Turkish providers put many homes behind one.
-
-A server told to stop warns the players for a minute, lets nobody new in, saves and ends. Their games come back to the choice of heroes by themselves.
-
-The counter over the mana orb is the **hunting spirit**, and says so under the mouse. A common monster more than 10 levels below a hero neither pays nor costs. Thieves and twins stopped shouting. The website links to the game's downloads, and reads its rankings once a minute.
-
 ## Older
 
+- 2026-12-29: Ready for a crowd.
 - 2026-12-29: The world stops explaining itself.
 - 2026-12-29: The quiver counts all the arrows a bow can use.
 - 2026-12-29: A hunt for tomorrow at the last ground.
