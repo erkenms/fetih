@@ -376,6 +376,10 @@ impl Frame {
 
     pub fn reflect_sprite(&mut self, feet: f32, quads: u32) {
         let texture = self.texture(self.draws.last().unwrap());
+        // Twin City's railings are painted into the bank. These cutouts only hide passersby.
+        if texture.starts_with("data/map/mapobj/newplain/city/ct") {
+            return;
+        }
         // Only the near rails and piers face the water. Offsets measure the
         // waterline at the left edge from the bottom of each padded texture.
         let (offset, slope) = match texture.rsplit('/').next().unwrap() {
