@@ -33,7 +33,7 @@ A player comes back because the world is worth it. The game never says what wait
 
 | | Each day | Time | Gives what nothing else gives |
 |---|---|---|---|
-| Hunting | 3 of the captain's jars, 100 souls each | 30 min | Experience, silver, meteors |
+| Hunting | The captain's jar, 300 souls from level 40 | 30 min | Experience, silver, meteors |
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for looks that nobody sells |
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
@@ -43,14 +43,14 @@ A player comes back because the world is worth it. The game never says what wait
 - The Quest window lists what is left of the day, and the way to each.
 - The first 40 minutes give 70-80% of what a day can give.
 - The arena calls a hero from anywhere, so its queue runs while they hunt or travel. About 10 matches make 5 wins.
-- What is not used waits, up to 3 days' worth. A busy day costs nothing; a lost week costs something.
+- What is not used waits, up to 3 days' worth, but for the captain's jar: that is one a day. A busy day costs nothing; a lost week costs something.
 - After the day's work the game goes on, but not the growth: friends, the market, the arena for rank, PK, houses, looks. **Looks never give power.** Houses to furnish and raise and armor for the steed belong here.
 
-### The captain's jars
+### The captain's jar
 
 The day's hunt: a jar for the souls of one kind of monster. The numbers are in `systems/hero.md`, "Levels".
 
-- Who has filled the day's jars has done the day, and knows it. Who likes hunting hunts on, for a little.
+- Who has filled the day's jar has done the day, and knows it. Who likes hunting hunts on, for a little.
 - Only a monster whose soul goes into a jar leaves anything, but for bosses and what a promotion asks for.
 - The counter over the mana orb counts the souls up. With the mouse on it, it says whose and how many the jar holds.
 
@@ -60,7 +60,7 @@ A script in shop gear fells 17 to 41 a minute, so 300 kills are 8 to 17 minutes 
 
 | | |
 |---|---|
-| Level 15 | About an hour |
+| Level 15 | The first evening |
 | Level 40 | A week |
 | Level 140 | A hundred days more, about one level a day |
 | All of the tower | 11 months |

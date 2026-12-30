@@ -25,8 +25,8 @@ The old kings could not be killed, for they rose again. So each was sealed on a 
 
 | Won floor | Pays |
 |---|---|
-| Every one | A tenth of what a jar gives the hero (`hero.md`) |
-| Every 10th | Three tenths, and +3 life for good |
+| Every one | 0.03 of a level |
+| Every 10th | 0.1 of a level, and +3 life for good |
 | Every 50th | Also +1 attack and magic attack for good |
 | All thousand | +300 life, +20 attack |
 

@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The first errands, and one jar a day
+
+A new hero stood among pheasants with a jar in hand, knew nobody, and went back to the captain nine times on the first evening. Now it stands before him at Twin City's gate, and he sends it to the smith, the pharmacist, the bank and its master. After that he has one jar a day, whose experience comes soul by soul and not in lumps of several levels.
+
+The Birth Village stays closed: it is a room a hero sees once and alone, and people stay for people.
+
+- From Conquer, its village whose keepers one greets in turn, moved into the city; from Perfect World and nearly every other, the first errands from smith to healer.
+
+A scripted hero did all five. No person has played it.
+
 ## 2026-12-30: The captain's jars
 
 A countdown of 300 kills paid everything, a friend could carry a hero to 40 in an hour, and a cut at ten levels felt like a wall. Now a captain at each city's gate gives three jars a day to fill with souls, and those give nearly all the experience and some silver, by the hero's own level. Blows give a little, by the harm done and less the further apart the levels are. A team shares souls, not experience.
@@ -70,18 +80,9 @@ The owner found many skills empty, and the pirate's rounds a bare number beside 
 
 We filmed each of them with scripted heroes. No person has played them.
 
-## 2026-12-29: A rope, six rounds and a finisher
-
-The owner found the thief joyless, the crop a purchase, Cyclone empty and the pirate's pistol absurd at arm's length.
-
-- One rope now catches thieves and the MountTrainer's five horses, and earns the riding crop: `systems/steeds.md`. From Conquer's own HuntingRope, Black Desert's horse taming (throw when it stops, then hold on) and the hooks of League of Legends.
-- The pirate cuts near and shoots far, six rounds and a reload, as Jhin in League of Legends. Three kegs may stand and set each other off, as Gangplank's.
-- DeathBlow takes Cyclone's place: a leap that kills the wounded and is ready again when it does, as Execute in World of Warcraft and Darius's ultimate.
-
-Scripted heroes caught thieves in 7 to 15 seconds. Two kegs went off a quarter second apart. DeathBlow killed four in a row. No person has played any of it.
-
 ## Older
 
+- 2026-12-29: A rope, six rounds and a finisher.
 - 2026-12-29: Monsters leave gear.
 - 2026-12-29: Ready for a crowd.
 - 2026-12-29: The world stops explaining itself.

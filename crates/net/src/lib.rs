@@ -395,9 +395,11 @@ pub struct Hero {
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
-    /// The captain's jar it carries.
     #[serde(skip)]
     pub jar: Jar,
+    /// Of `rules::errand`; 0 once all are done.
+    #[serde(skip)]
+    pub errand: u8,
     /// One more than the horses it brought back to the trainer; 0 if it isn't after them.
     #[serde(skip)]
     pub horses: u8,
@@ -552,6 +554,7 @@ pub enum Arg {
     /// A class and a monster, by their keys.
     Class(String),
     Monster(String),
+    Npc(String),
     Map(MapId),
     Profession(u8),
     Subclass(String),
@@ -606,6 +609,7 @@ impl Arg {
             Self::Number(n) => data::number(n),
             Self::Item(id) => data.item(*id).map_or(String::new(), |i| i.name.clone()),
             Self::Class(key) => data.class_name(key).into(),
+            Self::Npc(key) => data.npc(key).map_or(key, |n| &n.name).clone(),
             Self::Monster(key) => data.monsters.get(key).map_or(key, |m| &m.name).clone(),
             Self::Map(id) => id.get().name.clone(),
             Self::Profession(id) => data
@@ -1633,8 +1637,9 @@ pub enum Down {
         level: u32,
         exp: u64,
     },
-    /// How many jars the captain still has for the account, and the one the hero carries.
-    Jar(u32, Jar),
+    /// Whether the captain has the day's jar for the account, the one the hero carries, and the
+    /// errand it is at.
+    Jar(bool, Jar, u8),
     /// How many more thieves the account can catch.
     Thieves(u32),
     /// The hero's wins in the arena today, alone and in a team.

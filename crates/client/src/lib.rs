@@ -10211,6 +10211,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             tower_at: 0,
             horses: 0,
             jar: Default::default(),
+            errand: 0,
             lessons: Default::default(),
             honor_spent: 0,
             market_from: None,

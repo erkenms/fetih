@@ -163,8 +163,11 @@ impl World {
             self.tell_near(id, Down::Rose(id));
         }
         self.refresh(id);
-        let jar = rules::hunt::jar_exp(self.players[&id].hero.level);
-        self.earn(id, jar * u64::from(rules::tower::Tower::pays(floor)) / 10);
+        let level = self.players[&id].hero.level;
+        self.earn(
+            id,
+            rules::hunt::exp_of(level, rules::tower::Tower::pays(floor)),
+        );
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
     }
 

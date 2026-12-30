@@ -58,6 +58,8 @@ pub(crate) fn promotion_ready(profession: u8, level: u32, carries: impl Fn(u32) 
 }
 
 enum Count {
+    /// It waits, once.
+    Open,
     Left(u32),
     /// Nothing is left, ever.
     Done,
@@ -86,7 +88,7 @@ fn prey(jar: net::Jar) -> Option<(data::MapId, &'static data::Monster)> {
 /// Whose souls are in `jar`, and how many of how many.
 pub(super) fn jar(jar: net::Jar) -> Option<String> {
     let (_, kind) = prey(jar)?;
-    Some(format!("{}: {} / {}", kind.name, jar.souls, jar.holds()))
+    Some(format!("{}: {} / {}", kind.name, jar.souls, jar.holds))
 }
 
 impl Ui {
@@ -185,8 +187,12 @@ impl Ui {
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
-        // The one it carries is still to be filled.
-        let jars = Count::Left(self.jars + u32::from(self.jar.prey > 0));
+        let keeper = self.keeper();
+        let first = keeper.map(|npc| data::text("errand_waits").replace("%s", &npc.name));
+        let jars = match keeper.is_some() || self.day_jar || self.jar.prey > 0 {
+            true => Count::Open,
+            false => Count::Done,
+        };
         let climbs = match floors {
             0 => Count::Done,
             _ => Count::Left(hero.tower.left.min(floors)),
@@ -213,6 +219,7 @@ impl Ui {
             let y = if about.is_empty() || !open { 12.0 } else { 3.0 };
             let color = if open { WHITE } else { GREY };
             let word = data::text(&format!("quest_{thing}"));
+            let word = first.as_deref().filter(|_| i == 0).unwrap_or(word);
             pen.text(&self.font, word, row + Vec2::new(10.0, y), PX, color);
             let middle = row + Vec2::new(LEVEL_X, 12.0);
             if !open {
@@ -223,6 +230,7 @@ impl Ui {
             let px = self.font.fit(about, LEVEL_X - 18.0, PX);
             pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), px, GREY);
             let (count, y, over) = match count {
+                Count::Open => (String::new(), 0.0, false),
                 Count::Done => (String::new(), 0.0, true),
                 Count::Left(now) => (now.to_string(), 12.0, now == 0),
                 Count::Won(wins) => {
@@ -247,6 +255,11 @@ impl Ui {
         }
     }
 
+    /// Who waits for the hero on its first errands.
+    fn keeper(&self) -> Option<&'static data::Npc> {
+        rules::errand::at(self.errand)?.keeper(self.profession)
+    }
+
     /// Whether the hero is in a cave where a thief hides from it.
     fn among_thieves(&self) -> bool {
         let data = data::get();
@@ -262,6 +275,13 @@ impl Ui {
         };
         let (map, spot) = match key {
             "quest-hunt" if self.jar.prey == 0 || self.jar.full() => {
+                if let Some(npc) = self.keeper() {
+                    self.quest = false;
+                    return Some(Goal {
+                        map: npc.place.map,
+                        spot: Spot::Npc(&npc.key),
+                    });
+                }
                 let captains = data::get().npcs.iter();
                 let mut captains: Vec<_> = captains
                     .filter(|n| matches!(n.job, Some(data::Job::Jars)))

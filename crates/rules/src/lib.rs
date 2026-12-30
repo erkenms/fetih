@@ -3,6 +3,7 @@
 
 pub mod arena;
 pub mod day;
+pub mod errand;
 pub mod forge;
 pub mod gear;
 pub mod geo;

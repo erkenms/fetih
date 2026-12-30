@@ -1,6 +1,6 @@
 # What monsters leave
 
-One rule: **everybody leaves what it could carry.** No dove leaves a sword. All of it comes only from monsters whose soul goes into a jar, and from bosses (`../game.md`, "The captain's jars").
+One rule: **everybody leaves what it could carry.** No dove leaves a sword. All of it comes only from monsters whose soul goes into a jar, and from bosses (`../game.md`, "The captain's jar").
 
 ## Silver
 
@@ -36,7 +36,7 @@ One in so many kills:
 - A piece is for any class and slot, from 14 levels below the monster to 2 above. What one can't wear another wants.
 - What a promotion asks for, the emerald and the moon box, falls without a jar too.
 
-What three jars of 100 bring: 2 meteors, a Dragon Ball every fifth day; of bandits also 7 pieces +1 and 4 refined ones.
+What a jar of 300 brings: 2 meteors, a Dragon Ball every fifth day; of bandits also 7 pieces +1 and 4 refined ones.
 
 ## Weak
 

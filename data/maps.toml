@@ -73,8 +73,8 @@ clouds = true
 dragon = true
 peaceful = true
 revive = { map = "twin_city", at = [310, 277] }
-# Among the pheasants before the south door.
-born = { at = [362, 352] }
+# Before the Captain and the Conductress at the south gate.
+born = { at = [310, 345] }
 gates = [[[309, 308], [312, 325]], [[358, 253], [372, 257]]]
 exits = [
     { at = [273, 286], to = "job_center", land = [51, 71] },

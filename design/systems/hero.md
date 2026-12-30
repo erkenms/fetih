@@ -4,21 +4,34 @@ What each class has at each level is in `../classes/README.md`. Why the numbers 
 
 ## Levels
 
-The captain gives a hero a jar for the souls of one kind of monster. Full jars give nearly all the experience, blows a little.
+Once a day the captain gives a jar for the souls of one kind of monster. It gives nearly all the experience, blows a little.
 
-### The jar
+### The first errands
+
+A new hero stands at the south gate of Twin City, before the Captain. Each keeper sends it to the next; none can be skipped, and the captain has no daily jar before the last.
+
+| Who | Wants | Levels it gives | Shows the hero |
+|---|---|---:|---|
+| Captain | 30 pheasants | 3.5 | Where to hunt, and the jar |
+| Blacksmith | To be greeted | 0.5 | Where weapons are |
+| Pharmacist | 40 turtledoves | 3 | Potions |
+| Warehouseman | 45 robins | 2.5 | The bank |
+| The class's master | To be greeted | 0.5 | The door to the ranks |
+
+The chat and the Quest window say who waits, and the window leads there.
+
+### The day's jar
 
 | | |
 |---|---|
-| Who gives it | A captain at the gate of each of the five cities |
-| A new hero | Has one for pheasants already |
-| Jars a day | 3 for an account, added at midnight in Istanbul; up to 9 wait. A new account has 9 |
-| Its monster | One of the two kinds nearest below the hero's level, in turn. Their elites, aides, messengers and king count too |
-| It holds | 30 souls at level 1, evenly up to 100 from level 40 |
+| Who gives it | A captain at the gate of each of the five cities; any of them takes it back |
+| How often | Once a day for an account, from midnight in Istanbul. A day missed is gone; a jar taken may be filled later |
+| Its monster | One of the two kinds nearest below the hero's level, a day each. Their elites, aides, messengers and king count too |
+| It holds | 90 souls at level 1, evenly up to 300 from level 40 |
+| It gives | Three quarters soul by soul, the rest and (50 + level) x souls x 2 / 5 silver from the captain |
 | Whose jar a soul goes into | Those who struck the monster, and their living teammates nearby |
-| Full | Back to any captain, for experience by the **hero's** level and 40 x (50 + level) silver |
 
-A strong friend fills a jar sooner, but there are no more jars for it: nobody is carried past a day.
+Experience is by the **hero's** level. A strong friend fills a jar sooner, but there is no second one that day.
 
 ### A blow
 
@@ -38,25 +51,27 @@ A monster of the hero's own level at 40 gives 490 in all; one five levels off gi
 
 > In kills: **100 x 200^((L - 1) / 39)**, and 20,000 from level 40. Times E of level L that is its experience.
 
-> In jars: **0.55 + 0.15 x (L - 1) / 39** below 40, then 0.1 more each level up to 3, from level 63.
+> The day's jar gives **5 - 1.5 x (L - 1) / 39** levels below 40, then an eighth less each level, and 1 from level 60.
 
-| Level | E at that level | Kills alone | Experience to the next | A jar gives | Jars | Silver of a jar | Tree points |
+| Level | E at that level | Kills alone | Experience to the next | Levels a day's jar gives | Souls | Its silver | Tree points |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 100 | 100 | 10,000 | 18,181 | 0.55 | 2,040 | 12 |
-| 5 | 140 | 172 | 24,080 | 42,590 | 0.57 | 2,200 | 15 |
-| 10 | 190 | 339 | 64,410 | 110,175 | 0.58 | 2,400 | 18 |
-| 15 | 240 | 669 | 160,560 | 265,895 | 0.60 | 2,600 | 24 |
-| 20 | 290 | 1,321 | 383,090 | 614,835 | 0.62 | 2,800 | 28 |
-| 30 | 390 | 5,140 | 2,004,600 | 3,030,209 | 0.66 | 3,200 | 34 |
-| 40 | 490 | 20,000 | 9,800,000 | 14,000,000 | 0.70 | 3,600 | 44 |
-| 50 | 590 | 20,000 | 11,800,000 | 6,941,176 | 1.70 | 4,000 | 51 |
-| 70 | 790 | 20,000 | 15,800,000 | 5,266,666 | 3.00 | 4,800 | 67 |
-| 100 | 1,090 | 20,000 | 21,800,000 | 7,266,666 | 3.00 | 6,000 | 90 |
-| 120 | 1,290 | 20,000 | 22,400,000 | 7,466,666 | 3.00 | 6,800 | 106 |
+| 1 | 100 | 100 | 10,000 | 5.00 | 90 | 1,836 | 12 |
+| 5 | 140 | 172 | 24,080 | 4.85 | 111 | 2,442 | 15 |
+| 10 | 190 | 339 | 64,410 | 4.65 | 138 | 3,312 | 18 |
+| 15 | 240 | 669 | 160,560 | 4.46 | 165 | 4,290 | 24 |
+| 20 | 290 | 1,321 | 383,090 | 4.27 | 192 | 5,376 | 28 |
+| 30 | 390 | 5,140 | 2,004,600 | 3.88 | 246 | 7,872 | 34 |
+| 40 | 490 | 20,000 | 9,800,000 | 3.50 | 300 | 10,800 | 44 |
+| 50 | 590 | 20,000 | 11,800,000 | 2.25 | 300 | 12,000 | 51 |
+| 70 | 790 | 20,000 | 15,800,000 | 1.00 | 300 | 14,400 | 67 |
+| 100 | 1,090 | 20,000 | 21,800,000 | 1.00 | 300 | 18,000 | 90 |
+| 120 | 1,290 | 20,000 | 22,400,000 | 1.00 | 300 | 20,400 | 106 |
 
-| Day, all jars filled | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 28 | 58 | 97 |
+Level at the end of each day, all of them played; the first with the errands and a jar:
+
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 20 | 40 | 96 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Level | 15 | 19 | 24 | 28 | 32 | 36 | 40 | 70 | 100 | 140 |
+| Level | 16 | 20 | 24 | 28 | 32 | 36 | 40 | 63 | 83 | 140 |
 
 Kills alone, at 30 a minute from level 40: three hours are a quarter of a level, a bot's whole day about two.
 

@@ -1714,9 +1714,9 @@ impl Game {
                 self.rope_leaves(by, from, at, now);
             }
             Down::Roped(held) => self.roped(held, now),
-            Down::Jar(left, jar) => {
+            Down::Jar(left, jar, errand) => {
                 let was = std::mem::replace(&mut self.ui.jar, jar);
-                self.ui.jars = left;
+                (self.ui.day_jar, self.ui.errand) = (left, errand);
                 if jar.prey > 0 && was.prey == jar.prey && jar.souls > was.souls {
                     self.count_kills(jar.souls, now);
                 } else if was != jar {

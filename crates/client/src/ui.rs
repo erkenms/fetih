@@ -2220,8 +2220,9 @@ pub struct Ui {
     /// The spell chosen for each key two or more are ready for.
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
-    /// How many jars the captain has left, and the one the hero carries.
-    pub(crate) jars: u32,
+    /// Whether the captain has the day's jar, the errand the hero is at, and the jar it carries.
+    pub(crate) day_jar: bool,
+    pub(crate) errand: u8,
     pub(crate) jar: net::Jar,
     /// The arena honor it can spend.
     pub(crate) honor: u32,
@@ -2591,7 +2592,8 @@ impl Ui {
             quick_file: None,
             choice: [None; QUICK],
             exp_shown: 0.0,
-            jars: 0,
+            day_jar: false,
+            errand: 0,
             jar: Default::default(),
             honor: 0,
             thieves: 0,

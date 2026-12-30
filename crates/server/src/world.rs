@@ -718,6 +718,14 @@ impl Player {
         }
     }
 
+    /// How many levels the jar it carries is worth.
+    fn jar_levels(&self) -> f64 {
+        match rules::errand::at(self.hero.errand) {
+            Some(errand) => errand.levels,
+            None => rules::hunt::day_levels(self.hero.level),
+        }
+    }
+
     fn notice(&self, key: &str) {
         self.tell(Down::Notice(key.into()));
     }
@@ -867,7 +875,7 @@ pub struct World {
     map_revives: IdMap<MapId, Option<data::Place>>,
     maps: IdMap<MapId, Option<Map>>,
     players: IdMap<u32, Player>,
-    /// The jars the captain has for accounts seen since the start, and those not saved yet.
+    /// Whether accounts may take the day's jar, of those seen since the start, and those not saved yet.
     hunts: HashMap<i64, rules::hunt::Pool>,
     /// When the server stops, once it was told to.
     closes: Option<f64>,
@@ -1534,7 +1542,7 @@ impl World {
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
-        let jars = pool.left;
+        let jar = pool.left > 0;
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
@@ -1667,7 +1675,7 @@ impl World {
         self.tell_map(&player);
         self.send_nobility(&player);
         self.send_gifts(&player);
-        player.tell(Down::Jar(jars, player.hero.jar));
+        player.tell(Down::Jar(jar, player.hero.jar, player.hero.errand));
         player.tell(Down::Thieves(self.saddles[&account].left));
         player.tell(Down::ArenaWins(self.arena.wins(&player.hero.name)));
         player.tell(Down::Honor(self.honor(&player)));
@@ -1678,6 +1686,7 @@ impl World {
         }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
+        self.expected(conn);
         self.refresh(conn);
         self.enters_cave(conn);
     }
@@ -2571,9 +2580,14 @@ impl World {
             let p = self.player(hero);
             p.hero.jar.souls += 1;
             p.dirty = true;
-            if p.hero.jar.full() {
+            let (level, jar) = (p.hero.level, p.hero.jar);
+            let part = rules::hunt::BY_SOULS / f64::from(jar.holds);
+            let levels = p.jar_levels() * part;
+            if jar.full() {
                 p.notice("jar_full");
+                self.expected(hero);
             }
+            self.earn(hero, rules::hunt::exp_of(level, levels));
             self.tell_jar(hero);
         }
         let all = kind.boss || !took.is_empty();
@@ -2596,10 +2610,14 @@ impl World {
 
     fn tell_jar(&self, id: u32) {
         let p = &self.players[&id];
-        p.tell(Down::Jar(self.hunts[&p.account].left, p.hero.jar));
+        p.tell(Down::Jar(
+            self.hunts[&p.account].left > 0,
+            p.hero.jar,
+            p.hero.errand,
+        ));
     }
 
-    /// A new day adds to the captain's jars.
+    /// A new day brings another jar.
     fn tick_hunts(&mut self, now: f64) {
         let day = npc::day(now);
         let mut filled = HashSet::new();
@@ -2614,51 +2632,120 @@ impl World {
         }
     }
 
-    /// The captain takes a full jar, and has another while the account's last.
+    /// The captain takes back the day's jar, once full, and gives the next day's.
     fn captain(&mut self, id: u32, npc_id: u32, option: u8) {
-        let mut dialog = npc::DialogBuilder::new();
-        let p = self.player(id);
+        let p = &self.players[&id];
         let (level, account, jar) = (p.hero.level, p.account, p.hero.jar);
-        let kinds = data::get().hunts();
-        let levels: Vec<u32> = kinds.iter().map(|(_, m)| m.level).collect();
-        let named = |key: &str, prey| {
-            let kind = kinds.iter().find(|(_, m)| m.level == prey);
-            net::Line::new(key).with(Arg::Monster(
-                kind.map_or(String::new(), |k| k.1.key.clone()),
-            ))
-        };
-        if jar.full() {
-            let silver = rules::hunt::jar_silver(level);
-            let Some(silver_now) = p.hero.silver.checked_add(silver) else {
-                return p.notice("silver_full");
+        if let Some(errand) = rules::errand::at(p.hero.errand) {
+            // He has nothing for who is still on the first errands.
+            let line = match errand.keeper(p.hero.profession) {
+                Some(npc) if npc.key != self.npcs[&npc_id].key => {
+                    net::Line::new("errand_other").with(Arg::Npc(npc.key.clone()))
+                }
+                _ => prey_line("jar_wait", jar.prey),
             };
-            p.hero.silver = silver_now;
-            p.hero.jar = Default::default();
-            self.earn(id, rules::hunt::jar_exp(level));
-            self.tell_near(id, Down::Rose(id));
-            self.save_jar(id);
-            dialog = dialog.text(net::Line::new("jar_done").with(Arg::Number(silver)));
-        } else if levels.contains(&jar.prey) {
-            let dialog = dialog.text(named("jar_wait", jar.prey)).close("jar_go");
-            return self.npc_says(id, npc_id, dialog.build());
+            return self.npc_says(id, npc_id, npc::told(line));
         }
-        let left = self.hunts[&account].left;
-        if left == 0 {
-            let dialog = dialog.text("jar_none").close("understood");
-            return self.npc_says(id, npc_id, dialog.build());
+        if jar.full() {
+            let levels = rules::hunt::day_levels(level);
+            if let Some(silver) = self.hand_in(id, levels) {
+                let done = net::Line::new("jar_done").with(Arg::Number(silver));
+                self.npc_says(id, npc_id, npc::told(done));
+            }
+            return;
         }
-        let prey = rules::hunt::next_prey(&levels, self.players[&id].hero.level, left);
+        if jar.prey > 0 {
+            return self.npc_says(id, npc_id, npc::told(prey_line("jar_wait", jar.prey)));
+        }
+        if self.hunts[&account].left == 0 {
+            return self.npc_says(id, npc_id, npc::told("jar_none"));
+        }
+        let levels: Vec<u32> = (data::get().hunts().iter()).map(|(_, m)| m.level).collect();
+        let prey = rules::hunt::next_prey(&levels, level, npc::day(self.now()));
         if option == 1 {
-            self.hunts.get_mut(&account).unwrap().left -= 1;
-            self.player(id).hero.jar = rules::hunt::Jar { prey, souls: 0 };
+            self.hunts.get_mut(&account).unwrap().left = 0;
+            self.player(id).hero.jar = rules::hunt::Jar::of_day(prey);
             self.save_jar(id);
+            // Both at once, or a crash would give the account a second one.
+            self.save_all();
             return Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
         }
-        let dialog = dialog.text(named("jar_story", prey)).option(1, "jar_yes");
-        self.npc_says(id, npc_id, dialog.close("not_yet").build());
+        let story = npc::DialogBuilder::new().text(prey_line("jar_story", prey));
+        let dialog = story.option(1, "jar_yes").close("not_yet").build();
+        self.npc_says(id, npc_id, dialog);
     }
 
-    /// Tells and soon saves hero `id`'s jar and how many its account has left.
+    /// Hero `id` gives back its full jar, if it has one, for the rest of the `levels` it is worth
+    /// and silver: how much, or none if its purse is full.
+    fn hand_in(&mut self, id: u32, levels: f64) -> Option<u32> {
+        let p = self.player(id);
+        let (level, jar) = (p.hero.level, p.hero.jar);
+        let (levels, holds) = match jar.prey {
+            0 => (levels, 30),
+            _ => (levels * (1.0 - rules::hunt::BY_SOULS), jar.holds),
+        };
+        let silver = rules::hunt::jar_silver(level, holds);
+        let Some(all) = p.hero.silver.checked_add(silver) else {
+            p.notice("silver_full");
+            return None;
+        };
+        p.hero.silver = all;
+        p.hero.jar = Default::default();
+        self.earn(id, rules::hunt::exp_of(level, levels));
+        self.tell_near(id, Down::Rose(id));
+        self.save_jar(id);
+        Some(silver)
+    }
+
+    /// Whether `npc_id` has something to say about the first errands of hero `id`, and says it.
+    fn runs_errand(&mut self, id: u32, npc_id: u32, option: u8) -> bool {
+        let hero = &self.players[&id].hero;
+        let Some(errand) = rules::errand::at(hero.errand) else {
+            return false;
+        };
+        let keeper = errand.keeper(hero.profession);
+        if keeper.is_none_or(|k| k.key != self.npcs[&npc_id].key) {
+            return false;
+        }
+        let says = |what: &str| net::Line::new(format!("{}_{what}", errand.key));
+        match errand.jar() {
+            Some(_) if hero.jar.prey > 0 && !hero.jar.full() => return false,
+            Some(jar) if hero.jar.prey == 0 => {
+                if option == 1 {
+                    self.player(id).hero.jar = jar;
+                    self.save_jar(id);
+                    Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
+                } else {
+                    let story = npc::DialogBuilder::new().text(says("story"));
+                    let dialog = story.option(1, "jar_yes").close("not_yet").build();
+                    self.npc_says(id, npc_id, dialog);
+                }
+                return true;
+            }
+            _ => {}
+        }
+        let next = rules::errand::next(hero.errand);
+        if let Some(silver) = self.hand_in(id, errand.levels) {
+            self.player(id).hero.errand = next;
+            self.save_jar(id);
+            let done = says("done").with(Arg::Number(silver));
+            self.npc_says(id, npc_id, npc::told(done));
+            self.expected(id);
+        }
+        true
+    }
+
+    /// Tells hero `id` who waits for it on its first errands.
+    fn expected(&self, id: u32) {
+        let p = &self.players[&id];
+        let errand = rules::errand::at(p.hero.errand);
+        if let Some(npc) = errand.and_then(|e| e.keeper(p.hero.profession)) {
+            let line = net::Line::new("errand_waits").with(Arg::Npc(npc.key.clone()));
+            p.tell(Down::Notice(line));
+        }
+    }
+
+    /// Tells and soon saves hero `id`'s jar and errand, and whether its account has the day's.
     fn save_jar(&mut self, id: u32) {
         let p = self.player(id);
         p.dirty = true;
@@ -3341,6 +3428,9 @@ impl World {
     }
 
     fn run_npc(&mut self, conn: u32, npc_id: u32, option: u8, input: &str) {
+        if option != npc::CLOSE_OPTION && self.runs_errand(conn, npc_id, option) {
+            return;
+        }
         let p = &self.players[&conn];
         let reply = self.npcs[&npc_id].talk(&p.hero, option, input);
         match reply {
@@ -5212,6 +5302,15 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
 }
 
 /// So much silver as it lies on the ground, if any: the more, the bigger the heap.
+/// The line `key` about the monster of level `prey`.
+fn prey_line(key: &str, prey: u32) -> net::Line {
+    let kinds = data::get().hunts();
+    let kind = kinds.iter().find(|(_, m)| m.level == prey);
+    net::Line::new(key).with(Arg::Monster(
+        kind.map_or(String::new(), |(_, m)| m.key.clone()),
+    ))
+}
+
 fn coins(silver: u32) -> Option<net::Stack> {
     let heap = match silver {
         0 => return None,
