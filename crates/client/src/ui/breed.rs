@@ -1,7 +1,7 @@
-//! Breeding steeds, laid out as the client's first `CDlgMountAppend` (`HorseUp/MainBG.dds`).
+//! Breeding steeds and joining gear, laid out as the client's first `CDlgMountAppend` (`HorseUp/MainBG.dds`).
 use super::*;
 use rules::gear::{is_steed, steed_lineage};
-use rules::steed;
+use rules::{forge, steed};
 
 pub(super) const WINDOW: &str = "0-breed";
 pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(342.0, 496.0);
@@ -32,6 +32,8 @@ const WON: &str = "upequipwin";
 
 #[derive(Default)]
 pub(super) struct BreedUi {
+    /// It joins gear, not steeds.
+    gear: bool,
     /// The bag slots put in, and their stacks.
     major: Option<(usize, Stack)>,
     minor: Option<(usize, Stack)>,
@@ -41,10 +43,13 @@ pub(super) struct BreedUi {
 }
 
 impl Ui {
-    pub fn open_breed(&mut self) {
+    pub fn open_breed(&mut self, gear: bool) {
         let opened = self.npc_opens_bag();
         self.close_shop();
-        self.breed = Some(BreedUi::default());
+        self.breed = Some(BreedUi {
+            gear,
+            ..BreedUi::default()
+        });
         self.bag = true;
         self.shop_bag = opened;
     }
@@ -72,6 +77,9 @@ impl Ui {
         let [Some(major), Some(minor)] = steeds else {
             return [None; 2];
         };
+        if !is_steed(major.id) {
+            return [forge::join(major, minor), None];
+        }
         [false, true].map(|new| steed::breed(major, minor, new))
     }
 
@@ -99,27 +107,48 @@ impl Ui {
         if self.reserved(slot) || [major, minor].iter().flatten().any(|&(i, _)| i == slot) {
             return;
         }
-        if !is_steed(stack.id) {
+        let gear = self.joins_gear();
+        if !gear && !is_steed(stack.id) {
             return self.refuse("breed_wrong_item");
         }
+        let stone = gear && forge::stone(stack.id).is_some();
         let first = match self.hit(self.mouse) {
+            _ if stone => false,
             Some("breed-major") => true,
             Some("breed-minor") => false,
             _ => major.is_none(),
         };
+        if gear && !stone && !rules::gear::can_bless(stack.id) {
+            return self.refuse("join_wrong_item");
+        }
         let put = Some((slot, stack));
         let (major, minor) = if first { (put, minor) } else { (major, put) };
-        if steed::gives(steed_lineage(stack.id)).is_none() && !first {
+        if !gear && steed::gives(steed_lineage(stack.id)).is_none() && !first {
             return self.refuse("breed_minor_high");
         }
         if let (Some((_, major)), Some((_, minor))) = (major, minor)
-            && let Some(why) = steed::refuses(major, minor)
+            && let Some(why) = match gear {
+                true => forge::refuses(major, minor),
+                false => steed::refuses(major, minor),
+            }
         {
             return self.refuse(why);
         }
         if let Some(b) = &mut self.breed {
             (b.major, b.minor) = (major, minor);
         }
+    }
+
+    fn joins_gear(&self) -> bool {
+        self.breed.as_ref().is_some_and(|b| b.gear)
+    }
+
+    /// Whether the window open takes item `id`.
+    pub(super) fn breed_takes(&self, id: u32) -> bool {
+        (self.breed.as_ref()).is_some_and(|b| match b.gear {
+            true => rules::gear::can_bless(id) || forge::stone(id).is_some(),
+            false => is_steed(id),
+        })
     }
 
     pub(super) fn asking_to_breed(&self) -> bool {
@@ -152,7 +181,8 @@ impl Ui {
             "breed-ok" => {
                 if let Some(new) = self.breed.as_mut().and_then(|b| b.ask.take())
                     && let [Some(major), Some(minor)] = self.breed_steeds()
-                    && steed::breed(major.1, minor.1, new).is_some()
+                    && Self::breed_previews_of([Some(major.1), Some(minor.1)])[usize::from(new)]
+                        .is_some()
                 {
                     self.breed_ask = Some((major, minor, new));
                 }
@@ -167,10 +197,7 @@ impl Ui {
             "breed-major" => self.breed_steeds()[0].map(|(_, s)| s),
             "breed-minor" => self.breed_steeds()[1].map(|(_, s)| s),
             "breed-preview 0" | "breed-preview 1" => {
-                let [Some((_, major)), Some((_, minor))] = self.breed_steeds() else {
-                    return None;
-                };
-                steed::breed(major, minor, hit == "breed-preview 1")
+                self.breed_previews()[usize::from(hit == "breed-preview 1")]
             }
             _ => None,
         }
@@ -184,9 +211,15 @@ impl Ui {
         match steed {
             Some(stack) => {
                 self.item_picture(pen, stack.id, at, size, 0.0);
-                let name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
+                let mut name = data::get()
+                    .item(stack.id)
+                    .map_or("", |i| &i.name)
+                    .to_owned();
+                if stack.plus > 0 {
+                    name.push_str(&format!(" +{}", stack.plus));
+                }
                 let middle = at + Vec2::new(BOX / 2.0, BOX + 11.0);
-                self.heading(pen, name, middle, (BOX + 20.0, 13.0), kit::CREAM);
+                self.heading(pen, &name, middle, (BOX + 20.0, 13.0), kit::CREAM);
             }
             None => self.heading(pen, data::text(word), at + BOX / 2.0, (100.0, 18.0), FAINT),
         }
@@ -223,26 +256,39 @@ impl Ui {
     }
 
     fn breed_lineage(&self, pen: &mut Pen, at: Vec2, steeds: [Option<Stack>; 2]) {
-        for (i, word) in ["breed_lineage", "breed_level"].into_iter().enumerate() {
-            let pos = at + Vec2::new(18.0, 198.0 + 17.0 * i as f32);
+        let gear = self.joins_gear();
+        let words = match gear {
+            true => ["join_plus", ""],
+            false => ["breed_lineage", "breed_level"],
+        };
+        for (i, word) in words.into_iter().enumerate().filter(|(_, w)| !w.is_empty()) {
+            let y = if gear { 206.0 } else { 198.0 + 17.0 * i as f32 };
+            let pos = at + Vec2::new(18.0, y);
             pen.text(&self.font, data::text(word), pos, PX, kit::CREAM);
         }
         let bar = at + BAR.0;
         Self::art(pen, "lineage_bar", bar, BAR.1);
         let Some(major) = steeds[0] else { return };
-        let lineage = steed_lineage(major.id);
+        let (lineage, points) = match gear {
+            true => (major.plus, major.points),
+            false => (steed_lineage(major.id), major.progress),
+        };
         let level = lineage.to_string();
         self.heading(pen, &level, bar + ORB, (30.0, 18.0), kit::CREAM);
-        let Some(needed) = steed::needs(lineage) else {
+        let full = gear && lineage == forge::MAX_PLUS;
+        let Some(needed) = steed::needs(lineage).filter(|_| !full) else {
             return;
         };
-        let gain = steeds[1].and_then(|s| steed::gives(steed_lineage(s.id)));
+        let gain = steeds[1].and_then(|s| match gear {
+            true => forge::holds(s),
+            false => steed::gives(steed_lineage(s.id)),
+        });
         let (hollow, size) = (bar + HOLLOW.0, HOLLOW.1);
         let path = COLOURS[0];
         let share = |n: u32| (n as f32 / needed as f32).min(1.0);
         for (progress, tint) in [
-            (major.progress + gain.unwrap_or(0), [1.0, 1.0, 1.0, 0.45]),
-            (major.progress, WHITE),
+            (points + gain.unwrap_or(0), [1.0, 1.0, 1.0, 0.45]),
+            (points, WHITE),
         ] {
             if pen.gfx.texture_size(path).is_some() {
                 let size = Vec2::new(size.x * share(progress), size.y);
@@ -250,7 +296,7 @@ impl Ui {
                 pen.f.quad(path, hollow, size, uv, tint);
             }
         }
-        let have = data::number(major.progress);
+        let have = data::number(points);
         let plus = gain.map_or(String::new(), |n| format!(" +{}", data::number(n)));
         let of = format!("{have}{plus} / {}", data::number(needed));
         let color = if gain.is_some() { GAIN } else { WHITE };
@@ -269,7 +315,7 @@ impl Ui {
         if steeds.contains(&None) {
             b.ask = None;
         }
-        let (won_at, asking) = (b.won_at, b.ask.is_some());
+        let (won_at, asking, gear) = (b.won_at, b.ask.is_some(), b.gear);
         let steeds = steeds.map(|put| put.map(|(_, stack)| stack));
         let previews = Self::breed_previews_of(steeds);
         let Some(at) = self.at(WINDOW) else { return };
@@ -278,7 +324,7 @@ impl Ui {
         let middle = at + Vec2::new(WINDOW_SIZE.x / 2.0, 18.0);
         self.heading(
             pen,
-            data::text("breed_title"),
+            data::text(if gear { "join_title" } else { "breed_title" }),
             middle,
             (250.0, 17.0),
             arena::GOLD,
@@ -306,7 +352,11 @@ impl Ui {
         let line = Vec2::new(WINDOW_SIZE.x - 32.0, pen.f.hairline());
         pen.fill(at + Vec2::new(16.0, LINE_Y), line, kit::BRASS_DARK);
 
-        for (i, (x, steed)) in COLUMNS.into_iter().zip(previews).enumerate() {
+        let columns = match gear {
+            true => vec![(WINDOW_SIZE.x - BOX) / 2.0],
+            false => COLUMNS.to_vec(),
+        };
+        for (i, (x, steed)) in columns.into_iter().zip(previews).enumerate() {
             let place = at + Vec2::new(x, PREVIEWS_Y);
             let (preview_key, key, word) = [
                 ("breed-preview 0", "breed-original", "breed_original"),
@@ -314,9 +364,15 @@ impl Ui {
             ][i];
             self.breed_box(pen, preview_key, place, "bless_preview", steed);
             let bars = place + Vec2::new((BOX - COLOUR.x) / 2.0, BOX + 24.0);
-            self.breed_colours(pen, bars, steed, steeds[0]);
+            let word = if gear { "join" } else { word };
+            if !gear {
+                self.breed_colours(pen, bars, steed, steeds[0]);
+            }
             let look = if steed.is_some() { Look::Up } else { Look::Off };
-            let button = Vec2::new((BOX - arena::SMALL.x) / 2.0, BOX + 80.0);
+            let button = Vec2::new(
+                (BOX - arena::SMALL.x) / 2.0,
+                if gear { BOX + 32.0 } else { BOX + 80.0 },
+            );
             let button = (place + button, arena::SMALL);
             self.word_button(pen, key, button, data::text(word), look);
         }
@@ -332,7 +388,7 @@ impl Ui {
         }
         if let ([Some(major), Some(minor)], true) = (steeds, asking) {
             let name = |s: Stack| data::get().item(s.id).map_or("", |i| i.name.as_str());
-            let ask = data::text("breed_ask")
+            let ask = data::text(if gear { "join_ask" } else { "breed_ask" })
                 .replacen("%s", name(minor), 1)
                 .replacen("%s", name(major), 1);
             self.confirm(pen, WINDOW, &ask, ["breed-ok", "breed-cancel"]);

@@ -37,7 +37,7 @@ A player comes back because the world is worth it. The game never says what wait
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for looks that nobody sells |
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
-| Forge | 1 meteor | 2 min | Better gear |
+| Forge | What the hunt left | 2 min | Better gear |
 | Lesson | 1, while hunting, from level 70 | 0 | Study points for subclasses |
 
 - The Quest window lists what is left of the day, and the way to each. Below level 40 kills are free, so none are counted.
@@ -83,12 +83,12 @@ We do not win by catching bots. We win when a bot gains little.
 Trade and risk are half of this game; daily limits must not kill them. So we limit **what a hero can take in**, not what players may trade.
 
 - Meteors, plain gear and silver stay free to trade.
-- A hero can use only so many meteors a day. A hundred bots that feed one hero make it no faster than others.
+- A hero can use as many meteors and Dragon Balls as it has. So a hundred bots can feed one hero: what holds them is the 300 paid kills of a day, and that super and +9 are little stronger than plain.
 - An upgrade binds the thing to its hero. Nobody buys a finished weapon.
 - What the tower gives is part of the hero and cannot be traded.
 - A killed hero may lose unbound things from its bag, never bound gear.
 
-The forge does this now (`systems/gear.md`), and `systems/pk.md` says what death costs.
+`systems/gear.md` has the forge, and `systems/pk.md` says what death costs.
 
 ## What we believe now
 

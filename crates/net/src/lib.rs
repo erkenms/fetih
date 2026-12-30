@@ -383,8 +383,7 @@ pub struct Hero {
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
     pub tower: Tower,
-    /// Meteors it may bring to the forge, and lessons it may learn.
-    pub forge: Daily,
+    /// Lessons it may learn.
     pub lessons: Daily,
     /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
     #[serde(skip)]
@@ -1105,7 +1104,7 @@ pub enum Up {
         stack: Stack,
     },
     /// Breeds the minor steed into the major one, each a bag slot and its stack; `new` gives
-    /// the breed of their colours mixed.
+    /// the breed of their colours mixed. Or joins a piece of gear or a stone into another piece.
     Breed {
         major: (usize, Stack),
         minor: (usize, Stack),
@@ -1510,6 +1509,7 @@ pub enum Down {
     GroundItem {
         id: u32,
         type_id: u32,
+        plus: u32,
         cell: Cell,
     },
     GroundGone(u32),
@@ -1639,7 +1639,6 @@ pub enum Down {
     Honor(u32),
     /// The hero won a floor of the tower.
     Tower(Tower),
-    Forge(Daily),
     /// The lessons left, and how many kills the hero has made for the day's.
     Lessons(Daily, u32),
     /// Where the thief is, of whom only a glint is seen.
@@ -1744,8 +1743,10 @@ pub enum Down {
     BlessOpen,
     /// The blessing asked for was given.
     Blessed,
-    /// Open `CDlgMountAppend` to breed steeds.
-    BreedOpen,
+    /// Open `CDlgMountAppend`: to breed steeds, or to join `gear`.
+    BreedOpen {
+        gear: bool,
+    },
     /// The steeds asked for were bred.
     Bred,
     /// Hero `id` changed its avatar to this `playerface` ID.

@@ -5397,7 +5397,7 @@ about = "Use it to dye your hair white"
 
 [dragon_ball]
 name = "DragonBall"
-about = "A rare treasure that players trade. A shop pays silver for it."
+about = "ArtisanWind in the Market makes equipment finer with it."
 
 [pheasant_egg]
 name = "PheasantEgg"
@@ -5464,6 +5464,18 @@ about = "[Lv.70 Promotion] This item is required to get promoted when you reach 
 name = "MoonBox"
 about = "Required for promotion at Level 110. Every monster king drops one."
 
+[plus_stone_1]
+name = "+1Stone"
+about = "ArtisanWind in the Market joins it into equipment."
+
+[plus_stone_2]
+name = "+2Stone"
+about = "ArtisanWind in the Market joins it into equipment."
+
+[plus_stone_3]
+name = "+3Stone"
+about = "ArtisanWind in the Market joins it into equipment."
+
 [super_tortoise_gem]
 name = "SuperTortoiseGem"
 about = "Ethereal in the Market blesses your equipment with it."
@@ -5474,7 +5486,7 @@ about = "Take it to the Mount Officer in Phoenix Castle. He gives a steed for it
 
 [meteor]
 name = "Meteor"
-about = "ArtisanWind in the Market works it into gear. Required for promotion at Level 100. Monsters from Level 40 up drop it. LoveStone in the Market takes 3 of them for a divorce."
+about = "ArtisanWind in the Market raises the level of equipment with it. Required for promotion at Level 100. LoveStone in the Market takes 3 of them for a divorce."
 
 [silver_coins]
 name = "Silver"

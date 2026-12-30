@@ -475,7 +475,6 @@ pub struct Hero {
     pub subclasses: net::Subclasses,
     pub tree: net::Tree,
     pub tower: net::Tower,
-    pub forge: net::Daily,
     pub lessons: net::Daily,
     /// Kills that count for the day's lesson so far.
     pub learning: u32,

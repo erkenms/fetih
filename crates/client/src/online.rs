@@ -1414,7 +1414,7 @@ impl Game {
             Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
             Down::BlessOpen => self.ui.open_bless(),
             Down::Blessed => self.ui.blessed(now),
-            Down::BreedOpen => self.ui.open_breed(),
+            Down::BreedOpen { gear } => self.ui.open_breed(gear),
             Down::Bred => self.ui.bred(now),
             Down::FaceChanged { id, face } => {
                 if o.id == id {
@@ -1740,7 +1740,6 @@ impl Game {
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,
             Down::Tower(tower) => self.hero.tower = tower,
-            Down::Forge(forge) => self.hero.forge = forge,
             Down::Lessons(lessons, kills) => {
                 (self.hero.lessons, self.hero.learning) = (lessons, kills);
             }
@@ -1928,10 +1927,16 @@ impl Game {
                 spell,
                 impact,
             } => self.apply_skill_impact(id, by, spell, impact, now),
-            Down::GroundItem { id, type_id, cell } => {
+            Down::GroundItem {
+                id,
+                type_id,
+                plus,
+                cell,
+            } => {
                 self.ground.push(GroundItem {
                     id,
                     type_id,
+                    plus,
                     cell: IVec2::from_array(cell),
                 });
             }

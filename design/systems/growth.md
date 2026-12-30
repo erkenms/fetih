@@ -44,6 +44,8 @@ How many weaker heroes one level 140 beats if they come together, by plain blows
 
 The last column is already near what a hero should be. So sockets, a weapon's soul and life added to gear must not simply come on top: together no more than a quarter more harm and a quarter more life, and mostly **other** things than strength (a gem that changes a skill, more mana, faster steps). If they need more room, take it from the blessings, which are the largest part of that column.
 
+**The plus** (`gear.md`) is the first to take from that room: +9 on every piece is by estimate a fifth more harm and somewhat more life and defense. The table above does not count it. It takes nearly all the room, so sockets and soul must bring other things than strength.
+
 ## Weak
 
 - Skills that strike many are not in the table. Ten new heroes under one ultimate may fall at once.

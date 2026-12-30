@@ -91,7 +91,9 @@ pub enum Reply {
     OpenFace,
     OpenBooth,
     OpenBless,
-    OpenBreed,
+    OpenBreed {
+        gear: bool,
+    },
     ChangeHair(u32),
     Marriage(u8),
     /// Takes the hero on in this subclass, for its study points.
@@ -280,7 +282,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Booth(_) => Reply::OpenBooth,
         Job::Beautician => Reply::OpenFace,
         Job::Blesses => Reply::OpenBless,
-        Job::Breeds => Reply::OpenBreed,
+        Job::Breeds => Reply::OpenBreed { gear: false },
         Job::Barber => barber(hero, option),
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
@@ -457,26 +459,32 @@ fn tower(hero: &Hero, option: u8) -> Reply {
 }
 
 /// What the smith does to a piece: options `TEMPER` and `RAISE` ask which, those past them do it.
+/// `JOIN` opens the window that joins two.
+const JOIN: u8 = 10;
 const TEMPER: u8 = 20;
 const RAISE: u8 = 40;
 
 fn forge(hero: &Hero, option: u8) -> Reply {
     match option {
+        JOIN => return Reply::OpenBreed { gear: true },
         TEMPER => return Reply::Show(tempers(hero)),
         RAISE => return Reply::Show(raises(hero)),
         TEMPER..RAISE => return Reply::Temper(usize::from(option - TEMPER - 1)),
         RAISE.. => return Reply::Raise(usize::from(option - RAISE - 1)),
         _ => {}
     }
-    let low = hero.level < rules::forge::FROM_LEVEL;
-    let from = Arg::Number(rules::forge::FROM_LEVEL);
-    let mut dialog = DialogBuilder::new();
-    dialog = match hero.forge.left {
-        _ if low => dialog.text(Line::new("forge_low").with(from)),
-        0 => dialog.text("forge_tomorrow"),
-        _ => (dialog.text("forge_story")).option(TEMPER, "forge_temper"),
-    };
-    Reply::Show(dialog.option(RAISE, "forge_raise").close("not_yet").build())
+    let dialog = DialogBuilder::new()
+        .text("forge_story")
+        .option(RAISE, "forge_raise")
+        .option(TEMPER, "forge_temper")
+        .option(JOIN, "forge_join");
+    Reply::Show(dialog.close("not_yet").build())
+}
+
+fn held(hero: &Hero, key: &str) -> u32 {
+    let id = data::get().items[key];
+    let held = hero.bag.iter().flatten().filter(|s| s[0] == id);
+    held.map(|s| s[1]).sum()
 }
 
 /// The pieces the hero wears, each by the option past `first` that picks it.
@@ -489,12 +497,8 @@ fn pieces(hero: &Hero, first: u8) -> impl Iterator<Item = (u8, Stack)> + use<> {
 
 fn tempers(hero: &Hero) -> NpcDialog {
     let mut dialog = DialogBuilder::new();
-    let meteor = data::get().items["meteor"];
-    if hero.forge.left == 0 {
-        return dialog.text("forge_tomorrow").understood();
-    }
-    if !hero.bag.iter().flatten().any(|&[id, ..]| id == meteor) {
-        return dialog.text("forge_no_meteor").understood();
+    if held(hero, "dragon_ball") == 0 {
+        return dialog.text("forge_no_ball").understood();
     }
     dialog = dialog.text("forge_which");
     for (option, piece) in pieces(hero, TEMPER) {
@@ -513,14 +517,18 @@ fn tempers(hero: &Hero) -> NpcDialog {
 fn raises(hero: &Hero) -> NpcDialog {
     let mut dialog = DialogBuilder::new();
     let profession = rules::hero::Profession(hero.profession);
+    let meteors = held(hero, "meteor");
+    if meteors == 0 {
+        return dialog.text("forge_no_meteor").understood();
+    }
     let mut raised = pieces(hero, RAISE)
         .filter_map(|(option, piece)| {
-            let (next, silver) = rules::forge::raise(piece, profession, hero.level)?;
+            let (next, needed) = rules::forge::raise(piece, profession, hero.level, meteors)?;
             let level = data::get().item(next.id)?.level;
             let line = Line::new("forge_raise_to")
                 .with(Arg::Item(piece.id))
                 .with(Arg::Number(level))
-                .with(Arg::Number(silver));
+                .with(Arg::Number(needed));
             Some((option, line))
         })
         .peekable();

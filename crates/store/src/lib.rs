@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 28;
+const SCHEMA: i64 = 29;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -62,6 +62,8 @@ const STEPS: &[&str] = &[
         skills = trim(replace(replace(',' || skills, ',3060:', ',31022:'), ',1165:', ',31023:'), ',')",
     "DROP TABLE guild_member;
      DROP TABLE guild_of_week",
+    "ALTER TABLE hero DROP COLUMN forge_left;
+     ALTER TABLE hero DROP COLUMN forge_day",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -209,8 +211,6 @@ CREATE TABLE hero (
     tower_at INTEGER NOT NULL DEFAULT 0,
     -- Of the honor its arena rows say it earned.
     honor_spent INTEGER NOT NULL DEFAULT 0,
-    forge_left INTEGER NOT NULL DEFAULT 0,
-    forge_day INTEGER NOT NULL DEFAULT 0,
     lessons_left INTEGER NOT NULL DEFAULT 0,
     lessons_day INTEGER NOT NULL DEFAULT 0,
     -- One more than the horses it brought back to the trainer; 0 if it isn't after them.

@@ -5397,7 +5397,7 @@ about = "Saçlarını beyaza boyamak için kullan"
 
 [dragon_ball]
 name = "EjderTopu"
-about = "Oyuncuların takas ettiği nadir bir hazine. Dükkânlar onu gümüşle satın alır."
+about = "Market'teki RüzgarUsta bununla ekipmanın kalitesini yükseltir."
 
 [pheasant_egg]
 name = "SülünYumurtası"
@@ -5464,6 +5464,18 @@ about = "[Sv. 70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gereki
 name = "AyKutusu"
 about = "110. seviyede terfi etmek için gerekli eşya. Her canavar kralı bir tane düşürür."
 
+[plus_stone_1]
+name = "+1Taş"
+about = "Market'teki RüzgarUsta bunu ekipmana işler."
+
+[plus_stone_2]
+name = "+2Taş"
+about = "Market'teki RüzgarUsta bunu ekipmana işler."
+
+[plus_stone_3]
+name = "+3Taş"
+about = "Market'teki RüzgarUsta bunu ekipmana işler."
+
 [super_tortoise_gem]
 name = "SüperKaplumbağaCevheri"
 about = "Market'teki Ethereal bununla ekipmanını kutsar."
@@ -5474,7 +5486,7 @@ about = "Onu Anka Kalesi'ndeki Binek Subayına götür. Karşılığında bir bi
 
 [meteor]
 name = "Meteor"
-about = "Market'teki RüzgarUsta onu giydiklerine işler. 100. seviyede terfi etmek için gerekli. 40. seviyeden itibaren canavarlar düşürür. Market'teki AşkTaşı boşanma için 3 tane ister."
+about = "Market'teki RüzgarUsta bununla ekipmanın seviyesini yükseltir. 100. seviyede terfi etmek için gerekli. Market'teki AşkTaşı boşanma için 3 tane ister."
 
 [silver_coins]
 name = "Gümüş"

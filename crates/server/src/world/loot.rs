@@ -3,7 +3,7 @@
 
 use super::*;
 use data::{Job, Monster};
-use rules::gear::Gear;
+use rules::gear::{Gear, Stack};
 use std::sync::OnceLock;
 
 const SLOTS: [Gear; 7] = [
@@ -16,11 +16,20 @@ const SLOTS: [Gear; 7] = [
     Gear::Left,
 ];
 /// Of so many kills one leaves a refined, a unique, an elite and a super piece.
-const ONE_IN: [u32; 4] = [100, 400, 1800, 9000];
+const ONE_IN: [u32; 4] = [70, 400, 1800, 20_000];
+/// And of so many one leaves a plain piece with a plus of one.
+const PLUS_IN: u32 = 40;
 /// Those above the common ones leave it so many times as often.
-const LEADER: u32 = 3;
+const LEADER: u32 = 5;
 /// Percent of the pieces a king or another boss leaves, each time one, that are of each grade.
 const OF_BOSS: [u32; 4] = [43, 40, 15, 2];
+/// Of so many bosses one leaves a stone, and percent of the stones that are of each plus.
+const STONE: u32 = 5;
+const STONES: [(&str, u32); 3] = [
+    ("plus_stone_1", 80),
+    ("plus_stone_2", 17),
+    ("plus_stone_3", 3),
+];
 /// Of so many bosses one leaves a gem for the blessing.
 const GEM: u32 = 20;
 /// A piece is at most this much above the monster's level, and so much below.
@@ -71,15 +80,26 @@ impl World {
     }
 
     /// What a monster of `kind` leaves for a hero with `fortune` percent of the common luck.
-    pub(super) fn gear_left(&mut self, kind: &Monster, fortune: u32) -> Vec<u32> {
+    pub(super) fn gear_left(&mut self, kind: &Monster, fortune: u32) -> Vec<Stack> {
         let mut left = Vec::new();
-        // No dove has a sword on it.
-        if !kind.purse && !kind.boss {
+        let leads = kind.king.is_some() || kind.messenger || kind.key.ends_with("_elite");
+        // No common dove has a sword on it; those who lead have taken one from somebody.
+        if !kind.purse && !kind.boss && !leads {
             return left;
         }
+        let items = &data::get().items;
         let grade = if kind.boss {
             if self.below(GEM * 100) < fortune {
-                left.push(data::get().items["super_tortoise_gem"]);
+                left.push(Stack::new(items["super_tortoise_gem"], 1));
+            }
+            if self.below(STONE * 100) < fortune {
+                let mut roll = self.below(100);
+                let stone = STONES.iter().find(|&&(_, share)| {
+                    let here = roll < share;
+                    roll = roll.saturating_sub(share);
+                    here
+                });
+                left.extend(stone.map(|(key, _)| Stack::new(items[*key], 1)));
             }
             let mut roll = self.below(100);
             OF_BOSS.iter().position(|&share| {
@@ -88,12 +108,20 @@ impl World {
                 here
             })
         } else {
-            let leads = kind.king.is_some() || kind.key.ends_with("_elite");
             let luck = fortune * if leads { LEADER } else { 1 };
             (0..4).rev().find(|&g| self.below(ONE_IN[g] * 100) < luck)
         };
         if let Some(grade) = grade {
-            left.extend(self.piece(kind.level).map(|id| id + 3 + grade as u32));
+            let piece = self.piece(kind.level);
+            left.extend(piece.map(|id| Stack::new(id + 3 + grade as u32, 1)));
+        }
+        let luck = fortune * if leads || kind.boss { LEADER } else { 1 };
+        if self.below(PLUS_IN * 100) < luck {
+            let piece = self.piece(kind.level);
+            left.extend(piece.map(|id| Stack {
+                plus: 1,
+                ..Stack::new(id, 1)
+            }));
         }
         left
     }

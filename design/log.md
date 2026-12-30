@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Meteors for level, Dragon Balls for grade, and the plus
+
+The forge took one meteor a day from level 50, for the grade, and silver for the level. Now it works from the first level and without a limit: meteors raise the level, Dragon Balls the grade, and two pieces of a type, or a stone, join into a plus up to +9. Leaders and bosses leave more of everything. So nearly every hunt leaves something to use or to sell.
+
+- From Conquer, all three, with its own points for the plus; from Path of Exile, that what falls is mostly what one makes gear with; from Metin2, the plus on a piece as the goods of a market.
+
+Scripted heroes used each of the three. No person has played it.
+
 ## 2026-12-30: A dove has no purse
 
 Every kill paid silver, and doves left swords. Now bandits and robbers leave a purse now and then, beasts something of their own that a shop buys, and gear comes only from who could carry it. The average silver is the same.
@@ -68,14 +76,9 @@ The owner played, and found a phone game. Out went the captain who called to new
 
 The tower became the Seal Tower, with a past, a keeper at the palace door, and gates in place of a keeper who appeared inside. All thousand floors exist by a rule. This page's rules changed with it: read "What this game is" in `README.md`.
 
-## 2026-12-29: Count the arrows a bow can use
-
-On floor 60 an archer spent 159 arrows. The quiver showed 100 at the start both with a single bundle and with four. It now adds every usable spare, keeping the bundle counts under the mouse.
-
-A scripted archer saw 400 with three spare bundles and 300 with only those spares. Five shots across a reload took 301 to 296. Arrows above the hero’s level added nothing. We checked empty and five-digit counts, but did not offer arrows in a trade.
-
 ## Older
 
+- 2026-12-29: The quiver counts all the arrows a bow can use.
 - 2026-12-29: A hunt for tomorrow at the last ground.
 - 2026-12-29: Glacier fights wait at the far end without spawn aggro.
 - 2026-12-29: Glacier floors 61 to 70 with no jumping.

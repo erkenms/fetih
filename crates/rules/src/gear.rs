@@ -351,9 +351,12 @@ pub struct Stack {
     pub bound: bool,
     /// What a steed bred away from its breed's own colour has; else black.
     pub colour: [u8; 3],
-    /// How far a steed is on its way to the next lineage, or how many meteors lie in a piece of
-    /// gear on its way to the next grade.
+    /// How far a steed is on its way to the next lineage, or how many Dragon Balls lie in a piece
+    /// of gear on its way to the next grade.
     pub progress: u32,
+    /// The plus of a piece of gear, and its points on the way to the next.
+    pub plus: u32,
+    pub points: u32,
 }
 
 impl Stack {
@@ -366,6 +369,8 @@ impl Stack {
             bound: false,
             colour: [0; 3],
             progress: 0,
+            plus: 0,
+            points: 0,
         }
     }
 }
@@ -379,7 +384,8 @@ pub fn is_bound([_, _, bless]: [u32; 3]) -> bool {
 
 impl From<[u32; 3]> for Stack {
     /// A steed, never blessed and always one, has its first colour for a blessing, the others
-    /// above `BOUND`, and its progress over the one.
+    /// above `BOUND`, and its progress over the one. Other gear has above `BOUND` three bits of
+    /// progress, four of plus and sixteen of points.
     fn from([id, amount, bless]: [u32; 3]) -> Self {
         let bound = bless & BOUND != 0;
         if is_steed(id) {
@@ -393,7 +399,9 @@ impl From<[u32; 3]> for Stack {
         Self {
             bless: bless & (BOUND - 1),
             bound,
-            progress: bless >> 9,
+            progress: bless >> 9 & 7,
+            plus: bless >> 12 & 15,
+            points: bless >> 16,
             ..Self::new(id, amount)
         }
     }
@@ -404,7 +412,11 @@ impl From<Stack> for [u32; 3] {
         let [red, blue, green] = s.colour.map(u32::from);
         let bound = if s.bound { BOUND } else { 0 };
         if !is_steed(s.id) {
-            return [s.id, s.amount, s.bless | bound | s.progress << 9];
+            return [
+                s.id,
+                s.amount,
+                s.bless | bound | s.progress << 9 | s.plus << 12 | s.points << 16,
+            ];
         }
         let bless = red | blue << 9 | green << 17;
         [s.id, s.amount + s.progress, bless | bound]
@@ -614,7 +626,7 @@ impl Inventory {
         self.outfit()
             .into_iter()
             .flatten()
-            .filter_map(|stack| data::get().item(stack.id))
+            .filter_map(crate::forge::strong)
     }
 
     /// Skill requirements count the ultimate's pair even with one weapon equipped.

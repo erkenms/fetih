@@ -13614,7 +13614,7 @@ price = 200
 [dragon_ball]
 type = 1088000
 kind = "rare"
-price = 10000
+price = 9000
 range = 0
 
 [emerald]
@@ -13628,6 +13628,21 @@ type = 721080
 kind = "quest"
 price = 0
 range = 0
+
+[plus_stone_1]
+type = 730001
+kind = "rare"
+price = 1500
+
+[plus_stone_2]
+type = 730002
+kind = "rare"
+price = 6000
+
+[plus_stone_3]
+type = 730003
+kind = "rare"
+price = 18000
 
 [super_tortoise_gem]
 type = 700073
@@ -13643,7 +13658,7 @@ price = 0
 [meteor]
 type = 1088001
 kind = "rare"
-price = 10000
+price = 1500
 range = 0
 
 # What monsters leave of themselves. A shop pays a third.

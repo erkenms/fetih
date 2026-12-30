@@ -628,6 +628,7 @@ impl GroundItem {
         Down::GroundItem {
             id,
             type_id: self.stack[0],
+            plus: rules::gear::Stack::from(self.stack).plus,
             cell: self.cell.to_array(),
         }
     }
@@ -1428,7 +1429,10 @@ impl World {
         if let Some(npc_id) = p.talking_npc.take() {
             let npc = npcs.get(&npc_id);
             let is_shop = npc.is_some_and(|n| {
-                matches!(n.job, Some(Job::Bank | Job::Blesses | Job::Breeds)) || !n.shop.is_empty()
+                matches!(
+                    n.job,
+                    Some(Job::Bank | Job::Blesses | Job::Breeds | Job::Forges)
+                ) || !n.shop.is_empty()
             });
             let honors = |n: &Npc| matches!(n.job, Some(Job::Teleports(t)) if !t.honors.is_empty());
             if is_shop || npc.is_some_and(honors) {
@@ -1536,9 +1540,6 @@ impl World {
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
-        }
-        if hero.level >= rules::forge::FROM_LEVEL {
-            hero.forge.fill(day);
         }
         if hero.level >= rules::lesson::FROM_LEVEL {
             hero.lessons.fill(day);
@@ -2665,7 +2666,7 @@ impl World {
         let fortune = p.gift(data::Gift::Fortune);
         let fortune = (100 + fortune).max(0) as u32;
         let below = rules::hunt::FROM_LEVEL;
-        // These kills cost no spirit: only so many a day leave a meteor, or bots would live on them.
+        // These kills cost no spirit: only so many a day leave a material, or bots would live on them.
         let spent = kind.level < below && p.hero.level < below && {
             let today = npc::day(now);
             let (day, kills) = self.early.entry(p.account).or_default();
@@ -2675,9 +2676,10 @@ impl World {
             *kills += 1;
             *kills > rules::hunt::DAILY
         };
-        let meteor = data::get().items["meteor"];
+        let items = &data::get().items;
+        let materials = [items["meteor"], items["dragon_ball"]];
         for drop in &kind.drops {
-            if spent && drop.item == meteor {
+            if spent && materials.contains(&drop.item) {
                 continue;
             }
             if self.below(drop.denominator.saturating_mul(100))
@@ -2692,9 +2694,9 @@ impl World {
         {
             self.put_ground(map, at, silver, owner.clone(), now);
         }
-        for item in self.gear_left(kind, fortune) {
+        for stack in self.gear_left(kind, fortune) {
             if let Some(at) = self.ground_cell(map, cell) {
-                self.put_ground(map, at, [item, 1, 0], owner.clone(), now);
+                self.put_ground(map, at, stack.into(), owner.clone(), now);
             }
         }
     }
@@ -3315,7 +3317,7 @@ impl World {
             Reply::OpenBank => self.open_bank(conn),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),
-            Reply::OpenBreed => p.tell(Down::BreedOpen),
+            Reply::OpenBreed { gear } => p.tell(Down::BreedOpen { gear }),
             Reply::OpenBooth => self.open_booth_npc(conn, npc_id),
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
@@ -3403,7 +3405,7 @@ impl World {
         self.send_me(conn);
     }
 
-    /// Puts a meteor into what the hero wears in `gear`, or raises that to the hero's level.
+    /// Puts a Dragon Ball into what the hero wears in `gear`, or raises that by meteors.
     fn forge(&mut self, conn: u32, npc_id: u32, gear: usize, raises: bool) {
         let p = &self.players[&conn];
         if p.trade.is_some() || p.booth.is_some() {
@@ -3417,19 +3419,19 @@ impl World {
         let Some(piece) = p.worn().wearing(gear) else {
             return;
         };
-        let made = if raises {
-            rules::forge::raise(piece, p.profession(), p.hero.level)
+        let items = &data::get().items;
+        let (made, spent) = if raises {
+            let meteor = items["meteor"];
+            let held = p.inv().count(meteor);
+            let made = rules::forge::raise(piece, p.profession(), p.hero.level, held);
+            (made, meteor)
         } else {
-            (rules::forge::temper(piece).filter(|_| p.hero.forge.left > 0)).map(|made| (made, 0))
+            let made = rules::forge::temper(piece).map(|made| (made, 1));
+            (made, items["dragon_ball"])
         };
-        let Some((made, silver)) = made else {
+        let Some((made, count)) = made else {
             return;
         };
-        if p.hero.silver < silver {
-            p.notice("no_silver");
-            return;
-        }
-        let meteor = data::get().items["meteor"];
         if !self.edit_items(conn, |hero| {
             let set = if from_alt {
                 &mut hero.alt
@@ -3437,19 +3439,18 @@ impl World {
                 &mut hero.worn
             };
             set[gear as usize] = Some(made.into());
-            hero.silver -= silver;
-            if raises {
-                return true;
-            }
-            hero.forge.left -= 1;
-            take_items(&mut hero.bag, meteor, 1)
+            take_items(&mut hero.bag, spent, count)
         }) {
+            let why = if raises {
+                "forge_few_meteors"
+            } else {
+                "forge_no_ball"
+            };
+            self.npc_says(conn, npc_id, npc::told(why));
             return;
         }
         let inv = self.players[&conn].inv();
         self.dressed(conn, &inv);
-        let p = &self.players[&conn];
-        p.tell(Down::Forge(p.hero.forge));
         self.npc_says(conn, npc_id, npc::forged(made, raises));
         if !raises && made.progress == 0 {
             self.tell_near(conn, Down::Rose(conn));
@@ -3513,17 +3514,9 @@ impl World {
         }
     }
 
-    /// A new day brings another meteor to the forge and another lesson.
+    /// A new day brings another lesson.
     fn tick_days(&mut self, now: f64) {
         let day = npc::day(now);
-        for id in self
-            .heroes_where(|p| p.hero.level >= rules::forge::FROM_LEVEL && p.hero.forge.day < day)
-        {
-            let p = self.player(id);
-            p.hero.forge.fill(day);
-            p.dirty = true;
-            p.tell(Down::Forge(p.hero.forge));
-        }
         for id in self
             .heroes_where(|p| p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day)
         {
@@ -4335,10 +4328,15 @@ impl World {
             }
             Up::Breed { major, minor, new } => {
                 let p = &self.players[&conn];
+                let steeds = rules::gear::is_steed(major.1[0]);
                 if p.dead()
                     || p.trade.is_some()
                     || p.booth.is_some()
-                    || !self.at_counter(p, |job| matches!(job, Job::Breeds))
+                    || !self.at_counter(p, |job| match job {
+                        Job::Breeds => steeds,
+                        Job::Forges => !steeds,
+                        _ => false,
+                    })
                 {
                     return;
                 }
@@ -5242,7 +5240,7 @@ fn bless(hero: &mut net::Hero, slot: usize, stack: net::Stack, gem: u32) -> bool
     take_items(&mut hero.bag, gem, gems)
 }
 
-/// Breeds `minor` into `major`, if each still lies in its bag slot.
+/// Breeds or joins `minor` into `major`, if each still lies in its bag slot.
 fn breed(
     hero: &mut net::Hero,
     major: (usize, net::Stack),
@@ -5253,7 +5251,12 @@ fn breed(
     if major.0 == minor.0 || !lies(major) || !lies(minor) {
         return false;
     }
-    let Some(bred) = rules::steed::breed(major.1.into(), minor.1.into(), new) else {
+    let (into, from) = (major.1.into(), minor.1.into());
+    let bred = match rules::gear::is_steed(major.1[0]) {
+        true => rules::steed::breed(into, from, new),
+        false => rules::forge::join(into, from),
+    };
+    let Some(bred) = bred else {
         return false;
     };
     hero.bag[major.0] = Some(bred.into());

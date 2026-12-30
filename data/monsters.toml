@@ -82,7 +82,7 @@ attack = [13, 14]
 reach = 1
 sight = 3
 temper = "meek"
-drops = { pheasant_egg = "1/10", meteor = "1/600" }
+drops = { pheasant_egg = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [turtledove]
 look = 304
@@ -94,7 +94,7 @@ attack = [13, 15]
 reach = 1
 sight = 12
 temper = "wary"
-drops = { turtledove_egg = "1/10", meteor = "1/600" }
+drops = { turtledove_egg = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [robin]
 look = 132
@@ -106,7 +106,7 @@ attack = [14, 15]
 reach = 1
 sight = 15
 temper = "wary"
-drops = { robin_feather = "1/10", meteor = "1/600" }
+drops = { robin_feather = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [apparition]
 look = 108
@@ -117,7 +117,7 @@ size = 100
 attack = [14, 16]
 reach = 1
 sight = 15
-drops = { soul_stone = "1/10", meteor = "1/600" }
+drops = { soul_stone = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [poltergeist]
 look = 108
@@ -128,7 +128,7 @@ size = 100
 attack = [15, 16]
 reach = 1
 sight = 15
-drops = { soul_bead = "1/10", meteor = "1/600" }
+drops = { soul_bead = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [winged_snake]
 look = 203
@@ -139,7 +139,7 @@ size = 100
 attack = [15, 17]
 reach = 1
 sight = 15
-drops = { snake_scale = "1/10", meteor = "1/600" }
+drops = { snake_scale = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [bandit]
 look = 201
@@ -152,7 +152,7 @@ reach = 1
 sight = 18
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/150", dragon_ball = "1/1500" }
 
 [wild_horse]
 look = 300000
@@ -187,7 +187,7 @@ size = 80
 attack = [16, 18]
 reach = 1
 sight = 18
-drops = { ratling_fur = "1/10", meteor = "1/600" }
+drops = { ratling_fur = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [fire_spirit]
 look = 202
@@ -198,7 +198,7 @@ size = 120
 attack = [17, 18]
 reach = 1
 sight = 18
-drops = { fire_crystal = "1/10", meteor = "1/600" }
+drops = { fire_crystal = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [macaque]
 look = 156
@@ -210,7 +210,7 @@ attack = [18, 20]
 reach = 1
 sight = 18
 temper = "fierce"
-drops = { ape_bone = "1/10", meteor = "1/600" }
+drops = { ape_bone = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [giant_ape]
 look = 156
@@ -222,7 +222,7 @@ attack = [20, 22]
 reach = 1
 sight = 18
 temper = "fierce"
-drops = { ape_claw = "1/10", meteor = "1/600" }
+drops = { ape_claw = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [thunder_ape]
 look = 103
@@ -234,7 +234,7 @@ attack = [21, 23]
 reach = 1
 sight = 18
 temper = "fierce"
-drops = { ape_skin = "1/10", meteor = "1/600" }
+drops = { ape_skin = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [snakeman]
 look = 204
@@ -246,7 +246,7 @@ attack = [23, 25]
 reach = 1
 sight = 18
 temper = "fierce"
-drops = { snake_fang = "1/10", meteor = "1/600" }
+drops = { snake_fang = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [sand_monster]
 look = 131
@@ -257,7 +257,7 @@ size = 80
 attack = [25, 27]
 reach = 1
 sight = 15
-drops = { sand_essence = "1/10", meteor = "1/600" }
+drops = { sand_essence = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [hill_monster]
 look = 105
@@ -268,7 +268,7 @@ size = 100
 attack = [27, 30]
 reach = 1
 sight = 15
-drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/600" }
+drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/150", dragon_ball = "1/1500" }
 
 [rock_monster]
 look = 105
@@ -279,7 +279,7 @@ size = 110
 attack = [29, 32]
 reach = 1
 sight = 15
-drops = { euxenite_ore = "1/10", meteor = "1/600" }
+drops = { euxenite_ore = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [blade_ghost]
 look = 200
@@ -290,7 +290,7 @@ size = 120
 attack = [31, 35]
 reach = 1
 sight = 22
-drops = { ghost_crystal = "1/10", meteor = "1/600" }
+drops = { ghost_crystal = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [birdman]
 look = 205
@@ -301,7 +301,7 @@ size = 100
 attack = [34, 38]
 reach = 1
 sight = 15
-drops = { birdman_feather = "1/10", meteor = "1/600" }
+drops = { birdman_feather = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [hawk_king]
 look = 205
@@ -312,7 +312,7 @@ size = 120
 attack = [37, 41]
 reach = 1
 sight = 18
-drops = { hawk_claw = "1/10", meteor = "1/600" }
+drops = { hawk_claw = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [tomb_bat]
 look = 206
@@ -323,7 +323,7 @@ size = 60
 attack = [43, 47]
 reach = 1
 sight = 18
-drops = { bat_wing = "1/10", meteor = "1/600" }
+drops = { bat_wing = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [flying_rooster]
 look = 304
@@ -339,7 +339,7 @@ attack = [27, 28]
 reach = 3
 sight = 28
 temper = "wary"
-drops = { pheasant_egg = "100%", meteor = "1/600" }
+drops = { pheasant_egg = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [blue_cooer]
 look = 304
@@ -356,7 +356,7 @@ attack = [19, 22]
 reach = 3
 sight = 28
 temper = "wary"
-drops = { turtledove_egg = "100%", meteor = "1/600" }
+drops = { turtledove_egg = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [game_bird]
 look = 332
@@ -373,7 +373,7 @@ attack = [22, 25]
 reach = 3
 sight = 28
 temper = "wary"
-drops = { robin_feather = "100%", meteor = "1/600" }
+drops = { robin_feather = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [war_ghost]
 look = 308
@@ -389,7 +389,7 @@ size = 90
 attack = [22, 23]
 reach = 3
 sight = 28
-drops = { soul_bead = "100%", meteor = "1/600" }
+drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [battle_ghost]
 look = 308
@@ -405,7 +405,7 @@ size = 120
 attack = [20, 22]
 reach = 3
 sight = 28
-drops = { soul_bead = "100%", meteor = "1/600" }
+drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [heavy_ghost]
 look = 308
@@ -420,7 +420,7 @@ size = 90
 attack = [16, 18]
 reach = 1
 sight = 28
-drops = { soul_bead = "1/10", meteor = "1/600" }
+drops = { soul_bead = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [winged_snake_elite]
 look = 603
@@ -435,7 +435,7 @@ size = 90
 attack = [17, 18]
 reach = 1
 sight = 28
-drops = { snake_scale = "1/10", meteor = "1/600" }
+drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [bandit_elite]
 look = 601
@@ -452,7 +452,7 @@ reach = 1
 sight = 22
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [fire_rat]
 look = 602
@@ -468,7 +468,7 @@ size = 90
 attack = [20, 23]
 reach = 1
 sight = 22
-drops = { ratling_fur = "1/10", meteor = "1/600" }
+drops = { ratling_fur = "1/10", meteor = "1/150", dragon_ball = "1/1500" }
 
 [fire_spirit_elite]
 look = 602
@@ -484,7 +484,7 @@ size = 90
 attack = [21, 23]
 reach = 1
 sight = 22
-drops = { fire_crystal = "1/10", meteor = "1/600" }
+drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [macaque_elite]
 look = 556
@@ -500,7 +500,7 @@ attack = [20, 22]
 reach = 1
 sight = 32
 temper = "fierce"
-drops = { ape_bone = "1/10", meteor = "1/600" }
+drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [giant_ape_elite]
 look = 556
@@ -516,7 +516,7 @@ attack = [22, 24]
 reach = 1
 sight = 32
 temper = "fierce"
-drops = { ape_claw = "1/10", meteor = "1/600" }
+drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [thunder_ape_elite]
 look = 503
@@ -532,7 +532,7 @@ attack = [24, 26]
 reach = 1
 sight = 32
 temper = "fierce"
-drops = { ape_skin = "1/10", meteor = "1/600" }
+drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [snakeman_elite]
 look = 604
@@ -548,7 +548,7 @@ attack = [26, 28]
 reach = 1
 sight = 32
 temper = "fierce"
-drops = { snake_fang = "1/10", meteor = "1/600" }
+drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [sand_monster_elite]
 look = 531
@@ -563,7 +563,7 @@ size = 90
 attack = [28, 31]
 reach = 1
 sight = 28
-drops = { sand_essence = "1/10", meteor = "1/600" }
+drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [hill_monster_elite]
 look = 505
@@ -578,7 +578,7 @@ size = 90
 attack = [30, 33]
 reach = 1
 sight = 28
-drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/600" }
+drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "1/300" }
 
 [rock_monster_elite]
 look = 505
@@ -593,7 +593,7 @@ size = 90
 attack = [32, 36]
 reach = 1
 sight = 28
-drops = { euxenite_ore = "1/10", meteor = "1/600" }
+drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [blade_ghost_elite]
 look = 240
@@ -608,7 +608,7 @@ size = 90
 attack = [35, 39]
 reach = 1
 sight = 28
-drops = { ghost_crystal = "1/10", meteor = "1/600" }
+drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [birdman_elite]
 look = 605
@@ -623,7 +623,7 @@ size = 90
 attack = [38, 42]
 reach = 1
 sight = 28
-drops = { birdman_feather = "1/10", meteor = "1/600" }
+drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [hawk_king_elite]
 look = 605
@@ -638,7 +638,7 @@ size = 90
 attack = [41, 45]
 reach = 1
 sight = 28
-drops = { hawk_claw = "1/10", meteor = "1/600" }
+drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [tomb_bat_elite]
 look = 606
@@ -653,7 +653,7 @@ size = 90
 attack = [48, 54]
 reach = 1
 sight = 28
-drops = { bat_wing = "1/10", meteor = "1/600" }
+drops = { bat_wing = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [fire_snake]
 look = 403
@@ -669,7 +669,7 @@ size = 120
 attack = [22, 24]
 reach = 3
 sight = 28
-drops = { snake_scale = "100%", meteor = "1/600" }
+drops = { snake_scale = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [cateran_boss]
 look = 401
@@ -687,7 +687,7 @@ reach = 3
 sight = 32
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/4", dragon_ball = "1/8" }
 
 [blue_elf]
 look = 402
@@ -703,7 +703,7 @@ size = 100
 attack = [25, 27]
 reach = 3
 sight = 24
-drops = { fire_crystal = "100%", meteor = "1/600" }
+drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [elf_king]
 look = 402
@@ -719,7 +719,7 @@ size = 130
 attack = [24, 27]
 reach = 3
 sight = 24
-drops = { fire_crystal = "100%", meteor = "1/600" }
+drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [smart_monkey]
 look = 356
@@ -736,7 +736,7 @@ attack = [25, 28]
 reach = 3
 sight = 32
 temper = "fierce"
-drops = { ape_bone = "100%", meteor = "1/600" }
+drops = { ape_bone = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [roaring_ape]
 look = 356
@@ -753,7 +753,7 @@ attack = [27, 30]
 reach = 3
 sight = 32
 temper = "fierce"
-drops = { ape_claw = "100%", meteor = "1/600" }
+drops = { ape_claw = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [snow_ape]
 look = 303
@@ -770,7 +770,7 @@ attack = [29, 32]
 reach = 3
 sight = 32
 temper = "fierce"
-drops = { ape_skin = "100%", meteor = "1/600" }
+drops = { ape_skin = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [crazy_snake]
 look = 404
@@ -786,7 +786,7 @@ size = 120
 attack = [32, 35]
 reach = 3
 sight = 28
-drops = { snake_fang = "100%", meteor = "1/600" }
+drops = { snake_fang = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [sand_devil]
 look = 131
@@ -802,7 +802,7 @@ size = 70
 attack = [35, 38]
 reach = 3
 sight = 28
-drops = { sand_essence = "100%", meteor = "1/600" }
+drops = { sand_essence = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [mount_monster]
 look = 305
@@ -818,7 +818,7 @@ size = 110
 attack = [37, 41]
 reach = 3
 sight = 28
-drops = { iron_ore = "100%", meteor = "1/600" }
+drops = { iron_ore = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [stone_monster]
 look = 305
@@ -834,7 +834,7 @@ size = 120
 attack = [40, 45]
 reach = 3
 sight = 28
-drops = { euxenite_ore = "100%", meteor = "1/600" }
+drops = { euxenite_ore = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [blade_monster]
 look = 400
@@ -850,7 +850,7 @@ size = 150
 attack = [44, 48]
 reach = 3
 sight = 28
-drops = { ghost_crystal = "100%", meteor = "1/600" }
+drops = { ghost_crystal = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [bird_king]
 look = 405
@@ -866,7 +866,7 @@ size = 120
 attack = [47, 52]
 reach = 3
 sight = 28
-drops = { birdman_feather = "100%", meteor = "1/600" }
+drops = { birdman_feather = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [silver_hawk]
 look = 405
@@ -882,7 +882,7 @@ size = 130
 attack = [50, 56]
 reach = 3
 sight = 28
-drops = { hawk_claw = "100%", meteor = "1/600" }
+drops = { hawk_claw = "100%", meteor = "1/4", dragon_ball = "1/8" }
 
 [bat_king]
 look = 246
@@ -898,7 +898,7 @@ size = 150
 attack = [72, 79]
 reach = 1
 sight = 28
-drops = { bat_wing = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { bat_wing = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [robber]
 look = 201
@@ -911,7 +911,7 @@ reach = 1
 sight = 18
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/150", dragon_ball = "1/1500" }
 
 [robber_elite]
 look = 601
@@ -928,7 +928,7 @@ reach = 1
 sight = 32
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [human_messenger]
 look = 108
@@ -942,7 +942,7 @@ attack = [13, 15]
 reach = 9
 sight = 24
 temper = "fierce"
-drops = { soul_bead = "1/10", meteor = "1/600" }
+drops = { soul_bead = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [human_aide]
 look = 108
@@ -960,7 +960,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
-drops = { soul_bead = "1/10", meteor = "1/600" }
+drops = { soul_bead = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [ghost_king]
 look = 108
@@ -977,7 +977,7 @@ attack = [29, 32]
 defense = 50
 reach = 2
 sight = 28
-drops = { soul_bead = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { soul_bead = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [winged_snake_messenger]
 look = 243
@@ -990,7 +990,7 @@ size = 100
 attack = [14, 15]
 reach = 9
 sight = 21
-drops = { snake_scale = "1/10", meteor = "1/600" }
+drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [winged_snake_aide]
 look = 243
@@ -1004,7 +1004,7 @@ attack = [17, 18]
 defense = 30
 reach = 1
 sight = 16
-drops = { snake_scale = "1/10", meteor = "1/600" }
+drops = { snake_scale = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [winged_snake_king]
 look = 443
@@ -1021,7 +1021,7 @@ attack = [30, 33]
 defense = 50
 reach = 2
 sight = 28
-drops = { snake_scale = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { snake_scale = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [bandit_messenger]
 look = 241
@@ -1036,7 +1036,7 @@ reach = 14
 sight = 24
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [bandit_aide]
 look = 241
@@ -1053,7 +1053,7 @@ reach = 1
 sight = 20
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [bandit_king]
 look = 241
@@ -1072,7 +1072,7 @@ reach = 2
 sight = 32
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600", moon_box = "100%" }
+drops = { meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [ratling_messenger]
 look = 242
@@ -1085,7 +1085,7 @@ size = 80
 attack = [16, 18]
 reach = 14
 sight = 24
-drops = { ratling_fur = "1/10", meteor = "1/600" }
+drops = { ratling_fur = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [ratling_aide]
 look = 242
@@ -1100,7 +1100,7 @@ attack = [20, 22]
 defense = 30
 reach = 1
 sight = 20
-drops = { ratling_fur = "1/10", meteor = "1/600" }
+drops = { ratling_fur = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [rat_king]
 look = 442
@@ -1117,7 +1117,7 @@ attack = [33, 36]
 defense = 50
 reach = 2
 sight = 28
-drops = { ratling_fur = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { ratling_fur = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [eidolon_messenger]
 look = 242
@@ -1130,7 +1130,7 @@ size = 120
 attack = [17, 19]
 reach = 14
 sight = 24
-drops = { fire_crystal = "1/10", meteor = "1/600" }
+drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [eidolon_aide]
 look = 242
@@ -1145,7 +1145,7 @@ attack = [21, 23]
 defense = 30
 reach = 1
 sight = 20
-drops = { fire_crystal = "1/10", meteor = "1/600" }
+drops = { fire_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [eidolon_king]
 look = 442
@@ -1162,7 +1162,7 @@ attack = [35, 38]
 defense = 50
 reach = 2
 sight = 28
-drops = { fire_crystal = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { fire_crystal = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [macaque_messenger]
 look = 196
@@ -1176,7 +1176,7 @@ attack = [16, 18]
 reach = 9
 sight = 24
 temper = "fierce"
-drops = { ape_bone = "1/10", meteor = "1/600" }
+drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [macaque_aide]
 look = 196
@@ -1191,7 +1191,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
-drops = { ape_bone = "1/10", meteor = "1/600" }
+drops = { ape_bone = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [monkey_king]
 look = 196
@@ -1209,7 +1209,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
-drops = { ape_bone = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { ape_bone = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [giant_ape_messenger]
 look = 196
@@ -1223,7 +1223,7 @@ attack = [18, 19]
 reach = 9
 sight = 24
 temper = "fierce"
-drops = { ape_claw = "1/10", meteor = "1/600" }
+drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [giant_ape_aide]
 look = 196
@@ -1238,7 +1238,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
-drops = { ape_claw = "1/10", meteor = "1/600" }
+drops = { ape_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [giant_ape_king]
 look = 196
@@ -1256,7 +1256,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
-drops = { ape_claw = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { ape_claw = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [thunder_ape_messenger]
 look = 103
@@ -1270,7 +1270,7 @@ attack = [19, 21]
 reach = 9
 sight = 24
 temper = "fierce"
-drops = { ape_skin = "1/10", meteor = "1/600" }
+drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [thunder_ape_aide]
 look = 103
@@ -1285,7 +1285,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
-drops = { ape_skin = "1/10", meteor = "1/600" }
+drops = { ape_skin = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [thunder_ape_king]
 look = 103
@@ -1303,7 +1303,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
-drops = { ape_skin = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { ape_skin = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [snakeman_messenger]
 look = 244
@@ -1317,7 +1317,7 @@ attack = [20, 23]
 reach = 9
 sight = 24
 temper = "fierce"
-drops = { snake_fang = "1/10", meteor = "1/600" }
+drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [snakeman_aide]
 look = 244
@@ -1332,7 +1332,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
-drops = { snake_fang = "1/10", meteor = "1/600" }
+drops = { snake_fang = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [snakeman_king]
 look = 244
@@ -1350,7 +1350,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
-drops = { snake_fang = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { snake_fang = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [sand_monster_messenger]
 look = 171
@@ -1363,7 +1363,7 @@ size = 80
 attack = [22, 25]
 reach = 9
 sight = 21
-drops = { sand_essence = "1/10", meteor = "1/600" }
+drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [sand_monster_aide]
 look = 171
@@ -1380,7 +1380,7 @@ attack = [27, 30]
 defense = 30
 reach = 1
 sight = 16
-drops = { sand_essence = "1/10", meteor = "1/600" }
+drops = { sand_essence = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [sand_monster_king]
 look = 171
@@ -1397,7 +1397,7 @@ attack = [45, 49]
 defense = 50
 reach = 2
 sight = 28
-drops = { sand_essence = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { sand_essence = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [hill_monster_messenger]
 look = 145
@@ -1410,7 +1410,7 @@ size = 100
 attack = [24, 27]
 reach = 9
 sight = 21
-drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/600" }
+drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "1/300" }
 
 [hill_monster_aide]
 look = 145
@@ -1427,7 +1427,7 @@ attack = [30, 33]
 defense = 30
 reach = 1
 sight = 16
-drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/600" }
+drops = { iron_ore = "1/10", emerald = "1/100", meteor = "1/40", dragon_ball = "1/300" }
 
 [hill_monster_king]
 look = 145
@@ -1444,7 +1444,7 @@ attack = [49, 54]
 defense = 50
 reach = 2
 sight = 28
-drops = { iron_ore = "100%", emerald = "1/100", meteor = "1/600", moon_box = "100%" }
+drops = { iron_ore = "100%", emerald = "1/100", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [rock_monster_messenger]
 look = 145
@@ -1457,7 +1457,7 @@ size = 110
 attack = [26, 29]
 reach = 9
 sight = 21
-drops = { euxenite_ore = "1/10", meteor = "1/600" }
+drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [rock_monster_aide]
 look = 145
@@ -1474,7 +1474,7 @@ attack = [32, 35]
 defense = 30
 reach = 1
 sight = 16
-drops = { euxenite_ore = "1/10", meteor = "1/600" }
+drops = { euxenite_ore = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [rock_monster_king]
 look = 145
@@ -1491,7 +1491,7 @@ attack = [52, 57]
 defense = 50
 reach = 2
 sight = 28
-drops = { euxenite_ore = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { euxenite_ore = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [blade_ghost_messenger]
 look = 240
@@ -1504,7 +1504,7 @@ size = 120
 attack = [28, 31]
 reach = 9
 sight = 21
-drops = { ghost_crystal = "1/10", meteor = "1/600" }
+drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [blade_ghost_aide]
 look = 240
@@ -1518,7 +1518,7 @@ attack = [35, 38]
 defense = 30
 reach = 1
 sight = 16
-drops = { ghost_crystal = "1/10", meteor = "1/600" }
+drops = { ghost_crystal = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [blade_ghost_king]
 look = 240
@@ -1535,7 +1535,7 @@ attack = [57, 63]
 defense = 50
 reach = 2
 sight = 28
-drops = { ghost_crystal = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { ghost_crystal = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [birdman_messenger]
 look = 245
@@ -1548,7 +1548,7 @@ size = 100
 attack = [31, 34]
 reach = 9
 sight = 21
-drops = { birdman_feather = "1/10", meteor = "1/600" }
+drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [birdman_aide]
 look = 245
@@ -1562,7 +1562,7 @@ attack = [37, 41]
 defense = 30
 reach = 1
 sight = 16
-drops = { birdman_feather = "1/10", meteor = "1/600" }
+drops = { birdman_feather = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [birdman_king]
 look = 245
@@ -1579,7 +1579,7 @@ attack = [61, 68]
 defense = 50
 reach = 2
 sight = 28
-drops = { birdman_feather = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { birdman_feather = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [hawk_messenger]
 look = 245
@@ -1592,7 +1592,7 @@ size = 120
 attack = [33, 36]
 reach = 9
 sight = 21
-drops = { hawk_claw = "1/10", meteor = "1/600" }
+drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [hawk_aide]
 look = 245
@@ -1606,7 +1606,7 @@ attack = [40, 44]
 defense = 30
 reach = 1
 sight = 16
-drops = { hawk_claw = "1/10", meteor = "1/600" }
+drops = { hawk_claw = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [hawk_boss]
 look = 245
@@ -1623,7 +1623,7 @@ attack = [66, 73]
 defense = 50
 reach = 2
 sight = 28
-drops = { hawk_claw = "100%", meteor = "1/600", moon_box = "100%" }
+drops = { hawk_claw = "100%", meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [robber_messenger]
 look = 241
@@ -1638,7 +1638,7 @@ reach = 9
 sight = 24
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [robber_aide]
 look = 241
@@ -1654,7 +1654,7 @@ reach = 1
 sight = 20
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600" }
+drops = { meteor = "1/40", dragon_ball = "1/300" }
 
 [robber_king]
 look = 241
@@ -1673,7 +1673,7 @@ reach = 2
 sight = 32
 temper = "fierce"
 purse = true
-drops = { meteor = "1/600", moon_box = "100%" }
+drops = { meteor = "1/4", dragon_ball = "1/8", moon_box = "100%" }
 
 [bat_messenger]
 look = 246
@@ -1686,7 +1686,7 @@ size = 60
 attack = [38, 42]
 reach = 9
 sight = 21
-drops = { bat_wing = "1/10", meteor = "1/600" }
+drops = { bat_wing = "1/10", meteor = "1/40", dragon_ball = "1/300" }
 
 [bat_aide]
 look = 246
@@ -1700,4 +1700,4 @@ attack = [47, 52]
 defense = 30
 reach = 1
 sight = 16
-drops = { bat_wing = "1/10", meteor = "1/600" }
+drops = { bat_wing = "1/10", meteor = "1/40", dragon_ball = "1/300" }

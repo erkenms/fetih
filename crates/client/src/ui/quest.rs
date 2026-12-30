@@ -184,7 +184,7 @@ impl Ui {
 
     /// What waits today, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, forge, hunt, tower};
+        use rules::{arena, hunt, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
@@ -204,7 +204,6 @@ impl Ui {
             _ => Count::Left(hero.tower.left.min(floors)),
         };
         let thieves = Count::Left(self.thieves);
-        let meteors = Count::Left(hero.forge.left);
         let lessons = Count::Left(hero.lessons.left);
         let lesson = lesson(hero).unwrap_or_default();
         let wins = Count::Won(self.arena_wins);
@@ -212,7 +211,6 @@ impl Ui {
             ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
-            ("forge", "", meteors, forge::FROM_LEVEL),
             ("lesson", &lesson, lessons, rules::lesson::FROM_LEVEL),
             ("arena", "", wins, arena::LEVEL),
         ]
@@ -280,7 +278,6 @@ impl Ui {
                 prey(self.level)[0].map(|(map, m)| (map, Spot::Ground(&m.key)))
             }
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
-            "quest-forge" => to(|j| matches!(j, data::Job::Forges)),
             _ => to(|j| matches!(j, data::Job::Saddles)),
         }?;
         self.quest = false;

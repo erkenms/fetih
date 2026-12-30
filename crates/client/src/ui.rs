@@ -451,7 +451,11 @@ fn stack_name(stack: Stack) -> String {
         n @ 2.. if is_arrow(stack.id) => format!(" x{n}"),
         _ => String::new(),
     };
-    format!("{quality}{name}{mark}{count}")
+    let plus = match stack.plus {
+        0 => String::new(),
+        n => format!(" +{n}"),
+    };
+    format!("{quality}{name}{plus}{mark}{count}")
 }
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
@@ -7110,7 +7114,7 @@ impl Ui {
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        mut tags: Vec<(usize, u32, Vec2, bool)>,
+        mut tags: Vec<(usize, (u32, u32), Vec2, bool)>,
         line: f32,
         dpi: f32,
     ) -> Vec<(usize, Vec2, Vec2)> {
@@ -7118,11 +7122,15 @@ impl Ui {
         tags.sort_by(|a, b| b.2.y.total_cmp(&a.2.y));
         let mut laid: Vec<(usize, Vec2, Vec2)> = Vec::new();
         let mut names = Vec::new();
-        for (i, id, top, lit) in tags {
+        for (i, (id, plus), top, lit) in tags {
             let Some(item) = data::get().item(id) else {
                 continue;
             };
-            let width = self.font.width(&item.name, PX);
+            let name = match plus {
+                0 => item.name.to_string(),
+                n => format!("{} +{n}", item.name),
+            };
+            let width = self.font.width(&name, PX);
             let mut at = Vec2::new(top.x - pen.snap(width / 2.0), top.y);
             let size = Vec2::new(width + 4.0, line);
             while let Some((_, other, _)) = laid.iter().find(|&&(_, other, wide)| {
@@ -7131,7 +7139,7 @@ impl Ui {
                 at.y = other.y - line;
             }
             laid.push((i, at, size));
-            names.push((id, &item.name, at, size, lit));
+            names.push((id, name, at, size, lit));
         }
         names.sort_by_key(|n| n.4);
         for (id, name, at, size, lit) in names {
@@ -7142,9 +7150,9 @@ impl Ui {
             }
             let px = pen.f.hairline();
             for off in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-                pen.text(&self.font, name, at + off * px, PX, BLACK);
+                pen.text(&self.font, &name, at + off * px, PX, BLACK);
             }
-            pen.text(&self.font, name, at, PX, color);
+            pen.text(&self.font, &name, at, PX, color);
         }
         laid
     }
@@ -7447,7 +7455,7 @@ impl Ui {
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
-        if let Some(item) = data::get().item(stack.id) {
+        if let Some(item) = rules::forge::strong(stack) {
             self.item_tip(pen, hero, item, stack, price_line);
         }
     }
@@ -7573,8 +7581,14 @@ impl Ui {
             );
         }
         if let Some((_, needed)) = rules::forge::next_grade(id).filter(|_| stack.progress > 0) {
-            let meteors = format!("{} / {needed}", stack.progress);
-            lines.push((says("tip_meteors", &meteors), WHITE, 0));
+            let balls = format!("{} / {needed}", stack.progress);
+            lines.push((says("tip_balls", &balls), WHITE, 0));
+        }
+        if stack.points > 0
+            && let Some(needed) = rules::steed::needs(stack.plus)
+        {
+            let [have, needed] = [stack.points, needed].map(data::number);
+            lines.push((says("tip_points", &format!("{have} / {needed}")), WHITE, 0));
         }
         if stack.bless > 0 {
             let cut = data::percent(stack.bless);
@@ -8119,7 +8133,7 @@ impl Ui {
                 self.bless_put(slot);
                 return Hit::Click;
             }
-            if self.breed.is_some() && rules::gear::is_steed(id) {
+            if self.breed_takes(id) {
                 self.breed_put(slot);
                 return Hit::Click;
             }

@@ -181,6 +181,7 @@ impl Placed {
 struct GroundItem {
     id: u32,
     type_id: u32,
+    plus: u32,
     cell: IVec2,
 }
 
@@ -1073,7 +1074,6 @@ impl Game {
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
         hero.tower = saved.tower;
-        hero.forge = saved.forge;
         hero.lessons = saved.lessons;
         hero.body = saved.body;
         hero.face = saved.face;
@@ -6345,7 +6345,7 @@ impl Game {
                     - Vec2::new(0.0, self.world.stacked(g.cell) as f32 + icon_h * 0.5);
                 let head = to_screen(anchor);
                 let top = Vec2::new(head.x, head.y - line);
-                on_screen(head).then_some((i, g.type_id, top, hovered_ground == Some(i)))
+                on_screen(head).then_some((i, (g.type_id, g.plus), top, hovered_ground == Some(i)))
             };
             let tags = (0..self.ground.len()).filter_map(tag).collect();
             let names = (self.ui).ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
@@ -10197,7 +10197,6 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             tower: Default::default(),
             tower_at: 0,
             horses: 0,
-            forge: Default::default(),
             lessons: Default::default(),
             honor_spent: 0,
             market_from: None,
