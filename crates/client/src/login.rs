@@ -7,7 +7,8 @@ use glam::Vec2;
 use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
-use crate::kit::{self, WHOLE};
+use crate::kit::{self, BRASS_DARK, WHOLE};
+use crate::panel::TRACK;
 use crate::select::Outcome;
 use crate::text::Font;
 use crate::ui::TextInput;
@@ -38,11 +39,6 @@ const RADIO_OFF: &str = "data/interface/style01/faction/radio_button1pic.dds";
 const DOT: &str = "art/login_dot.png";
 const RADIO_ON: &str = "data/interface/style01/faction/radio_button2pic.dds";
 const HORN: f32 = 27.0;
-/// The slider's track, its fill up to the knob and the crystal's shade, in linear light: dark
-/// as the bar's bronze.
-const TRACK: [f32; 4] = [0.147, 0.077, 0.023, 1.0];
-const BRONZE: [f32; 4] = [0.23, 0.095, 0.02, 1.0];
-const SHADE: [f32; 4] = [0.36, 0.36, 0.36, 1.0];
 const MUSIC: f32 = 120.0;
 const KNOB: Vec2 = Vec2::new(19.0, 25.0);
 const NOTE: [f32; 4] = [396.0, 706.0, 236.0, 60.0];
@@ -433,19 +429,16 @@ impl Panel {
                     let left = x + knob.x / 2.0;
                     let along = track * f32::from(self.music) / 100.0;
                     for (inset, w, color) in [
-                        (0.0, track, TRACK),
+                        (0.0, track, BRASS_DARK),
                         (1.0, track, kit::BLACK),
-                        (1.0, along, BRONZE),
+                        (1.0, along, TRACK),
                     ] {
                         let at = Vec2::new(left + inset, middle - 3.0 + inset);
                         let size = Vec2::new((w - 2.0 * inset).max(0.0), 6.0 - 2.0 * inset);
                         pen.f.quad("white", at, size, WHOLE, fade(color));
                     }
-                    let picture = "art/slider_knob.png";
-                    if pen.size(picture).is_some() {
-                        let at = Vec2::new(x + along, middle - knob.y / 2.0);
-                        pen.f.quad(picture, at, knob, WHOLE, fade(SHADE));
-                    }
+                    let knob = [x + along, middle - knob.y / 2.0, knob.x, knob.y];
+                    pen.stretch("art/slider_knob.png", knob, alpha);
                     continue;
                 }
                 Hit::Email | Hit::Password | Hit::Save | Hit::Clear => continue,
