@@ -227,6 +227,8 @@ pub struct Map {
     /// Where new heroes start, if not at the revive point.
     pub born: Option<Place>,
     pub exits: Vec<Exit>,
+    /// The ways through a wall.
+    pub gates: Vec<[Cell; 2]>,
     /// Overrides to the map file, true for blocked and false for open.
     pub cells: BTreeMap<Cell, bool>,
     pub air: Option<Air>,
@@ -2055,6 +2057,8 @@ struct RawMap {
     #[serde(default)]
     dragon: bool,
     #[serde(default)]
+    gates: Vec<[Cell; 2]>,
+    #[serde(default)]
     chasm: bool,
     #[serde(default)]
     music: Vec<MusicRegion>,
@@ -2305,6 +2309,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             leaves: m.leaves,
             feathers: m.feathers,
             dragon: m.dragon,
+            gates: m.gates.clone(),
             chasm: m.chasm,
             music: m.music.clone(),
             titles: m.titles.clone(),

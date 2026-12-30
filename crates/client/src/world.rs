@@ -534,6 +534,36 @@ impl World {
     }
 
     /// Height of a bridge or stair above the map's own ground, in pixels.
+    /// The way through a wall that `c` is in.
+    pub fn gate_at(&self, c: IVec2) -> Option<[IVec2; 2]> {
+        let mut gates = self.id.get().gates.iter();
+        gates
+            .find(|[a, b]| (a[0]..=b[0]).contains(&c.x) && (a[1]..=b[1]).contains(&c.y))
+            .map(|gate| gate.map(IVec2::from))
+    }
+
+    /// How high a jump between two points may be at `at`: low under each gate on its way.
+    pub fn headroom(&self, from: Vec2, to: Vec2, at: Vec2) -> f32 {
+        let cell = |p| cell_delta(p - self.cell_to_world(IVec2::ZERO));
+        let (from, to, at) = (cell(from), cell(to), cell(at));
+        let steps = (to - from).abs().max_element().ceil().max(1.0);
+        let gates = self
+            .id
+            .get()
+            .gates
+            .iter()
+            .map(|gate| gate.map(|c| IVec2::from(c).as_vec2()));
+        gates
+            .filter(|&[a, b]| {
+                (0..=steps as i32).any(|i| {
+                    let p = from.lerp(to, i as f32 / steps).round();
+                    p.cmpge(a).all() && p.cmple(b).all()
+                })
+            })
+            .map(|[a, b]| 12.0 * (at - at.clamp(a, b)).abs().max_element())
+            .fold(f32::INFINITY, f32::min)
+    }
+
     pub fn stacked(&self, c: IVec2) -> i32 {
         self.at(c).map_or(0, |i| {
             i32::from(self.altitude[i]) - i32::from(self.ground[i])
@@ -1635,6 +1665,14 @@ impl Base {
     fn cells(&self) -> impl Iterator<Item = IVec2> {
         let Base { x, y, w, h } = *self;
         (y - h + 1..=y).flat_map(move |y| (x - w + 1..=x).map(move |x| IVec2::new(x, y)))
+    }
+
+    /// Whether it comes within `cells` of the cells from `a` to `b`.
+    pub fn near(&self, a: IVec2, b: IVec2, cells: i32) -> bool {
+        self.x >= a.x - cells
+            && self.x - self.w < b.x + cells
+            && self.y >= a.y - cells
+            && self.y - self.h < b.y + cells
     }
 
     /// The client's rule: a base wholly past the other on x, then on y, is in front;

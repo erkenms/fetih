@@ -5663,6 +5663,21 @@ impl Game {
         let deck = |i: usize| visible.get(i).is_some_and(|s| s.deck);
         order.sort_by_key(|&i| !deck(i));
         let decks = order.partition_point(|&i| deck(i));
+        // Some of a gate's pictures have their base beside the way through, not before it.
+        for (&slot, &(c, _)) in slots.iter().zip(&roles) {
+            let Some([a, b]) = w.gate_at(c).filter(|_| slot >= visible.len()) else {
+                continue;
+            };
+            let wall = |i: usize| visible.get(i).is_some_and(|s| s.base.near(a, b, 4));
+            let from = order.iter().position(|&i| i == slot);
+            let to = order[decks..]
+                .iter()
+                .position(|&i| wall(i))
+                .map(|i| i + decks);
+            if let Some((from, to)) = from.zip(to).filter(|(from, to)| to < from) {
+                order[to..=from].rotate_right(1);
+            }
+        }
         if !wraps.is_empty() {
             let role_cells: Vec<(usize, IVec2)> = slots
                 .iter()
@@ -5902,17 +5917,18 @@ impl Game {
                             _ => unreachable!(),
                         };
                         let (cell, dead) = (hero.cell, hero.dead());
+                        let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
                             hull_out.clear();
-                            draw_model_alpha(model, &pose, gfx, f, 0.45, true)
+                            draw_model_alpha(model, &pose, gfx, f, 0.45, sunlit)
                         } else {
                             let alpha = if effects.protected { 0.7 } else { 1.0 };
                             let tint = [1.0, 1.0, 1.0, alpha];
                             let (layer, built) =
-                                draw_model_with(model, &pose, gfx, f, tint, true, true);
+                                draw_model_with(model, &pose, gfx, f, tint, sunlit, true);
                             *hull_out = built;
                             layer
                         };

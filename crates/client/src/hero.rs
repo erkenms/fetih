@@ -2333,10 +2333,12 @@ impl Hero {
                     end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
                 }
                 .trunc();
+                let under = h(self.visual_cell(world));
                 if action == JUMP {
-                    self.lift += self.fly_height;
+                    let room = world.headroom(origin, world.cell_to_world(to), self.pos);
+                    self.lift = self.lift.min(under + room) + self.fly_height;
                 }
-                self.ground = self.lift.min(h(self.visual_cell(world)));
+                self.ground = self.lift.min(under);
             }
             Act::Dash {
                 origin,
