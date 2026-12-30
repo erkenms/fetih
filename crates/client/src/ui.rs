@@ -399,27 +399,26 @@ const EMOTION_PAGE: usize = 48;
 /// `Action_DialogActBG`'s picture (227 × 152 of its texture) sits 20 px under the tabs,
 /// stretched 30 px wider (`CDlgEmotionAndAct::ShowBg`) to take all four. GUI.ini's 226 px
 /// window 274 would bunch the icons and pager to its left, so they spread over this instead.
-const EMOTION_W: f32 = 257.0;
-const EMOTION_H: f32 = 152.0;
+const EMOTION_BG: Vec2 = Vec2::new(227.0, 152.0);
+const EMOTION_W: f32 = EMOTION_BG.x + 30.0;
 // CDlgAct::OnActBtn1 through OnActBtn10, in Action_Act0Btn through Action_Act9Btn order.
-const ACTIONS: [(&str, &str, u32); 10] = [
-    ("140-1536", "act_cool", crate::hero::COOL),
-    ("140-1537", "act_kneel", 210),
-    ("140-1538", "act_sad", 170),
-    ("140-1539", "act_happy", 150),
-    ("140-1540", "act_angry", 160),
-    ("140-1541", "act_lie", 270),
-    ("140-1088", "act_dance", 1),
-    ("140-1726", "act_wave", 190),
-    ("140-1090", "act_bow", 200),
-    ("140-1091", "act_sit", crate::hero::SIT),
+const ACTIONS: [(&str, u32); 10] = [
+    ("140-1536", crate::hero::COOL),
+    ("140-1537", 210),
+    ("140-1538", 170),
+    ("140-1539", 150),
+    ("140-1540", 160),
+    ("140-1541", 270),
+    ("140-1088", 1),
+    ("140-1726", 190),
+    ("140-1090", 200),
+    ("140-1091", crate::hero::SIT),
 ];
-/// The buttons of the emote panel, three a row.
-const ACTION_STEP: Vec2 = Vec2::new(82.0, 20.0);
-const ACTION_BUTTON: Vec2 = Vec2::new(79.0, 18.0);
-/// `CDlgDanceAct`'s buttons, `421-2719` on, hold the hero's dances in order.
+/// `CDlgDanceAct`'s 16 buttons, `421-2719` on, hold the hero's dances in order.
 const DANCE_KEY: usize = 2719;
+const DANCE_GUI: usize = 16;
 const DANCE_BUTTONS: usize = 20;
+const DANCE_STEP: f32 = 45.0;
 const CHAT_MAX_MESSAGES: usize = 200;
 /// Emote `n` in a line is the character `EMOTE + n`, from Unicode's private use area.
 const EMOTE: u32 = 0xE000;
@@ -2554,18 +2553,33 @@ impl Ui {
             place(key, Vec2::new(0.0, i as f32 * CHANNEL_STEP), None);
         }
         place("428-1681", Vec2::new(9.0, 16.0), None);
+        // GUI.ini's dance buttons stop at 16, one in the last row; the row is filled on their grid.
+        let dance = |i: usize| format!("421-{}", DANCE_KEY + i);
+        if let Some(last) = controls.get(&dance(DANCE_GUI - 1)).cloned() {
+            for i in DANCE_GUI..DANCE_BUTTONS {
+                let step = Vec2::new(DANCE_STEP * (i - DANCE_GUI + 1) as f32, 0.0);
+                let pos = last.pos + step;
+                controls.insert(
+                    dance(i),
+                    Control {
+                        pos,
+                        ..last.clone()
+                    },
+                );
+            }
+        }
         // The emote panel's three windows, moved together so their bottom right is over the
         // bar's: tabs (`367`) at 574, 520, the panel 30 px under them, 152 px tall.
         let shift = bar + Vec2::new(CHAT_BAR.x - 4.0, -4.0)
-            - Vec2::new(574.0 + EMOTION_W, 550.0 + EMOTION_H);
-        for key in ["0-367", "0-274"] {
+            - Vec2::new(574.0 + EMOTION_W, 550.0 + EMOTION_BG.y);
+        for key in ["0-367", "0-274", "0-140", "0-421"] {
             controls.entry(key.into()).and_modify(|c| c.pos += shift);
         }
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
         // The pager centred on the widened emotion panel, as it is on the window.
-        for key in ["274-1721", "274-1722"] {
+        for key in ["274-1721", "274-1722", "0-421"] {
             controls
                 .entry(key.into())
                 .and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
@@ -5940,43 +5954,37 @@ impl Ui {
     }
 
     fn action_panel(&mut self, pen: &mut Pen, panel: ActionPanel) {
-        let Some(at) = self.at("0-367") else { return };
-        let body = at + Vec2::new(0.0, 20.0);
-        let rim = Vec2::new(10.0, 12.0);
-        let size = Vec2::new(EMOTION_W, 20.0 + EMOTION_H) + 2.0 * rim;
-        self.window(pen, at - rim, size);
-        self.touch("0-367", at - rim, size, false);
-        let step = EMOTION_W / 3.0;
-        let pages = [
-            ("367-2475", "act_actions"),
-            ("367-2476", "act_emotions"),
-            ("367-2718", "act_dances"),
-        ];
-        let open = match panel {
-            ActionPanel::Actions => 0,
-            ActionPanel::Emoticons(_) => 1,
-            ActionPanel::Dances => 2,
-        };
-        for (i, (key, word)) in pages.into_iter().enumerate() {
-            let on = i == open;
-            let at = at + Vec2::new((i as f32 * step).floor() + 2.0, -1.0);
-            let look = if on { Look::On } else { Look::Up };
-            let place = (at, Vec2::new(step.floor() - 4.0, 22.0));
-            self.word_button(pen, key, place, data::text(word), look);
+        if let (Some(at), Some(path)) = (self.at("0-367"), self.picture("action_dialogactbg", 0))
+            && let Some(tex) = pen.gfx.texture_size(path)
+        {
+            let at = at + Vec2::new(0.0, 20.0);
+            let size = Vec2::new(EMOTION_W, EMOTION_BG.y);
+            let uv = [0.0, 0.0, EMOTION_BG.x / tex.x, EMOTION_BG.y / tex.y];
+            pen.f.quad(path, at, size, uv, WHITE);
+            self.touch("0-367", at, size, false);
         }
-        let buttons: Vec<(String, String)> = match panel {
-            ActionPanel::Actions => ACTIONS
-                .map(|(key, word, _)| (key.into(), data::text(word).into()))
-                .into(),
-            ActionPanel::Dances => (self.subclasses.dances().take(DANCE_BUTTONS).enumerate())
-                .map(|(i, dance)| (format!("421-{}", DANCE_KEY + i), dance.name.clone()))
-                .collect(),
-            ActionPanel::Emoticons(_) => Vec::new(),
-        };
-        for (i, (key, word)) in buttons.iter().enumerate() {
-            let cell = Vec2::new((i % 3) as f32, (i / 3) as f32);
-            let at = body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP;
-            self.word_button(pen, key, (at, ACTION_BUTTON), word, Look::Up);
+        let actions = matches!(panel, ActionPanel::Actions);
+        let emotions = matches!(panel, ActionPanel::Emoticons(_));
+        let dances = matches!(panel, ActionPanel::Dances);
+        for (key, section, on) in [
+            ("367-2475", "action_actbtn", actions),
+            ("367-2476", "action_phizbtn", emotions),
+            ("367-2477", "action_mutbtn", false),
+            ("367-2718", "action_dancebtn", dances),
+        ] {
+            self.control_as(pen, key, Some(section), on);
+        }
+        if dances {
+            let dances: Vec<_> = self.subclasses.dances().take(DANCE_BUTTONS).collect();
+            for (i, dance) in dances.into_iter().enumerate() {
+                let key = format!("421-{}", DANCE_KEY + i);
+                self.button(pen, &key, &format!("action_dance{}btn", dance.action));
+            }
+        }
+        if actions {
+            for (i, (key, _)) in ACTIONS.iter().enumerate() {
+                self.button(pen, key, &format!("action_act{i}btn"));
+            }
         }
         let ActionPanel::Emoticons(page) = panel else {
             return;
@@ -5990,12 +5998,8 @@ impl Ui {
             self.emotion(pen, first + i, cell + Vec2::new(gap, 0.0));
             self.touch(format!("emotion {}", first + i), cell, step, true);
         }
-        for (key, art) in [("274-1721", "ranking_back"), ("274-1722", "ranking_next")] {
-            if let Some(at) = self.at(key) {
-                let place = (at + Vec2::new(9.0, -2.0), Vec2::splat(22.0));
-                self.art_icon(pen, key, art, place);
-            }
-        }
+        self.button(pen, "274-1721", "button500");
+        self.button(pen, "274-1722", "button501");
     }
 
     pub fn scroll_chat(&mut self, delta: i32) -> bool {
@@ -8475,7 +8479,7 @@ impl Ui {
                 self.chat_focus = ChatFocus::Message;
             }
             other => {
-                if let Some(&(_, _, action)) = ACTIONS.iter().find(|a| a.0 == other) {
+                if let Some(&(_, action)) = ACTIONS.iter().find(|a| a.0 == other) {
                     return Hit::Gesture(action);
                 }
                 if let Some((ch, _)) = CHANNELS.iter().find(|(_, k)| *k == other) {
