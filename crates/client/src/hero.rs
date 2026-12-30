@@ -611,8 +611,10 @@ pub struct Hero {
     queued_turn: Option<f32>,
     /// Cast animation drawn over movement without stopping the hero (e.g. BloodyScythe).
     cast_anim: Option<Overlay>,
-    /// Since when it loads its pistol, and since when its hands are free for it.
-    loads: Option<(f64, f64)>,
+    /// Its pistol's rounds, for others only guessed from what they do.
+    pub cylinder: rules::gear::Cylinder,
+    /// Since when its hands are free to load it.
+    hands_free: f64,
     /// Most recent mounted stride `(action, frame, step_ms, at)` so a dash can carry it on
     /// even after `halt()` drops `Act::Move` earlier in the same frame.
     last_mount_stride: Option<(u32, f32, f32, f64)>,
@@ -806,9 +808,13 @@ impl Hero {
         }
     }
 
-    /// Loads its pistol from `start` on, whenever its hands are free, standing or on its way.
-    pub fn load_pistol(&mut self, start: f64) {
-        self.loads = Some((start, start));
+    /// Whether its hands are free to load its pistol.
+    fn loads(&self) -> bool {
+        match self.act {
+            Act::Stand { .. } | Act::Move { .. } | Act::Jump { action: JUMP, .. } => true,
+            Act::Gesture { action, .. } => action == SIT,
+            _ => false,
+        }
     }
 
     /// Plays a cast animation over movement without stopping the hero.
@@ -1812,12 +1818,8 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
-        if let Some((start, free)) = &mut self.loads {
-            if now - *start > rules::gear::Cylinder::LOAD_MS {
-                self.loads = None;
-            } else if !matches!(self.act, Act::Stand { .. } | Act::Move { .. }) {
-                *free = now;
-            }
+        if self.cylinder.loading(now).is_none() || !self.loads() {
+            self.hands_free = now;
         }
         self.lean = match self.act {
             Act::Attack {
@@ -2035,6 +2037,8 @@ impl Hero {
                 heights: [h(self.cell), h(cell), peak],
                 round: None,
             };
+            let ms = model.frames(&db.vfs, db, JUMP) as f32 * frame_ms;
+            self.cylinder.jump(now, now + f64::from(ms));
             self.follow(now, world);
             return Some(JUMP);
         }
@@ -2777,21 +2781,19 @@ impl Hero {
                 }
             }
         };
-        if let Some((start, free)) = self.loads
+        if let Some((_, through)) = self.cylinder.loading(now)
             && upper.is_none()
-            && matches!(self.act, Act::Stand { .. } | Act::Move { .. })
-            && !(self.mounted || flying || spins)
-            && now >= start
+            && self.loads()
+            && !(flying || spins)
             && model.stance() == rules::gear::PISTOL_STANCE
         {
             const FADE_MS: f64 = 200.0;
-            let through = (now - start) / rules::gear::Cylinder::LOAD_MS;
-            let left = start + rules::gear::Cylinder::LOAD_MS - now;
+            let left = (1.0 - through) * rules::gear::Cylinder::LOAD_MS;
             let frames = model.frames(&db.vfs, db, role::LOADS) as f32;
             upper = Some(UpperPose {
                 action: role::LOADS,
                 frame: through as f32 * (frames - 1.0),
-                weight: smooth(((now - free).min(left) / FADE_MS) as f32),
+                weight: smooth(((now - self.hands_free).min(left) / FADE_MS) as f32),
                 turn: 0.0,
             });
         }

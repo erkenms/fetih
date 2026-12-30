@@ -1829,7 +1829,12 @@ impl Game {
                 skill,
                 level,
                 aim,
-            } => self.replay(by, (skill, level), aim, None, now),
+            } => {
+                if let Some(p) = o.peer_mut(by) {
+                    p.hero.cylinder.hold(now, now);
+                }
+                self.replay(by, (skill, level), aim, None, now);
+            }
             Down::Flight {
                 by,
                 skill,
@@ -2217,11 +2222,15 @@ impl Game {
                 let gap = f64::from(gap);
                 p.hero
                     .swing(now, action, (facing, far), gap, &self.db, &mut p.model);
+                p.hero.cylinder.hold(now, now + gap);
                 let Some((target, [weapon, ammo])) = shot else {
                     return;
                 };
-                if weapon / 1000 == rules::gear::PISTOL && ammo > 0 {
-                    p.hero.load_pistol(now + gap);
+                if weapon / 1000 == rules::gear::PISTOL {
+                    p.hero.cylinder.fire(now, gap);
+                    if ammo > 0 {
+                        p.hero.cylinder = rules::gear::Cylinder::emptied(now + gap);
+                    }
                 }
                 let knife = weapon / 1000 == rules::gear::KNIFE;
                 let (art, ms) = match weapon / 1000 {

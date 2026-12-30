@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: Loading is an act
+
+A rest filled the pistol in an instant, and nobody saw it: now he loads it, round by round, after eight quiet seconds. The rapier in his other hand went through everything: he hangs it at his hip first. Loading in a jump cost nothing: his hands are now three times as slow in the air. He also loads as he sits and rides, which showed nothing. The cylinder lost its flame and stone, and its rounds, which looked like tennis balls, are cartridges.
+
+- From the owner, who played it.
+
+A scripted pirate loaded standing, sitting, riding, jumping and after a rest. No person has played it or heard it.
+
 ## 2026-12-30: The colour of a number says what it is
 
 Your own blows were yellow; now they are white. Poison's digits are ToxicFog itself, on heroes and monsters: its green veins flow through them, and they sway and smoke. (A puff behind plain digits came first: the owner meant the digits.) Life given is a lighter green.

@@ -20,9 +20,9 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 - **The chain.** EagleEye is ready again after a dash or a keg. Who prepares well shoots three or four times without waiting, then must prepare again.
 - **Six rounds.** The sixth is always critical, and its bullet glows. No other plain shot ever is; skills keep their own chance.
-- **Loading.** Empty, he loads for 2.5 seconds whatever else he does: he may run, jump, cast and use the rapier, but not shoot. On his feet one sees it: the pistol goes up before his chest, the other hand takes powder and ball from the belt, rams them down, and he levels it. It is heard once, as it is ready.
-- **Resting.** Eight seconds without a blow or a skill fill a half empty pistol, silently.
-- Beside his life is his pistol's cylinder, as large as the steed's button and of the same old bronze as the ring round his life. The round at its top goes next: each shot empties a chamber and turns the wheel by one, and loading fills it round by round. The red one is the sixth.
+- **Loading.** Empty, he loads for 2.5 seconds: he may run, ride, sit, cast and use the rapier, but not shoot. In the air his hands are three times as slow, so one who only jumps waits 7.5 seconds; a jump never begins it anew. One sees it in every posture: he hangs the rapier at his hip, takes powder and ball from the belt, rams them down the raised pistol, and draws again. It is heard once, as it is ready.
+- **Resting.** After eight seconds without a blow or a skill he loads a half empty pistol the same way. Each round that is in stays in if he is disturbed.
+- Beside his life is his pistol's cylinder, as large as the steed's button and of the same old bronze as the ring round his life. The round at its top goes next: each shot empties a chamber and turns the wheel by one, and loading turns it back, round by round. They are brass cartridges; the sixth has a red face.
 - Killing an innocent gives a pirate only half the PK points.
 
 ## Skills

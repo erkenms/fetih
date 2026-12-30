@@ -1150,57 +1150,115 @@ pub fn thrust(stance: u32) -> u32 {
     }
 }
 
-/// The six rounds of a pistol. Empty, it is loaded again whatever the hero does; not empty, once
-/// the hero has neither struck nor cast for a while.
+/// The six rounds of a pistol. Empty, it is loaded again at once; not empty, once the hero has
+/// neither struck nor cast for a while. In the air his hands are slow at it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Cylinder {
     fired: u32,
     loaded_at: f64,
+    /// Of the last jump, the part in which he loads.
+    air: (f64, f64),
 }
 
 impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
     pub const RESTED_MS: f64 = 8000.0;
+    /// How many times as long loading takes in the air.
+    const AIR: f64 = 3.0;
 
     /// On another clock, `by` ms ahead.
     pub fn shifted(self, by: f64) -> Self {
-        let loaded_at = self.loaded_at + by;
-        Self { loaded_at, ..self }
+        Self {
+            loaded_at: self.loaded_at + by,
+            air: (self.air.0 + by, self.air.1 + by),
+            ..self
+        }
     }
 
-    /// How many rounds are in it.
+    /// One whose last round has gone, loaded from `start` on.
+    pub fn emptied(start: f64) -> Self {
+        Self {
+            fired: Self::ROUNDS,
+            loaded_at: start + Self::LOAD_MS,
+            ..Self::default()
+        }
+    }
+
+    /// How many rounds can be shot.
     pub fn rounds(&self, now: f64) -> u32 {
-        if now >= self.loaded_at {
-            Self::ROUNDS
+        Self::ROUNDS - self.missing(now)
+    }
+
+    fn missing(&self, now: f64) -> u32 {
+        match self.loading(now) {
+            _ if now >= self.loaded_at => 0,
+            Some((fired, through)) if fired < Self::ROUNDS => {
+                fired - (f64::from(fired) * through) as u32
+            }
+            _ => self.fired,
+        }
+    }
+
+    /// How much is left to do, in ms on the ground.
+    fn left(&self, now: f64) -> f64 {
+        let (from, to) = self.air;
+        let work = |at: f64| {
+            (self.loaded_at - to).max(0.0) + (self.loaded_at.min(to) - at).max(0.0) / Self::AIR
+        };
+        if now < from {
+            from - now + work(from)
+        } else if now < to {
+            work(now)
         } else {
-            Self::ROUNDS - self.fired
+            (self.loaded_at - now).max(0.0)
         }
     }
 
-    /// How long ago it began to be loaded, if it is empty and that has begun.
-    pub fn loading(&self, now: f64) -> Option<f64> {
-        let since = now - (self.loaded_at - Self::LOAD_MS);
-        (self.fired == Self::ROUNDS && (0.0..Self::LOAD_MS).contains(&since)).then_some(since)
+    /// While it is loaded: how many rounds go in, and how far that is, 0 to 1.
+    pub fn loading(&self, now: f64) -> Option<(u32, f64)> {
+        let through = 1.0 - self.left(now) / Self::LOAD_MS;
+        (self.fired > 0 && (0.0..1.0).contains(&through)).then_some((self.fired, through))
     }
 
-    /// The hero fights until then.
+    /// The hero fights until then. An empty one is loaded all the same.
     pub fn hold(&mut self, now: f64, until: f64) {
-        if now >= self.loaded_at {
-            self.fired = 0;
-        } else if self.fired < Self::ROUNDS {
-            self.loaded_at = self.loaded_at.max(until + Self::RESTED_MS);
+        if self.fired < Self::ROUNDS || now >= self.loaded_at {
+            *self = Self {
+                fired: self.missing(now),
+                loaded_at: until + Self::RESTED_MS + Self::LOAD_MS,
+                ..Self::default()
+            };
         }
+    }
+
+    /// The hero is in the air from `now` to `until`.
+    pub fn jump(&mut self, now: f64, until: f64) {
+        let left = self.left(now);
+        let wait = (left - Self::LOAD_MS).max(0.0);
+        let from = now + wait;
+        if self.fired == 0 || left <= 0.0 || from >= until {
+            return;
+        }
+        let done = (until - from) / Self::AIR;
+        let work = left - wait;
+        self.loaded_at = if work > done {
+            until + work - done
+        } else {
+            from + work * Self::AIR
+        };
+        self.air = (from, until);
     }
 
     /// Fires a round, the next one `gap` ms off. Whether it was the last.
     pub fn fire(&mut self, now: f64, gap: f64) -> bool {
-        if now >= self.loaded_at || self.fired == Self::ROUNDS {
-            self.fired = 0;
+        let fired = self.missing(now) % Self::ROUNDS + 1;
+        let last = fired == Self::ROUNDS;
+        *self = Self::emptied(now + gap);
+        if !last {
+            self.fired = fired;
+            self.loaded_at += Self::RESTED_MS;
         }
-        self.fired += 1;
-        let last = self.fired == Self::ROUNDS;
-        self.loaded_at = now + gap + if last { Self::LOAD_MS } else { Self::RESTED_MS };
         last
     }
 }

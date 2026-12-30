@@ -769,8 +769,8 @@ struct Game {
     ground_names: Vec<(u32, Vec2, Vec2)>,
     /// When its last shot leaves the barrel.
     shot_at: f64,
-    /// When the empty pistol is heard to be loaded.
-    loaded_sound: Option<f64>,
+    /// Whether the pistol being loaded was heard to be ready.
+    loaded_heard: bool,
     /// The keg the hero was told to shoot.
     keg_shot: Option<u32>,
     ropes: Vec<Rope>,
@@ -1170,7 +1170,7 @@ impl Game {
             ground: Vec::new(),
             ground_names: Vec::new(),
             shot_at: f64::NEG_INFINITY,
-            loaded_sound: None,
+            loaded_heard: false,
             keg_shot: None,
             ropes: Vec::new(),
             pickup: None,
@@ -3957,13 +3957,9 @@ impl Game {
         }
     }
 
-    /// Fires a round, the next `gap` ms off. Whether it was the last, after which the hero loads.
+    /// Fires a round, the next `gap` ms off. Whether it was the last.
     fn fire_pistol(&mut self, now: f64, gap: f64) -> bool {
         let last = self.status.cylinder.fire(now, gap);
-        if last {
-            self.hero.load_pistol(now + gap);
-            self.loaded_sound = Some(now + gap + rules::gear::Cylinder::LOAD_MS - LOADED_MS);
-        }
         last
     }
 
@@ -4177,7 +4173,9 @@ impl Game {
         let left = self.hero.strike_again(now, db, &mut self.model);
         self.combo_images
             .extend(left.map(|pose| (self.online.id, pose, now, TRIPLE_IMAGE_MS, false)));
+        self.hero.cylinder = self.status.cylinder;
         let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
+        self.status.cylinder = self.hero.cylinder;
         if let Some(action) = jumped {
             self.sound
                 .action(&self.vfs, self.hero.body, self.model.stance(), action);
@@ -4297,12 +4295,13 @@ impl Game {
             self.sound.wind(&self.vfs, wind, height, strength);
         }
         self.fight(now, bow, ammo, range);
-        if self.loaded_sound.is_some_and(|at| now >= at) {
-            self.loaded_sound = None;
-            if self.pistol() && !self.hero.dead() {
-                self.sound.play(&self.vfs, "sound/SpeedRldin.wav");
-            }
+        let ready = self.status.cylinder.loading(now).is_some_and(|(_, t)| {
+            t * rules::gear::Cylinder::LOAD_MS >= rules::gear::Cylinder::LOAD_MS - LOADED_MS
+        });
+        if ready && !self.loaded_heard && self.pistol() && !self.hero.dead() {
+            self.sound.play(&self.vfs, "sound/SpeedRldin.wav");
         }
+        self.loaded_heard = ready;
         self.cast_spell(now);
         // It casts in its stride, unless the cast dashes.
         if let Some((to, travel)) =
