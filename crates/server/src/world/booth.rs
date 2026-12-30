@@ -502,7 +502,9 @@ impl World {
         }
         let (item, price) = (Arg::Item(stack[0]), Arg::Number(price));
         let sold = Line::new("booth_sold").with(buyer_name);
-        owner.tell(Down::Notice(sold.with(item.clone()).with(Arg::Number(earned))));
+        owner.tell(Down::Notice(
+            sold.with(item.clone()).with(Arg::Number(earned)),
+        ));
         let bought = Line::new("booth_bought").with(item).with(price);
         self.players[&buyer_id].tell(Down::Notice(bought));
         self.broadcast_booth_view(owner_id);
