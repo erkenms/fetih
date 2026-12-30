@@ -257,7 +257,6 @@ pub(super) struct Fighter {
     pub status: Status,
     pub next_swing: f64,
     pub next_cast: f64,
-    cylinder: rules::gear::Cylinder,
     /// Whom the chain of kegs going off has struck.
     blasted: Vec<Target>,
     visible: net::Effects,
@@ -275,8 +274,9 @@ pub(super) struct Fighter {
     pub front: f32,
     /// `Status::wounded_until` has not come.
     wounded: bool,
-    /// Its blows since its last Sweep.
+    /// Its blows since its last Sweep, and since its last Windstorm.
     swept: u32,
+    stormed: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
@@ -318,6 +318,7 @@ impl Fighter {
         };
         self.next_swing = due + gap;
         self.next_cast = self.next_cast.max(now + free);
+        self.status.cylinder.hold(now, now + gap);
         self.status.invisible_until = 0.0;
     }
 
@@ -352,6 +353,7 @@ impl Fighter {
     fn chanted(&mut self, now: f64, sort: u32, root: f64) {
         self.next_cast = now + next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
+        self.status.cylinder.hold(now, now + root);
         self.status.invisible_until = 0.0;
     }
 
@@ -361,7 +363,6 @@ impl Fighter {
             status: Status::default(),
             next_swing: 0.0,
             next_cast: 0.0,
-            cylinder: Default::default(),
             blasted: Vec::new(),
             struck: Vec::new(),
             vigor_at: now,
@@ -371,6 +372,7 @@ impl Fighter {
             front: 0.0,
             wounded: false,
             swept: 0,
+            stormed: 0,
             potions: [None; 2],
             steady_at: 0.0,
             pierced: Vec::new(),
@@ -1099,6 +1101,17 @@ impl World {
     }
 
     fn blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
+        let resist = match target {
+            Target::Hero(_) => self.immunity(target),
+            Target::Monster(_) => 0,
+        };
+        let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
+        let critical = crit > 0 && (self.below(100) as i32) < crit;
+        self.blow_of(by, share, critical, target, now)
+    }
+
+    /// A blow that is `critical` or not whatever its luck, as a pistol's is.
+    fn blow_of(&mut self, by: u32, share: u32, critical: bool, target: Target, now: f64) -> Roll {
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
         let strength = st.strength(now).unwrap_or(100);
@@ -1106,12 +1119,6 @@ impl World {
         let mut damage = u64::from(self.range(s.min_attack, s.max_attack)) * u64::from(share) / 100
             * might
             / 100;
-        let resist = match target {
-            Target::Hero(_) => self.immunity(target),
-            Target::Monster(_) => 0,
-        };
-        let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
-        let critical = crit > 0 && (self.below(100) as i32) < crit;
         if critical {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
@@ -2610,7 +2617,7 @@ impl World {
         let bow = inv.bow();
         let knife = inv.knife().filter(|_| bow.is_none());
         let pistol = rules::gear::shoots_pistol(p.look.stance, action);
-        if pistol && p.fight.cylinder.rounds(now + SLACK_MS) == 0 {
+        if pistol && p.fight.status.cylinder.rounds(now + SLACK_MS) == 0 {
             return;
         }
         let shoots = pistol || bow.or(knife).is_some();
@@ -2653,10 +2660,6 @@ impl World {
                 (met.ms, met.free)
             }
         };
-        let shot_with = match pistol {
-            true => inv.worn(Gear::Left).map(|pistol| [pistol, 0]),
-            false => bow.or(knife).zip(ammo).map(<[u32; 2]>::from),
-        };
         if bow.is_some() {
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
@@ -2665,7 +2668,11 @@ impl World {
         p.gesture = 0;
         p.fight.swung(now, gap, free);
         p.fight.front = geo::facing(cell, at);
-        let last = pistol && p.fight.cylinder.fire(now, gap);
+        let last = pistol && p.fight.status.cylinder.fire(now, gap);
+        let shot_with = match pistol {
+            true => inv.worn(Gear::Left).map(|pistol| [pistol, u32::from(last)]),
+            false => bow.or(knife).zip(ammo).map(<[u32; 2]>::from),
+        };
         self.expose(id, now);
         self.sight(id, now);
         if no_crop {
@@ -2683,11 +2690,11 @@ impl World {
             },
         );
         let damage = if shoots {
-            let mut roll = self.blow(id, 100, target, now);
+            let mut roll = match pistol {
+                true => self.blow_of(id, 100, last, target, now),
+                false => self.blow(id, 100, target, now),
+            };
             roll.damage = scaled(roll.damage, scale);
-            if last {
-                roll.damage = roll.damage * rules::gear::LAST_ROUND / 100;
-            }
             Blow::Shot(roll)
         } else {
             Blow::Melee(scale)
@@ -2710,6 +2717,7 @@ impl World {
         }
         let p = &self.players[&id];
         let hands = p.hands();
+        let mut combo = None;
         let mut procs = [(0u32, 0usize, 0u32); 4];
         let mut proc_len = 0;
         let mut extra_procs = Vec::new();
@@ -2720,6 +2728,9 @@ impl World {
             };
             if !held(s.weapon, hands.clone()) {
                 continue;
+            }
+            if s.sort == TRIPLE_HIT {
+                combo = Some((kind, level));
             }
             if replaces_blow(s) {
                 let entry = (kind, level, rank.percent);
@@ -2743,6 +2754,14 @@ impl World {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
         self.schedule(now + hit, spell.unwrap_or_else(blow));
+        let Some((kind, level)) = combo else { return };
+        let stormed = &mut self.player(id).fight.stormed;
+        *stormed = (*stormed + 1) % STORM_EVERY;
+        if *stormed == 0 {
+            self.tell_near(id, cast_told(id, kind, level, Aim::Role(target)));
+            self.schedule(now + hit + 150.0, blow());
+            self.schedule(now + hit + 300.0, blow());
+        }
     }
 
     /// Fatal Strike: hero `id` flashes beside `target` and strikes it at once.
@@ -3304,6 +3323,13 @@ impl World {
             spell.dest = Some(self.walkable_line(map, cell, from - spot, DRAG_PACES));
         }
 
+        if skill_id == EAGLE_EYE
+            && !thrust
+            && let Aim::Role(target) = aim
+        {
+            spell.settled = Some(self.blow_of(id, share, false, target, now));
+        }
+
         // Arrows and knives fly one by one; a volley shares one blow.
         if ranged {
             let volley = s.represent == VOLLEY;
@@ -3372,7 +3398,7 @@ impl World {
             let others = self.around(id, spot, rank.range, count - 1, Some(first), now);
             let chain = std::iter::once(first).chain(others);
             self.schedule_chain(&spell, LIGHT_CHAIN, rank, chain, now, |w, target| {
-                w.blow(id, share, target, now)
+                w.blow_of(id, share, false, target, now)
             });
             return;
         }

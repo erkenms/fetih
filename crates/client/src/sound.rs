@@ -543,6 +543,7 @@ fn action_sound(
     // list 401..=403 even though attacks cycle through 404.
     let stance = match stance {
         601 | 672 => 679,
+        rules::gear::PISTOL_STANCE if action >= rules::gear::PISTOL_BLOWS => 675,
         _ => stance,
     };
     let fallback_stance = if stance == 511 { 510 } else { stance };

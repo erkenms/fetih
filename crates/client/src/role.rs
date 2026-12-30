@@ -741,6 +741,7 @@ impl Model {
             (0, _) => None,
             // 5939 keeps Twilight Dance and Shadow Clone only in 679.
             (678, 951) | (672, 953) => Some((679, action)),
+            (rules::gear::PISTOL_STANCE, 404..=406) => Some((675, action - 3)),
             // Only the ninja's bodies have the spin: the table has the rest swing.
             (_, 912) if !matches!(stance, 601 | 612) => Some((601, 912)),
             // The table has throwing knives stand still for Rapid Fire and its like.

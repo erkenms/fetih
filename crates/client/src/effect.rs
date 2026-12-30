@@ -29,6 +29,8 @@ pub struct ArrowArt {
     pub target_effect: Option<String>,
     /// What turns its nose to where a role's face is, in degrees.
     pub turn: f32,
+    /// A pistol's last round.
+    pub bright: bool,
 }
 
 /// The textures with painted words, and ours for them in each language.
@@ -243,6 +245,7 @@ impl EffectDb {
                         sound: value("flyingsound").map(|name| format!("sound/{name}.wav")),
                         target_effect: value("targeteffect"),
                         turn: 0.0,
+                        bright: false,
                     },
                 ))
             })
@@ -882,7 +885,10 @@ fn draw_parts(
         if part.effect == BULLET {
             let nose = view.transform_vector3(Vec3::NEG_X);
             let nose = Vec2::new(nose.x, nose.z).normalize_or(Vec2::X) * role_scale;
-            let (long, wide) = (nose * BULLET_HALF.x, nose.perp() * BULLET_HALF.y);
+            let (long, wide) = (
+                nose * BULLET_HALF.x * part_scale.x,
+                nose.perp() * BULLET_HALF.y * part_scale.y,
+            );
             let corners = [-long - wide, long - wide, long + wide, wide - long];
             let quad = tinted(corners.map(|c| origin + c), [0.0, 0.0, 1.0, 1.0], color);
             f.effect(tex, blend, true, depth, &quad, &[0, 1, 2, 0, 2, 3]);

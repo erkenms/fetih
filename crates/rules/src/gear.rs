@@ -1133,30 +1133,29 @@ pub const PISTOL_STANCE: u32 = 674;
 pub const PISTOL_RANGE: i32 = 9;
 /// How long after its trigger a pistol goes off.
 pub const PISTOL_MS: f64 = 220.0;
-/// What the last round of six does, in percent of the others.
-pub const LAST_ROUND: u32 = 150;
+/// The first of the rapier's three blows with a pistol in the other hand: the rapier's own clips,
+/// which leave the pistol alone.
+pub const PISTOL_BLOWS: u32 = 404;
 
 /// Whether swinging clip `action` in `stance` shoots a pistol.
 pub fn shoots_pistol(stance: u32, action: u32) -> bool {
     (stance, action) == (PISTOL_STANCE, PISTOL_CLIP)
 }
 
-/// The six rounds of a pistol. It is loaded again when empty, or when it has rested.
-#[derive(Clone, Copy, Debug)]
-pub struct Cylinder {
-    pub fired: u32,
-    pub shot_at: f64,
-    pub loaded_at: f64,
+/// The clip a rapier's first blow has in `stance`.
+pub fn thrust(stance: u32) -> u32 {
+    match stance {
+        PISTOL_STANCE => PISTOL_BLOWS,
+        _ => 401,
+    }
 }
 
-impl Default for Cylinder {
-    fn default() -> Self {
-        Self {
-            fired: 0,
-            shot_at: f64::NEG_INFINITY,
-            loaded_at: 0.0,
-        }
-    }
+/// The six rounds of a pistol. It is loaded again when empty, or when it has rested, but not while
+/// the hero strikes, casts or jumps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Cylinder {
+    fired: u32,
+    loaded_at: f64,
 }
 
 impl Cylinder {
@@ -1164,30 +1163,56 @@ impl Cylinder {
     pub const LOAD_MS: f64 = 2500.0;
     pub const RESTED_MS: f64 = 5000.0;
 
+    /// On another clock, `by` ms ahead.
+    pub fn shifted(self, by: f64) -> Self {
+        let loaded_at = self.loaded_at + by;
+        Self { loaded_at, ..self }
+    }
+
     /// How many rounds are in it.
     pub fn rounds(&self, now: f64) -> u32 {
-        if now < self.loaded_at {
-            0
-        } else if now >= self.shot_at + Self::RESTED_MS {
+        if now >= self.loaded_at {
             Self::ROUNDS
         } else {
             Self::ROUNDS - self.fired
         }
     }
 
+    /// How long ago it began to be loaded, if it is empty and that has begun.
+    pub fn loading(&self, now: f64) -> Option<f64> {
+        let since = now - (self.loaded_at - Self::LOAD_MS);
+        (self.fired == Self::ROUNDS && (0.0..Self::LOAD_MS).contains(&since)).then_some(since)
+    }
+
+    /// How many rounds were fired before it was last loaded, and how long ago that was.
+    pub fn loaded(&self, now: f64) -> Option<(u32, f64)> {
+        (now >= self.loaded_at).then_some((self.fired, now - self.loaded_at))
+    }
+
+    /// The hero's hands are busy until then.
+    pub fn hold(&mut self, now: f64, until: f64) {
+        if now >= self.loaded_at {
+            self.fired = 0;
+            return;
+        }
+        self.loaded_at = self.loaded_at.max(until + self.wait());
+    }
+
+    fn wait(&self) -> f64 {
+        match self.fired {
+            Self::ROUNDS => Self::LOAD_MS,
+            _ => Self::RESTED_MS,
+        }
+    }
+
     /// Fires a round, the next one `gap` ms off. Whether it was the last.
     pub fn fire(&mut self, now: f64, gap: f64) -> bool {
-        if now >= self.shot_at + Self::RESTED_MS {
+        if now >= self.loaded_at || self.fired == Self::ROUNDS {
             self.fired = 0;
         }
-        self.shot_at = now;
         self.fired += 1;
-        let last = self.fired >= Self::ROUNDS;
-        if last {
-            self.fired = 0;
-            self.loaded_at = now + gap + Self::LOAD_MS;
-        }
-        last
+        self.loaded_at = now + gap + self.wait();
+        self.fired == Self::ROUNDS
     }
 }
 

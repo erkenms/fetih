@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The pirate's two weapons
+
+Windstorm is back: the rapier strikes three times in a row, now on every third plain blow and not by chance. The pistol stays down in it. Only the sixth round is critical, and its bullet glows. He loads on his feet, not while he fights or jumps, so an empty pistol sends him to the rapier or away. An enemy one step out of the rapier's reach is stepped up to, not shot.
+
+- From Conquer, Windstorm and its three blows.
+
+A scripted pirate fought a practice target. No person has.
+
 ## 2026-12-30: No hero is chosen before the mouse chooses
 
 The leftmost hero was always lit as if chosen, and buttons to enter and to delete hung under it. Now nobody is chosen: the hero under the mouse gets the outline it would have in the game, and a click goes in. Deleting, which few ever do, is in a small menu on the right button. A click on a hero about to be deleted offers to undo it.

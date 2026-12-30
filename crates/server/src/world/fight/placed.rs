@@ -439,7 +439,7 @@ impl World {
             || p.fight.status.held(now)
             || p.look.stance != rules::gear::PISTOL_STANCE
             || now + SLACK_MS < p.fight.next_swing
-            || p.fight.cylinder.rounds(now + SLACK_MS) == 0
+            || p.fight.status.cylinder.rounds(now + SLACK_MS) == 0
             || !geo::near(
                 at,
                 cell,
@@ -453,7 +453,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, hit);
-        p.fight.cylinder.fire(now, gap);
+        p.fight.status.cylinder.fire(now, gap);
         self.expose(id, now);
         self.tell_watchers(
             id,

@@ -11,11 +11,11 @@ const CHAMBER: f32 = 0.555;
 const ROUND: f32 = 0.215;
 const ALL: usize = Cylinder::ROUNDS as usize;
 
-/// When each part of loading begins, in ms from the last shot, and how long before its end the
+/// When each part of loading begins, in ms from its start, and how long before its end the
 /// cylinder closes.
-const OPENS: f64 = 300.0;
-const EJECTS: f64 = 550.0;
-const LOADS: f64 = 950.0;
+const OPENS: f64 = 0.0;
+const EJECTS: f64 = 250.0;
+const LOADS: f64 = 650.0;
 const CLOSES: f64 = 450.0;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -60,13 +60,12 @@ pub(super) fn draw(pen: &mut Pen, pos: Vec2, cylinder: &Cylinder, shot: f64, now
     let half = SIZE / 2.0;
     let mut middle = pos + half;
     let since = now - shot;
-    let loading = now < cylinder.loaded_at;
-    let rested = now - cylinder.shot_at - Cylinder::RESTED_MS;
+    let loading = cylinder.loading(now);
+    let loads = loading.unwrap_or(-1.0);
     let mut chambers = [Chamber::Live(1.0); ALL];
-    let fired = if loading {
-        ALL
-    } else {
-        cylinder.fired as usize
+    let (fired, rested) = match cylinder.loaded(now) {
+        Some((fired, ago)) => (fired as usize % ALL, ago),
+        None => (ALL - cylinder.rounds(now) as usize, -1.0),
     };
     // In chambers. Six are a whole turn, so it rests at none.
     let mut turn = 0.0;
@@ -81,21 +80,20 @@ pub(super) fn draw(pen: &mut Pen, pos: Vec2, cylinder: &Cylinder, shot: f64, now
         }
     }
     let mut size = 1.0;
-    if loading && since >= EJECTS {
-        let closes = cylinder.loaded_at - shot - CLOSES;
+    let closes = Cylinder::LOAD_MS - CLOSES;
+    if loads >= EJECTS {
         let each = (closes - LOADS) / ALL as f64;
         for (k, chamber) in chambers.iter_mut().enumerate() {
-            let into = part(since, LOADS + k as f64 * each, 160.0);
+            let into = part(loads, LOADS + k as f64 * each, 160.0);
             *chamber = match into > 0.0 {
                 true => Chamber::Live(into),
                 false => Chamber::Empty,
             };
         }
-        turn = 2.0 * ALL as f32 * ease_out(part(since, closes, CLOSES));
+        turn = 2.0 * ALL as f32 * ease_out(part(loads, closes, CLOSES));
     }
-    if loading {
-        let closes = cylinder.loaded_at - shot - CLOSES;
-        let open = ease_out(part(since, OPENS, 220.0)) - ease_out(part(since, closes, 160.0));
+    if loading.is_some() {
+        let open = ease_out(part(loads, OPENS, 220.0)) - ease_out(part(loads, closes, 160.0));
         middle += Vec2::new(7.0, -4.0) * open;
         size += 0.07 * open;
     }
@@ -122,8 +120,8 @@ pub(super) fn draw(pen: &mut Pen, pos: Vec2, cylinder: &Cylinder, shot: f64, now
         let alpha = (into * 3.0).min(1.0);
         picture(pen, path, at, Vec2::splat(ROUND * half * near), 0.0, alpha);
     }
-    if loading && (EJECTS..EJECTS + 800.0).contains(&since) {
-        let secs = ((since - EJECTS) / 1000.0) as f32;
+    if (EJECTS..EJECTS + 800.0).contains(&loads) {
+        let secs = ((loads - EJECTS) / 1000.0) as f32;
         for k in 0..ALL {
             let out = (place(k) - middle) / half;
             let way = Vec2::new(out.x * 95.0 + 25.0, out.y * 60.0 - 120.0);

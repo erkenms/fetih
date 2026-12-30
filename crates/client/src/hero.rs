@@ -550,6 +550,8 @@ pub struct Hero {
     /// How far off its feet a lunge has its body drawn, in world pixels.
     lean: Vec2,
     chain: Option<Chain>,
+    /// When the first of three blows lands, its clip, and how far apart they are.
+    combo: Option<(f64, u32, f64)>,
     last_attack: Option<(f64, u32)>,
     last_battle: Option<f64>,
     /// A walk order not yet routed: a point, and how many cells short of it will do.
@@ -726,6 +728,7 @@ impl Hero {
 
     pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
         self.blink(world, cell, now);
+        self.combo = None;
         self.last_attack = None;
         self.last_battle = None;
         self.tip = None;
@@ -1402,13 +1405,15 @@ impl Hero {
             _ if pistol => rules::gear::PISTOL_CLIP,
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
                 500 | 511 | 676 | 677 => 401 + (action - 400) % 3,
-                rules::gear::PISTOL_STANCE => 401 + (action - 400) % 2,
+                rules::gear::PISTOL_STANCE => {
+                    rules::gear::PISTOL_BLOWS + (action - rules::gear::PISTOL_CLIP) % 3
+                }
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
                 610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
                 610 | 673 => 401 + 3 * rng.below(3),
                 _ => 401 + (action - 400) % 4,
             },
-            _ => 401,
+            _ => rules::gear::thrust(model.stance()),
         };
         self.last_attack = Some((now, action));
         let aim = if target == self.pos {
@@ -2461,6 +2466,22 @@ impl Hero {
         }
     }
 
+    /// Two more blows follow the one under way. Returns when that lands.
+    pub fn triple_hit(&mut self, extra_ms: f64) -> Option<f64> {
+        let Act::Attack {
+            action: action @ 401..=409,
+            start,
+            pace,
+            ..
+        } = self.act
+        else {
+            return None;
+        };
+        let hit = start + f64::from(pace.touch);
+        self.combo = Some((hit, action, extra_ms / 2.0));
+        Some(hit)
+    }
+
     pub fn pose(&self, now: f64, model: &mut Model, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
         let whirl = self.whirling(now);
@@ -2468,7 +2489,7 @@ impl Hero {
         let mut upper = None;
         let mut mount_pose = None;
         let mut facing_deg = self.facing;
-        let (action, frame) = if !self.fly_from_jump
+        let (mut action, mut frame) = if !self.fly_from_jump
             && self.fly_height > 0.0
             && self.fly_height < FLY_HEIGHT
             && matches!(
@@ -2636,6 +2657,19 @@ impl Hero {
                 high: Some(role::CHEST_HIGH),
             })
         });
+        // The two follow-up motions straddle the server hits. They must not extend the attack lock.
+        if let Some((hit, first, gap)) = self.combo
+            && (matches!(self.act, Act::Stand { .. })
+                || matches!(self.act, Act::Attack { start, pace, .. }
+                    if start + f64::from(pace.touch) == hit))
+            && let phase = (now - hit) / gap - 0.5
+            && (0.0..2.0).contains(&phase)
+        {
+            let group = first - (first - 401) % 3;
+            action = group + (first - group + 1 + phase as u32) % 3;
+            let last = model.frames(&db.vfs, db, action).saturating_sub(1);
+            frame = phase.fract() as f32 * last as f32;
+        }
         for action in [Some(action), mount_pose.map(|(a, _)| a)]
             .into_iter()
             .flatten()

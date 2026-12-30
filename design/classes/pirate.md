@@ -2,7 +2,7 @@
 
 Rapier and pistol: one skill makes the next one ready.
 
-His plain blows are the rapier's within its reach. Farther off he shoots, up to 9 paces: six rounds, the last for half as much again, then he loads for 2.5 seconds. Five seconds without a shot load it too.
+His plain blows are the rapier's within its reach, and he steps up to an enemy one pace beyond it. Farther off he shoots, up to 9 paces. The pistol stays down while the rapier strikes.
 
 ## Base values
 
@@ -19,7 +19,8 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 ## What makes it special
 
 - **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. That shot uses the spot up: one spot, one free shot. Who prepares well shoots three or four times without waiting, then must prepare again.
-- **Six rounds.** The cylinder beside his life shows them: it turns with each shot, throws out the empty cases and takes the new rounds one by one.
+- **Six rounds.** The sixth is always critical, and its bullet glows. No other shot of the pistol ever is, a skill's neither.
+- **Loading.** Empty, he loads for 2.5 seconds, standing, walking or running. A blow, a skill or a jump stops it, and it begins again. Five quiet seconds fill a half empty pistol too. The cylinder beside his life shows it all: it turns with each shot, throws out the empty cases and takes the new rounds one by one.
 - Killing an innocent gives a pirate only half the PK points.
 
 ## Skills
@@ -36,6 +37,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **By themselves**
 
+- **Windstorm**: With a rapier: every third plain blow strikes 3 times in a row.
 - **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.
 
 ## Want

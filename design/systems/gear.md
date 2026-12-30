@@ -79,7 +79,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 - Two weapons bring both their effects, but two of one kind bring it once.
 - **Where one's back is**: opposite to where one last went or struck.
-- Three weapons keep a skill of their class instead, taken in the passive tree: BlackSpot of the pistol, KineticSpark of the throwing knife, GapingWounds of the ninja.
+- Four weapons keep a skill of their class instead, taken in the passive tree: Windstorm of the rapier, BlackSpot of the pistol, KineticSpark of the throwing knife, GapingWounds of the ninja.
 
 **Poisonous arrows** poison whom they hit: 2% of the HP left, every 2 seconds.
 

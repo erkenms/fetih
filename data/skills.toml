@@ -859,6 +859,17 @@ times = [3, 4, 4, 4, 5]
 trace = [8, 2]
 cooldown = { base = 70000, step = -5000 }
 
+[windstorm]
+type = 11140
+sort = 55
+target = 8
+weapon = 611
+represent = 108
+levels = 1
+range = 30
+secs = 1000000
+trace_delay = 300
+
 [black_spot]
 type = 11120
 sort = 58

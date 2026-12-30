@@ -767,11 +767,10 @@ struct Game {
     ground: Vec<GroundItem>,
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
-    cylinder: rules::gear::Cylinder,
     /// When its last shot leaves the barrel.
     shot_at: f64,
-    /// When the hero begins to load it.
-    loads_at: Option<f64>,
+    /// Whether the hero has shown that it loads it.
+    loads: bool,
     /// The keg the hero was told to shoot.
     keg_shot: Option<u32>,
     ropes: Vec<Rope>,
@@ -1168,9 +1167,8 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             ground_names: Vec::new(),
-            cylinder: Default::default(),
             shot_at: f64::NEG_INFINITY,
-            loads_at: None,
+            loads: false,
             keg_shot: None,
             ropes: Vec::new(),
             pickup: None,
@@ -2336,6 +2334,7 @@ impl Game {
     fn chanted(&mut self, now: f64, sort: u32, root: f64) {
         self.next_cast = now + skill::next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
+        self.status.cylinder.hold(now, now + root);
         self.ui.fought_at = now;
     }
 
@@ -2495,7 +2494,7 @@ impl Game {
             action = 0;
         }
         if thrust {
-            action = 401;
+            action = rules::gear::thrust(self.model.stance());
         }
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
@@ -3621,6 +3620,16 @@ impl Game {
         self.model.stance() == rules::gear::PISTOL_STANCE
     }
 
+    /// Whether it shoots `target` on `cell`: not one its blade reaches, or would a step on.
+    fn shoots(&self, target: Target, cell: IVec2, blade: i32, now: f64) -> bool {
+        let from = self.hero.cell;
+        let step = from + (cell - from).signum();
+        let near = |from| rules::geo::near(cell, from, blade);
+        self.pistol()
+            && (self.flies(target, now)
+                || !near(from) && !(near(step) && self.world.walkable(step)))
+    }
+
     fn fly_others_arrows(&mut self, now: f64) {
         for mut arrow in std::mem::take(&mut self.others_arrows) {
             let at = match arrow.target {
@@ -3720,9 +3729,12 @@ impl Game {
         };
         let speed = self.hero.tree.gifts(self.ui.worn_items());
         let blade = self.attack_range(None, None, speed.reach());
-        let pistol = self.pistol()
-            && (self.flies(target, now) || !rules::geo::near(cell, self.hero.cell, blade));
-        if pistol && self.cylinder.rounds(now) == 0 {
+        let pistol = self.shoots(target, cell, blade, now);
+        let range = match self.pistol() && !pistol {
+            true => blade,
+            false => range,
+        };
+        if pistol && self.status.cylinder.rounds(now) == 0 {
             return;
         }
         if !self.target_alive(target)
@@ -3750,13 +3762,13 @@ impl Game {
         self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);
         if pistol {
-            self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
+            let last = self.status.cylinder.fire(now, gap);
             let release = now + hit;
             self.shot_at = release;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
                 target,
-                art: self.pistol_art(),
+                art: self.pistol_art(last),
                 from: self.hero.pos,
                 origin,
                 release,
@@ -3766,6 +3778,7 @@ impl Game {
             });
             return;
         }
+        self.status.cylinder.hold(now, now + gap);
         self.sound
             .action(&self.vfs, self.hero.body, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
@@ -3906,7 +3919,7 @@ impl Game {
         if self.hero.busy()
             || self.status.held(now)
             || now < self.next_swing.max(self.next_cast)
-            || self.cylinder.rounds(now) == 0
+            || self.status.cylinder.rounds(now) == 0
         {
             return;
         }
@@ -3918,23 +3931,27 @@ impl Game {
         self.send_synced(net::Up::ShootKeg(id));
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
-        self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
+        self.status.cylinder.fire(now, gap);
         self.shot_at = now + hit;
-        let sound = self.pistol_art().sound;
+        let sound = self.pistol_art(false).sound;
         if let Some(sound) = sound {
             self.sound.impact(&self.vfs, &sound, now + hit);
         }
     }
 
-    /// Once the last round is out, the hero loads, walking or not.
+    /// Once the last round is out, the hero loads, walking or not, but not in a jump.
     fn load_pistol(&mut self, now: f64) {
-        if self.loads_at.is_none_or(|at| now < at) || self.hero.busy() {
+        if self.hero.airborne() {
+            self.status.cylinder.hold(now, now);
+        }
+        if self.status.cylinder.loading(now).is_none() {
+            self.loads = false;
             return;
         }
-        self.loads_at = None;
-        if !self.pistol() || self.cylinder.rounds(now) > 0 || self.hero.dead() {
+        if self.loads || self.hero.busy_in_place() || !self.pistol() || self.hero.dead() {
             return;
         }
+        self.loads = true;
         let (hero, db, model) = (&mut self.hero, &self.db, &mut self.model);
         if hero.is_moving() {
             hero.cast_overlay(now, hero.facing(), LOAD_ACTION, db, model);
@@ -3945,7 +3962,7 @@ impl Game {
     }
 
     /// A pistol's shot flies and sounds as EagleEye's.
-    fn pistol_art(&self) -> ArrowArt {
+    fn pistol_art(&self, last: bool) -> ArrowArt {
         let art = &self.ui.magics[&skill::EAGLE_EYE].ranks[0].art;
         ArrowArt {
             model: String::new(),
@@ -3953,6 +3970,7 @@ impl Game {
             sound: Some(art.sound.clone()),
             target_effect: None,
             turn: TRACE_TURN,
+            bright: last,
         }
     }
 
@@ -4067,8 +4085,9 @@ impl Game {
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
-        self.ui.cylinder = self.pistol().then_some((self.cylinder, self.shot_at));
-        self.load_pistol(now);
+        self.ui.cylinder = self
+            .pistol()
+            .then_some((self.status.cylinder, self.shot_at));
         if self.ui.cylinder.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
@@ -4123,6 +4142,10 @@ impl Game {
         {
             let from = self.hero.cell;
             let near = |range| rules::geo::near(cell, from, range);
+            let blade = self.attack_range(None, None, gifts.reach());
+            if self.pistol() && !self.shoots(target, cell, blade, now) {
+                range = blade;
+            }
             if !self.target_alive(target)
                 || (bow.is_some() && ammo.is_none() && self.arrows.is_empty())
             {
@@ -4261,6 +4284,7 @@ impl Game {
             self.sound.wind(&self.vfs, wind, height, strength);
         }
         self.fight(now, bow, ammo, range);
+        self.load_pistol(now);
         self.cast_spell(now);
         // It casts in its stride, unless the cast dashes.
         if let Some((to, travel)) =
@@ -5855,16 +5879,20 @@ impl Game {
                 match &extras[i - extra_start] {
                     DrawExtra::Arrow(arrow, pos, angle, depth) => {
                         let age = now - arrow.release;
-                        for name in std::iter::once(arrow.art.model.as_str())
-                            .chain(arrow.art.trail.as_deref())
+                        let trail = arrow.art.trail.as_deref();
+                        let glow = trail.filter(|_| arrow.art.bright);
+                        // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
+                        for (name, wide) in std::iter::once(arrow.art.model.as_str())
+                            .chain(trail)
+                            .map(|name| (name, Vec3::ONE))
+                            .chain(glow.map(|name| (name, Vec3::new(1.5, 3.0, 3.0))))
                         {
-                            // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
                             fx.draw_attached(
                                 vfs,
                                 gfx,
                                 f,
                                 name,
-                                Vec3::ONE,
+                                wide,
                                 Mat4::IDENTITY,
                                 *angle,
                                 *pos,

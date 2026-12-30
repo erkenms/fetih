@@ -2896,6 +2896,12 @@ for = "intern_pirate"
 at = [2330, 1345]
 links = ["eagle_eye", "blade_tempest"]
 
+[windstorm]
+skill = "windstorm"
+for = "intern_pirate"
+at = [2176, 1611]
+links = ["blade_tempest"]
+
 [black_spot]
 skill = "black_spot"
 for = "intern_pirate"

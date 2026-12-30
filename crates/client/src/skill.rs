@@ -140,6 +140,8 @@ pub struct Art {
     pub dir_terrain: bool,
     pub miss: Vec<TerrainUnit>,
     pub quake: u32,
+    pub trace_lifetime: f64,
+    pub extra_command: f64,
     pub target_effect: String,
     pub sound: String,
 }
@@ -359,6 +361,8 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             let mut art = Art {
                 miss: units(get("role3deffectoftargetmiss")),
                 quake: num("earthquaketimes", 0.0) as u32,
+                trace_lifetime: f64::from(num("traceeffectalivetime", 0.0)),
+                extra_command: f64::from(num("extracmdtime", 0.0)),
                 action: num("actofattacker", 0.0) as u32,
                 intone_effect: get("intoneeffect").into(),
                 caster_effect: get("role3deffectofattaker").into(),

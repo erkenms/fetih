@@ -171,6 +171,8 @@ pub struct Status {
     pub vigor: u32,
     /// Whether it is too winded to charge (`gear::winded`).
     pub winded: bool,
+    /// Its pistol's rounds.
+    pub cylinder: crate::gear::Cylinder,
     /// When each skill may be cast again, by magic type.
     pub cooldowns: Vec<(u32, f64)>,
 }
@@ -204,6 +206,7 @@ impl Default for Status {
             sundered: (0, 0.0),
             unwarded: (0, 0.0),
             wounded_until: 0.0,
+            cylinder: Default::default(),
             shackled_until: 0.0,
             protected_until: 0.0,
             barrier: None,
@@ -270,6 +273,7 @@ impl Status {
             sundered: (self.sundered.0, t(self.sundered.1)),
             unwarded: (self.unwarded.0, t(self.unwarded.1)),
             wounded_until: t(self.wounded_until),
+            cylinder: self.cylinder.shifted(by),
             shackled_until: t(self.shackled_until),
             protected_until: t(self.protected_until),
             barrier: timed(self.barrier),

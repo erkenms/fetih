@@ -1141,7 +1141,10 @@ impl Game {
                     matches!(aim, Aim::Ground(_)),
                     flying,
                 );
-            let action = if thrust { 401 } else { art.action };
+            let action = match thrust {
+                true => rules::gear::thrust(p.model.stance()),
+                false => art.action,
+            };
             let left = (p.hero.pos, p.hero.lift());
             let way = {
                 let ground = |c| self.world.what(c);
@@ -1178,6 +1181,19 @@ impl Game {
             }
             (left.0, left.1, facing)
         };
+        if magic.sort == skill::TRIPLE_HIT && art.extra_command > 0.0 {
+            let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
+                return;
+            };
+            let hit = hero.triple_hit(art.extra_command);
+            let hit = hit.unwrap_or(now + rules::skill::BLOW_MS);
+            for beat in [0.5, 1.0] {
+                let at = hit + (beat - 0.25) * art.extra_command;
+                let pose = hero.pose(at - art.extra_command * 0.25, model, &self.db);
+                self.combo_images
+                    .push((by, pose, at, art.trace_lifetime, false));
+            }
+        }
         if leg.is_none() {
             let sound = if thrust {
                 "sound/WildSword.wav"
@@ -2182,7 +2198,7 @@ impl Game {
                 };
                 let knife = weapon / 1000 == rules::gear::KNIFE;
                 let (art, ms) = match weapon / 1000 {
-                    rules::gear::PISTOL => (self.pistol_art(), rules::gear::PISTOL_MS),
+                    rules::gear::PISTOL => (self.pistol_art(ammo > 0), rules::gear::PISTOL_MS),
                     _ if knife => (self.effects.arrow(weapon, ammo), rules::skill::THROW_MS),
                     _ => (self.effects.arrow(weapon, ammo), rules::skill::DRAW_MS),
                 };

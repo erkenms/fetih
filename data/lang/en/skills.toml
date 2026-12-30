@@ -177,6 +177,10 @@ about = "With prayer beads: strike all enemies in a line of {distance} paces for
 name = "CripplingPalm"
 about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
 
+[windstorm]
+name = "Windstorm"
+about = "Passive. With a rapier: every third plain blow strikes 3 times in a row."
+
 [blade_tempest]
 name = "BladeTempest"
 about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again. If you know BlackSpot, each of them gets a Black Spot."

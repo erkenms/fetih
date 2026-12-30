@@ -256,6 +256,10 @@ const PIRATE: Clips = &[
     [3.0, 0.8, 6.0, 3.1, 0.6],
     [2.0, 0.3, 5.0, 1.9, 0.5],
     [6.0, 1.8, 8.0, 2.1, 0.0],
+    // `gear::PISTOL_BLOWS`
+    RAPIER[0],
+    RAPIER[1],
+    RAPIER[2],
 ];
 const RAPIER: Clips = &[
     [4.0, 1.7, 11.5, 4.3, 1.2],
