@@ -109,8 +109,12 @@ enum Kind {
     /// The hovered role's outline, red for a foe, blue for a friend, drawn just under it.
     OutlineFoe,
     OutlineFriend,
+    /// Counts in the stencil where the hovered role is see-through: its outline stays off it.
+    OutlineHole,
 }
 
+/// The stencil's bits that `Kind::OutlineHole` counts in.
+const HOLE_BITS: u32 = 0x7F;
 /// Set on solid ground and cleared as its shadow is drawn.
 const GROUND_BIT: u32 = 0x80;
 
@@ -738,7 +742,7 @@ impl Frame {
 
     /// Outlines the role drawn from draw `from` on, as League of Legends marks what the mouse
     /// is on: its copies, shifted round it in one colour, go after its shadow and before it, so
-    /// it covers them but for a rim.
+    /// it covers them but for a rim. Where it is see-through they are cut out instead.
     pub fn outline(&mut self, from: usize, foe: bool) {
         let kind = if foe {
             Kind::OutlineFoe
@@ -746,11 +750,15 @@ impl Frame {
             Kind::OutlineFriend
         };
         let role = &self.draws[from..];
-        let shells: Vec<Draw> = role
+        let holes = role.iter().filter(|d| d.kind == Kind::Alpha).map(|d| Draw {
+            kind: Kind::OutlineHole,
+            ..*d
+        });
+        let shells = role
             .iter()
             .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
-            .map(|d| Draw { kind, ..*d })
-            .collect();
+            .map(|d| Draw { kind, ..*d });
+        let shells: Vec<Draw> = holes.chain(shells).collect();
         let at = from
             + role
                 .iter()
@@ -1349,6 +1357,7 @@ impl Pipelines {
             ),
             (Kind::OutlineFoe, "fs_outline_foe", over, Always),
             (Kind::OutlineFriend, "fs_outline_friend", over, Always),
+            (Kind::OutlineHole, "fs_alpha_depth", None, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
             (Kind::Orb, "fs_orb", over, Always),
             (Kind::OrbShield, "fs_orb_shield", over, Always),
@@ -1365,7 +1374,9 @@ impl Pipelines {
                 corners: VERTICES,
                 blend,
                 writes: match kind {
-                    Kind::AlphaDepth | Kind::Ground => wgpu::ColorWrites::empty(),
+                    Kind::AlphaDepth | Kind::Ground | Kind::OutlineHole => {
+                        wgpu::ColorWrites::empty()
+                    }
                     _ => wgpu::ColorWrites::ALL,
                 },
                 samples: SAMPLES,
@@ -1373,6 +1384,16 @@ impl Pipelines {
                     Kind::Ground => depth(compare, marks(Always, Stencil::Replace), 0, GROUND_BIT),
                     Kind::Shadow | Kind::Penumbra => {
                         depth(compare, marks(Equal, Stencil::Zero), GROUND_BIT, GROUND_BIT)
+                    }
+                    Kind::OutlineHole => depth(
+                        compare,
+                        marks(Always, Stencil::IncrementClamp),
+                        0,
+                        HOLE_BITS,
+                    ),
+                    // Against `GROUND_BIT`, which has none of the hole's bits.
+                    Kind::OutlineFoe | Kind::OutlineFriend => {
+                        depth(compare, marks(Equal, Stencil::Keep), HOLE_BITS, 0)
                     }
                     _ => plain(compare),
                 },
@@ -5758,20 +5779,21 @@ fn fs_opaque(i: Out) -> @location(0) vec4<f32> {
     return vec4<f32>(c.rgb * i.color.rgb, clamp(a, 0.0, 1.0));
 }
 
-// Sixteen overlapping copies at this alpha make a firm rim that fades at its edge.
-fn outline(uv: vec2<f32>, rgb: vec3<f32>) -> vec4<f32> {
-    if (textureSample(tex, smp, uv).a < 0.1) { discard; }
-    return vec4<f32>(rgb, 0.3);
+// Sixteen overlapping copies at this alpha make a firm rim that fades at its edge. The power
+// makes them together about as see-through as the role is.
+fn outline(i: Out, rgb: vec3<f32>) -> vec4<f32> {
+    if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
+    return vec4<f32>(rgb, 0.3 * pow(saturate(i.color.a), 1.5));
 }
 
 @fragment
 fn fs_outline_foe(i: Out) -> @location(0) vec4<f32> {
-    return outline(i.uv, vec3<f32>(0.80, 0.05, 0.04));
+    return outline(i, vec3<f32>(0.80, 0.05, 0.04));
 }
 
 @fragment
 fn fs_outline_friend(i: Out) -> @location(0) vec4<f32> {
-    return outline(i.uv, vec3<f32>(0.06, 0.36, 1.0));
+    return outline(i, vec3<f32>(0.06, 0.36, 1.0));
 }
 
 @fragment
