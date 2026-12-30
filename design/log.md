@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-30: The colour of a number says what it is
 
-Your own blows were yellow; now they are white. Poison is green and rises in a thin puff of ToxicFog's smoke, on heroes and monsters. Life given is a lighter green.
+Your own blows were yellow; now they are white. Poison's digits are ToxicFog itself, on heroes and monsters: its green veins flow through them, and they sway and smoke. (A puff behind plain digits came first: the owner meant the digits.) Life given is a lighter green.
 
 - From Conquer, where a blow on another is white: ours had it the wrong way round. The greens are the owner's idea.
 

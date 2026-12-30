@@ -20,6 +20,8 @@ const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
+/// Poison stays larger than other blows, or its flow could not be seen.
+const SMALL_POISON: f32 = 0.45;
 const SPREAD: u32 = 30;
 /// The same for a critical strike (flag 4): white, grows 1.0 → 1.5 in 500 ms and stays so for
 /// 100 more, rising all the while; its digits are half that size, its words 40 px before them.
@@ -40,17 +42,8 @@ pub const HERO_HURT: [f32; 3] = [1.0, 0.03, 0.02];
 /// What a shield takes of a blow.
 pub const ABSORBED: [f32; 3] = [0.1, 0.62, 1.0];
 pub const HEAL: [f32; 3] = [0.25, 1.0, 0.35];
-/// Toxic Fog's green; its numbers rise in the fog's smoke.
+/// Marks poison, whose digits are `Venom`'s.
 pub const POISON: [f32; 3] = [0.4, 1.0, 0.08];
-
-/// Toxic Fog's puff, forming and thinning out in 4 x 4 frames.
-const SMOKE: &str = "c3/effect/skill/poisonattack02/1.dds";
-const SMOKE_FRAMES: u32 = 16;
-/// How large a puff is beside a digit, and how much of it shows.
-const SMOKE_SIZE: f32 = 3.0;
-const SMOKE_ALPHA: f32 = 0.9;
-/// The fog's art is dark, made to lie thick on the ground.
-const SMOKE_LIGHT: f32 = 1.5;
 
 pub struct ZoomNum {
     pub value: u32,
@@ -113,31 +106,38 @@ struct Place {
     y: f32,
     risen: f32,
     start: f64,
+    /// Its height, which keeps a gap over its digits.
+    tall: f32,
 }
 
-/// A number's height, which keeps a gap over its digits.
-const TALL: f32 = CHAR_PX * SMALL;
 /// The least room between two numbers side by side.
 const BESIDE: f32 = 6.0;
 
 impl Place {
     fn of(n: &ZoomNum, anchor: Vec2, now: f64) -> Self {
         let mut buf = [0u8; 10];
-        let half = TALL * fmt_u32(n.value, &mut buf).len() as f32 / 2.0;
+        let tall = CHAR_PX * n.small();
+        let half = tall * fmt_u32(n.value, &mut buf).len() as f32 / 2.0;
         Self {
             x: anchor.x + n.dx,
             half,
             y: anchor.y - n.raised.unwrap_or(0.0),
             risen: rise(now - n.start),
             start: n.start,
+            tall,
         }
     }
 
-    /// The least and the most this one gets below `other`, from now until both rise.
-    fn below(&self, other: &Self) -> (f32, f32) {
+    /// The least and the most this one gets below `other`, from now until both rise, and the
+    /// room they need.
+    fn below(&self, other: &Self) -> (f32, f32, f32) {
         let now = self.y - self.risen - (other.y - other.risen);
         let later = self.y - other.y + ((self.start - other.start) / RISE_MS) as f32 * RISE_PX;
-        (now.min(later), now.max(later))
+        (
+            now.min(later),
+            now.max(later),
+            (self.tall + other.tall) / 2.0,
+        )
     }
 }
 
@@ -162,13 +162,14 @@ pub fn lay(numbers: &mut [(&mut Vec<ZoomNum>, Vec2)], now: f64) {
     }
     for (n, mut place) in new {
         let beside = |p: &&Place| (p.x - place.x).abs() < p.half + place.half + BESIDE;
-        let near: Vec<(f32, f32)> = laid.iter().filter(beside).map(|p| place.below(p)).collect();
+        let near: Vec<(f32, f32, f32)> =
+            laid.iter().filter(beside).map(|p| place.below(p)).collect();
         let clear = |up: f32| {
-            let meets = |&(least, most)| least - up < TALL - 0.01 && most - up > 0.01 - TALL;
+            let meets = |&(least, most, room)| least - up < room - 0.01 && most - up > 0.01 - room;
             !near.iter().any(meets)
         };
         let raised = (near.iter())
-            .flat_map(|&(least, most)| [most + TALL, least - TALL])
+            .flat_map(|&(least, most, room)| [most + room, least - room])
             .chain([0.0])
             .filter(|&up| clear(up))
             .min_by(|a, b| a.abs().total_cmp(&b.abs()))
@@ -219,6 +220,15 @@ impl ZoomNum {
         }
     }
 
+    /// Its scale once it has shrunk.
+    fn small(&self) -> f32 {
+        if self.color == POISON {
+            SMALL_POISON
+        } else {
+            SMALL
+        }
+    }
+
     pub fn is_critical(&self) -> bool {
         self.critical
     }
@@ -255,42 +265,45 @@ impl ZoomNum {
         let len = text.len() as f32;
         let anchor = anchor - Vec2::Y * self.raised.unwrap_or(0.0);
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
+        let small = self.small();
         let [r, g, b] = self.color;
-        if self.color == POISON {
-            let middle = Vec2::new(anchor.x + self.dx - TALL * 0.5, anchor.y - rise(e));
-            smoke(gfx, f, middle, len, e / (POP_MS + RISE_MS));
+        if self.color == POISON && !gfx.has(Venom::KEY) {
+            let Some(venom) = Venom::load(effects, vfs) else {
+                return;
+            };
+            gfx.upload(Venom::KEY, &venom.bake());
         }
+        let mut string = |at: Vec2, s: f32, color: [f32; 4]| {
+            if self.color == POISON {
+                Venom::string(f, text, at, s, color[3], e);
+            } else {
+                string(effects, gfx, f, text, at, s, color);
+            }
+        };
         if e <= POP_MS {
             let t = (e / POP_MS) as f32;
-            let s = BIG - (BIG - SMALL) * t;
+            let s = BIG - (BIG - small) * t;
             let alpha = 32 + (t * 223.0) as u32;
             let color = [r, g, b, alpha as f32 / 255.0];
-            string(
-                effects,
-                gfx,
-                f,
-                text,
-                Vec2::new(x(s), anchor.y.trunc()),
-                s,
-                color,
-            );
+            string(Vec2::new(x(s), anchor.y.trunc()), s, color);
             // An echo 1.3 times the size, 6.4 px up, at 30 % of the alpha.
             let s = s * 1.3;
             let color = [r, g, b, (alpha as f32 * 0.3).trunc() / 255.0];
             string(
-                effects,
-                gfx,
-                f,
-                text,
                 Vec2::new(x(s), (anchor.y - CHAR_PX * 0.1).trunc()),
                 s,
                 color,
             );
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
-            let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
+            let left = if self.color == POISON {
+                1.0 - u * u * u
+            } else {
+                1.0 - u
+            };
+            let color = [r, g, b, (left * 255.0).trunc() / 255.0];
             let y = (anchor.y - rise(e)).trunc();
-            string(effects, gfx, f, text, Vec2::new(x(SMALL), y), SMALL, color);
+            string(Vec2::new(x(small), y), small, color);
         }
     }
     fn draw_critical(
@@ -319,23 +332,149 @@ impl ZoomNum {
     }
 }
 
-/// A puff behind every other digit of a number round `middle`, `age` from 0 to 1.
-fn smoke(gfx: &mut Gfx, f: &mut Frame, middle: Vec2, len: f32, age: f64) {
-    if gfx.texture_size(SMOKE).is_none() {
-        return;
+/// Digits made of Toxic Fog: its veins flow up through them, their edges sway, and wisps leave
+/// their tops. All frames of all ten lie in one picture, a digit a column.
+struct Venom {
+    /// How much of a digit's white and of its rim lies at each place, `SIDE` across.
+    digits: Vec<[Vec<f32>; 2]>,
+    veins: tq::tex::Rgba,
+}
+
+impl Venom {
+    const KEY: &str = "poison digits";
+    const VEINS: &str = "c3/effect/skill/poisonfog02/3.dds";
+    const SIDE: usize = 64;
+    /// The room over a digit for its wisps, and a frame's height with it.
+    const OVER: usize = 20;
+    const TALL: usize = Self::SIDE + Self::OVER;
+    const FRAMES: usize = 24;
+    const LOOP_MS: f64 = 1200.0;
+
+    fn load(effects: &EffectDb, vfs: &Vfs) -> Option<Self> {
+        let digit = |c| {
+            let img = vfs.picture(effects.texture(digit_name(c))?)?;
+            let step = (img.width as usize / Self::SIDE).max(1);
+            let mean = |of: fn(&[u8]) -> f32| {
+                let at = |i: usize| {
+                    let (x, y) = (i % Self::SIDE * step, i / Self::SIDE * step);
+                    let cells = (0..step * step).map(|k| (x + k % step, y + k / step));
+                    let sum: f32 = cells
+                        .map(|(x, y)| of(&img.pixels[(y * img.width as usize + x) * 4..][..4]))
+                        .sum();
+                    sum / (step * step) as f32
+                };
+                (0..Self::SIDE * Self::SIDE).map(at).collect()
+            };
+            let alpha = |p: &[u8]| f32::from(p[3]) / 255.0;
+            let white = |p: &[u8]| f32::from(p[0]) / 255.0 * f32::from(p[3]) / 255.0;
+            Some([mean(white), mean(alpha)])
+        };
+        Some(Self {
+            digits: ('0'..='9').map(digit).collect::<Option<_>>()?,
+            veins: vfs.picture(Self::VEINS)?,
+        })
     }
-    let puffs = (len / 2.0).ceil();
-    let size = Vec2::splat(TALL * SMOKE_SIZE);
-    for i in 0..puffs as u32 {
-        let x = (i as f32 - (puffs - 1.0) / 2.0) * TALL * 2.0;
-        // Each a little behind the one before, or they would move as one.
-        let frame = (age * f64::from(SMOKE_FRAMES)) as u32;
-        let frame = frame.saturating_sub(i).min(SMOKE_FRAMES - 1);
-        let (u, v) = ((frame % 4) as f32 / 4.0, (frame / 4) as f32 / 4.0);
-        let at = middle + Vec2::X * x - size / 2.0;
-        let uv = [u, v, u + 0.25, v + 0.25];
-        let l = SMOKE_LIGHT;
-        f.quad(SMOKE, at, size, uv, [l, l, l, SMOKE_ALPHA]);
+
+    fn vein(&self, u: f32, v: f32) -> f32 {
+        let (w, h) = (self.veins.width, self.veins.height);
+        let x = ((u.rem_euclid(1.0) * w as f32) as u32).min(w - 1);
+        let y = ((v.rem_euclid(1.0) * h as f32) as u32).min(h - 1);
+        f32::from(self.veins.pixels[((y * w + x) * 4 + 1) as usize]) / 255.0
+    }
+
+    fn pixel(&self, digit: usize, t: f32, u: f32, v: f32) -> [u8; 4] {
+        use std::f32::consts::TAU;
+        let sway = 0.022 * (TAU * (v * 1.3 + t)).sin() + 0.012 * (TAU * (v * 2.9 + 2.0 * t)).sin();
+        let mask = |of: usize, u: f32, v: f32| {
+            let side = Self::SIDE as f32;
+            let (x, y) = ((u * side).floor(), (v * side).floor());
+            if x < 0.0 || y < 0.0 || x >= side || y >= side {
+                return 0.0;
+            }
+            self.digits[digit][of][y as usize * Self::SIDE + x as usize]
+        };
+        let body = mask(0, u + sway, v);
+        let rim = mask(1, u + sway, v);
+        let own = digit as f32 * 0.37;
+        let vein = self.vein(u * 0.55 + own, v * 0.55 + t);
+        let wisp = (1..=5)
+            .map(|k| {
+                let k = k as f32;
+                mask(0, u + sway * (1.0 + k * 0.9), v + k * 0.055) * (1.0 - k / 6.0)
+            })
+            .fold(0.0, f32::max)
+            * self.vein(u * 0.9 + own, v * 0.5 + t);
+        let mix = |a: f32, b: f32, by: f32| a + (b - a) * by;
+        let lit = [[56.0, 215.0], [185.0, 255.0], [30.0, 140.0]].map(|[a, b]| mix(a, b, vein));
+        let dark = [6.0, 38.0, 8.0];
+        let smoke = [60.0, 190.0, 45.0];
+        let under = rim.max(wisp * 0.8);
+        let shade = |i: usize| {
+            let back = if under > 0.0 {
+                mix(
+                    dark[i],
+                    smoke[i],
+                    (wisp * 0.8 * (1.0 - rim) / under).min(1.0),
+                )
+            } else {
+                smoke[i]
+            };
+            mix(back, lit[i], body) as u8
+        };
+        [
+            shade(0),
+            shade(1),
+            shade(2),
+            (under.max(body) * 255.0) as u8,
+        ]
+    }
+
+    fn frame(&self, frame: usize) -> Vec<u8> {
+        let side = Self::SIDE as f32;
+        let pixels = (0..10 * Self::SIDE * Self::TALL).flat_map(|i| {
+            let (x, y) = (i % (10 * Self::SIDE), i / (10 * Self::SIDE));
+            let u = (x % Self::SIDE) as f32 + 0.5;
+            let v = y as f32 + 0.5 - Self::OVER as f32;
+            let t = frame as f32 / Self::FRAMES as f32;
+            self.pixel(x / Self::SIDE, t, u / side, v / side)
+        });
+        pixels.collect()
+    }
+
+    /// Together, for one after another they would hold the game up.
+    fn bake(&self) -> tq::tex::Rgba {
+        let pixels = std::thread::scope(|s| {
+            let frames = (0..Self::FRAMES).map(|n| s.spawn(move || self.frame(n)));
+            let frames: Vec<_> = frames.collect();
+            let done = frames.into_iter().map(|f| f.join().expect("a frame"));
+            done.collect::<Vec<_>>().concat()
+        });
+        tq::tex::Rgba {
+            width: 10 * Self::SIDE as u32,
+            height: (Self::FRAMES * Self::TALL) as u32,
+            pixels,
+        }
+    }
+
+    /// Lays `text` out as `string` does, `age` ms after it came.
+    fn string(f: &mut Frame, text: &str, at: Vec2, scale: f32, alpha: f32, age: f64) {
+        let side = CHAR_PX * scale;
+        let over = side * Self::OVER as f32 / Self::SIDE as f32;
+        for (i, c) in text.bytes().enumerate() {
+            let corner = at + Vec2::new(i as f32 * side - side / 2.0, -side / 2.0 - over);
+            // No two digits move as one.
+            let t = (age / Self::LOOP_MS + i as f64 * 0.31).fract();
+            let frame = (t * Self::FRAMES as f64) as usize as f32;
+            let (u, v) = (f32::from(c - b'0') / 10.0, frame / Self::FRAMES as f32);
+            let uv = [u, v, u + 0.1, v + 1.0 / Self::FRAMES as f32];
+            f.quad(
+                Self::KEY,
+                corner,
+                Vec2::new(side, side + over),
+                uv,
+                [1.0, 1.0, 1.0, alpha],
+            );
+        }
     }
 }
 
