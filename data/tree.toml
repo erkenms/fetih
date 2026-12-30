@@ -1590,9 +1590,8 @@ at = [1803, 568]
 links = ["pirate_w2", "pirate_w6"]
 
 [pirate_leaf_w1]
-weapons = ["whip"]
-ranks = 5
-give = { slow = 3, range = 1 }
+kind = "notable"
+give = { range = 1, accuracy = 4 }
 at = [2378, 773]
 links = ["trojan_pirate_6"]
 
@@ -1646,9 +1645,8 @@ at = [1393, 1277]
 links = ["pirate_e2", "pirate_e6"]
 
 [pirate_leaf_e1]
-weapons = ["hammer"]
-ranks = 5
-give = { slow = 6, physical_attack_percent = 1 }
+kind = "notable"
+give = { physical_attack_percent = 2, breakthrough = 4 }
 at = [1858, 1673]
 links = ["pirate_warrior_2"]
 
@@ -3059,6 +3057,12 @@ for = "intern_monk"
 at = [-2382, -774]
 links = ["monk"]
 
+[triple_attack]
+skill = "triple_attack"
+for = "intern_monk"
+at = [-2628, -617]
+links = ["radiant_palm"]
+
 [serenity]
 skill = "serenity"
 for = "intern_monk"
@@ -3075,8 +3079,8 @@ links = ["monk_mercy"]
 for = "intern_monk"
 kind = "notable"
 give = { attack_speed = 6, critical_damage = 4 }
-at = [-2628, -617]
-links = ["radiant_palm"]
+at = [-2848, -537]
+links = ["triple_attack"]
 
 [crippling_palm]
 skill = "crippling_palm"

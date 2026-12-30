@@ -29,7 +29,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 |---|---:|---:|---:|---|
 | Blade | 27 | 20% | 2 | |
 | Sword | 27 | 20% | 2 | |
-| Rapier | 31 | 20% | 3 | |
+| Rapier | 27 | 20% | 3 | |
 | Katana | 27 | 25% | 2 | |
 | Hook | 24 | 25% | 2 | Bleeding |
 | Whip | 28 | 20% | 2 | Slow |
@@ -39,7 +39,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 | Scepter | 27 | 50% | 2 | Deep wound |
 | Dagger | 24 | 10% | 2 | Backstab |
 | Ninja's katana | 21 | 50% | 2 | |
-| Prayer beads | 30 | 20% | 1 | |
+| Prayer beads | 26 | 20% | 1 | |
 | Backsword | 14 | 15% | 2 | 32 magic attack |
 | Glaive (two hands) | 40 | 25% | 3 | |
 | Halbert (two hands) | 36 | 25% | 3 | Bleeding |
@@ -79,7 +79,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 - Two weapons bring both their effects, but two of one kind bring it once.
 - **Where one's back is**: opposite to where one last went or struck.
-- Four weapons keep a skill of their class instead, taken in the passive tree: Windstorm of the rapier, BlackSpot of the pistol, KineticSpark of the throwing knife, GapingWounds of the ninja.
+- Five weapons keep a skill of their class instead, taken in the passive tree: TripleAttack of the prayer beads, Windstorm of the rapier, BlackSpot of the pistol, KineticSpark of the throwing knife, GapingWounds of the ninja.
 
 **Poisonous arrows** poison whom they hit: 2% of the HP left, every 2 seconds.
 

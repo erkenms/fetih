@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The monk strikes three times
+
+TripleAttack is back: with prayer beads every third plain blow strikes three times in a row, not by chance. Beads and the rapier lose the attack they got for it. The whip and the hammer are plain weapons and no pirate's: their two places in the pirate's part of the tree are now Spyglass and Boarding Party.
+
+- From Conquer, TripleAttack and its three blows.
+
+A scripted monk fought a practice target. No person has.
+
 ## 2026-12-30: The pirate's two weapons
 
 Windstorm is back: the rapier strikes three times in a row, now on every third plain blow and not by chance. The pistol stays down in it. Of his plain shots only the sixth is critical, and its bullet glows. He loads on his feet, not while he fights or jumps, so an empty pistol sends him to the rapier or away. An enemy one step out of the rapier's reach is stepped up to, not shot.

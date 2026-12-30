@@ -157,6 +157,10 @@ about = "While FatalStrike lasts: strike an enemy twice, for {close}% damage wit
 name = "FatalSpin"
 about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance to strike all enemies within {distance} paces for {share}% damage."
 
+[triple_attack]
+name = "TripleAttack"
+about = "Passive. With prayer beads: every third plain blow strikes 3 times in a row."
+
 [oblivion]
 name = "Oblivion"
 about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage. When it ends, or you cast it again, all enemies within {range} paces take 100% damage, and {close}% more for each time you struck an enemy, up to {times} times."

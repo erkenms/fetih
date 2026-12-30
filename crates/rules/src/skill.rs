@@ -68,8 +68,8 @@ pub const SHIELD_BLOCK: u32 = 52;
 pub const OBLIVION: u32 = 53;
 pub const WHIRLWIND_KICK: u32 = 54;
 pub const TRIPLE_HIT: u32 = 55;
-/// Which of a hero's blows Windstorm makes three.
-pub const STORM_EVERY: u32 = 3;
+/// Which of a hero's plain blows TripleAttack or Windstorm makes three.
+pub const TRIPLE_EVERY: u32 = 3;
 /// Pirate skill sorts.
 pub const CANNON_BARRAGE: u32 = 57;
 pub const BLACK_SPOT: u32 = 58;

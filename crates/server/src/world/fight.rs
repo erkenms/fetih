@@ -274,9 +274,9 @@ pub(super) struct Fighter {
     pub front: f32,
     /// `Status::wounded_until` has not come.
     wounded: bool,
-    /// Its blows since its last Sweep, and since its last Windstorm.
+    /// Its blows since its last Sweep, and since its last three in a row.
     swept: u32,
-    stormed: u32,
+    tripled: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
@@ -372,7 +372,7 @@ impl Fighter {
             front: 0.0,
             wounded: false,
             swept: 0,
-            stormed: 0,
+            tripled: 0,
             potions: [None; 2],
             steady_at: 0.0,
             pierced: Vec::new(),
@@ -2755,9 +2755,9 @@ impl World {
         });
         self.schedule(now + hit, spell.unwrap_or_else(blow));
         let Some((kind, level)) = combo else { return };
-        let stormed = &mut self.player(id).fight.stormed;
-        *stormed = (*stormed + 1) % STORM_EVERY;
-        if *stormed == 0 {
+        let tripled = &mut self.player(id).fight.tripled;
+        *tripled = (*tripled + 1) % TRIPLE_EVERY;
+        if *tripled == 0 {
             self.tell_near(id, cast_told(id, kind, level, Aim::Role(target)));
             self.schedule(now + hit + 150.0, blow());
             self.schedule(now + hit + 300.0, blow());

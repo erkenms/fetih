@@ -759,6 +759,17 @@ secs = 1
 cooldown = { base = 15000, step = -1000 }
 target_delay = 500
 
+[triple_attack]
+type = 10490
+sort = 55
+target = 8
+weapon = 610
+represent = 108
+levels = 1
+range = 30
+secs = 1000000
+trace_delay = 300
+
 [soul_shackle]
 type = 10405
 sort = 6

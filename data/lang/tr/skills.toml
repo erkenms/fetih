@@ -156,6 +156,10 @@ about = "ÖlümcülVuruş sürerken: bir düşmana iki kez vurursun; 3 adım iç
 name = "ÖlümcülDönüş"
 about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla {distance} adım içindeki tüm düşmanlara %{share} hasar verir."
 
+[triple_attack]
+name = "ÜçlüSaldırı"
+about = "Pasif. Tespihle: her üçüncü düz vuruşun art arda 3 kez iner."
+
 [oblivion]
 name = "HafızaKaybı"
 about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir. Bittiğinde ya da yeniden kullandığında {range} adım çevrendeki tüm düşmanlar %100 hasar alır; düşmana indirdiğin her vuruş buna %{close} ekler, en çok {times} kez."

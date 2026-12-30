@@ -22,7 +22,7 @@ attack = 27
 spread = 20
 [kinds.rapier]
 reach = 3
-attack = 31
+attack = 27
 spread = 20
 [kinds.katana]
 reach = 2
@@ -68,7 +68,7 @@ reach = 2
 attack = 21
 spread = 50
 [kinds.prayer_beads]
-attack = 30
+attack = 26
 spread = 20
 [kinds.backsword]
 reach = 2
