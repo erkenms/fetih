@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: The pirate without Black Spots
+
+BlackSpot and Kraken'sRevenge are gone; what a hero spent on them comes back. Blackbeard'sRage moves from R to D and no longer waits together with CannonBarrage. EagleEye is ready again only after a dash or a keg.
+
+- The owner's word.
+
+No person has played it.
+
 ## 2026-12-30: The monk strikes three times
 
 TripleAttack is back: with prayer beads every third plain blow strikes three times in a row, not by chance. Beads and the rapier lose the attack they got for it. The whip and the hammer are plain weapons and no pirate's: their two places in the pirate's part of the tree are now Spyglass and Boarding Party.

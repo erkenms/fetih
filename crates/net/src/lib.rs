@@ -660,7 +660,6 @@ pub enum SkillImpact {
         times: u32,
         chance: u32,
     },
-    Mark(u32),
     Displace {
         cell: Cell,
         motion: Displacement,
@@ -1167,7 +1166,6 @@ pub enum TreeAct {
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
 pub struct Effects {
     pub poisoned: bool,
-    pub marked: bool,
     pub invisible: bool,
     pub flying: bool,
     pub mounted: bool,
@@ -1196,7 +1194,6 @@ impl Effects {
         use rules::skill::*;
         Self {
             poisoned: st.poison.is_some(),
-            marked: now < st.black_spot_until,
             invisible: now < st.invisible_until,
             flying: st.flying(now),
             mounted: st.mounted,
@@ -1223,7 +1220,6 @@ impl Effects {
 fn visible_status_follows_timers_and_cleanses() {
     let mut st = Status {
         barrier: Some((100, 500.)),
-        black_spot_until: 450.,
         poison: Some(rules::status::Poison {
             share: 10,
             every: 3000.,
@@ -1234,7 +1230,7 @@ fn visible_status_follows_timers_and_cleanses() {
     };
     let visible = Effects::at(&st, 200.);
     assert!(visible.barrier);
-    assert!(visible.marked && visible.poisoned);
+    assert!(visible.poisoned);
     st.cleanse();
     assert_eq!(
         Effects::at(&st, 200.),

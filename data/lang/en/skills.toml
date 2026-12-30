@@ -187,7 +187,7 @@ about = "Passive. With a rapier: every third plain blow strikes 3 times in a row
 
 [blade_tempest]
 name = "BladeTempest"
-about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again. If you know BlackSpot, each of them gets a Black Spot."
+about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again."
 
 [cannon_barrage]
 name = "CannonBarrage"
@@ -199,11 +199,7 @@ about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and
 
 [eagle_eye]
 name = "EagleEye"
-about = "With a rapier or pistol: thrust an enemy within 2 paces with your rapier, or shoot from afar with your pistol, for {share}% damage. A Black Spot on it makes EagleEye ready again at once, and is used up."
-
-[black_spot]
-name = "BlackSpot"
-about = "Passive. Your blows have a {percent}% chance to put a Black Spot on an enemy for {secs} seconds."
+about = "With a rapier or pistol: thrust an enemy within 2 paces with your rapier, or shoot from afar with your pistol, for {share}% damage."
 
 [blackbeards_rage]
 name = "Blackbeard'sRage"
@@ -328,10 +324,6 @@ about = "An enemy you kill can't move or revive for {secs} seconds."
 [flying_kick]
 name = "FlyingKick"
 about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack. The shield is half as strong on a friend who fights another hero."
-
-[krakens_revenge]
-name = "Kraken'sRevenge"
-about = "Tentacles hold all enemies within {range} paces of where you aim for a second, and leave a Black Spot on them for {secs} seconds."
 
 [powder_keg]
 name = "PowderKeg"

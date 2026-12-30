@@ -42,7 +42,7 @@ def verify(root):
         'roar': ('impact: Roar', 1), 'compassion': ('impact: Cleanse', 1),
         'tranquility': ('impact: Cleanse', 1), 'counter_kill': ('< Struck { id: 2', 1),
         'archer_bane': ('impact: DispelFly', 1), 'toxic_fog': ('poison: true', 6),
-        'krakens_revenge': ('impact: Mark', 5), 'blackbeards_rage': ('< MonsterHurt', 5),
+        'blackbeards_rage': ('< MonsterHurt', 5),
         'gale_bomb': ('impact: Displace', 3),
         **{k: ('impact: Heal(', 2) for k in ('healing_rain','nectar')},
         **{k: ('< SpellEffect { id: 2', 1) for k in ('revive','restore','pray')},

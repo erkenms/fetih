@@ -136,7 +136,6 @@ pub struct Status {
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
-    pub black_spot_until: f64,
     pub invisible_until: f64,
     pub fatal_strike_until: f64,
     pub oblivion_until: f64,
@@ -190,7 +189,6 @@ impl Default for Status {
             shield_block: None,
             poison: None,
             no_potion_until: 0.0,
-            black_spot_until: 0.0,
             invisible_until: 0.0,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
@@ -257,7 +255,6 @@ impl Status {
                 ..p
             }),
             no_potion_until: t(self.no_potion_until),
-            black_spot_until: t(self.black_spot_until),
             invisible_until: t(self.invisible_until),
             fatal_strike_until: t(self.fatal_strike_until),
             oblivion_until: t(self.oblivion_until),
@@ -459,7 +456,6 @@ impl Status {
         self.bleeding_until = 0.0;
         (self.sundered, self.unwarded, self.wounded_until) = Default::default();
         self.no_potion_until = 0.0;
-        self.black_spot_until = 0.0;
         self.dared = None;
     }
 
@@ -566,7 +562,6 @@ mod tests {
                 shield_block: (rng.usize(2) == 0)
                     .then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
                 no_potion_until: t(&mut rng),
-                black_spot_until: t(&mut rng),
                 mounted: rng.usize(2) == 0,
                 poison: (rng.usize(2) == 0).then(|| Poison {
                     share: 10,
@@ -635,9 +630,8 @@ mod tests {
             left: 2,
         });
         st.no_potion_until = 999_999.0;
-        st.black_spot_until = 999_999.0;
         st.cleanse();
-        assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.black_spot_until == 0.0);
+        assert!(st.poison.is_none() && st.no_potion_until == 0.0);
         let fly = Ult {
             id: crate::skill::FLY,
             start: 0.0,

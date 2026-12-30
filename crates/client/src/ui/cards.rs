@@ -64,7 +64,7 @@ impl Face {
             Self::Picture(section) => section != "bodycare",
             Self::Skill(id) => matches!(
                 id,
-                skill::TOXIC_FOG | skill::GAPING_WOUNDS | skill::BLACK_SPOT_ID | skill::CHALLENGE
+                skill::TOXIC_FOG | skill::GAPING_WOUNDS | skill::CHALLENGE
             ),
             _ => false,
         }
@@ -190,8 +190,6 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     }
     let wounded = data::text("card_wounded").into();
     add(Picture("maximumlife"), wounded, Some(st.wounded_until));
-    let spot = skill::BLACK_SPOT_ID;
-    add(Skill(spot), named(spot), Some(st.black_spot_until));
     let shackle = skill::SOUL_SHACKLE;
     add(Skill(shackle), named(shackle), Some(st.shackled_until));
     cards
@@ -397,7 +395,6 @@ mod tests {
             }),
             bleeding_until: 1000.0,
             no_potion_until: 1000.0,
-            black_spot_until: 1000.0,
             ult: Some(rules::status::Ult {
                 id: skill::SUPERMAN,
                 start: 0.0,

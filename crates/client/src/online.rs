@@ -1856,7 +1856,6 @@ impl Game {
                 self.hook((by, spell), Some(Target::Monster(i)), now);
                 let m = &mut self.monsters[i];
                 match impact {
-                    SkillImpact::Mark(secs) => m.black_spot_until = until(secs),
                     SkillImpact::Dare { secs, .. } => m.dared_until = until(secs),
                     SkillImpact::Poison {
                         share, step, times, ..

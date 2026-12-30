@@ -72,7 +72,6 @@ pub const TRIPLE_HIT: u32 = 55;
 pub const TRIPLE_EVERY: u32 = 3;
 /// Pirate skill sorts.
 pub const CANNON_BARRAGE: u32 = 57;
-pub const BLACK_SPOT: u32 = 58;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
 /// How long a leap of Dragon Whirl or Blade Tempest takes (`TraceEffectAliveTime`).
@@ -110,8 +109,6 @@ pub const SUPERMAN_KILL_MS: f64 = 1000.0;
 pub const SUPERMAN_MOST: f64 = 2.0;
 /// How long after its start Oblivion can be let go: not by a key pressed twice.
 pub const LET_GO_MS: f64 = 1000.0;
-/// How long the Kraken holds whom it marks, in seconds.
-pub const KRAKEN_HOLDS: u32 = 1;
 pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
 const TORNADO: u32 = 1002;
@@ -234,7 +231,6 @@ pub const EAGLE_EYE: u32 = 11030;
 pub const EAGLE_THRUST_PACES: i32 = 2;
 pub const CANNON_BARRAGE_ID: u32 = 11050;
 pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
-pub const BLACK_SPOT_ID: u32 = 11120;
 pub const SWING_MS: f64 = 1000.0;
 pub const HASTE_SWING_SCALE: f64 = 0.7;
 const CAST_GAP_MS: f64 = 800.0;
@@ -333,8 +329,6 @@ pub const CONE: f32 = 60.0;
 pub const PRAY: u32 = 1100;
 /// Keeps a dead hero from rising and its ghost from moving.
 pub const SOUL_SHACKLE: u32 = 10405;
-/// Black Spots on all round where it lands.
-pub const KRAKENS_REVENGE: u32 = 62;
 pub const ROAR: u32 = 1040;
 pub const SHADOW_CLONE: u32 = 12090;
 
@@ -422,7 +416,7 @@ pub fn fire_wall(from: Vec2, at: Vec2, half: i32) -> (Vec2, Vec2) {
 
 /// Whether it works by itself, never cast.
 pub fn passive(s: &data::Skill) -> bool {
-    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | SPIN | SPARK)
+    s.target == OWN_BLOWS || matches!(s.sort, SPIN | SPARK)
 }
 
 /// Whether it may take the place of a normal blow of the weapon it needs.
@@ -516,13 +510,7 @@ pub fn wets(id: u32) -> bool {
 pub fn placed(s: &data::Skill) -> bool {
     matches!(
         s.sort,
-        FOG | STORM
-            | CHARGING_VORTEX
-            | GALE_BOMB
-            | CANNON_BARRAGE
-            | DRAGON_WHIRL
-            | KRAKENS_REVENGE
-            | SET
+        FOG | STORM | CHARGING_VORTEX | GALE_BOMB | CANNON_BARRAGE | DRAGON_WHIRL | SET
     ) || s.sort == AREA && s.target & AT_CELL != 0
 }
 

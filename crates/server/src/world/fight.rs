@@ -453,7 +453,6 @@ impl Fighter {
 #[derive(Default)]
 pub(super) struct Marks {
     pub poison: Option<(Poison, u32)>,
-    pub black_spot_until: f64,
     pub bleed: Option<Bleed>,
     pub slow_until: f64,
     pub sundered: rules::edge::Broken,
@@ -1801,7 +1800,6 @@ impl World {
             return false;
         };
         match impact {
-            SkillImpact::Mark(secs) => m.marks.black_spot_until = now + f64::from(secs) * 1000.0,
             SkillImpact::Poison { step, times, .. } => {
                 let every = f64::from(step.max(1)) * 1000.0;
                 let poison = Poison {
@@ -2140,7 +2138,7 @@ impl World {
                 self.pk_attack(by, id, now);
             }
         }
-        let ails = matches!(impact, Poison { .. } | Mark(_) | Hold { .. } | Dare { .. });
+        let ails = matches!(impact, Poison { .. } | Hold { .. } | Dare { .. });
         if ails && now < self.players[&id].fight.clear_until {
             return false;
         }
@@ -2225,7 +2223,6 @@ impl World {
                     chance: 100,
                 };
             }
-            Mark(secs) => self.player(id).fight.status.black_spot_until = until(secs.min(60)),
             Buff { share, secs } => {
                 let Some((skill, _)) = spell else {
                     return false;
@@ -2503,17 +2500,6 @@ impl World {
     }
 
     // ---- Passives ----
-
-    /// Pirate passive Black Spot (11120): a chance to mark a struck target for 8 s with a pistol.
-    fn try_black_spot(&mut self, by: u32, target: Target, guaranteed: bool, now: f64) {
-        let p = &self.players[&by];
-        let Some((_, s, rank)) = p.known(BLACK_SPOT_ID).filter(|_| self.alive(target)) else {
-            return;
-        };
-        if guaranteed || (held(s.weapon, p.hands()) && self.below(100) < rank.percent) {
-            self.impact(by, target, None, SkillImpact::Mark(rank.step_secs), now);
-        }
-    }
 
     /// Ninja `by` opens a wound in `target` if it came through it just now.
     fn try_gaping_wounds(&mut self, by: u32, target: Target, now: f64) {
@@ -2945,7 +2931,6 @@ impl World {
         self.count_blow(by, now);
         self.arc(by, target, damage, damage, now);
         self.follow_up(by, target, damage, melee, now);
-        self.try_black_spot(by, target, false, now);
         if knife {
             self.spark(by, target, damage, now);
         } else if melee {
@@ -3700,7 +3685,7 @@ impl World {
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | GALE_BOMB | CANNON_BARRAGE
-            | DRAGON_WHIRL | KRAKENS_REVENGE | SET => ground(),
+            | DRAGON_WHIRL | SET => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
             ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM => hostile(),
@@ -3858,10 +3843,9 @@ impl World {
                 cut
             }
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(from, geo::MOST),
-            (
-                AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | FOG | KRAKENS_REVENGE,
-                Some(centre),
-            ) => around(centre, geo::MOST),
+            (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | FOG, Some(centre)) => {
+                around(centre, geo::MOST)
+            }
             (LINE, Some(at)) => line(at, reach.max(4) as f32, LINE_WIDTH),
             (GALE_BOMB, Some(centre)) => around(centre, 3),
             (BLADE_TEMPEST, Some(at)) => {
@@ -4236,10 +4220,6 @@ impl World {
         } else {
             0
         };
-        let marked = match target {
-            Target::Hero(q) => self.players[&q].fight.status.black_spot_until,
-            Target::Monster(m) => self.monsters[&m].marks.black_spot_until,
-        } > now;
         let mut critical = false;
         let mut impact = match s.sort {
             STATUS if id == CHALLENGE => SkillImpact::Dare {
@@ -4266,7 +4246,6 @@ impl World {
                 chance: if hero { chance } else { 100 },
             },
             GAPING if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
-            KRAKENS_REVENGE => SkillImpact::Mark(secs),
             _ => {
                 let roll = match (sp.settled, s.sort, share, target) {
                     (Some(damage), ..) => damage,
@@ -4326,9 +4305,6 @@ impl World {
         if id == SNARE {
             self.hold(by, target, (id, sp.level), secs, false, now);
         }
-        if s.sort == KRAKENS_REVENGE {
-            self.hold(by, target, (id, sp.level), KRAKEN_HOLDS, false, now);
-        }
         let mut dealt = false;
         if let SkillImpact::Damage(damage) = impact {
             dealt = true;
@@ -4371,19 +4347,11 @@ impl World {
         } else if !hero {
             return;
         }
-        self.post_hit(target, sp, s, marked, dealt, now);
+        self.post_hit(target, sp, s, dealt, now);
     }
 
     /// What follows a spell's blow: knock-ups and knock-backs, marks.
-    fn post_hit(
-        &mut self,
-        target: Target,
-        sp: &Spell,
-        s: &data::Skill,
-        marked: bool,
-        dealt: bool,
-        now: f64,
-    ) {
+    fn post_hit(&mut self, target: Target, sp: &Spell, s: &data::Skill, dealt: bool, now: f64) {
         let (by, id, from) = (sp.by, sp.id, sp.stood());
         let spell = Some((id, sp.level));
         let Some(cell) = self.target_cell(target) else {
@@ -4463,16 +4431,7 @@ impl World {
             WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM | SERENITY => {
                 self.hurl(by, target, cell, (id, sp.level), s, now)
             }
-            BLADE_TEMPEST => {
-                self.try_black_spot(by, target, true, now);
-                self.player(by).fight.status.cool(EAGLE_EYE, 0.0);
-            }
-            // One spot is one free shot.
-            _ if id == EAGLE_EYE && marked => {
-                self.player(by).fight.status.cool(EAGLE_EYE, 0.0);
-                self.impact(by, target, None, SkillImpact::Mark(0), now);
-            }
-            _ if dealt => self.try_black_spot(by, target, false, now),
+            BLADE_TEMPEST => self.player(by).fight.status.cool(EAGLE_EYE, 0.0),
             _ => {}
         }
     }

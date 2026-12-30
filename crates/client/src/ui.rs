@@ -1222,7 +1222,7 @@ mod inventory_tests {
             return;
         };
         let (ui, hero) = (&mut game.ui, &mut game.hero);
-        let skills = [1045, 1046, 1110, 11120].map(|id| Skill { id, level: 0 });
+        let skills = [1045, 1046, 1110, 11140].map(|id| Skill { id, level: 0 });
         let arm = |ui: &mut Ui, hands: [Option<u32>; 2]| {
             for (gear, id) in [Gear::Right, Gear::Left].into_iter().zip(hands) {
                 ui.inv.worn[gear as usize] = id.and_then(stack);

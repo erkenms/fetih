@@ -856,7 +856,7 @@ cooldown = { base = 80000, step = -5000 }
 
 [blackbeards_rage]
 type = 11060
-key = "r"
+key = "d"
 sort = 63
 target = 0
 weapon = 612
@@ -880,30 +880,6 @@ levels = 1
 range = 30
 secs = 1000000
 trace_delay = 300
-
-[black_spot]
-type = 11120
-sort = 58
-target = 0
-weapon = 612
-represent = 1
-levels = 5
-percent = { base = 20, step = 5 }
-secs = { base = 8, step = 1 }
-
-[krakens_revenge]
-type = 11100
-key = "d"
-sort = 62
-target = 4
-represent = 1
-levels = 5
-distance = 12
-range = 5
-percent = 100
-secs = { base = 8, step = 1 }
-cooldown = { base = 18000, step = -1000 }
-intone = 500
 
 [powder_keg]
 type = 31019

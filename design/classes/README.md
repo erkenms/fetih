@@ -87,7 +87,7 @@ What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).
 | Archer, knives | MortalWound | BlisteringWave | Tumble | BladeFlurry | Recall | DaggerStorm |
 | Ninja | TwofoldBlades / BloodyScythe | ToxicFog | ShadowStep | FatalStrike | ShadowClone / MortalDrag | ShurikenVortex |
 | Monk | RadiantPalm | Serenity | FlyingKick | Oblivion | CripplingPalm | WhirlwindKick |
-| Pirate | EagleEye | GaleBomb | BladeTempest | CannonBarrage / Blackbeard'sRage | Kraken'sRevenge | PowderKeg |
+| Pirate | EagleEye | GaleBomb | BladeTempest | CannonBarrage | Blackbeard'sRage | PowderKeg |
 | Taoist, young | Thunder | Pervade | Invisibility | | | |
 | Taoist, fire | Thunder | Tornado | FlameStep | HeavenBlade / Volcano | FireWall | FireMeteor |
 | Taoist, water | Thunder | HealingRain | Tide | Pray | Cure | AzureShield |

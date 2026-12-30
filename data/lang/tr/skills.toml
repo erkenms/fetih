@@ -186,7 +186,7 @@ about = "Pasif. Flöreyle: her üçüncü düz vuruşun art arda 3 kez iner."
 
 [blade_tempest]
 name = "KılıçFırtınası"
-about = "Flöreyle: {distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verirsin. KartalGözü yeniden hazır olur. KaraLeke'yi biliyorsan hepsine KaraLeke bırakırsın."
+about = "Flöreyle: {distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verirsin. KartalGözü yeniden hazır olur."
 
 [cannon_barrage]
 name = "TopYağmuru"
@@ -198,11 +198,7 @@ about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar ve
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Flöre veya tabancayla: 2 adım içindeki düşmana flöreni saplayarak veya uzaktakine tabancanla ateş ederek %{share} hasar verirsin. Düşmandaki KaraLeke KartalGözü'nü hemen yeniden hazır eder ve silinir."
-
-[black_spot]
-name = "KaraLeke"
-about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine KaraLeke bırakır."
+about = "Flöre veya tabancayla: 2 adım içindeki düşmana flöreni saplayarak veya uzaktakine tabancanla ateş ederek %{share} hasar verirsin."
 
 [blackbeards_rage]
 name = "Karasakal'ınÖfkesi"
@@ -327,10 +323,6 @@ about = "Öldürdüğün düşman {secs} saniye boyunca hareket edemez ve canlan
 [flying_kick]
 name = "UçanTekme"
 about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır, arkasındakilere ya da duvara çarpar: hepsi yaralanır, çarptıkları bir saniye yerde kalır. Bir sonraki darben yeni savurduğun canavara üçte bir, oyuncuya beşte dört fazla hasar verir. Başka bir karakter ise {secs} saniye boyunca saldırının %{close} kadarı hasarı önleyen bir kalkan kazanır. Arkadaşın başka bir kahramanla dövüşüyorsa kalkan yarı güçtedir."
-
-[krakens_revenge]
-name = "Kraken'inİntikamı"
-about = "Dokunaçlar nişan aldığın yerin {range} adım çevresindeki tüm düşmanları bir saniye tutar ve {secs} saniyeliğine KaraLeke bırakır."
 
 [powder_keg]
 name = "BarutFıçısı"

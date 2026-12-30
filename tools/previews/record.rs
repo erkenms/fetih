@@ -90,7 +90,7 @@ fn record_previews() -> Result<()> {
             g.ui.inv.worn[Gear::Left as usize]=if blade==511 {None} else {item};
             g.refresh_model();
         }
-        let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"black_spot"|"adrenaline_rush");
+        let passive = matches!(key,"mortal_strike"|"fatal_spin"|"triple_attack"|"windstorm"|"gaping_wounds"|"adrenaline_rush");
         let dead = matches!(key,"revive"|"pray"|"restore"|"soul_shackle");
         let incoming = matches!(key,"death"|"dodge"|"counter_kill"|"shield_block"|"adrenaline_rush"|"defensive_stance"|"magic_defender"|"receive_hit"|"spell_hit"|"iron_shirt"|"shield");
         let team = matches!(key,"roar"|"compassion"|"healing_rain"|"nectar");
@@ -111,7 +111,7 @@ fn record_previews() -> Result<()> {
             "mortal_drag"|"blade_tempest" => 4,
             _ if incoming || passive || follow || id==0 => 1,
             _ if dead => 2,
-            _ if team || matches!(key,"tranquility"|"krakens_revenge"|"blackbeards_rage") => 2,
+            _ if team || matches!(key,"tranquility"|"blackbeards_rage") => 2,
             _ => g.ui.magics[&action].ranks.last().unwrap().distance.clamp(1,4)
         };
         let dest = start + IVec2::new(distance,-distance);
@@ -138,7 +138,7 @@ fn record_previews() -> Result<()> {
         if key=="gale_bomb" {
             cells = [(2,0),(0,-2),(-1,0)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
-        if matches!(key,"blackbeards_rage"|"krakens_revenge") {
+        if matches!(key,"blackbeards_rage") {
             cells = [(2,-2),(-1,-3),(3,1),(-3,-1),(1,3)].map(|(x,y)| start+IVec2::new(x,y)).to_vec();
         }
         if vortex {
@@ -176,7 +176,7 @@ fn record_previews() -> Result<()> {
                     let aim=match m.sort {
                         _ if partner && !incoming && !team=>Aim::Role(Target::Peer(2)),
                         skill::AREA if m.target & skill::AT_CELL!=0=>Aim::Cell(dest),
-                        skill::FAN|skill::FOG|skill::STORM|skill::SCURVY_BOMB|skill::GALE_BOMB|skill::CANNON_BARRAGE|skill::LINE|skill::WAVE|skill::RADIANT_PALM|skill::BLADE_TEMPEST|skill::KRAKENS_REVENGE|64|71|76=>Aim::Cell(dest),
+                        skill::FAN|skill::FOG|skill::STORM|skill::SCURVY_BOMB|skill::GALE_BOMB|skill::CANNON_BARRAGE|skill::LINE|skill::WAVE|skill::RADIANT_PALM|skill::BLADE_TEMPEST|64|71|76=>Aim::Cell(dest),
                         skill::ATTACK|skill::DASH_HIT|skill::MORTAL_DRAG|skill::BLACKBEARDS_RAGE|74=>Aim::Role(Target::Monster(0)),
                         _=>Aim::Hero,
                     };

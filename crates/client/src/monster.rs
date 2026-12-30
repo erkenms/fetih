@@ -158,7 +158,6 @@ pub struct Monster {
     bottom: f32,
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
-    pub black_spot_until: f64,
     pub dared_until: f64,
     pub bubble: Option<(String, f64)>,
     ready_until: f64,
@@ -227,7 +226,6 @@ impl Monster {
             bottom,
             numbers: Vec::new(),
             poison: None,
-            black_spot_until: 0.0,
             dared_until: 0.0,
             bubble: None,
             ready_until: 0.0,
@@ -351,7 +349,6 @@ impl Monster {
         self.numbers.clear();
         self.bubble = None;
         self.poison = None;
-        self.black_spot_until = 0.0;
         self.place(world, from);
         self.act = Act::Stand { since: now };
         if from != cell {
@@ -367,7 +364,6 @@ impl Monster {
         self.numbers.clear();
         self.bubble = None;
         self.poison = None;
-        self.black_spot_until = 0.0;
         self.place(world, cell);
         let ms = self.model.frames(vfs, db, BORN) as f32 * FRAME_MS;
         self.act = Act::Once {
@@ -460,7 +456,6 @@ impl Monster {
         self.numbers.clear();
         self.bubble = None;
         self.poison = None;
-        self.black_spot_until = 0.0;
     }
 
     fn place(&mut self, world: &World, cell: IVec2) {
@@ -663,7 +658,6 @@ impl Monster {
             if hp == 0 {
                 self.bubble = None;
                 self.poison = None;
-                self.black_spot_until = 0.0;
             }
             self.hp = hp;
             return felt;
@@ -725,7 +719,6 @@ impl Monster {
             self.act = Act::Dead { since: now };
             self.bubble = None;
             self.poison = None;
-            self.black_spot_until = 0.0;
         }
     }
 
@@ -826,7 +819,6 @@ impl Monster {
                         self.act = Act::Dead { since };
                         self.bubble = None;
                         self.poison = None;
-                        self.black_spot_until = 0.0;
                     } else if let Some(land) = land_action {
                         let land_ms = self.model.frames(vfs, db, land) as f32 * FRAME_MS;
                         self.act = Act::Once {

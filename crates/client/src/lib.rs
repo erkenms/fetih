@@ -1741,23 +1741,6 @@ impl Game {
         }
     }
 
-    /// Pirate passive Black Spot (11120): chance to mark a struck monster for 8 s when holding a pistol.
-    fn try_black_spot(&mut self, monster: usize, now: f64, guaranteed: bool) {
-        if !self.monsters[monster].alive() {
-            return;
-        }
-        let Some((_, magic, rank)) = self.spell_rank(skill::BLACK_SPOT_ID) else {
-            return;
-        };
-        if !guaranteed && !magic.held(self.hands()) {
-            return;
-        }
-        let (chance, secs) = (rank.percent, rank.step_secs);
-        if guaranteed || self.rng.below(100) < chance {
-            self.monsters[monster].black_spot_until = now + f64::from(secs) * 1000.0;
-        }
-    }
-
     fn peer(&self, id: u32) -> Option<&online::Peer> {
         self.online.peers.iter().find(|p| p.id == id)
     }
@@ -3359,11 +3342,7 @@ impl Game {
                         around(self.world.cell_at(from))
                     }
                     (
-                        skill::AREA
-                        | skill::STORM
-                        | skill::CHARGING_VORTEX
-                        | skill::CANNON_BARRAGE
-                        | skill::KRAKENS_REVENGE,
+                        skill::AREA | skill::STORM | skill::CHARGING_VORTEX | skill::CANNON_BARRAGE,
                         Some(centre),
                     ) => around(centre),
                     (skill::GALE_BOMB, Some(centre)) => self.around(centre, reach, 3, None),
@@ -3442,15 +3421,13 @@ impl Game {
                     (Some(Target::Peer(peer)), sort) => {
                         if let Some(p) = self.peer(peer)
                             && !p.hero.dead()
-                            && (sort == skill::BLADE_TEMPEST
-                                || id == skill::EAGLE_EYE && p.hero.effects.marked)
+                            && sort == skill::BLADE_TEMPEST
                         {
                             self.ready_eagle_eye(now);
                         }
                     }
                     (Some(Target::Monster(i)), sort) if self.monsters[i].alive() => match sort {
                         skill::STATUS => {}
-                        skill::KRAKENS_REVENGE => self.monsters[i].black_spot_until = now + step,
                         skill::FOG => {
                             self.monsters[i].poison = Some(Poison {
                                 share: share.unwrap_or(0),
@@ -3459,7 +3436,7 @@ impl Game {
                                 left: times,
                             });
                         }
-                        _ => self.apply_post_hit(i, (id, sort), (from, aim), now),
+                        _ => self.apply_post_hit(i, sort, (from, aim), now),
                     },
                     (Some(_), _) => {}
                 }
@@ -3529,13 +3506,7 @@ impl Game {
         }
     }
 
-    fn apply_post_hit(
-        &mut self,
-        monster: usize,
-        (id, sort): (u32, u32),
-        (from, aim): (Vec2, Aim),
-        now: f64,
-    ) {
+    fn apply_post_hit(&mut self, monster: usize, sort: u32, (from, aim): (Vec2, Aim), now: f64) {
         let cell = self.monsters[monster].cell;
         match sort {
             skill::WHIRLWIND_KICK | skill::DANCE => self.knock_up(monster, cell, Some(from), now),
@@ -3566,15 +3537,8 @@ impl Game {
                 let to = self.walkable_line(cell, away.as_vec2(), steps);
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
             }
-            skill::BLADE_TEMPEST => {
-                self.try_black_spot(monster, now, true);
-                self.ready_eagle_eye(now);
-            }
-            _ if id == skill::EAGLE_EYE && now < self.monsters[monster].black_spot_until => {
-                self.monsters[monster].black_spot_until = 0.0;
-                self.ready_eagle_eye(now);
-            }
-            _ => self.try_black_spot(monster, now, false),
+            skill::BLADE_TEMPEST => self.ready_eagle_eye(now),
+            _ => {}
         }
     }
 
@@ -3661,7 +3625,6 @@ impl Game {
                 && let Target::Monster(i) = strike.target
             {
                 self.touch(i, now);
-                self.try_black_spot(i, now, false);
             }
         }
         for strike in &self.strikes {
@@ -6143,9 +6106,6 @@ impl Game {
                         {
                             draw_flames(gfx, f, at + Vec2::Y * 26.0, layer, 1, now);
                         }
-                        if m.alive() && now < m.black_spot_until {
-                            fx.draw(vfs, gfx, f, "die_paa_ass", at, Some(layer), now);
-                        }
                         if m.alive() && now < m.dared_until {
                             fx.draw(vfs, gfx, f, "halo_jin_cyc", at, Some(layer), now);
                         }
@@ -7799,7 +7759,6 @@ fn draw_status(
 ) {
     for (active, name) in [
         (effects.poisoned, "poisonstate"),
-        (effects.marked, "die_paa_ass"),
         (effects.stunned, "Status_Stop_cyc"),
         (effects.disarmed, "chaos_cyc"),
         (effects.barrier, "sscs_htsd_cyc"),
@@ -11523,7 +11482,7 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
 }
 
 #[test]
-fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
+fn blade_tempest_readies_eagle_eye() {
     let Some(mut game) = skilled(5) else { return };
     let origin = game.hero.cell;
     place(&mut game, &[(3, 0), (6, 0), (15, 0)]);
@@ -11533,17 +11492,14 @@ fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
     game.update(300.0);
     assert!(game.hero.cell.x > origin.x);
     assert_eq!(landed(&game, 11110), [0, 1]);
-    assert!(game.monsters[0].black_spot_until > 300.0);
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
 
-    // Shooting one so marked readies Eagle Eye again.
+    // A shot alone does not.
     game.spell = Some((skill::EAGLE_EYE, Aim::Role(Target::Monster(0))));
     game.update(1500.0);
     game.update(2500.0);
     assert_eq!(landed(&game, skill::EAGLE_EYE), [0]);
-    assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
-    // The spot is used up.
-    assert_eq!(game.monsters[0].black_spot_until, 0.0);
+    assert!(game.cooldowns.contains_key(&skill::EAGLE_EYE));
 }
 
 #[test]

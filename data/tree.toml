@@ -2900,23 +2900,11 @@ for = "intern_pirate"
 at = [2176, 1611]
 links = ["blade_tempest"]
 
-[black_spot]
-skill = "black_spot"
-for = "intern_pirate"
-at = [2483, 1079]
-links = ["eagle_eye"]
-
 [powder_keg]
 skill = "powder_keg"
 for = "intern_pirate"
-at = [2695, 1082]
-links = ["black_spot"]
-
-[krakens_revenge]
-skill = "krakens_revenge"
-for = "intern_pirate"
-at = [2651, 1270]
-links = ["black_spot"]
+at = [2483, 1079]
+links = ["eagle_eye"]
 
 [pirate_powder]
 for = "intern_pirate"
