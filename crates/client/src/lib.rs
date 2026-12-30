@@ -8612,6 +8612,12 @@ impl Front {
         self.decide(decided, now)
     }
 
+    fn right_down(&mut self, now: f64) {
+        if self.create.is_none() {
+            self.select().right_down(now);
+        }
+    }
+
     fn scroll(&mut self, dx: f32, now: f64) {
         if let Some(s) = &mut self.create {
             s.scroll(dx, now);
@@ -8983,6 +8989,11 @@ impl Launcher {
                     return self.step(step, el);
                 }
             }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+                ..
+            } => self.front.right_down(now),
             WindowEvent::MouseWheel { delta, .. } => {
                 let dx = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x + y) * 40.0,
@@ -9083,7 +9094,7 @@ fn named_key(name: &str) -> Option<KeyCode> {
 }
 
 /// Runs the screens before the game without a window, by the script's first commands (`wait
-/// MS`, `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key
+/// MS`, `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `rclick`, `type TEXT`, `key
 /// enter|esc|back|tab|left|right`); the rest is for the game. `None` if the script ends
 /// before a hero plays.
 fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
@@ -9128,6 +9139,7 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
                 "esc" => front.key(KeyCode::Escape, None, now)?,
                 "down" => front.mouse_down(now),
                 "up" => front.mouse_up(now)?,
+                "rclick" => front.right_down(now),
                 "click" => {
                     front.mouse_down(now);
                     front.mouse_up(now)?;

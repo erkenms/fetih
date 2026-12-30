@@ -12,7 +12,7 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
-use crate::kit::{self, Look, Pill, WHOLE, part_of};
+use crate::kit::{self, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
@@ -38,7 +38,7 @@ const FEET: [Vec2; 3] = [
     Vec2::new(512.0, 455.0),
     Vec2::new(712.0, 470.0),
 ];
-/// The platforms not chosen, darker; signed out, none is.
+/// How bright the platforms left behind are as a hero goes in, and any the mouse is not on.
 const DIM: f32 = 0.45;
 const IDLE: f32 = 0.8;
 /// The game shows `WORLD_HEIGHT` world pixels top to bottom, the stage at least 768 units: a
@@ -48,8 +48,13 @@ pub(crate) const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
 const HERO_HEIGHT: f32 = 170.0;
 /// A ghost's, by the taller of the two.
 const GHOST_HEIGHT: f32 = 200.0;
-/// How far under a platform's top the button for it shows.
-const WORD_Y: f32 = 34.0;
+/// The menu of one row on a hero, out of pathfinding's submenu (`ui/path.rs`): its lid, row
+/// and foot, which goes up over the row, and where the row's word starts.
+const MENU_LID: Vec2 = Vec2::new(189.0, 17.0);
+const MENU_ROW: Vec2 = Vec2::new(189.0, 32.0);
+const MENU_FOOT: Vec2 = Vec2::new(189.0, 15.0);
+const MENU_FOOT_UP: f32 = 5.0;
+const MENU_WORD: Vec2 = Vec2::new(31.0, 6.0);
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -226,10 +231,13 @@ pub struct Select {
     /// A hero pressed, and where; held once the pointer moves on.
     pressed: Option<(usize, Vec2)>,
     held: Option<Held>,
-    /// A held hero let go by Escape: the button's release does nothing.
+    /// A held hero let go by Escape, or a menu shut: the button's release does nothing.
     cancelled: bool,
     slots: usize,
+    /// The platform last acted on; nothing shows it until its hero goes in.
     chosen: usize,
+    /// The chosen hero's menu, and where it hangs from.
+    menu: Option<Vec2>,
     question: Option<Question>,
     /// The question is whether to delete the hero.
     deleting: bool,
@@ -281,6 +289,7 @@ impl Select {
             cancelled: false,
             slots: 0,
             chosen: 0,
+            menu: None,
             question: None,
             deleting: false,
             answer: None,
@@ -316,7 +325,7 @@ impl Select {
         self.heroes = heroes;
         self.pressed = None;
         self.held = None;
-        self.chosen = 0;
+        self.menu = None;
         self.signed_at = now;
         self.panel.sign_in(email, remember);
     }
@@ -348,6 +357,7 @@ impl Select {
     }
 
     fn reopen(&mut self) {
+        self.menu = None;
         self.question = None;
         self.answer = None;
         self.going = None;
@@ -424,6 +434,14 @@ impl Select {
         })
     }
 
+    /// The slot the mouse picks out, or whose menu or question is open.
+    fn hovered(&self) -> Option<usize> {
+        if self.menu.is_some() || self.question.is_some() {
+            return Some(self.chosen);
+        }
+        self.slot_at(self.mouse)
+    }
+
     pub fn mouse_move(&mut self, p: Vec2, now: f64) {
         self.mouse = p;
         self.panel.mouse_move(Self::low().back(p));
@@ -497,6 +515,13 @@ impl Select {
             }
             return;
         }
+        if self.menu.is_some() {
+            if !self.over_menu() {
+                self.menu = None;
+                self.cancelled = true;
+            }
+            return;
+        }
         self.panel.mouse_down();
         self.pressed = self
             .slot_at(self.mouse)
@@ -525,25 +550,71 @@ impl Select {
         if let Some(outcome) = self.panel.mouse_up() {
             return Some(outcome);
         }
-        self.chosen = self.slot_at(self.mouse)?;
-        if self.over_delete(self.chosen, now) {
+        if self.menu.is_some() {
+            if !self.over_menu() {
+                return None;
+            }
+            self.menu = None;
+            self.panel.clicked = true;
+            if self.hero(self.chosen)?.leaves.is_some() {
+                return Some(self.leave(false));
+            }
             self.ask_delete();
             return None;
         }
+        self.chosen = self.slot_at(self.mouse)?;
         self.go(now)
     }
 
-    /// Where the button under platform `i` that deletes its hero is.
-    fn delete_at(&self, i: usize, now: f64) -> Option<(Vec2, Vec2)> {
-        self.hero(i).filter(|h| !h.online && h.leaves.is_none())?;
-        let size = Vec2::new(self.pill.width(data::text("select_delete")), kit::PILL_H);
-        let at = Self::feet(i, now) + Vec2::new(-size.x / 2.0, WORD_Y + kit::PILL_H + 4.0);
-        Some((at, size))
+    /// The right button on a hero opens its menu, anywhere else shuts it.
+    pub fn right_down(&mut self, now: f64) {
+        if self.question.is_some() || self.held.is_some() || self.opening(now) {
+            return;
+        }
+        self.pressed = None;
+        self.menu = None;
+        if let Some(i) = self.slot_at(self.mouse)
+            && self.hero(i).is_some_and(|h| !h.online)
+        {
+            self.chosen = i;
+            self.menu = Some(self.mouse);
+        }
     }
 
-    fn over_delete(&self, i: usize, now: f64) -> bool {
-        let button = self.delete_at(i, now);
-        button.is_some_and(|(at, size)| kit::inside(self.mouse, at, size))
+    fn over_menu(&self) -> bool {
+        let row = |at: Vec2| at + Vec2::Y * MENU_LID.y;
+        (self.menu).is_some_and(|at| kit::inside(self.mouse, row(at), MENU_ROW))
+    }
+
+    fn draw_menu(&self, pen: &mut kit::Pen, at: Vec2) {
+        let row = at + Vec2::Y * MENU_LID.y;
+        let foot = row + Vec2::Y * (MENU_ROW.y - MENU_FOOT_UP);
+        let target = if self.over_menu() {
+            "path_target2"
+        } else {
+            "path_target1"
+        };
+        for (name, at, size) in [
+            ("path_menutitle", at, MENU_LID),
+            (target, row, MENU_ROW),
+            ("path_bottom", foot, MENU_FOOT),
+        ] {
+            let path = format!("data/interface/Style01/path/{name}.dds");
+            pen.picture(&path, at, size);
+        }
+        let leaves = self.hero(self.chosen).is_some_and(|h| h.leaves.is_some());
+        let word = if leaves {
+            "select_keep"
+        } else {
+            "select_delete"
+        };
+        pen.text(
+            &self.font,
+            data::text(word),
+            row + MENU_WORD,
+            14.0,
+            [1.0; 4],
+        );
     }
 
     fn ask_delete(&mut self) {
@@ -653,6 +724,7 @@ impl Select {
 
     /// The heroes as the server has them, one of them `asked` to be deleted or to stay.
     pub fn renew(&mut self, mut heroes: Vec<Option<net::Brief>>, asked: &str) {
+        self.menu = None;
         heroes.resize(self.slots, None);
         for (i, hero) in heroes.iter().enumerate() {
             let name = |h: &net::Brief| h.name.clone();
@@ -675,7 +747,8 @@ impl Select {
             return Some(Outcome::Create);
         };
         if hero.leaves.is_some() {
-            return Some(self.leave(false));
+            self.menu = Some(self.mouse);
+            return None;
         }
         if hero.online {
             self.ask_replace(self.chosen);
@@ -712,7 +785,7 @@ impl Select {
         Outcome::Enter(name, replace)
     }
 
-    /// A key: signed out it types; signed in the arrows choose and Return goes on.
+    /// A key: signed out it types; signed in it answers, or shuts the menu.
     pub fn key(&mut self, key: KeyCode, text: Option<&str>, now: f64) -> Option<Outcome> {
         if self.held.is_some() {
             if let Some(held) = self.held.take_if(|_| key == KeyCode::Escape) {
@@ -738,12 +811,8 @@ impl Select {
                 _ => None,
             };
         }
-        let n = self.slots.max(1);
-        match key {
-            KeyCode::Enter | KeyCode::NumpadEnter => return self.go(now),
-            KeyCode::ArrowLeft => self.chosen = (self.chosen + n - 1) % n,
-            KeyCode::ArrowRight => self.chosen = (self.chosen + 1) % n,
-            _ => {}
+        if key == KeyCode::Escape {
+            self.menu = None;
         }
         None
     }
@@ -883,26 +952,8 @@ impl Select {
             panel_alpha,
         );
         draw_dragon(&mut pen, up);
-        let asks = self.held.is_none() && self.going.is_none() && self.question.is_none();
-        if self.panel.signed_in && self.revealed.is_none() && asks {
-            let over = self.slot_at(self.mouse);
-            let i = over.unwrap_or(self.chosen);
-            let word = match self.hero(i) {
-                Some(h) if h.leaves.is_some() => "select_keep",
-                Some(_) => "select_enter",
-                None => "select_create",
-            };
-            let on_delete = self.over_delete(i, now);
-            let look = |on| if on { Look::On } else { Look::Up };
-            let word = data::text(word);
-            let at = Self::feet(i, now) + Vec2::new(-self.pill.width(word) / 2.0, WORD_Y);
-            let pen = &mut kit::Pen::new(pen.gfx, pen.f, dpi);
-            let look_word = look(over.is_some() && !on_delete);
-            self.pill.show(pen, at, 0.0, word, look_word);
-            if let Some(button) = self.delete_at(i, now) {
-                let word = data::text("select_delete");
-                self.pill.draw_in(pen, button, word, look(on_delete));
-            }
+        if let Some(at) = self.menu {
+            self.draw_menu(&mut kit::Pen::new(pen.gfx, pen.f, dpi), at);
         }
         if let Some(question) = &self.question {
             question.show(
@@ -923,19 +974,17 @@ impl Select {
     fn draw_heroes(&mut self, pen: &mut Pen, now: f64) {
         self.sway(now);
         let shown = (((now - self.signed_at.max(self.opened)) / FADE_MS).clamp(0.0, 1.0)) as f32;
-        let over = self.slot_at(self.mouse);
+        let over = self.hovered();
         let held = self.held.as_ref().map(|h| h.slot);
+        let going_in = self.going.as_ref().map(|_| self.chosen);
         // Held, the platform it would land on is lit, its own if none.
-        let lit = |i: usize| match held {
-            Some(home) => over.unwrap_or(home) == i,
-            None => i == self.chosen || over == Some(i),
-        };
+        let lit = |i: usize| going_in.or(over).or(held) == Some(i);
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
-            let shade = match (signed_in && i < self.slots, lit(i)) {
-                (false, _) => IDLE,
-                (true, true) => 1.0,
-                (true, false) => DIM,
+            let shade = match going_in {
+                _ if signed_in && lit(i) => 1.0,
+                Some(_) => DIM,
+                None => IDLE,
             };
             self.draw_rock(pen, i, Self::feet(i, now), shade, 1.0);
             let empty = signed_in && i < self.slots && self.hero(i).is_none();
@@ -1000,7 +1049,11 @@ impl Select {
                     onto: None,
                 };
                 let alpha = if leaves { shown * 0.45 } else { shown };
+                let first = pen.f.cut();
                 let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, alpha, false);
+                if over == Some(i) && self.held.is_none() {
+                    pen.f.outline(first, false);
+                }
                 let (effects, gfx, f) = (&mut self.effects, &mut *pen.gfx, &mut *pen.f);
                 crate::draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
             }
@@ -1028,9 +1081,13 @@ impl Select {
                     shown,
                 );
             }
-            let lit = held == Some(i) || lit(i);
-            let ink = if lit { 1.0 } else { 0.7 };
-            let gold = if lit { GOLD } else { [0.6, 0.5, 0.3, 1.0] };
+            let left_behind = going_in.is_some_and(|chosen| chosen != i);
+            let ink = if left_behind { 0.7 } else { 1.0 };
+            let gold = if left_behind {
+                [0.6, 0.5, 0.3, 1.0]
+            } else {
+                GOLD
+            };
             let gold = [gold[0], gold[1], gold[2], shown];
             for (s, y, px, color) in [
                 (&hero.name, head - 32.0, 15.0, [ink, ink, ink, shown]),
@@ -1312,38 +1369,33 @@ mod tests {
     }
 
     #[test]
-    fn arrows_wrap_and_return_plays_or_makes() {
+    fn a_right_click_opens_the_menu_that_deletes() {
         let Some(mut ui) = screen(&["Bir", "Iki"]) else {
             return;
         };
-        let key = |ui: &mut Select, k, now| ui.key(k, None, now);
-        assert!(
-            key(&mut ui, KeyCode::Enter, 0.).is_none(),
-            "not while the opening plays"
-        );
-        let went = key(&mut ui, KeyCode::Enter, 1000.);
-        assert_eq!(enters(&ui, went, 1000.).as_deref(), Some("Bir"));
-        assert!(
-            key(&mut ui, KeyCode::ArrowLeft, 1000.).is_none(),
-            "no keys while going in"
-        );
-        ui.refused("", 1100.);
-        assert!(ui.opened < 1000., "the bars had not closed");
-        key(&mut ui, KeyCode::ArrowLeft, 2000.);
-        assert_eq!(ui.chosen, 2);
-        assert!(matches!(
-            key(&mut ui, KeyCode::Enter, 2000.),
-            Some(Outcome::Create)
-        ));
-        key(&mut ui, KeyCode::ArrowRight, 2000.);
-        key(&mut ui, KeyCode::ArrowRight, 2000.);
-        let went = key(&mut ui, KeyCode::Enter, 3000.);
-        assert_eq!(enters(&ui, went, 3000.).as_deref(), Some("Iki"));
-        ui.refused("", 9000.);
-        assert!(
-            ui.opened == 9000. && !ui.shut(9000.),
-            "the shut bars part again"
-        );
+        assert!(ui.key(KeyCode::Enter, None, 1000.).is_none() && ui.going.is_none());
+        let at = FEET[1] - Vec2::new(0., 50.);
+        let row = at + Vec2::new(40., MENU_LID.y + 10.);
+        let click = |ui: &mut Select, p: Vec2| {
+            ui.mouse_move(p, 1000.);
+            ui.mouse_down(1000.);
+            ui.mouse_up(1000.)
+        };
+        ui.mouse_move(at, 1000.);
+        ui.right_down(1000.);
+        assert!(ui.menu.is_some());
+        assert!(click(&mut ui, FEET[0]).is_none(), "a click beside it");
+        assert!(ui.menu.is_none() && ui.going.is_none(), "only shuts it");
+        ui.mouse_move(at, 1000.);
+        ui.right_down(1000.);
+        assert!(click(&mut ui, row).is_none());
+        assert!(ui.question.is_some() && ui.deleting);
+        assert!(matches!(ui.key(KeyCode::Enter, None, 1000.),
+            Some(Outcome::Leave(name, true)) if name == "Iki"));
+        ui.heroes[1].as_mut().unwrap().leaves = Some(7);
+        assert!(click(&mut ui, at).is_none() && ui.menu.is_some());
+        assert!(matches!(click(&mut ui, row),
+            Some(Outcome::Leave(name, false)) if name == "Iki"));
     }
 
     #[test]
@@ -1396,12 +1448,21 @@ mod tests {
         assert!(GOING.contains(&going.gestures[1]) && STAYING.contains(&going.gestures[0]));
         assert!(click(&mut ui, 0, 1100.).is_none(), "the first choice holds");
         assert_eq!(enters(&ui, went, 1000.).as_deref(), Some("Iki"));
+        ui.refused("", 1100.);
+        assert!(ui.opened < 1000., "the bars had not closed");
+        click(&mut ui, 1, 1200.);
+        ui.refused("", 9000.);
+        assert!(
+            ui.opened == 9000. && !ui.shut(9000.),
+            "the shut bars part again"
+        );
+        click(&mut ui, 1, 10000.);
         let feet = ui.platform().expect("it stood on a platform");
         assert!(feet.x == FEET[1].x && (feet.y - FEET[1].y).abs() <= FLOAT);
-        ui.close(2000.);
+        ui.close(12000.);
         assert!(ui.platform().is_none(), "a hero made stood on none");
         ui.sign_out("");
-        assert!(click(&mut ui, 0, 6000.).is_none());
+        assert!(click(&mut ui, 0, 16000.).is_none());
     }
 
     #[test]

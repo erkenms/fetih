@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-30: No hero is chosen before the mouse chooses
+
+The leftmost hero was always lit as if chosen, and buttons to enter and to delete hung under it. Now nobody is chosen: the hero under the mouse gets the outline it would have in the game, and a click goes in. Deleting, which few ever do, is in a small menu on the right button. A click on a hero about to be deleted offers to undo it.
+
 ## 2026-12-30: The first screen's options stand apart
 
 Five gold words around the login panel looked the same and stood in no order. Now they stand as in the original: a small button to sign in beside the password, and links with red dots in the left corner. The music's horn and slider and the languages are in the right corner. The lock is lit when the account is remembered; before, it was dark. Once signed in the broom signs out, and no other button does.
