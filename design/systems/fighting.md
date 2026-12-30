@@ -28,7 +28,7 @@ Everyone near sees a critical strike on whom it hit, as in the original: a flash
 | --- | --- |
 | A blow on another | White, whoever struck |
 | A blow on you | Red |
-| Poison, on anyone | ToxicFog's veins flowing through the digits, which sway and smoke; larger than the others |
+| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a blood-red one when it is on you |
 | Life given | Light green |
 | What a shield took | Blue |
 

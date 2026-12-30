@@ -1574,7 +1574,7 @@ impl Game {
                 numbers.push(ZoomNum::critical(damage, now));
             } else {
                 let color = if poison {
-                    zoomnum::POISON
+                    zoomnum::HERO_POISONED
                 } else {
                     zoomnum::HERO_HURT
                 };

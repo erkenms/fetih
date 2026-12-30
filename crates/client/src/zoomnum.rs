@@ -20,8 +20,8 @@ const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
-/// Poison stays larger than other blows, or its flow could not be seen.
-const SMALL_POISON: f32 = 0.45;
+/// Poison stays a little larger than other blows, or its flow could not be seen.
+const SMALL_POISON: f32 = 0.38;
 const SPREAD: u32 = 30;
 /// The same for a critical strike (flag 4): white, grows 1.0 → 1.5 in 500 ms and stays so for
 /// 100 more, rising all the while; its digits are half that size, its words 40 px before them.
@@ -42,8 +42,9 @@ pub const HERO_HURT: [f32; 3] = [1.0, 0.03, 0.02];
 /// What a shield takes of a blow.
 pub const ABSORBED: [f32; 3] = [0.1, 0.62, 1.0];
 pub const HEAL: [f32; 3] = [0.25, 1.0, 0.35];
-/// Marks poison, whose digits are `Venom`'s.
+/// Marks poison, whose digits are `Venom`'s, and poison that eats the hero.
 pub const POISON: [f32; 3] = [0.4, 1.0, 0.08];
+pub const HERO_POISONED: [f32; 3] = [0.4, 1.0, 0.0];
 
 pub struct ZoomNum {
     pub value: u32,
@@ -220,9 +221,13 @@ impl ZoomNum {
         }
     }
 
+    fn is_poison(&self) -> bool {
+        [POISON, HERO_POISONED].contains(&self.color)
+    }
+
     /// Its scale once it has shrunk.
     fn small(&self) -> f32 {
-        if self.color == POISON {
+        if self.is_poison() {
             SMALL_POISON
         } else {
             SMALL
@@ -267,15 +272,16 @@ impl ZoomNum {
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
         let small = self.small();
         let [r, g, b] = self.color;
-        if self.color == POISON && !gfx.has(Venom::KEY) {
+        if self.is_poison() && !gfx.has(Venom::KEY) {
             let Some(venom) = Venom::load(effects, vfs) else {
                 return;
             };
             gfx.upload(Venom::KEY, &venom.bake());
         }
         let mut string = |at: Vec2, s: f32, color: [f32; 4]| {
-            if self.color == POISON {
-                Venom::string(f, text, at, s, color[3], e);
+            if self.is_poison() {
+                let on_hero = self.color == HERO_POISONED;
+                Venom::string(f, text, at, s, color[3], (e, on_hero));
             } else {
                 string(effects, gfx, f, text, at, s, color);
             }
@@ -296,7 +302,7 @@ impl ZoomNum {
             );
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
-            let left = if self.color == POISON {
+            let left = if self.is_poison() {
                 1.0 - u * u * u
             } else {
                 1.0 - u
@@ -332,10 +338,11 @@ impl ZoomNum {
     }
 }
 
-/// Digits made of Toxic Fog: its veins flow up through them, their edges sway, and wisps leave
-/// their tops. All frames of all ten lie in one picture, a digit a column.
+/// Digits made of Toxic Fog: its veins drift up through them as slowly as the life orb's shield
+/// flows. One picture holds a number's whole life, a row a moment: ten digits rimmed with dark,
+/// which keeps them clear of any ground, then ten rimmed with blood for the hero's own.
 struct Venom {
-    /// How much of a digit's white and of its rim lies at each place, `SIDE` across.
+    /// How much of a digit, and of it with its rim, lies at each place, `SIDE` across.
     digits: Vec<[Vec<f32>; 2]>,
     veins: tq::tex::Rgba,
 }
@@ -344,30 +351,54 @@ impl Venom {
     const KEY: &str = "poison digits";
     const VEINS: &str = "c3/effect/skill/poisonfog02/3.dds";
     const SIDE: usize = 64;
-    /// The room over a digit for its wisps, and a frame's height with it.
-    const OVER: usize = 20;
-    const TALL: usize = Self::SIDE + Self::OVER;
-    const FRAMES: usize = 24;
-    const LOOP_MS: f64 = 1200.0;
+    const FRAMES: usize = 16;
+    const RIMS: [[f32; 3]; 2] = [[2.0, 14.0, 4.0], [120.0, 0.0, 4.0]];
+    const WIDTH: usize = 10 * Self::RIMS.len() * Self::SIDE;
+    /// How wide a rim is, in `SIDE`ths of a digit.
+    const RIM: i32 = 4;
 
     fn load(effects: &EffectDb, vfs: &Vfs) -> Option<Self> {
+        let side = Self::SIDE as i32;
         let digit = |c| {
             let img = vfs.picture(effects.texture(digit_name(c))?)?;
             let step = (img.width as usize / Self::SIDE).max(1);
-            let mean = |of: fn(&[u8]) -> f32| {
-                let at = |i: usize| {
-                    let (x, y) = (i % Self::SIDE * step, i / Self::SIDE * step);
-                    let cells = (0..step * step).map(|k| (x + k % step, y + k / step));
-                    let sum: f32 = cells
-                        .map(|(x, y)| of(&img.pixels[(y * img.width as usize + x) * 4..][..4]))
-                        .sum();
-                    sum / (step * step) as f32
-                };
-                (0..Self::SIDE * Self::SIDE).map(at).collect()
+            let white = |i: usize| {
+                let (x, y) = (i % Self::SIDE * step, i / Self::SIDE * step);
+                let places = (0..step * step).map(|k| (x + k % step, y + k / step));
+                let sum: u32 = places
+                    .map(|(x, y)| (y * img.width as usize + x) * 4)
+                    .map(|at| u32::from(img.pixels[at]) * u32::from(img.pixels[at + 3]))
+                    .sum();
+                sum as f32 / (255 * 255 * step * step) as f32
             };
-            let alpha = |p: &[u8]| f32::from(p[3]) / 255.0;
-            let white = |p: &[u8]| f32::from(p[0]) / 255.0 * f32::from(p[3]) / 255.0;
-            Some([mean(white), mean(alpha)])
+            let body: Vec<f32> = (0..Self::SIDE * Self::SIDE).map(white).collect();
+            let around = -Self::RIM - 1..=Self::RIM + 1;
+            let disc: Vec<(i32, i32, f32)> = (around.clone())
+                .flat_map(|y| around.clone().map(move |x| (x, y)))
+                .map(|(x, y)| {
+                    (
+                        x,
+                        y,
+                        Self::RIM as f32 + 1.0 - ((x * x + y * y) as f32).sqrt(),
+                    )
+                })
+                .filter(|d| d.2 > 0.0)
+                .collect();
+            let rimmed = |i: i32| {
+                let near = disc.iter().map(|&(dx, dy, much)| {
+                    let (x, y) = (i % side + dx, i / side + dy);
+                    let inside = x >= 0 && y >= 0 && x < side && y < side;
+                    let there = if inside {
+                        body[(y * side + x) as usize]
+                    } else {
+                        0.0
+                    };
+                    there * much.min(1.0)
+                });
+                near.fold(0.0, f32::max)
+            };
+            let rimmed = (0..side * side).map(rimmed).collect();
+            Some([body, rimmed])
         };
         Some(Self {
             digits: ('0'..='9').map(digit).collect::<Option<_>>()?,
@@ -375,68 +406,71 @@ impl Venom {
         })
     }
 
-    fn vein(&self, u: f32, v: f32) -> f32 {
-        let (w, h) = (self.veins.width, self.veins.height);
-        let x = ((u.rem_euclid(1.0) * w as f32) as u32).min(w - 1);
-        let y = ((v.rem_euclid(1.0) * h as f32) as u32).min(h - 1);
-        f32::from(self.veins.pixels[((y * w + x) * 4 + 1) as usize]) / 255.0
+    /// What `of` gives at `x`, `y`, between places.
+    fn between(x: f32, y: f32, of: impl Fn(i32, i32) -> f32) -> f32 {
+        let (x, y) = (x - 0.5, y - 0.5);
+        let (i, j) = (x.floor(), y.floor());
+        let (a, b) = (x - i, y - j);
+        let (i, j) = (i as i32, j as i32);
+        let row = |j| of(i, j) * (1.0 - a) + of(i + 1, j) * a;
+        row(j) * (1.0 - b) + row(j + 1) * b
     }
 
-    fn pixel(&self, digit: usize, t: f32, u: f32, v: f32) -> [u8; 4] {
-        use std::f32::consts::TAU;
-        let sway = 0.022 * (TAU * (v * 1.3 + t)).sin() + 0.012 * (TAU * (v * 2.9 + 2.0 * t)).sin();
-        let mask = |of: usize, u: f32, v: f32| {
-            let side = Self::SIDE as f32;
-            let (x, y) = ((u * side).floor(), (v * side).floor());
-            if x < 0.0 || y < 0.0 || x >= side || y >= side {
-                return 0.0;
-            }
-            self.digits[digit][of][y as usize * Self::SIDE + x as usize]
+    /// The veins at `u`, `v`, softened, for a digit is small.
+    fn vein(&self, u: f32, v: f32) -> f32 {
+        let (w, h) = (self.veins.width as i32, self.veins.height as i32);
+        let green = |x: i32, y: i32| {
+            let at = (y.rem_euclid(h) * w + x.rem_euclid(w)) * 4 + 1;
+            f32::from(self.veins.pixels[at as usize]) / 255.0
         };
-        let body = mask(0, u + sway, v);
-        let rim = mask(1, u + sway, v);
-        let own = digit as f32 * 0.37;
-        let vein = self.vein(u * 0.55 + own, v * 0.55 + t);
-        let wisp = (1..=5)
-            .map(|k| {
-                let k = k as f32;
-                mask(0, u + sway * (1.0 + k * 0.9), v + k * 0.055) * (1.0 - k / 6.0)
+        let soft = [
+            (-1.0, -1.0),
+            (1.0, -1.0),
+            (0.0, 0.0),
+            (-1.0, 1.0),
+            (1.0, 1.0),
+        ];
+        let at = |(x, y): (f32, f32)| {
+            Self::between(u * w as f32 + x * 1.5, v * h as f32 + y * 1.5, green)
+        };
+        soft.map(at).iter().sum::<f32>() / 5.0
+    }
+
+    /// `t` goes from 0 to 1 in a number's life.
+    fn pixel(&self, digit: usize, rim: [f32; 3], t: f32, u: f32, v: f32) -> [u8; 4] {
+        let side = Self::SIDE as f32;
+        let sway = 0.008 * (std::f32::consts::TAU * (v * 0.9 + t * 0.35)).sin();
+        let mask = |of: usize| {
+            Self::between((u + sway) * side, v * side, |x, y| {
+                let inside = x >= 0 && y >= 0 && x < Self::SIDE as i32 && y < Self::SIDE as i32;
+                let at = y * Self::SIDE as i32 + x;
+                if inside {
+                    self.digits[digit][of][at as usize]
+                } else {
+                    0.0
+                }
             })
-            .fold(0.0, f32::max)
-            * self.vein(u * 0.9 + own, v * 0.5 + t);
-        let mix = |a: f32, b: f32, by: f32| a + (b - a) * by;
-        let lit = [[56.0, 215.0], [185.0, 255.0], [30.0, 140.0]].map(|[a, b]| mix(a, b, vein));
-        let dark = [6.0, 38.0, 8.0];
-        let smoke = [60.0, 190.0, 45.0];
-        let under = rim.max(wisp * 0.8);
-        let shade = |i: usize| {
-            let back = if under > 0.0 {
-                mix(
-                    dark[i],
-                    smoke[i],
-                    (wisp * 0.8 * (1.0 - rim) / under).min(1.0),
-                )
-            } else {
-                smoke[i]
-            };
-            mix(back, lit[i], body) as u8
         };
-        [
-            shade(0),
-            shade(1),
-            shade(2),
-            (under.max(body) * 255.0) as u8,
-        ]
+        let alpha = mask(1);
+        if alpha <= 0.0 {
+            return [0; 4];
+        }
+        let body = mask(0);
+        let vein = self.vein(u * 0.5 + digit as f32 * 0.37, v * 0.5 + t * 0.15);
+        let mix = |a: f32, b: f32, by: f32| a + (b - a) * by;
+        let (deep, bright) = ([70.0, 196.0, 40.0], [214.0, 255.0, 150.0]);
+        let shade = |i: usize| mix(rim[i], mix(deep[i], bright[i], vein), body) as u8;
+        [shade(0), shade(1), shade(2), (alpha * 255.0) as u8]
     }
 
     fn frame(&self, frame: usize) -> Vec<u8> {
         let side = Self::SIDE as f32;
-        let pixels = (0..10 * Self::SIDE * Self::TALL).flat_map(|i| {
-            let (x, y) = (i % (10 * Self::SIDE), i / (10 * Self::SIDE));
-            let u = (x % Self::SIDE) as f32 + 0.5;
-            let v = y as f32 + 0.5 - Self::OVER as f32;
-            let t = frame as f32 / Self::FRAMES as f32;
-            self.pixel(x / Self::SIDE, t, u / side, v / side)
+        let t = frame as f32 / Self::FRAMES as f32;
+        let pixels = (0..Self::WIDTH * Self::SIDE).flat_map(|i| {
+            let (x, y) = (i % Self::WIDTH, i / Self::WIDTH);
+            let cell = x / Self::SIDE;
+            let (u, v) = ((x % Self::SIDE) as f32 + 0.5, y as f32 + 0.5);
+            self.pixel(cell % 10, Self::RIMS[cell / 10], t, u / side, v / side)
         });
         pixels.collect()
     }
@@ -450,30 +484,31 @@ impl Venom {
             done.collect::<Vec<_>>().concat()
         });
         tq::tex::Rgba {
-            width: 10 * Self::SIDE as u32,
-            height: (Self::FRAMES * Self::TALL) as u32,
+            width: Self::WIDTH as u32,
+            height: (Self::FRAMES * Self::SIDE) as u32,
             pixels,
         }
     }
 
     /// Lays `text` out as `string` does, `age` ms after it came.
-    fn string(f: &mut Frame, text: &str, at: Vec2, scale: f32, alpha: f32, age: f64) {
-        let side = CHAR_PX * scale;
-        let over = side * Self::OVER as f32 / Self::SIDE as f32;
+    fn string(
+        f: &mut Frame,
+        text: &str,
+        at: Vec2,
+        scale: f32,
+        alpha: f32,
+        (age, on_hero): (f64, bool),
+    ) {
+        let size = Vec2::splat(CHAR_PX * scale);
+        let (across, down) = (Self::WIDTH / Self::SIDE, Self::FRAMES);
+        let frame = (age / (POP_MS + RISE_MS) * down as f64) as usize;
+        let v = frame.min(down - 1) as f32 / down as f32;
         for (i, c) in text.bytes().enumerate() {
-            let corner = at + Vec2::new(i as f32 * side - side / 2.0, -side / 2.0 - over);
-            // No two digits move as one.
-            let t = (age / Self::LOOP_MS + i as f64 * 0.31).fract();
-            let frame = (t * Self::FRAMES as f64) as usize as f32;
-            let (u, v) = (f32::from(c - b'0') / 10.0, frame / Self::FRAMES as f32);
-            let uv = [u, v, u + 0.1, v + 1.0 / Self::FRAMES as f32];
-            f.quad(
-                Self::KEY,
-                corner,
-                Vec2::new(side, side + over),
-                uv,
-                [1.0, 1.0, 1.0, alpha],
-            );
+            let corner = at + Vec2::X * (i as f32 * size.x) - size / 2.0;
+            let cell = usize::from(c - b'0') + if on_hero { 10 } else { 0 };
+            let u = cell as f32 / across as f32;
+            let uv = [u, v, u + 1.0 / across as f32, v + 1.0 / down as f32];
+            f.quad(Self::KEY, corner, size, uv, [1.0, 1.0, 1.0, alpha]);
         }
     }
 }
