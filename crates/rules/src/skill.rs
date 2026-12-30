@@ -568,6 +568,8 @@ pub const VOLLEY_GAP_MS: f64 = 150.0;
 pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
 /// When each cut of 679/952 goes through whom it strikes, as `Supertwokgethit` bursts.
 pub const SUPER_TWOFOLD_CUTS: [f64; 2] = [120.0, 500.0];
+/// When its clash is heard: its `WoundDelayOfTarget`, where the original has its first wound.
+pub const SUPER_TWOFOLD_CLASH_MS: f64 = 300.0;
 /// Farther away than this only its first cut strikes.
 const SUPER_TWOFOLD_PACES: i32 = 3;
 

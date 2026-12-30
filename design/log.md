@@ -20,7 +20,7 @@ A scripted pirate shot at the practice target, ran and jumped. No person has pla
 
 ## 2026-12-30: SuperTwofoldBlade cuts twice
 
-With the epic weapons the ninja cut twice and hurt once. Now each cut hurts as it goes through the enemy, twice for 80-120% within 3 paces instead of once for 150-182%, which was less than the plain TwofoldBlades gave. Farther away it strikes once, as before. She stays until the second cut has landed, and its own blue slash shows instead of the plain one's. It sounds as it did: the original's recordings, whole.
+With the epic weapons the ninja cut twice and hurt once. Now each cut hurts as it goes through the enemy, twice for 80-120% within 3 paces instead of once for 150-182%, which was less than the plain TwofoldBlades gave. Farther away it strikes once, as before. She stays until the second cut has landed, and its own blue slash shows instead of the plain one's. It sounds as in the original: its recordings, whole, the clash 300 ms after the cast instead of at once.
 
 - From the owner, who found it by playing; from Conquer, two numbers within three paces and one beyond.
 

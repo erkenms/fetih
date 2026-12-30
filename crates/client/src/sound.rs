@@ -337,9 +337,13 @@ impl Sound {
             true => 45.0,
             false => 10.0,
         };
+        self.later(vfs, path, (hit - first).max(0.0), remote);
+    }
+
+    /// Plays it in `ms`.
+    pub fn later(&mut self, vfs: &Vfs, path: &str, ms: f64, remote: bool) {
         let share = if remote { 0.24 } else { 1. };
-        let delay = (hit - first).max(0.0) as u64;
-        self.effect(vfs, path, Self::gain(path), share, 1., delay);
+        self.effect(vfs, path, Self::gain(path), share, 1., ms as u64);
     }
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.

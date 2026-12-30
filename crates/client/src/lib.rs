@@ -2734,6 +2734,10 @@ impl Game {
             &sound
         };
         self.sound.play(&self.vfs, begins);
+        if id == skill::SUPER_TWOFOLD {
+            let clash = &self.ui.magics[&id].ranks[skill_level].art.sound;
+            (self.sound).later(&self.vfs, clash, skill::SUPER_TWOFOLD_CLASH_MS, false);
+        }
 
         let land = now + impact;
         let mut arrows = Vec::new();
@@ -3411,7 +3415,7 @@ impl Game {
                 };
                 let twofold = matches!(id, skill::TWOFOLD | skill::SUPER_TWOFOLD);
                 let first = !twofold || self.casts[c].struck.is_empty();
-                if !self.casts[c].thrust && first {
+                if !self.casts[c].thrust && id != skill::SUPER_TWOFOLD {
                     self.sound.impact(&self.vfs, &sound, now);
                 }
                 if !self.casts[c].missed && first {

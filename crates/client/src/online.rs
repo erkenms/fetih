@@ -1211,7 +1211,8 @@ impl Game {
             };
             self.sound.spell(&self.vfs, sound, now, by != o.id);
             if skill == skill::SUPER_TWOFOLD {
-                self.sound.spell(&self.vfs, &art.sound, now, by != o.id);
+                let ms = skill::SUPER_TWOFOLD_CLASH_MS;
+                self.sound.later(&self.vfs, &art.sound, ms, by != o.id);
             }
         }
         let flight = if thrust || leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
