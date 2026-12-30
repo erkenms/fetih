@@ -189,8 +189,11 @@ const GLOW_CELL: usize = 48;
 const GLOW_FADE: f32 = 0.08;
 const GLOW_EDGE: f32 = 0.4;
 const QUALITY_GLOW: f32 = 0.7;
-/// An item's picture keeps this far in from the cells it takes.
-const ITEM_PAD: f32 = 3.0;
+/// How far an item's picture keeps in from the sides of its box: in one of a single cell, where
+/// there is no room to spare, and in a larger one across a single cell and across more.
+const CELL_PAD: f32 = 3.0;
+const NARROW_PAD: f32 = 5.0;
+const WIDE_PAD: f32 = 9.0;
 /// How much of its engraving an empty slot shows.
 const ENGRAVED: [f32; 4] = [0.8, 0.92, 1.0, 0.32];
 /// An icon whose shape is this many times off its long box's zooms in, losing at most
@@ -200,10 +203,7 @@ const ICON_CUT: f32 = 0.35;
 const ICON_FADE: f32 = 5.0;
 /// How much of its box an armor's icon may cover: without it one with no sleeves, which fits
 /// by its height, shows a far larger body than one with them.
-const ARMOR_COVER: f32 = 0.42;
-/// Arrow icons run corner to corner of a square; stretched to fill their 1 × 2 box less this
-/// much at each end, they stand nearly upright.
-const ARROW_MARGIN: f32 = 4.0;
+const ARMOR_COVER: f32 = 0.54;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
 /// The attribute panel is shorter than the client's, which has room for far more lines:
@@ -1905,15 +1905,15 @@ fn opaque_share(img: &tq::tex::Rgba) -> f32 {
 /// How much smaller than its box an item shows whose outline would take `part` of the box's
 /// sides, so that a stout one looks no larger than its slim kin.
 fn ease(id: u32, part: Vec2) -> f32 {
-    let (side, cover) = match Gear::of(id) {
-        Some(Gear::Boots) => (0.84, 0.55),
-        Some(Gear::Head) => (0.92, 0.62),
+    let cover: f32 = match Gear::of(id) {
+        Some(Gear::Boots) => 0.75,
+        Some(Gear::Head) => 0.85,
         // Clubs, prayer beads, pistols and shields; the outline of a longer weapon is mostly
         // the air beside it.
-        _ if matches!(id / 1000, 460 | 610 | 612 | 900) => (1.0, 0.6),
+        _ if matches!(id / 1000, 460 | 610 | 612 | 900) => 0.75,
         _ => return 1.0,
     };
-    (cover / part.element_product()).sqrt().min(side)
+    (cover / part.element_product()).sqrt().min(1.0)
 }
 
 /// The number of a control among its kind: `key` without `prefix`.
@@ -6919,6 +6919,12 @@ impl Ui {
     }
 
     fn item_art(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, depth: f32) {
+        let wide = size.cmpgt(Vec2::splat(1.5 * GRID));
+        let pad = if wide.any() {
+            Vec2::select(wide, Vec2::splat(WIDE_PAD), Vec2::splat(NARROW_PAD))
+        } else {
+            Vec2::splat(CELL_PAD)
+        };
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
             let mut shown = self.shown_items.borrow_mut();
             let look = *pen.gfx.look();
@@ -6930,8 +6936,8 @@ impl Ui {
             let built = shown.1.entry(key).or_insert_with(|| {
                 let mut b = RoleMesh::default();
                 mesh.build(
-                    at + ITEM_PAD,
-                    size - 2.0 * ITEM_PAD,
+                    at + pad,
+                    size - 2.0 * pad,
                     |part| ease(id, part),
                     &look,
                     &mut b,
@@ -6950,11 +6956,13 @@ impl Ui {
         };
         let (uv, share) = *self.icon_crops.get(path).unwrap_or(&(kit::WHOLE, 1.0));
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
-        let room = size - 2.0 * ITEM_PAD;
+        let room = size - 2.0 * pad;
         if is_arrow(id) {
-            let shown = room - Vec2::new(0.0, 2.0 * ARROW_MARGIN);
-            let at = pen.f.snap_point(at + (size - shown) / 2.0);
-            return pen.f.quad(path, at, shown, uv, WHITE);
+            // Its icon runs corner to corner of a square; stretched to its 1 × 2 box, it stands
+            // nearly upright.
+            return pen
+                .f
+                .quad(path, pen.f.snap_point(at + pad), room, uv, WHITE);
         }
         let fit = room / picture;
         // The axis the picture runs off when zoomed, and how far it zooms.
