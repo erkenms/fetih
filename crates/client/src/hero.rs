@@ -1965,7 +1965,11 @@ impl Hero {
             let half = half.map(|f| {
                 let (left, w) = ((f.action, f.frame), f.weight(now));
                 let old = (left.0 == SIT) == (shown.0 != SIT);
-                if old { (left, w) } else { ((from, frame), 1.0 - w) }
+                if old {
+                    (left, w)
+                } else {
+                    ((from, frame), 1.0 - w)
+                }
             });
             let (from, frame) = half.map_or((from, frame), |(left, _)| left);
             // It ends the step it is on while it comes to stand.

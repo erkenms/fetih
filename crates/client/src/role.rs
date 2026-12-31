@@ -3832,7 +3832,8 @@ impl Footing {
             (SIT, _) => Some(Self::GetsUp),
             (_, SIT) => Some(Self::SitsDown),
             (from, to) if strides(from) => {
-                (to == STAND || to == crate::hero::BATTLE_STAND || is_gesture(to)).then_some(Self::Stops)
+                (to == STAND || to == crate::hero::BATTLE_STAND || is_gesture(to))
+                    .then_some(Self::Stops)
             }
             (_, to) => (!strides(to)).then_some(Self::Stands),
         }
