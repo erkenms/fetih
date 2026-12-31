@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: The archer's Snare
+
+The old ring sat below the spot the archer aimed at. Iron jaws now open around a bronze tiger at the centre of that spot and snap shut when the trap catches a foe.
+
+[Conquer](https://co.99.com/news/2021-09-07/have_fun_and_get_multiple_rewards_in_autumn_hunting_season.shtml), [World of Warcraft](https://warcraft.wiki.gg/wiki/Hunter_trap) and [Guild Wars](https://wiki.guildwars.com/wiki/Trap) all let the hunter set a trap on the ground and lure a foe onto it.
+
 ## 2027-01-01: Heroes and skills go exactly where the mouse is
 
 A jump lands in the middle of its ring, and dashes, traps, kegs, walls and daggers go to the very point aimed at. Before, all of these were moved to the middle of the nearest cell, up to half a cell away. Blows, areas and reach are now measured from the hero's exact place too, for all classes. Cells stay for the ground, monsters, NPCs, portals and things that lie there.

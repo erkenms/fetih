@@ -228,6 +228,9 @@ pub const STEP_WIDTH: f32 = 1.8;
 pub const KICK_PUSH: i32 = 5;
 pub const TIDE_PUSH: i32 = 4;
 
+/// A trap opens this long after it is set.
+pub const SNARE_OPENS_MS: f64 = 500.0;
+
 pub const KEG_PUSH: i32 = 4;
 /// How near the caster's keg Gale Bomb throws enemies to it, not away, in cells.
 pub const KEG_PULL: i32 = 10;

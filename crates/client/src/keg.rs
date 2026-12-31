@@ -1,4 +1,4 @@
-use crate::{Frame, Gfx, gfx, role, skill};
+use crate::{Frame, Gfx, gfx, skill};
 use glam::{Vec2, Vec3};
 use std::f32::consts::TAU;
 
@@ -30,14 +30,6 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, at: Vec2, ground: Vec2, age: f32) {
     let lean = Vec2::from_angle(roll);
     let spin = (1.0 - age / 325.0).max(0.0);
     let turn = 2.02 * spin * spin * (2.0 - spin) - 0.08 * first + 0.025 * second;
-    let (sin, cos) = (TAU / 12.0).sin_cos();
-    let project = |p: Vec3| {
-        [
-            at.x + p.x,
-            at.y + p.y * sin - p.z * cos,
-            -p.y * cos - p.z * sin,
-        ]
-    };
     let mesh = &mut f.role;
     // The wrap fills the upper half, the lid and ember the lower quarters.
     const N: u32 = 32;
@@ -117,38 +109,14 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, at: Vec2, ground: Vec2, age: f32) {
             }
         }
     }
-    mesh.close(ART, 0, true, false);
-    let count = mesh.vertices.len();
-    let first = mesh.indices.len();
-    let mut lo = Vec2::INFINITY;
-    let mut hi = Vec2::NEG_INFINITY;
     let pose = |p: Vec3| {
         let side = lean.rotate(Vec2::new(p.x, p.z - 21.0));
         Vec3::new(side.x, p.y, side.y + 21.0 + lift + 20.0 * lean.y.abs())
     };
-    for i in 0..count {
-        let mut v = mesh.vertices[i];
-        let p = pose(Vec3::from(v.pos));
-        mesh.vertices[i].pos = project(p);
-        let shadow = p.truncate() + role::SHADOW_LIGHT.truncate() * (p.z / role::SHADOW_LIGHT.z);
-        v.pos = project(shadow.extend(0.0));
-        v.color = [p.z / 220.0, 0., 0., 1.];
-        let xy = Vec2::new(v.pos[0], v.pos[1]);
-        lo = lo.min(xy);
-        hi = hi.max(xy);
-        mesh.vertices.push(v);
-    }
-    mesh.indices.extend_from_within(..first);
-    for i in &mut mesh.indices[first..] {
-        *i += count as u32;
-    }
-    mesh.close(ART, first, true, true);
-    if gfx.look().soft_shadows > 0.0 {
-        mesh.shadow_bounds = Some((lo, hi));
-    }
+    crate::ground_prop(mesh, ART, at, gfx.look().soft_shadows > 0.0, pose);
 
     // A solid coal with a fixed colour, even over bright terrain.
-    let [x, y, z] = project(pose(wick(left)));
+    let [x, y, z] = crate::project_prop(at, pose(wick(left)));
     let start = mesh.indices.len();
     let k = mesh.vertices.len() as u32;
     for j in 0..=9 {

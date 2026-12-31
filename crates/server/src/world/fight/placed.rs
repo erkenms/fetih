@@ -5,8 +5,6 @@ use crate::world::VIEW;
 
 /// How many traps of a hero may lie at once.
 const MOST_SNARES: usize = 2;
-/// A trap opens this long after it is set.
-const SNARE_OPENS_MS: f64 = 500.0;
 /// What each further knife does to an enemy that one called back has cut.
 const CUT_AGAIN: f64 = 1.0 / 3.0;
 

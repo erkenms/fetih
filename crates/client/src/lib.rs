@@ -21,6 +21,7 @@ mod role;
 mod select;
 mod settings;
 mod skill;
+mod snare;
 mod sound;
 mod text;
 mod trip;
@@ -857,6 +858,7 @@ struct Game {
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
+    sprung: Vec<(Vec2, f64)>,
     splinters: Vec<(Vec2, f64, keg::Break)>,
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
@@ -1247,6 +1249,7 @@ impl Game {
             last_ghost: 0.0,
             marks: Vec::new(),
             flames: Vec::new(),
+            sprung: Vec::new(),
             splinters: Vec::new(),
             buried: Vec::new(),
             daggers: Default::default(),
@@ -1334,6 +1337,7 @@ impl Game {
         self.hit_fx.clear();
         self.combo_images.clear();
         self.puffs.clear();
+        self.sprung.clear();
         self.splinters.clear();
         self.marks.clear();
         self.flames.clear();
@@ -3654,6 +3658,7 @@ impl Game {
                     self.ui.sync_cast(skill::POUNCE, now, now);
                 }
             }
+            skill::SNARE if spent => self.sprung.push((placed.at, now)),
             skill::POWDER_KEG if spent => {
                 self.splinters.push((placed.at, now, keg::Break::Blast));
                 self.sound
@@ -4534,6 +4539,8 @@ impl Game {
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
+        self.sprung
+            .retain(|&(_, start)| now - start < snare::SPRUNG_MS);
         self.splinters.retain(|&(_, start, _)| now - start < 1000.0);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.ropes
@@ -4792,8 +4799,7 @@ impl Game {
         }
     }
 
-    /// A trap, a keg or a knife that fell.
-    fn draw_placed(
+    fn draw_knife(
         map_icons: &tq::map::AniTable,
         world: &World,
         gfx: &mut Gfx,
@@ -4803,19 +4809,11 @@ impl Game {
         let at = world.point_at(placed.at);
         let at = at - Vec2::new(0.0, world.stacked(placed.cell()) as f32);
         let section = Self::ground_item_section(map_icons, placed.gear);
-        let (path, wide, up) = match placed.skill {
-            skill::SNARE => (Some("data/mapitemicon/724390.dds"), 76.0, 0.0),
-            _ => (
-                section.as_ref().and_then(|s| map_icons.get(s, 0)),
-                64.0,
-                0.0,
-            ),
-        };
-        if let Some(path) = path
+        if let Some(path) = section.as_ref().and_then(|s| map_icons.get(s, 0))
             && let Some(size) = gfx.texture_size(path)
         {
-            let drawn = size * (wide / size.x.max(size.y));
-            f.sprite(path, (at - drawn / 2.0 - Vec2::Y * up).round(), drawn);
+            let drawn = size * (64.0 / size.x.max(size.y));
+            f.sprite(path, (at - drawn / 2.0).round(), drawn);
         }
     }
 
@@ -5471,6 +5469,7 @@ impl Game {
             Storm(&'a str, Vec2, f64),
             Ground(&'a str, Vec2, f32, f64, f32),
             Placed(&'a Placed),
+            Snare(Vec2, snare::Pose),
             Flame(Vec2, u32, f64),
             Crack(Vec2, u32, f64),
             Wood(Vec2, f32, keg::Break),
@@ -5504,6 +5503,11 @@ impl Game {
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
+        for &(at, since) in &self.sprung {
+            let cell = rules::geo::cell(at);
+            extras.push(DrawExtra::Snare(at, snare::Pose::Sprung(now - since)));
+            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+        }
         for &(at, since, burst) in &self.splinters {
             let cell = rules::geo::cell(at);
             let at = w.point_at(at) - Vec2::Y * w.stacked(cell) as f32;
@@ -5539,7 +5543,11 @@ impl Game {
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
             } else if !skill::wets(placed.skill) {
-                extras.push(DrawExtra::Placed(placed));
+                extras.push(if placed.skill == skill::SNARE {
+                    DrawExtra::Snare(placed.at, snare::Pose::Set(now - placed.since))
+                } else {
+                    DrawExtra::Placed(placed)
+                });
                 let cell = placed.cell();
                 bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
             }
@@ -6205,6 +6213,13 @@ impl Game {
                             1.0,
                         );
                     }
+                    DrawExtra::Snare(pos, pose) => {
+                        let ground = w.point_at(*pos);
+                        let at = ground - Vec2::Y * w.stacked(rules::geo::cell(*pos)) as f32;
+                        let first = f.marks().0;
+                        snare::draw(gfx, f, at, ground, *pose);
+                        reflect_role(f, first, at);
+                    }
                     DrawExtra::Placed(p) if p.skill == skill::POWDER_KEG => {
                         let ground = w.point_at(p.at);
                         let at = ground - Vec2::Y * w.stacked(p.cell()) as f32;
@@ -6219,7 +6234,7 @@ impl Game {
                         daggers::draw_fallen(&self.daggers, gfx, f, w, p, now);
                     }
                     DrawExtra::Placed(placed) => {
-                        Self::draw_placed(icons, w, gfx, f, placed);
+                        Self::draw_knife(icons, w, gfx, f, placed);
                     }
                     DrawExtra::Wood(at, age, burst) => {
                         if matches!(burst, keg::Break::Blast) {
@@ -8221,6 +8236,49 @@ fn draw_ropes(f: &mut Frame, lines: &[Vec<Vec2>]) {
             ];
             f.quad_points("white", ends, kit::WHOLE, color);
         }
+    }
+}
+
+fn project_prop(at: Vec2, p: Vec3) -> [f32; 3] {
+    let (sin, cos) = std::f32::consts::FRAC_PI_6.sin_cos();
+    [
+        at.x + p.x,
+        at.y + p.y * sin - p.z * cos,
+        -p.y * cos - p.z * sin,
+    ]
+}
+
+fn ground_prop(
+    mesh: &mut gfx::RoleMesh,
+    art: &str,
+    at: Vec2,
+    soft: bool,
+    pose: impl Fn(Vec3) -> Vec3,
+) {
+    mesh.close(art, 0, true, false);
+    let count = mesh.vertices.len();
+    let first = mesh.indices.len();
+    let mut lo = Vec2::INFINITY;
+    let mut hi = Vec2::NEG_INFINITY;
+    for i in 0..count {
+        let mut v = mesh.vertices[i];
+        let p = pose(Vec3::from(v.pos));
+        mesh.vertices[i].pos = project_prop(at, p);
+        let shadow = p.truncate() + role::SHADOW_LIGHT.truncate() * (p.z / role::SHADOW_LIGHT.z);
+        v.pos = project_prop(at, shadow.extend(0.0));
+        v.color = [p.z / 220.0, 0., 0., 1.];
+        let xy = Vec2::new(v.pos[0], v.pos[1]);
+        lo = lo.min(xy);
+        hi = hi.max(xy);
+        mesh.vertices.push(v);
+    }
+    mesh.indices.extend_from_within(..first);
+    for i in &mut mesh.indices[first..] {
+        *i += count as u32;
+    }
+    mesh.close(art, first, true, true);
+    if soft {
+        mesh.shadow_bounds = Some((lo, hi));
     }
 }
 
