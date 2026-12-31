@@ -87,7 +87,7 @@ impl Db {
 
     pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
         self.rows(
-            "SELECT id, position, sender, addition, body FROM broadcast ORDER BY position ASC",
+            "SELECT id, position, sender, addition, body, role FROM broadcast ORDER BY position ASC",
             [],
             |row| {
                 Ok(net::BroadcastEntry {
@@ -96,6 +96,7 @@ impl Db {
                     sender: row.get(2)?,
                     addition: row.get(3)?,
                     body: row.get(4)?,
+                    role: net::Role::from_number(row.get(5)?).unwrap_or_default(),
                 })
             },
         )
@@ -106,7 +107,7 @@ impl Db {
         tx.execute("DELETE FROM broadcast", [])?;
         {
             let mut insert = tx.prepare_cached(
-                "INSERT INTO broadcast (id, position, sender, body, addition) VALUES (?1, ?2, ?3, ?4, ?5)",
+                "INSERT INTO broadcast (id, position, sender, body, addition, role) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             )?;
             for (pos, entry) in rows.iter().enumerate() {
                 insert.execute(params![
@@ -114,7 +115,8 @@ impl Db {
                     pos as u32,
                     entry.sender,
                     entry.body,
-                    entry.addition
+                    entry.addition,
+                    entry.role.number()
                 ])?;
             }
         }
@@ -240,6 +242,19 @@ impl Db {
             .prepare_cached("SELECT role FROM account WHERE id = ?")?
             .query_row([account], |r| r.get(0))?;
         Ok(net::Role::from_number(role).unwrap_or_default())
+    }
+
+    /// Until when an account may say nothing, in Unix milliseconds.
+    pub fn muted_until(&self, account: i64) -> Result<f64> {
+        let sql = "SELECT muted_until FROM account WHERE id = ?";
+        let until: i64 = self.0.query_row(sql, [account], |r| r.get(0))?;
+        Ok(until as f64)
+    }
+
+    pub fn mute(&self, account: i64, until: f64) -> Result<()> {
+        let sql = "UPDATE account SET muted_until = ? WHERE id = ?";
+        self.0.execute(sql, params![until as i64, account])?;
+        Ok(())
     }
 
     /// `account`'s heroes on their platforms, as the hero select screen shows them, and how
@@ -665,11 +680,11 @@ impl Db {
         Ok(())
     }
 
-    /// The players' heroes highest in the tower, and their floors.
+    /// The heroes highest in the tower, and their floors.
     pub fn highest(&self) -> Result<Vec<(String, u32)>> {
         let mut heroes = self.0.prepare_cached(
             "SELECT h.name, h.tower FROM hero h JOIN account a ON h.account = a.id
-             WHERE h.tower > 0 AND a.role BETWEEN 1 AND 3
+             WHERE h.tower > 0 AND a.role > 0
              ORDER BY h.tower DESC, h.tower_at LIMIT 10",
         )?;
         let heroes = heroes.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;

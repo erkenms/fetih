@@ -9,7 +9,7 @@ pub(super) struct Broadcasts {
     entries: Vec<BroadcastEntry>,
     next_id: u32,
     last_sent: Option<f64>,
-    last: Option<(String, String)>,
+    last: Option<(String, net::Role, String)>,
 }
 
 impl Broadcasts {
@@ -30,7 +30,7 @@ impl Broadcasts {
         }
     }
 
-    pub(super) fn enqueue(&mut self, sender: String, body: String) -> (u32, u32) {
+    pub(super) fn enqueue(&mut self, sender: String, role: net::Role, body: String) -> (u32, u32) {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1).max(1);
         let pos = self.entries.len() as u32;
@@ -38,6 +38,7 @@ impl Broadcasts {
             id,
             position: pos,
             sender,
+            role,
             addition: 0,
             body,
         });
@@ -74,7 +75,7 @@ impl Broadcasts {
         }
         let entry = self.entries.remove(0);
         self.last_sent = Some(now);
-        self.last = Some((entry.sender.clone(), entry.body.clone()));
+        self.last = Some((entry.sender.clone(), entry.role, entry.body.clone()));
         self.renumber();
         Some(entry)
     }
@@ -133,11 +134,14 @@ impl World {
                     p.refuse("broadcast_too_long");
                     return;
                 }
-                let sender = p.hero.name.clone();
+                if p.refuse_muted(self.now()) {
+                    return;
+                }
+                let (sender, role) = (p.hero.name.clone(), p.hero.shown_role());
                 if !self.pay(conn, BROADCAST_COST, |_| {}) {
                     return;
                 }
-                let (_, rank) = self.broadcasts.enqueue(sender, text);
+                let (_, rank) = self.broadcasts.enqueue(sender, role, text);
                 self.save_broadcasts();
                 self.players[&conn].tell(Down::BroadcastQueued { rank });
             }
@@ -166,9 +170,10 @@ impl World {
     }
 
     pub(super) fn send_last_broadcast(&self, player: &Player) {
-        if let Some((from, body)) = &self.broadcasts.last {
+        if let Some((from, role, body)) = &self.broadcasts.last {
             player.tell(Down::BroadcastLast {
                 from: from.clone(),
+                role: *role,
                 body: body.clone(),
             });
         }
@@ -185,7 +190,7 @@ impl World {
         self.tell_everyone(Down::Said {
             channel: net::BROADCAST_CHAT,
             from: entry.sender,
-            role: net::Role::Player,
+            role: entry.role,
             to: String::new(),
             body: entry.body,
         });

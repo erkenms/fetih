@@ -1286,6 +1286,7 @@ impl Game {
         let o = &mut self.online;
         match msg {
             Down::Refused(why) if why == "banned" => self.back = Some("banned"),
+            Down::Refused(why) if why == "kicked" => self.back = Some("kicked"),
             Down::Welcome { .. } | Down::Refused(_) | Down::Roster { .. } | Down::Place { .. } => {}
             Down::Pong => {
                 o.ping = Some((now - o.pinged.unwrap_or(now)).round() as u32);
@@ -1318,7 +1319,7 @@ impl Game {
             } => self.ui.broadcast_page(mine, page, total, entries),
             Down::BroadcastQueued { rank } => self.ui.broadcast_queued(rank),
             Down::BroadcastPromoted { rank, top } => self.ui.broadcast_promoted(rank, top),
-            Down::BroadcastLast { from, body } => self.ui.broadcast_last(&from, &body),
+            Down::BroadcastLast { from, role, body } => self.ui.broadcast_last(&from, role, &body),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
             Down::Lead(way) => {
                 let data = data::get();
@@ -1954,7 +1955,7 @@ impl Game {
                 body,
             } => {
                 if channel == net::BROADCAST_CHAT {
-                    self.ui.broadcast_receive(&from, &body, now);
+                    self.ui.broadcast_receive(&from, role, &body, now);
                     return;
                 }
                 let talk = self.ui.hear(channel, &from, role, &to, &body);
@@ -2457,6 +2458,7 @@ impl Game {
         }));
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
+        out.extend(ui.moderations.drain(..).map(Up::Moderate));
         out.extend(ui.team_acts.drain(..).map(Up::Team));
         out.extend((ui.marry_acts.drain(..)).map(|(from, accept)| Up::MarryReply { from, accept }));
         out.extend(ui.subclass_acts.drain(..).map(Up::Subclass));

@@ -97,6 +97,11 @@ impl Role {
         self >= Role::GameMaster
     }
 
+    /// Muting and kicking players.
+    pub fn moderates(self) -> bool {
+        self >= Role::Moderator
+    }
+
     /// `name` with the tag of someone who runs the game.
     pub fn tagged(self, name: &str) -> String {
         format!("{name}{}", self.tag())
@@ -499,6 +504,8 @@ pub struct BroadcastEntry {
     pub id: u32,
     pub position: u32,
     pub sender: String,
+    /// The sender's [`Hero::shown_role`] when it was sent.
+    pub role: Role,
     pub addition: u32,
     pub body: String,
 }
@@ -776,6 +783,22 @@ pub enum Aim {
     Me,
     Role(Target),
     Ground(Point),
+}
+
+/// The longest a player is muted at once: a week.
+pub const MUTE_MINUTES: u32 = 7 * 24 * 60;
+
+/// What a moderator does to the player of a hero.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum Moderation {
+    /// Its account says nothing for so many minutes; 0 lets it speak again.
+    Mute {
+        name: String,
+        minutes: u32,
+    },
+    Kick {
+        name: String,
+    },
 }
 
 /// What a game master's panel asks of the server for its hero.
@@ -1179,6 +1202,7 @@ pub enum Up {
     Tree(Tree),
     /// Gets off the steed.
     Dismount,
+    Moderate(Moderation),
     /// Only game masters are heard.
     Command(Command),
     /// Times the round trip.
@@ -1843,6 +1867,7 @@ pub enum Down {
     },
     BroadcastLast {
         from: String,
+        role: Role,
         body: String,
     },
     ArenaBoard(Box<ArenaBoard>),

@@ -41,6 +41,8 @@ A request to trade lasts 30 seconds. The same player can be asked again only aft
 
 **Nobody passes for the team.** A new hero can't be called GMAli, Adm1n or OyunYöneticisi, nor by a keeper's name such as RüzgarUsta.
 
+**Moderators mute and kick.** They write `/mute NAME MINUTES` (0 ends it) or `/kick NAME` in the chat; a kicked player may come back at once. Neither works on the team itself, and nothing shows that a hero is a moderator's. A game master can do both, plays like any other player, and shows [GM] only to speak for the game.
+
 ## Want
 
 Trade stays free. We limit what a hero can take in, never what may be sold (`../game.md`, "Bots").

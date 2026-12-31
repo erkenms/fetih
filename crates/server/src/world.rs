@@ -669,6 +669,8 @@ struct Player {
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
     said_until: f64,
+    /// Until when it may say nothing.
+    muted_until: f64,
     /// Its name is blue until then.
     crime_until: f64,
     /// Until when it loses nothing if another kills it.
@@ -757,6 +759,16 @@ impl Player {
     /// Whether others walk round it: alive, on the ground, in sight, and not at the editor.
     fn body(&self, now: f64) -> bool {
         !self.dead() && !self.editing && !self.fight.status.flying(now) && !self.invisible(now)
+    }
+
+    /// Tells it that it is muted, if it is.
+    fn refuse_muted(&self, now: f64) -> bool {
+        let left = self.muted_until - now;
+        if left > 0.0 {
+            let minutes = (left / 60_000.0).ceil() as u32;
+            self.refuse(Line::new("muted").with(Arg::Number(minutes)));
+        }
+        left > 0.0
     }
 
     fn invisible(&self, now: f64) -> bool {
@@ -1536,6 +1548,10 @@ impl World {
                 }
             };
         }
+        let muted_until = self.db.muted_until(account).unwrap_or_else(|e| {
+            eprintln!("loading whether {name} is muted: {e:#}");
+            0.0
+        });
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
@@ -1605,6 +1621,7 @@ impl World {
             requests: Default::default(),
             marry_candidates: Vec::new(),
             said_until: 0.0,
+            muted_until,
             crime_until: 0.0,
             spared_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
@@ -4177,6 +4194,7 @@ impl World {
             }
             Up::Dismount => self.get_off(conn),
             Up::Command(command) => self.command(conn, command),
+            Up::Moderate(act) => self.moderate(conn, act),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
             Up::Use(spot) => self.use_item(conn, spot),
@@ -4225,6 +4243,12 @@ impl World {
                     return;
                 }
                 let now = self.now();
+                if self.players[&conn].refuse_muted(now) {
+                    if channel == net::WHISPER_CHAT && !to.is_empty() {
+                        self.players[&conn].tell(Down::WhisperFailed { to, seq });
+                    }
+                    return;
+                }
                 let p = self.player(conn);
                 let until = p.said_until.max(now) + SAY_MS;
                 if until > now + SAY_DEBT_MS {
@@ -5000,6 +5024,60 @@ impl World {
         p.tell(Down::Subclasses(s));
         self.refresh_look(id);
         self.send_me(id);
+    }
+
+    fn moderate(&mut self, id: u32, act: net::Moderation) {
+        let p = &self.players[&id];
+        let role = p.hero.role;
+        if !role.moderates() {
+            eprintln!("{} may not {act:?} (not a moderator)", p.hero.name);
+            return;
+        }
+        let (net::Moderation::Mute { name, .. } | net::Moderation::Kick { name }) = &act;
+        let known = (self.db.account_of(name)).and_then(|a| Ok((a, self.db.role(a)?)));
+        let Ok((account, other)) = known else {
+            p.refuse(Line::new("whisper_unknown").with(Arg::Name(name.clone())));
+            return;
+        };
+        if other >= role {
+            p.refuse("moderate_team");
+            return;
+        }
+        eprintln!("{}: {act:?}", p.hero.name);
+        match act {
+            net::Moderation::Mute { name, minutes } => {
+                let minutes = minutes.min(net::MUTE_MINUTES);
+                let until = self.now() + f64::from(minutes) * 60_000.0;
+                if let Err(e) = self.db.mute(account, until) {
+                    eprintln!("muting {name}: {e:#}");
+                    return;
+                }
+                let line = match minutes {
+                    0 => Line::new("unmuted"),
+                    _ => Line::new("muted").with(Arg::Number(minutes)),
+                };
+                for other in self.heroes_where(|q| q.account == account) {
+                    let q = self.player(other);
+                    q.muted_until = until;
+                    q.tell(Down::Notice(line.clone()));
+                }
+                let told = match minutes {
+                    0 => Line::new("unmute_done").with(Arg::Name(name)),
+                    _ => (Line::new("mute_done").with(Arg::Name(name))).with(Arg::Number(minutes)),
+                };
+                self.players[&id].tell(Down::Notice(told));
+            }
+            net::Moderation::Kick { name } => {
+                let Some(other) = self.named(&name, id) else {
+                    p.refuse(Line::new("whisper_offline").with(Arg::Name(name)));
+                    return;
+                };
+                self.players[&other].tell(Down::Refused("kicked".into()));
+                self.depart(other);
+                let told = Line::new("kick_done").with(Arg::Name(name));
+                self.players[&id].tell(Down::Notice(told));
+            }
+        }
     }
 
     fn command(&mut self, id: u32, command: net::Command) {

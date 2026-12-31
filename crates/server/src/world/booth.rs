@@ -290,6 +290,9 @@ impl World {
                 }
             }
             BoothAction::Hawk(text) => {
+                if self.players[&conn].refuse_muted(self.now()) {
+                    return;
+                }
                 let hawk = typed(&text, BOOTH_HAWK_LIMIT).trim().to_string();
                 let Some(booth) = &mut self.player(conn).booth else {
                     return;

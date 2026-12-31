@@ -8,7 +8,7 @@ use net::{Character, Role};
 use rules::hero::Look;
 use rusqlite::{Connection, OptionalExtension, params};
 
-/// Players' heroes by level, or those who won a floor by the highest, the first there first.
+/// Heroes by level, or those who won a floor by the highest, the first there first.
 fn ranked(by_tower: bool) -> String {
     let (order, only) = match by_tower {
         true => ("h.tower DESC,h.tower_at,h.name", "AND h.tower>0"),
@@ -18,7 +18,7 @@ fn ranked(by_tower: bool) -> String {
         "WITH ranked AS (
     SELECT h.name,h.profession,h.level,h.body,h.face,h.tower,
            row_number() OVER (ORDER BY {order}) AS place
-    FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2 {only}
+    FROM hero h JOIN account a ON h.account=a.id WHERE a.role>?1 {only}
 )"
     )
 }
@@ -39,19 +39,16 @@ pub fn everybody(c: &Connection, by_tower: bool) -> Result<Vec<Ranked>> {
         "{} SELECT name,profession,level,place,body,face,tower FROM ranked ORDER BY place",
         ranked(by_tower)
     ))?;
-    let rows = stmt.query_map(
-        params![Role::Player.number(), Role::Moderator.number()],
-        |row| {
-            Ok(Ranked {
-                name: row.get(0)?,
-                profession: row.get(1)?,
-                level: row.get(2)?,
-                place: row.get(3)?,
-                face: Look::resolved_face(row.get(4)?, row.get(5)?),
-                floor: row.get(6)?,
-            })
-        },
-    )?;
+    let rows = stmt.query_map(params![Role::Banned.number()], |row| {
+        Ok(Ranked {
+            name: row.get(0)?,
+            profession: row.get(1)?,
+            level: row.get(2)?,
+            place: row.get(3)?,
+            face: Look::resolved_face(row.get(4)?, row.get(5)?),
+            floor: row.get(6)?,
+        })
+    })?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -139,12 +136,11 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
                 "{}
         SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body,h.face,h.hair,h.tree,h.tower
         FROM hero h LEFT JOIN ranked r ON r.name=h.name
-        WHERE h.name=?3",
+        WHERE h.name=?2",
                 ranked(false)
             ),
             params![
-                Role::Player.number(),
-                Role::Moderator.number(),
+                Role::Banned.number(),
                 name.as_ref()
             ],
             |row| {
@@ -213,7 +209,7 @@ mod tests {
         })?;
         assert_eq!(board.get_attr("count")?, Value::from(1));
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
-        assert_eq!(first.get_attr("place")?, Value::from(2));
+        assert_eq!(first.get_attr("place")?, Value::from(3));
         let hero = profile(&c, data::get(), "%C4%B0pek")?.unwrap();
         let worn = hero.get_attr("sheet")?.get_attr("worn")?;
         assert_eq!(
@@ -221,7 +217,7 @@ mod tests {
             Value::from_serialize([151269, 1, 0])
         );
         assert!(worn.get_item_by_index(1)?.is_none());
-        assert_eq!(hero.get_attr("place")?, Value::from(2));
+        assert_eq!(hero.get_attr("place")?, Value::from(3));
         assert!(profile(&c, data::get(), "missing")?.is_none());
         Ok(())
     }

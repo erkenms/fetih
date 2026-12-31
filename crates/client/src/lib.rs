@@ -6377,6 +6377,7 @@ impl Game {
             return;
         }
         self.ui.me.clone_from(&self.hero.name);
+        self.ui.moderates = self.online.role.moderates();
         self.ui.me_role = net::shown_role(self.online.role, self.online.shows_role);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
         // On a floor of the tower, all: its halls lie out of sight.

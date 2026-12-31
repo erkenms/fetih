@@ -84,6 +84,7 @@ struct Confirm {
 
 pub(super) struct Received {
     sender: String,
+    role: net::Role,
     body: String,
 }
 
@@ -96,7 +97,7 @@ pub(super) struct BroadcastUi {
     pub queue: Vec<BroadcastEntry>,
     pub received: Vec<Received>,
     /// The last one's sender, words and when it came.
-    pub banner: Option<(String, String, f64)>,
+    pub banner: Option<(String, net::Role, String, f64)>,
     banner_animate: bool,
     confirm: Option<Confirm>,
 }
@@ -162,30 +163,31 @@ impl Ui {
         }
     }
 
-    pub fn broadcast_receive(&mut self, sender: &str, body: &str, now: f64) {
+    pub fn broadcast_receive(&mut self, sender: &str, role: net::Role, body: &str, now: f64) {
         // It left the queue.
         if self.broadcast.open {
             self.query_broadcast();
         }
         if !self.pm.is_blacklisted(sender) {
-            self.broadcast_last(sender, body);
-            self.broadcast.banner = Some((sender.into(), body.into(), now));
+            self.broadcast_last(sender, role, body);
+            self.broadcast.banner = Some((sender.into(), role, body.into(), now));
             self.broadcast.banner_animate = true;
         }
     }
 
-    pub fn broadcast_last(&mut self, sender: &str, body: &str) {
+    pub fn broadcast_last(&mut self, sender: &str, role: net::Role, body: &str) {
         if self.pm.is_blacklisted(sender) {
             return;
         }
         let b = &mut self.broadcast;
         let received = Received {
             sender: sender.into(),
+            role,
             body: body.into(),
         };
         b.received.insert(0, received);
         b.received.truncate(SENT_CAP);
-        b.banner = Some((sender.into(), body.into(), 0.0));
+        b.banner = Some((sender.into(), role, body.into(), 0.0));
         b.banner_animate = false;
     }
 
@@ -313,9 +315,10 @@ impl Ui {
         Self::corner(pen, tex, at, BANNER_BTN_SIZE);
         self.touch("broadcast-query", at, BANNER_BTN_SIZE, true);
 
-        let Some((sender, body, started)) = &self.broadcast.banner else {
+        let Some((name, role, body, started)) = &self.broadcast.banner else {
             return;
         };
+        let sender = &role.tagged(name);
         let text_at = at + Vec2::new(BANNER_BTN_SIZE.x + 6.0, 4.0);
         let sep = ": ";
         let sender_w = self.font.width(sender, PX);
@@ -350,8 +353,8 @@ impl Ui {
             }
         };
         // 1px black shadow, as `CDlgShowPigeon::Show`.
-        let name = &sender[..reveal(sender, 0.0, sender_w)];
-        pen.shaded(&self.font, name, text_at, 1.0, PX, SENDER_COLOR);
+        let shown_name = &sender[..reveal(sender, 0.0, sender_w)];
+        pen.shaded(&self.font, shown_name, text_at, 1.0, PX, SENDER_COLOR);
         let sep_at = text_at + Vec2::X * sender_w;
         let sep = &sep[..reveal(sep, sender_w, sep_w)];
         pen.shaded(&self.font, sep, sep_at, 1.0, PX, WHITE);
@@ -360,7 +363,7 @@ impl Ui {
         self.rich_line(pen, revealed, body_at + 1.0, BLACK);
         // `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
         self.rich_line(pen, revealed, body_at, MSG_BODY);
-        if !sender.eq_ignore_ascii_case(&self.me) {
+        if !name.eq_ignore_ascii_case(&self.me) {
             let size = Vec2::new(sender_w, PX + 2.0);
             self.touch("broadcast-banner-sender", text_at, size, true);
         }
@@ -384,13 +387,13 @@ impl Ui {
         pen: &mut Pen,
         at: Vec2,
         (name_x, name_w): (f32, f32),
-        sender: &str,
+        (sender, role): (&str, net::Role),
         body: &str,
     ) {
         let mine = sender.eq_ignore_ascii_case(&self.me);
         let name_color = if mine { WHITE } else { SENDER_COLOR };
         let name_at = at + Vec2::X * name_x;
-        self.fitted(pen, sender, name_at, name_w, PX, name_color);
+        self.fitted(pen, &role.tagged(sender), name_at, name_w, PX, name_color);
         let body_at = at + Vec2::new(0.0, 15.0);
         if self.rich_width(body) <= ROW_W {
             self.rich_line(pen, body, body_at, kit::CREAM);
@@ -426,7 +429,7 @@ impl Ui {
                 let rank = format!("{}.", entry.position + 1);
                 pen.text(&self.font, &rank, row, PX, ORDER_COLOR);
                 let name = (24.0, PROMOTE_X - 28.0);
-                self.broadcast_row(pen, row, name, &entry.sender, &entry.body);
+                self.broadcast_row(pen, row, name, (&entry.sender, entry.role), &entry.body);
                 if entry.position > 0 && entry.sender.eq_ignore_ascii_case(&self.me) {
                     let mut to = row + Vec2::new(PROMOTE_X, -3.0);
                     for (kind, word, cost) in [
@@ -454,7 +457,7 @@ impl Ui {
             let mut contacts = Vec::new();
             for (i, (n, r)) in sent.take(BROADCAST_PAGE_SIZE).enumerate() {
                 let name = (0.0, ROW_W - 60.0);
-                self.broadcast_row(pen, row_at(i), name, &r.sender, &r.body);
+                self.broadcast_row(pen, row_at(i), name, (&r.sender, r.role), &r.body);
                 if !r.sender.eq_ignore_ascii_case(&self.me) {
                     contacts.push((i, n));
                 }
@@ -582,13 +585,13 @@ mod tests {
         };
         let ui = &mut game.ui;
         ui.me = "Hero".into();
-        ui.broadcast_receive("Alice", "First", 100.0);
-        ui.broadcast_receive("Hero", "Second", 200.0);
+        ui.broadcast_receive("Alice", net::Role::Player, "First", 100.0);
+        ui.broadcast_receive("Hero", net::Role::Player, "Second", 200.0);
         assert_eq!(
             ui.broadcast
                 .banner
                 .as_ref()
-                .map(|(s, b, _)| (s.as_str(), b.as_str())),
+                .map(|(s, _, b, _)| (s.as_str(), b.as_str())),
             Some(("Hero", "Second"))
         );
         ui.activate("broadcast-query");
@@ -606,6 +609,7 @@ mod tests {
                 id: 7,
                 position: 3,
                 sender: "Hero".into(),
+                role: net::Role::Player,
                 addition: 0,
                 body: "Wait".into(),
             }],

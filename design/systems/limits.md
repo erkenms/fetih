@@ -47,6 +47,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Off the steed | 60 seconds if an enemy threw you, 5 after your own blow |
 | Marriage | From level 20; a divorce costs 3 meteors |
 | Chat | A line a second, eight at once |
+| Muted by a moderator | No chat, whisper, broadcast or booth cry from the whole account, for up to a week (`trade.md`) |
 | A jump | Lasts as long on the server as on the screen, against cheats |
 
 ## Logging in and signing up

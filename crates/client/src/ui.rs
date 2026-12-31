@@ -2070,6 +2070,23 @@ fn draw_part(pen: &mut Pen, path: &str, at: Vec2, size: Vec2, part: (f32, f32)) 
     true
 }
 
+/// `/mute NAME MINUTES` or `/kick NAME`; a name may have spaces.
+fn moderation(line: &str) -> Option<net::Moderation> {
+    let (order, rest) = line.split_once(' ')?;
+    let rest = rest.trim();
+    match order {
+        "/mute" => {
+            let (name, minutes) = rest.rsplit_once(' ')?;
+            Some(net::Moderation::Mute {
+                name: name.trim().into(),
+                minutes: minutes.parse().ok()?,
+            })
+        }
+        "/kick" if !rest.is_empty() => Some(net::Moderation::Kick { name: rest.into() }),
+        _ => None,
+    }
+}
+
 struct ChatMessage {
     channel: Channel,
     sender: String,
@@ -2429,6 +2446,9 @@ pub struct Ui {
     pub me: String,
     /// Its role as others see it.
     pub me_role: net::Role,
+    /// Whether a line that begins with / is an order.
+    pub moderates: bool,
+    pub moderations: Vec<net::Moderation>,
     me_body: u32,
     me_face: u16,
     npc_dialog: Option<NpcDialogUi>,
@@ -2767,6 +2787,8 @@ impl Ui {
             pm: pm::PmUi::new(),
             me: String::new(),
             me_role: net::Role::default(),
+            moderates: false,
+            moderations: Vec::new(),
             me_body: 3,
             me_face: 0,
             npc_dialog: None,
@@ -4811,6 +4833,14 @@ impl Ui {
         let body = self.chat_input.text.trim();
         if body.is_empty() {
             return false;
+        }
+        if self.moderates && body.starts_with('/') {
+            match moderation(body) {
+                Some(act) => self.moderations.push(act),
+                None => self.refuse("moderate_how"),
+            }
+            self.chat_input.clear();
+            return true;
         }
         let line = body.to_string();
         let (channel, target, body, seq) = match body.strip_prefix('@') {

@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 33;
+const SCHEMA: i64 = 34;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -76,6 +76,8 @@ const STEPS: &[&str] = &[
      ALTER TABLE hero ADD COLUMN jar_holds INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN errand INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE hero ADD COLUMN shows_role INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE broadcast ADD COLUMN role INTEGER NOT NULL DEFAULT 1;
+     ALTER TABLE account ADD COLUMN muted_until INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -157,7 +159,9 @@ CREATE TABLE account (
     hunt_day INTEGER NOT NULL DEFAULT 0,
     -- rules::saddle::Saddles, its day counted the same way.
     saddles_left INTEGER NOT NULL DEFAULT 0,
-    saddles_day INTEGER NOT NULL DEFAULT 0
+    saddles_day INTEGER NOT NULL DEFAULT 0,
+    -- In Unix milliseconds.
+    muted_until INTEGER NOT NULL DEFAULT 0
 );
 -- Website logins and game tickets, kept by their tokens' SHA-256.
 CREATE TABLE session (
@@ -258,7 +262,9 @@ CREATE TABLE broadcast (
     position INTEGER NOT NULL,
     sender TEXT NOT NULL,
     body TEXT NOT NULL,
-    addition INTEGER NOT NULL DEFAULT 0
+    addition INTEGER NOT NULL DEFAULT 0,
+    -- The sender's as others saw it then.
+    role INTEGER NOT NULL DEFAULT 1
 );
 -- Flowers and gifts given: data::Present's key, and the day in Istanbul since 1970.
 CREATE TABLE present (
