@@ -60,11 +60,11 @@ header, nav {
 }
 
 header {
-  height: clamp(145px, 25vw, 250px);
-  background: url("art/hero.jpg") 70% center / cover padding-box;
+  aspect-ratio: 4 / 1;
+  background: url("art/hero.jpg") 0 0 / 100% 100% no-repeat padding-box;
 }
 
-h1 { height: 100%; margin: 0; }
+h1 { position: absolute; inset: 0; margin: 0; }
 h1 img { height: 75%; margin: 1.2% 0 0 2.4%; }
 
 nav, h2 {
@@ -247,7 +247,6 @@ footer {
 /* Three columns plus the page gutters need 1008px. */
 @media (width < 1008px) {
   body { max-width: var(--center-width); }
-  header { height: 145px; }
   .columns { grid-template-columns: 1fr; }
   main { grid-row: 1; }
 
