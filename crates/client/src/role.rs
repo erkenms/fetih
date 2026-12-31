@@ -19,7 +19,7 @@ const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
 const HEAD_DEPTH_BIAS: f32 = 1.2;
 
 /// The Ninja's scythe, a blade on a chain (`CRole::IsEquipHook`).
-const SCYTHE: u32 = 511;
+pub const SCYTHE: u32 = 511;
 
 /// NPC action IDs loaded from `npc.ini` (`StandByMotion`, `RestMotion`, `BlazeMotion`).
 pub const NPC_STANDBY: u32 = 100;
@@ -676,7 +676,10 @@ impl Model {
         let clips = (NPC_STANDBY..)
             .zip(spec.motions)
             .filter_map(|(action, key)| {
-                let tracks = motions(vfs, db.motions.get(&key)?)?;
+                let mut tracks = motions(vfs, db.motions.get(&key)?)?;
+                if action == NPC_STANDBY {
+                    tracks.iter_mut().for_each(Motion::close_loop);
+                }
                 let clip = Clip {
                     frames: longest(&tracks)?,
                     tracks,
@@ -905,6 +908,9 @@ impl Model {
             for track in &mut clip.tracks {
                 track.unwind();
             }
+            clip.all().for_each(Motion::close_loop);
+        }
+        if matches!(action, STAND | crate::hero::BATTLE_STAND) {
             clip.all().for_each(Motion::close_loop);
         }
         Some(clip)
@@ -3790,6 +3796,14 @@ pub fn gesture_ms(frames: u32) -> f64 {
     (frames * GESTURE_FRAME_MS)
         .clamp(GESTURE_MS[0], GESTURE_MS[1])
         .max(frames * LONG_FRAME_MS)
+}
+
+/// A breath of a role at rest. The oldest stands have 16 to 21 frames for it, the later ones 41.
+const BREATH_MS: f32 = 3000.0;
+
+/// How long each frame of a stand shows, `least` or more: a short one plays slower.
+pub fn stand_frame_ms(frames: u32, least: f32) -> f32 {
+    (BREATH_MS / frames.max(1) as f32).max(least)
 }
 
 /// How long (ms) the clip a role leaves fades into the next, so a change of motion (setting off,

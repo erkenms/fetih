@@ -8314,8 +8314,9 @@ fn sheet_figure(
     feet: Vec2,
     now: f64,
 ) {
-    let frames = model.frames(vfs, db, SHEET_ACTION) as f32;
-    let frame = (now as f32 / f32::from(SHEET_FRAME_MS)) % frames;
+    let frames = model.frames(vfs, db, SHEET_ACTION);
+    let ms = role::stand_frame_ms(frames, f32::from(SHEET_FRAME_MS));
+    let frame = (now as f32 / ms) % frames as f32;
     let pose = Pose {
         scale: 1.0,
         ..Pose::still(feet, 0.0, 0.0, (SHEET_ACTION, frame))

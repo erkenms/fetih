@@ -1373,8 +1373,9 @@ impl Select {
         now: f64,
     ) -> (u32, f32, Option<(u32, f32, f32)>) {
         model.put_away(vfs, db, gesture.map_or(STAND, |(action, _)| action));
-        let frames = model.frames(vfs, db, STAND).max(1) as f32;
-        let stand = (now as f32 / STAND_MS) % frames;
+        let frames = model.frames(vfs, db, STAND).max(1);
+        let ms = crate::role::stand_frame_ms(frames, STAND_MS);
+        let stand = (now as f32 / ms) % frames as f32;
         let Some((action, since)) = gesture.filter(|&(a, t)| a != STAND && t > 0.0) else {
             return (STAND, stand, None);
         };

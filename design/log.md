@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Who stands still breathes slowly
+
+Heroes and NPCs at rest take 3 seconds for a breath. The oldest stands were made with half the frames of the later ones: the big man swung his arm every second, and the ArcherGod and the TaoistMoon every half second. In a fight the short stands take twice as long as before, still quicker than at rest; the scythe whirls as it did.
+
+From the owner: it should be a breath, and it only went back and forth.
+
 ## 2026-12-31: A hero who stops lands on a foot
 
 Out of a run or a walk, the foot ahead comes down and stays on its spot, the other comes up beside it, and the body rises over them. One who leans far, as the ninja does, first steps out under itself. Before, the whole body swung upright in one piece like a tilted stick, the feet against the head. It only shows so: the hero stops, turns and strikes as fast as before.

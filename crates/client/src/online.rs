@@ -102,6 +102,8 @@ pub struct Peer {
 
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
+/// The flag of an empty booth: it flutters, and does not breathe.
+const SHOP_FLAG: u32 = 108;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
 
 /// An NPC standing on the map.
@@ -279,7 +281,12 @@ impl Npc {
         }
         let frames = self.model.frames(&db.vfs, db, self.action).max(1);
         let elapsed = (now - self.action_start).max(0.0);
-        let frame = if elapsed >= f64::from(frames) * NPC_FRAME_MS {
+        let frame_ms = if self.action == role::NPC_STANDBY && self.model.look() != SHOP_FLAG {
+            f64::from(role::stand_frame_ms(frames, NPC_FRAME_MS as f32))
+        } else {
+            NPC_FRAME_MS
+        };
+        let frame = if elapsed >= f64::from(frames) * frame_ms {
             self.action_start = now;
             if self.action == role::NPC_STANDBY {
                 // `C3DTaskNpc::Draw`: 1-in-30 chance to play `RestMotion` after `StandByMotion`.
@@ -294,7 +301,7 @@ impl Npc {
             }
             0.0
         } else {
-            ((elapsed / NPC_FRAME_MS) as u32).min(frames - 1) as f32
+            (elapsed / frame_ms) as f32
         };
         if self.action != role::NPC_BLAZE && now >= self.greet_hold_until {
             self.greet_facing = None;
