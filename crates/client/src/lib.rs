@@ -5614,6 +5614,7 @@ impl Game {
                     let wrap = match magic.sort {
                         skill::WAVE => rank.distance,
                         skill::VORTEX => rank.range,
+                        skill::SPIN => rank.distance,
                         _ => WRAP_CELLS,
                     };
                     let mut lay = |name, pos: Vec2, facing: f32, age: f64| {
@@ -5699,11 +5700,12 @@ impl Game {
                             let (pos, facing) = if let Some((per, angle)) = step {
                                 (origin + per * unit.offset.x.abs(), angle)
                             } else {
-                                let (anchor, angle) = if magic.sort == skill::VORTEX {
-                                    (origin, cast.forward_angle())
-                                } else {
-                                    (to, 0.0)
-                                };
+                                let (anchor, angle) =
+                                    if matches!(magic.sort, skill::VORTEX | skill::SPIN) {
+                                        (origin, cast.forward_angle())
+                                    } else {
+                                        (to, 0.0)
+                                    };
                                 let off = Vec2::new(unit.offset.x, unit.offset.y * 0.5);
                                 (anchor + off, angle)
                             };

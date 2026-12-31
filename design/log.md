@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: FatalSpin goes where the ninja strikes
+
+FatalSpin's wheel of blades flies the way of the blow, and strikes each enemy it touches, as it touches it. Before, it always flew to the right of the screen, and hurt all within 7 paces of the ninja, also those behind her whom it never came near.
+
+From the owner: the blade always goes east, and what it hurts must be what it is seen to touch.
+
 ## 2026-12-31: Down in half the time
 
 Sitting down takes 0.4 seconds and lying down 0.85, and getting up is as quick. Before, they took 0.85 and 2.2: the motions were made slow that morning so that one could see them, and it was too much. The other emotes keep their pace.

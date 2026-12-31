@@ -155,7 +155,7 @@ about = "While FatalStrike lasts: strike an enemy within 3 paces twice for {clos
 
 [fatal_spin]
 name = "FatalSpin"
-about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance to strike all enemies within {distance} paces for {share}% damage."
+about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance to send a wheel of blades up to {distance} paces ahead. It strikes each enemy it touches for {share}% damage."
 
 [triple_attack]
 name = "TripleAttack"

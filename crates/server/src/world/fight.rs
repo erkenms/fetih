@@ -2301,7 +2301,7 @@ impl World {
         if until < blades.ms() {
             throw.frame += 1;
             self.schedule(due + BLADE_FRAME_MS, Pending::Throw(throw));
-        } else if sort != VORTEX && !throw.hit {
+        } else if !matches!(sort, VORTEX | SPIN) && !throw.hit {
             self.missed(sp.by, sp.id, sp.level, sp.aim);
         }
     }
@@ -2707,16 +2707,22 @@ impl World {
         now: f64,
     ) -> Option<Pending> {
         let cell = self.players[&id].cell();
+        if s.sort == SPIN {
+            let way = if at == cell { IVec2::X } else { at - cell };
+            let aim = Aim::Ground((cell + way).as_vec2().to_array());
+            let mut spell = Spell::new(id, kind, level, aim, cell);
+            spell.swing_scale = scale;
+            return Some(Pending::Spell(Box::new(spell)));
+        }
         let (from, to, reach) = (cell.as_vec2(), at.as_vec2(), rank.range);
-        let radius = if s.sort == SPIN { rank.distance } else { reach };
         let near = match s.sort {
             STRIKE => Vec::new(),
             FAN => geo::in_fan(self.hostiles(id, now), from, to, reach, CONE),
             LINE => self.line_targets(id, from, to, reach as f32, LINE_WIDTH, now),
-            _ => self.around(id, from, radius, geo::MOST, None, now),
+            _ => self.around(id, from, reach, geo::MOST, None, now),
         };
         let shaped = matches!(s.sort, STRIKE | FAN | LINE);
-        let first = (shaped || geo::near(at, cell, radius)).then_some(target);
+        let first = (shaped || geo::near(at, cell, reach)).then_some(target);
         let others = near.into_iter().filter(|&t| t != target);
         let targets: Vec<_> = first
             .into_iter()
@@ -2730,7 +2736,7 @@ impl World {
         let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
         spell.targets = Some(targets);
         spell.swing_scale = scale;
-        let aim = if matches!(s.sort, SPIN | AREA) {
+        let aim = if s.sort == AREA {
             Aim::Me
         } else {
             Aim::Role(target)
@@ -3816,6 +3822,13 @@ impl World {
                 self.missed(by, sp.id, sp.level, sp.aim);
             }
             return self.schedule_pulse(sp, due);
+        }
+        if s.sort == SPIN && sp.targets.is_none() {
+            // Its wheel leaves as the blow it stands in for would land.
+            let Aim::Ground(at) = sp.aim else { return };
+            let way = geo::ground(Vec2::from_array(at) - sp.from);
+            self.tell_near(by, cast_told(by, sp.id, sp.level, sp.aim));
+            return self.throw(now, sp, way.to_angle());
         }
         if s.sort == VORTEX && sp.targets.is_none() {
             let caster = &self.players[&by];

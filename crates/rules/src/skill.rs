@@ -623,6 +623,8 @@ pub enum Blades {
         width: f32,
         home: Vec2,
     },
+    /// Fatal Spin's wheel, which flies out and spins there.
+    Wheel,
 }
 
 /// Blades that fly, each its own way, by frames of `BLADE_FRAME_MS`.
@@ -810,6 +812,13 @@ fn cross_leg_ms(reach: f32) -> f64 {
     f64::from(reach) / CROSS_PIXELS_PER_MS
 }
 
+/// How far out the middle of Fatal Spin's wheel is, and how far from there its blades are seen to
+/// cut, in pixels on the ground: each frame from `WHEEL_FROM`, till it stays (`ninjapassive`).
+const WHEEL: [(f32, f32); 3] = [(126.0, 110.0), (204.0, 130.0), (290.0, 150.0)];
+const WHEEL_FROM: usize = 4;
+/// It fades from frame 21.
+const WHEEL_MS: f64 = 22.0 * BLADE_FRAME_MS;
+
 /// The blades of a skill of `sort` that goes `distance` cells and strikes `range` around.
 pub fn blades(sort: u32, distance: i32, range: i32) -> Option<Blades> {
     match sort {
@@ -824,6 +833,7 @@ pub fn blades(sort: u32, distance: i32, range: i32) -> Option<Blades> {
             width: range as f32 * CELL,
             home: Vec2::ZERO,
         }),
+        SPIN => Some(Blades::Wheel),
         _ => None,
     }
 }
@@ -844,6 +854,7 @@ impl Blades {
             Self::Hook(_) => DRAG_OUT_MS,
             Self::Spin(_) => SPIN_MS,
             Self::Cross { reach, .. } => 2.0 * cross_leg_ms(*reach),
+            Self::Wheel => WHEEL_MS,
         }
     }
 
@@ -868,7 +879,7 @@ impl Blades {
 
     /// Whether they stay in their hero's hand, and so go where it goes.
     pub fn held(&self) -> bool {
-        !matches!(self, Self::Thrown(_) | Self::Cross { .. })
+        !matches!(self, Self::Thrown(_) | Self::Cross { .. } | Self::Wheel)
     }
 
     /// The most they hit.
@@ -917,6 +928,14 @@ impl Blades {
                 until >= 0.0
                     && after < self.ms()
                     && (near(off - a, b - a, width) || near(off - b, c - b, width))
+            }
+            Self::Wheel => {
+                let frame = (until.max(0.0) / BLADE_FRAME_MS) as usize;
+                frame.checked_sub(WHEEL_FROM).is_some_and(|i| {
+                    let (far, reach) = WHEEL[i.min(WHEEL.len() - 1)];
+                    let middle = Vec2::from_angle(toward) * far;
+                    after < WHEEL_MS && off.distance(middle) <= reach + BODY
+                })
             }
         }
     }
