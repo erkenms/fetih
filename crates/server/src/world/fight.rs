@@ -2635,10 +2635,15 @@ impl World {
                 let s = skill(kind)?;
                 Some((kind, level, s, s.ranks.get(level)?))
             });
+        // Fatal Spin's wheel leaves with the hand, not as the blow lands.
+        let wait = match instead {
+            Some((_, _, s, _)) if s.sort == SPIN => 0.0,
+            _ => hit,
+        };
         let spell = instead.and_then(|(kind, level, s, rank)| {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
-        self.schedule(now + hit, spell.unwrap_or_else(|| blow(false)));
+        self.schedule(now + wait, spell.unwrap_or_else(|| blow(false)));
         for beat in combo.map(|(kind, _)| beats(kind)).into_iter().flatten() {
             self.schedule(now + hit + beat, blow(true));
         }
@@ -3828,7 +3833,6 @@ impl World {
             return self.schedule_pulse(sp, due);
         }
         if s.sort == SPIN && sp.targets.is_none() {
-            // Its wheel leaves as the blow it stands in for would land.
             let Aim::Ground(at) = sp.aim else { return };
             let way = geo::ground(Vec2::from_array(at) - sp.from);
             self.tell_near(by, cast_told(by, sp.id, sp.level, sp.aim));
