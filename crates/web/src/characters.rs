@@ -64,17 +64,12 @@ pub fn rankings(
 ) -> Result<Value> {
     const PAGE: usize = 20;
     let fields = form_urlencoded::parse(query.as_bytes()).collect::<BTreeMap<_, _>>();
-    let get = |key: &str, old: &str| {
-        fields
-            .get(key)
-            .or_else(|| fields.get(old))
-            .map_or("", |v| v.as_ref())
-    };
-    let search = get("search", "ara").trim();
+    let get = |key: &str| fields.get(key).map_or("", |v| v.as_ref());
+    let search = get("search").trim();
     let needle = store::fold(search);
-    let class = get("class", "sinif");
-    let by_tower = get("by", "") == "tower";
-    let page = get("page", "sayfa").parse::<usize>().unwrap_or(1).max(1);
+    let class = get("class");
+    let by_tower = get("by") == "tower";
+    let page = get("page").parse::<usize>().unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(PAGE);
     let mut classes = BTreeMap::new();
     for p in data.professions() {

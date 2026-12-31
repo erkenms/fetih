@@ -164,33 +164,12 @@ fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
         .unwrap_or("")
 }
 
-/// The page at a Turkish address, which bookmarks and older clients still use.
-fn turkish(path: &str) -> Option<&'static str> {
-    Some(match path {
-        "/kayit" => "/register",
-        "/parola" => "/password",
-        "/parolami-unuttum" => "/forgot-password",
-        "/havadisler" => "/news",
-        "/siralamalar" => "/rankings",
-        "/indir" => "/download",
-        "/iletisim" => "/contact",
-        "/oyun-kurallari" => "/game-rules",
-        "/kullanim-kosullari" => "/terms",
-        "/gizlilik" => "/privacy",
-        _ => return None,
-    })
-}
-
 /// The language the address itself asks for.
 fn selection(req: &Request) -> Option<Lang> {
-    let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
+    let (_, query) = req.url().split_once('?')?;
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "lang")
         .and_then(|(_, value)| Lang::by_code(&value))
-        .or_else(|| {
-            let tr = turkish(path).is_some() || path.starts_with("/karakter/");
-            tr.then_some(Lang::Tr)
-        })
 }
 
 fn weighted<'a>(req: &'a Request, field: &'static str) -> impl Iterator<Item = (&'a str, f32)> {
@@ -519,10 +498,7 @@ impl Site {
 
     /// The stylesheet, script, text or art at `path`, if it is one.
     fn file(&self, req: &Request, path: &str) -> Result<Option<Reply>> {
-        if let Some(face) = path
-            .strip_prefix("/portrait/")
-            .or_else(|| path.strip_prefix("/portre/"))
-        {
+        if let Some(face) = path.strip_prefix("/portrait/") {
             let id = face.strip_suffix(".png").and_then(|id| id.parse().ok());
             let face = id.and_then(|id| self.files.portrait(id));
             return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
@@ -747,13 +723,8 @@ impl Site {
         shown: Shown,
     ) -> Result<Reply> {
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
-        let path = match path {
-            "/index.html" => "/",
-            _ => turkish(path).unwrap_or(path),
-        };
-        let character = path
-            .strip_prefix("/character/")
-            .or_else(|| path.strip_prefix("/karakter/"));
+        let path = if path == "/index.html" { "/" } else { path };
+        let character = path.strip_prefix("/character/");
         let mut hero = None;
         let page = match path {
             "/" => "home",
@@ -1001,7 +972,7 @@ mod tests {
     #[test]
     fn every_answer_has_the_guarding_headers() {
         let web = Running::new("headers");
-        for path in ["/", "/site.css", "/yok", "/parola"] {
+        for path in ["/", "/site.css", "/yok", "/password"] {
             let head = web.get(path, "").head;
             for line in [
                 "X-Content-Type-Options: nosniff",
@@ -1175,12 +1146,6 @@ mod tests {
         let first = web.ask("GET", "/register", browser, "");
         assert!(first.body.contains("Sign Up"));
         assert!(!first.head.contains("Set-Cookie"));
-        let english = "Accept-Language: en\r\nCookie: lang=en\r\n";
-        let turkish = web.ask("GET", "/kayit", english, "");
-        assert!(turkish.head.contains("Set-Cookie: lang=tr;"));
-        assert!(turkish.body.contains("Kayıt Ol"));
-        let asked = web.ask("GET", "/kayit?lang=en", english, "");
-        assert!(asked.body.contains("Sign Up"));
         let changed = web.ask("GET", "/register?lang=tr", browser, "");
         assert!(changed.head.contains("Set-Cookie: lang=tr;"));
         assert!(changed.body.contains("Kayıt Ol"));
@@ -1212,11 +1177,11 @@ mod tests {
                 assert_eq!(page.status, 200, "{path}");
                 assert!(page.body.contains(rank), "{path}");
             }
-            let old = format!("/siralamalar?ara=ipek&sinif=trojan&lang={lang}");
-            let old = web.ask("GET", &old, "", "");
-            assert!(old.body.contains(rank));
+            let url = format!("/rankings?search=ipek&class=trojan&lang={lang}");
+            let page = web.ask("GET", &url, "", "");
+            assert!(page.body.contains(rank));
             assert!(
-                old.body
+                page.body
                     .contains("?lang=en&amp;search=ipek&amp;class=trojan&amp;page=1")
             );
             let missing = web.ask("GET", "/character/missing", &headers, "");
@@ -1292,7 +1257,6 @@ mod tests {
             "/pages/account.html",
             "/bulunamadi",
             "/hesap",
-            "/karakter/yok",
             "/text.toml",
             "/art/../text.toml",
             "/../Cargo.toml",
