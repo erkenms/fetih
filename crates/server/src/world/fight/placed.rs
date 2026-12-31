@@ -3,9 +3,8 @@
 use super::*;
 use crate::world::{VIEW, far};
 
-/// How many traps and kegs of a hero may lie at once.
+/// How many traps of a hero may lie at once.
 const MOST_SNARES: usize = 2;
-const MOST_KEGS: usize = 3;
 /// A trap opens this long after it is set.
 const SNARE_OPENS_MS: f64 = 500.0;
 /// What each further knife does to an enemy that one called back has cut.
@@ -45,13 +44,15 @@ impl World {
         (by, skill, level): (u32, u32, usize),
         (at, toward, gear): (Vec2, Vec2, u32),
         ms: f64,
-        most: usize,
+        most: Option<usize>,
         now: f64,
     ) {
-        let own = |p: &Placed| p.by == by && p.skill == skill;
-        while self.placed.iter().filter(|p| own(p)).count() >= most {
-            let oldest = self.placed.iter().position(own).unwrap();
-            self.lift(oldest, false);
+        if let Some(most) = most {
+            let own = |p: &Placed| p.by == by && p.skill == skill;
+            while self.placed.iter().filter(|p| own(p)).count() >= most {
+                let oldest = self.placed.iter().position(own).unwrap();
+                self.lift(oldest, false);
+            }
         }
         let p = &self.players[&by];
         self.next_placed += 1;
@@ -186,7 +187,7 @@ impl World {
             let toward = (aim - sp.from).normalize_or_zero();
             let at = sp.from + toward * WALL_AHEAD;
             let ms = f64::from(rank.step_secs) * 1000.0;
-            self.place(what, (at, toward, 0), ms, 1, now);
+            self.place(what, (at, toward, 0), ms, Some(1), now);
         } else {
             let ms = f64::from(rank.times) * 1000.0;
             let map = self.players[&sp.by].hero.map;
@@ -195,13 +196,9 @@ impl World {
             };
             if sp.id == FIRE_WALL {
                 let (at, way) = fire_wall(sp.from, at, rank.range);
-                return self.place(what, (at, way, 0), ms, 1, now);
+                return self.place(what, (at, way, 0), ms, Some(1), now);
             }
-            let most = if sp.id == POWDER_KEG {
-                MOST_KEGS
-            } else {
-                MOST_SNARES
-            };
+            let most = (sp.id != POWDER_KEG).then_some(MOST_SNARES);
             self.place(what, (at, Vec2::ZERO, 0), ms, most, now);
         }
     }
@@ -215,7 +212,7 @@ impl World {
         let end = self.walkable_line(map, land, way, TIDE_PUSH).as_vec2();
         let ms = f64::from(rank.times) * 1000.0;
         let what = (sp.by, TIDE, sp.level);
-        self.place(what, (sp.from, end - sp.from, 0), ms, 1, now);
+        self.place(what, (sp.from, end - sp.from, 0), ms, Some(1), now);
     }
 
     /// Fire strikes who stands in it.
@@ -350,7 +347,7 @@ impl World {
         {
             let (ms, most) = (f64::from(rank.step_secs) * 1000.0, rank.times as usize);
             let what = (cell.as_vec2(), Vec2::ZERO, knife);
-            self.place((by, RECALL, level), what, ms, most, now);
+            self.place((by, RECALL, level), what, ms, Some(most), now);
         }
     }
 

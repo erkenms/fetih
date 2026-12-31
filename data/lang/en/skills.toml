@@ -347,7 +347,7 @@ about = "Leap to a target up to {distance} paces away. An enemy takes {share}% d
 
 [powder_keg]
 name = "PowderKeg"
-about = "Place up to three kegs. Enemies can break one with three normal hits. Each explodes after {times} seconds or sooner if shot. The blast deals {share}% damage to all enemies within {range} paces, knocks them back and sets off nearby kegs. EagleEye is ready again."
+about = "Place a powder keg. Enemies can break one with three normal hits. Each explodes after {times} seconds or sooner if shot. The blast deals {share}% damage to all enemies within {range} paces, knocks them back and sets off nearby kegs. EagleEye is ready again."
 
 [fire_wall]
 name = "FireWall"

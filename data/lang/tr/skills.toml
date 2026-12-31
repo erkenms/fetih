@@ -346,7 +346,7 @@ about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{sh
 
 [powder_keg]
 name = "BarutFıçısı"
-about = "En fazla üç fıçı bırakabilirsin. Düşmanlar üç normal vuruşla fıçıyı patlatmadan kırabilir. Her fıçı {times} saniye sonra ya da vurduğun anda patlar. Patlama {range} adım içindeki tüm düşmanlara %{share} hasar verir, onları savurur ve yakındaki fıçıları ateşler. KartalGözü hemen yeniden hazır olur."
+about = "Bir barut fıçısı bırak. Düşmanlar üç normal vuruşla fıçıyı patlatmadan kırabilir. Her fıçı {times} saniye sonra ya da vurduğun anda patlar. Patlama {range} adım içindeki tüm düşmanlara %{share} hasar verir, onları savurur ve yakındaki fıçıları ateşler. KartalGözü hemen yeniden hazır olur."
 
 [fire_wall]
 name = "AteşDuvarı"
