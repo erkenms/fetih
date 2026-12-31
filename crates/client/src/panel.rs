@@ -637,7 +637,7 @@ impl<A: Copy + PartialEq> Panel<'_, '_, A> {
         } else {
             self.ui.pill.width(label) + 8.0
         };
-        let over = self.control(action, at, Vec2::new(width, 22.0));
+        let over = self.control(action, at, Vec2::new(width, kit::PILL_H));
         let look = if self.board.pressed == Some(action) {
             Look::Held
         } else if on || over {
@@ -710,7 +710,7 @@ impl<A: Copy + PartialEq> Panel<'_, '_, A> {
 
 impl Panel<'_, '_> {
     fn input(&mut self, field: Field, at: Vec2, width: f32) {
-        let size = Vec2::new(width, 22.0);
+        let size = Vec2::new(width, kit::PILL_H);
         let over = self.control(Action::Edit(field), at, size);
         let focused = self.board.focus == Some(field);
         self.pen.inset(at, size);

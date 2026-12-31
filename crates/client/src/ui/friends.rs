@@ -15,9 +15,9 @@ const FACE: f32 = 22.0;
 /// The mark at a row's right end that takes a friend out or in.
 const MARK: Vec2 = Vec2::new(20.0, 22.0);
 const FIELD_AT: Vec2 = Vec2::new(13.0, 346.0);
-const FIELD_SIZE: Vec2 = Vec2::new(120.0, 22.0);
+const FIELD_SIZE: Vec2 = Vec2::new(120.0, kit::PILL_H);
 const ADD_AT: Vec2 = Vec2::new(139.0, 346.0);
-const ADD_SIZE: Vec2 = Vec2::new(62.0, 22.0);
+const ADD_SIZE: Vec2 = Vec2::new(62.0, kit::PILL_H);
 
 const MAX: usize = 50;
 const NAME_LIMIT: usize = 15;

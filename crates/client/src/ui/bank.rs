@@ -142,7 +142,7 @@ impl Ui {
                 self.pic_of(pen, "auctionlstcheck", 0, icon + 3.);
             } else {
                 let x = ((width - 25. - self.title.width(label, 13.)) / 2.).round();
-                pen.text(&self.title, label, at + pos + Vec2::new(x, 4.), 13., WHITE);
+                pen.text(&self.title, label, at + pos + Vec2::new(x, 5.), 13., WHITE);
                 if pen.gfx.texture_size(QUILL).is_some() {
                     pen.f
                         .quad(QUILL, icon, Vec2::splat(20.), [1., 0., 0., 1.], WHITE);

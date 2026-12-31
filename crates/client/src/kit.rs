@@ -329,7 +329,11 @@ pub fn line(pen: &mut Pen, font: &Font, at: Vec2, right: f32, label: &str, value
     pen.text(font, value, Vec2::new(x, at.y), px, CREAM);
 }
 
-pub const PILL_H: f32 = 22.0;
+pub const PILL_H: f32 = 23.0;
+/// How tall the button's picture is drawn: its corners' scale.
+const PILL_ART_H: f32 = 22.0;
+/// From a button's middle down to its glass's, between the shine on top and the frame below.
+const GLASS_DROP: f32 = 1.0;
 /// The corners of a button kept whole; its words come up to them.
 const CAP: f32 = 7.0;
 
@@ -390,12 +394,13 @@ impl Pill {
             Look::Off => ("art/button_off.png", [0.730, 0.730, 0.730, 1.0]),
         };
         if let Some(whole) = pen.gfx.texture_size(art) {
-            let cap = CAP / PILL_H * whole.y / whole;
+            let cap = CAP / PILL_ART_H * whole.y / whole;
             pen.nine(art, at, size, CAP, cap, WHITE);
         }
         let px = (TITLE_PX * size.y / PILL_H).min(17.0);
         let px = self.font.fit(label, size.x - 2.0 * CAP, px);
-        let middle = at + size / 2.0 - self.font.ink_center(label, px, pen.dpi);
+        let glass = at + size / 2.0 + Vec2::Y * GLASS_DROP;
+        let middle = glass - self.font.ink_center(label, px, pen.dpi);
         let to = pen.f.snap_point(middle);
         if look == Look::On {
             // Twice, or its thin strokes let the bright glass through.

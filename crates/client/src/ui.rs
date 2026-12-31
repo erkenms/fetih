@@ -394,7 +394,7 @@ const BOSS: [f32; 4] = kit::rgb(0xff, 0x30, 0x30);
 /// Gilds the steed button's frame while it's ridden.
 const RIDING: [f32; 4] = [1.9, 1.35, 0.6, 1.0];
 const CHAT_W: f32 = 420.0;
-const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
+const CHAT_BAR: Vec2 = Vec2::new(360.0, 25.0);
 const CHAT_ORB_GAP: f32 = 6.0;
 const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
@@ -414,7 +414,7 @@ const CHAT_FADE_MS: f64 = 3000.0;
 /// and back in 16 frames.
 const CHAT_FLASH_MS: f64 = 3000.0;
 const CHAT_FLASH_BEAT: f64 = 500.0;
-const CHANNEL_STEP: f32 = 22.0;
+const CHANNEL_STEP: f32 = kit::PILL_H;
 const WHISPER_OFFERED: usize = 5;
 const WHISPER_KEPT: usize = 16;
 /// `CDlgTalkAct` (window 274) under `CDlgEmotionAndAct`'s tabs (window 367): `ani/

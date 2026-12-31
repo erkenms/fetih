@@ -1659,7 +1659,7 @@ impl Ui {
         }
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
-        let del_size = Vec2::new(del_w, 22.0);
+        let del_size = Vec2::new(del_w, kit::PILL_H);
         let word = data::text("pm_delete_log");
         let place = (del_at, del_size);
         let look = match self.pm.history.lines.is_empty() {

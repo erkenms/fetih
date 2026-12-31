@@ -24,7 +24,7 @@ pub(super) const CARD: [f32; 4] = [0.0, 0.006, 0.016, 0.7];
 pub(super) const CARD_EDGE: [f32; 4] = [0.02, 0.1, 0.2, 1.0];
 const TAB: Vec2 = Vec2::new(142.0, 28.0);
 const LARGE: Vec2 = Vec2::new(92.0, 30.0);
-pub(super) const SMALL: Vec2 = Vec2::new(64.0, 22.0);
+pub(super) const SMALL: Vec2 = Vec2::new(64.0, kit::PILL_H);
 const TURN: Vec2 = Vec2::new(26.0, 19.0);
 const TAB_WORD: [f32; 4] = kit::rgb(0x5f, 0xd8, 0xa8);
 
