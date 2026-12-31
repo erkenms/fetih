@@ -371,6 +371,9 @@ pub struct Poise {
     pub grip: f32,
     /// The head goes down.
     pub nod: f32,
+    /// The body leans forward from the waist, and to its left, in radians.
+    pub lean: f32,
+    pub bank: f32,
 }
 
 /// Room to work in, kept from one build to the next.
@@ -3496,7 +3499,8 @@ fn poise_pose(
     let upper = |k: f32| {
         hips * shift(Vec3::NEG_Z * (p.square + 2.2 * p.breath) * k)
             * rot_around(waist, Vec3::Z, 0.2 * yaw * k)
-            * rot_around(waist, Vec3::Y, -0.115 * p.weight * k)
+            * rot_around(waist, Vec3::Y, (-0.115 * p.weight - p.bank) * k)
+            * rot_around(waist, Vec3::X, -p.lean * k)
             * rot_around(waist, side, lean * k)
     };
     let chest = upper(1.0);

@@ -1,5 +1,5 @@
-//! What a hero does with no order: looks at who comes near or speaks, and moves a little now
-//! and then, as people do.
+//! What a hero's body does by itself: looks at who comes near or speaks, moves a little now and
+//! then, and leans into its way, as people do.
 
 use glam::Vec2;
 
@@ -18,6 +18,8 @@ const ROUND: f32 = 1.0;
 /// Who spoke is looked at this long.
 const HEARD_MS: f64 = 3500.0;
 const CHECK_MS: f64 = 300.0;
+/// How long it takes a walk to come to its pace.
+const SET_OFF_MS: f64 = 260.0;
 
 #[derive(Clone, Copy, Default)]
 pub struct Spring {
@@ -57,10 +59,15 @@ pub struct Seen {
 }
 
 /// What a hero's body is free for.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Ease {
     Stands,
     Sits,
+    /// Walks or runs, the way it goes next so many radians to its left.
+    Goes {
+        runs: bool,
+        turn: f32,
+    },
     Busy,
 }
 
@@ -90,6 +97,10 @@ pub struct Notice {
     breath: Spring,
     square: Spring,
     grip: Spring,
+    lean: Spring,
+    bank: Spring,
+    /// When it set off, if it is on its way.
+    went: Option<f64>,
 }
 
 impl Notice {
@@ -110,6 +121,9 @@ impl Notice {
             breath: Spring::default(),
             square: Spring::default(),
             grip: Spring::default(),
+            lean: Spring::default(),
+            bank: Spring::default(),
+            went: None,
         }
     }
 
@@ -127,11 +141,32 @@ impl Notice {
         folk: &[Seen],
     ) -> Option<Poise> {
         let dt = (now - std::mem::replace(&mut self.last, now)).clamp(0.0, 100.0) as f32;
-        if ease == Ease::Busy {
+        match ease {
+            Ease::Goes { runs, turn } => {
+                let gone = now - *self.went.get_or_insert(now);
+                // Hard into the first steps, then nearly upright.
+                let lean = if gone < SET_OFF_MS { 0.17 } else { 0.04 };
+                let pace = if runs { 1.4 } else { 0.8 };
+                self.lean.step(lean * pace, 240.0, 0.8, dt);
+                let bank = (0.12 * pace * turn).clamp(-0.14, 0.14);
+                self.bank.step(bank, 200.0, 0.8, dt);
+                self.aside
+                    .step(turn.clamp(-ROUND, ROUND) / 0.6, 130.0, 1.0, dt);
+            }
+            _ => {
+                self.went = None;
+                // Past upright as it stops, and back.
+                self.lean.step(0.0, 360.0, 0.45, dt);
+                self.bank.step(0.0, 300.0, 0.8, dt);
+            }
+        }
+        if matches!(ease, Ease::Busy | Ease::Goes { .. }) {
             (self.known, self.look, self.leg) = (None, None, 0.0);
+            if ease == Ease::Busy {
+                self.aside.step(0.0, 200.0, 1.0, dt);
+            }
             for s in [
                 &mut self.meet,
-                &mut self.aside,
                 &mut self.weight,
                 &mut self.breath,
                 &mut self.square,
@@ -268,6 +303,8 @@ impl Notice {
             breath: self.breath.at,
             square: self.square.at,
             grip: self.grip.at,
+            lean: self.lean.at,
+            bank: self.bank.at,
             ..Poise::default()
         };
         (poise != Poise::default()).then_some(poise)

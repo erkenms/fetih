@@ -4809,14 +4809,14 @@ impl Game {
                 .max((ground_min * scale).ceil())
                 / scale
         };
-        let focus = self.hero.pos + way * turned / 2.0;
+        let focus = self.hero.stands_at() + way * turned / 2.0;
         let origin = clamp(focus - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0);
         let Some(g) = glide else {
             return Camera { origin, scale };
         };
         // Pan from where the hero's feet stood on its platform.
         let from_feet = (g.feet - stage.origin) * stage.scale;
-        let from = clamp(self.hero.pos - from_feet / scale);
+        let from = clamp(self.hero.stands_at() - from_feet / scale);
         let origin = clamp(from.lerp(origin, g.done));
         Camera { origin, scale }
     }
@@ -6080,7 +6080,7 @@ impl Game {
                                 }
                             }
                         }
-                        let at = hero.pos - Vec2::new(0.0, hero.lift());
+                        let at = hero.stands_at() - Vec2::new(0.0, hero.lift());
                         let depth = Some(layer);
                         if let Some(name) = effects.ult.and_then(skill::ult_effect) {
                             fx.draw(vfs, gfx, f, name, at, depth, now);
@@ -6345,8 +6345,8 @@ impl Game {
         let over = |pos: Vec2, lift: f32| pos - Vec2::new(0.0, lift + zoomnum::ABOVE_FEET);
         let monsters = (self.monsters.iter_mut()).map(|m| (&mut m.numbers, over(m.pos, m.lift)));
         let peers = (self.online.peers.iter_mut())
-            .map(|p| (&mut p.numbers, over(p.hero.pos, p.hero.lift())));
-        let hero = over(self.hero.pos, self.hero.lift());
+            .map(|p| (&mut p.numbers, over(p.hero.stands_at(), p.hero.lift())));
+        let hero = over(self.hero.stands_at(), self.hero.lift());
         let hero = (&mut self.hero_numbers, hero);
         let mut placed: Vec<_> = monsters.chain([hero]).chain(peers).collect();
         zoomnum::lay(&mut placed, now);

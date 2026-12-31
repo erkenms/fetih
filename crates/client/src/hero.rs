@@ -83,6 +83,16 @@ const PACE_EASE_MS: f32 = 80.0;
 
 /// How quickly a body comes back to its feet when a lunge is cut short.
 const LEAN_BACK_MS: f32 = 90.0;
+/// How long the body takes to come up to its pace and to lose it, and how far behind where the
+/// hero is that leaves it at most, in pixels.
+const HEAVE_MS: f32 = 80.0;
+const HEAVE: f32 = 16.0;
+/// How long its last step takes.
+const LAST_STEP_MS: f32 = 280.0;
+/// On foot the body comes round to its way in about this long, after the head.
+const ROUND_MS: f32 = 70.0;
+/// How near a corner of its way the head turns to what is behind it, in cells.
+const CORNER: f32 = 1.0;
 
 /// What the roles round it did to a step.
 #[derive(Clone, Copy, PartialEq)]
@@ -229,11 +239,18 @@ struct Fade {
     ms: f32,
     /// The frame the next was on as it began.
     onto: f32,
+    /// How many frames a ms the old one still goes on, slowing to none by the end.
+    runs: f32,
 }
 
 impl Fade {
     fn weight(&self, now: f64) -> f32 {
         role::fade_weight((now - self.start) as f32, self.ms)
+    }
+
+    fn frame(&self, now: f64) -> f32 {
+        let t = ((now - self.start) as f32).clamp(0.0, self.ms);
+        self.frame + self.runs * (t - t * t / (2.0 * self.ms))
     }
 }
 
@@ -416,6 +433,11 @@ impl Lowering {
 }
 
 pub use rules::hero::{Profession, Stats};
+
+/// How far round `to` is from `from`, in degrees, the short way.
+fn off_by(from: f32, to: f32) -> f32 {
+    (to - from + 180.0).rem_euclid(360.0) - 180.0
+}
 
 fn smooth(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
@@ -640,6 +662,10 @@ pub struct Hero {
     pause: Option<(IVec2, f64)>,
     lowering: Option<Lowering>,
     notice: Option<Notice>,
+    /// How far its body is behind where it is, as it sets off and stops.
+    lag: Vec2,
+    /// Which way it goes next, as a facing.
+    next_aim: f32,
     /// Passing through heroes and NPCs, with no way round them.
     phasing: bool,
     /// When it next looks whether someone has come into its way.
@@ -781,7 +807,7 @@ impl Hero {
         self.cell = cell;
         self.pos = world.cell_to_world(cell);
         self.act = Act::Stand { since: now };
-        (self.lean, self.chain) = (Vec2::ZERO, None);
+        (self.lean, self.lag, self.chain) = (Vec2::ZERO, Vec2::ZERO, None);
         self.halt();
         self.queued_turn = None;
         self.lift = h + self.fly_height;
@@ -1260,7 +1286,12 @@ impl Hero {
                 low => 85.0 - 15.0 * (low - SEAT) / (1.0 - SEAT),
             },
         };
-        self.pos - Vec2::new(0.0, self.lift + height)
+        self.stands_at() - Vec2::new(0.0, self.lift + height)
+    }
+
+    /// Where its body is, which comes a little after `pos`.
+    pub fn stands_at(&self) -> Vec2 {
+        self.pos + self.lag
     }
 
     pub fn dir(&self) -> u8 {
@@ -1498,7 +1529,16 @@ impl Hero {
         let grounded = !self.mounted && self.fly_height == 0.0 && !self.dead();
         let settled = self.lowering.is_none_or(|l| l.at(now).is_none());
         let ease = match self.act {
-            _ if !grounded || !settled || self.spinning(now) || self.in_battle(now) => Ease::Busy,
+            _ if !grounded || !settled || self.spinning(now) => Ease::Busy,
+            Act::Move { .. }
+                if (self.cast_anim).is_none_or(|c| now - c.start >= f64::from(c.ms)) =>
+            {
+                Ease::Goes {
+                    runs: self.running(),
+                    turn: off_by(self.facing, self.next_aim).to_radians(),
+                }
+            }
+            _ if self.in_battle(now) => Ease::Busy,
             Act::Stand { .. } => Ease::Stands,
             Act::Gesture { action: SIT, .. } => Ease::Sits,
             _ => Ease::Busy,
@@ -1896,6 +1936,10 @@ impl Hero {
         if let Some(was) = self.shown
             && let Some((from, frame)) = role::fade_from(was, shown, action)
         {
+            // It ends the step it is on while it comes to stand.
+            let stops = !self.mounted
+                && matches!(self.act, Act::Stand { .. })
+                && WALK.iter().chain(&RUN).any(|&step| step == from);
             let ms = match self.act {
                 // A swing takes over while it winds up.
                 Act::Attack { pace, .. } if pace.touch > 0.0 => pace.fade_ms(),
@@ -1912,11 +1956,12 @@ impl Hero {
                     role::OUT_OF_GESTURE_MS
                 }
                 Act::Move { .. } if role::is_gesture(from) => 220.0,
+                _ if stops => LAST_STEP_MS,
                 _ => role::FADE_MS,
             };
             let (action, frame) = match self.fade {
                 // The one before it still shows more.
-                Some(f) if f.weight(now) > 0.5 => (f.action, f.frame),
+                Some(f) if f.weight(now) > 0.5 => (f.action, f.frame(now)),
                 _ => (from, frame),
             };
             self.fade = Some(Fade {
@@ -1925,6 +1970,11 @@ impl Hero {
                 start: now,
                 ms,
                 onto: shown.1,
+                runs: if stops {
+                    1.4 / self.step_frame_ms(now)
+                } else {
+                    0.0
+                },
             });
         }
         self.shown = Some(shown);
@@ -1973,6 +2023,7 @@ impl Hero {
             }
             _ => self.lean * (-dt / LEAN_BACK_MS).exp(),
         };
+        self.lag *= (-dt / HEAVE_MS).exp();
         // What it can go over has changed.
         let aloft = self.flying(now);
         if std::mem::replace(&mut self.aloft, aloft) != aloft {
@@ -2242,6 +2293,17 @@ impl Hero {
                 if let Some(d) = heading {
                     self.aim = facing(d);
                 }
+                self.next_aim = match (self.route.front(), self.route.get(1)) {
+                    (Some(&corner), Some(&next))
+                        if next != corner && cells_between(self.pos, corner) < CORNER =>
+                    {
+                        facing(next - corner)
+                    }
+                    _ => self.aim,
+                };
+                if !self.mounted && self.fly_height == 0.0 {
+                    self.lag = (self.lag - (self.pos - from)).clamp_length_max(HEAVE);
+                }
                 let feet = self.step_actions(db, model);
                 let step_ms = self.step_frame_ms(now);
                 let next = match &mut self.act {
@@ -2287,7 +2349,12 @@ impl Hero {
             let target_lift = h + self.fly_height;
             self.lift += (target_lift - self.lift).clamp(-cells * 50.0, cells * 50.0);
         }
-        self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
+        let mut deg = dt * TURN_DEG_MS;
+        if matches!(self.act, Act::Move { .. }) && !self.mounted {
+            let left = off_by(self.facing, self.aim).abs();
+            deg = deg.min((left * (1.0 - (-dt / ROUND_MS).exp())).max(0.1 * dt));
+        }
+        self.facing = turn(self.facing, self.aim, deg);
         if !matches!(self.act, Act::Move { .. }) {
             self.follow(now, world);
         }
@@ -2988,7 +3055,15 @@ impl Hero {
         let fade = self
             .fade
             .filter(|f| now >= f.start && (!spins || whirl.is_some()) && upper.is_none())
-            .map(|f| (f.action, f.frame, f.weight(now)))
+            .map(|f| {
+                let last = model.frames(&db.vfs, db, f.action).saturating_sub(1) as f32;
+                let frame = if f.runs > 0.0 {
+                    f.frame(now).min(last.max(f.frame))
+                } else {
+                    f.frame
+                };
+                (f.action, frame, f.weight(now))
+            })
             .filter(|&(_, _, w)| w > 0.0);
         // A steed that strides with its rider fades with it.
         let mount_blend = fade.filter(|_| self.mounted && mount_pose.is_none());
@@ -2999,7 +3074,7 @@ impl Hero {
             action,
             frame,
             facing_deg,
-            feet: self.pos + self.lean,
+            feet: self.pos + self.lean + self.lag,
             lift: self.lift,
             ground: self.ground,
             scale: ROLE_SCALE,

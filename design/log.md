@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Walking has weight
+
+On foot a hero leans into its first steps, more in a run, and then goes nearly upright. The head turns first, already before a corner of the way, and the body comes round after it and leans into the turn. Stopping, it ends the step it is on and rises past upright. The body, its name and the camera come up to the pace and lose it a little after the hero does, at most 16 pixels behind. The hero itself starts, goes and stops as fast as before, so orders and fights feel no delay. Riders, and those who jump or fly, move as they did.
+
+From the owner: lean into the start, a short last step, the head before the body.
+
 ## 2026-12-31: Heroes notice each other
 
 A hero who stands or sits with nothing to do turns the head, and the chest a little, to a hero or monster who comes near and to whoever speaks. In a crowd not everyone gets a look. Now and then it looks about, moves its weight to one leg or takes a deep breath, each hero at its own time. Fighting, walking and riding heroes do none of this, and nobody looks at a hero who is invisible. Each player's game makes it up for itself: the server knows nothing of it.
