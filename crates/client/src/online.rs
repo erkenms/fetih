@@ -42,6 +42,8 @@ pub struct Online {
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
     pub role: net::Role,
+    /// Whether others see that role.
+    pub(crate) shows_role: bool,
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
     entered: Option<net::MapId>,
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
@@ -526,6 +528,7 @@ impl Online {
             inbox,
             id,
             role: hero.role,
+            shows_role: hero.shows_role,
             entered: None,
             cells: HashMap::new(),
             peers: Vec::new(),
@@ -1373,7 +1376,7 @@ impl Game {
                         }
                     }
                 } else if let Some(p) = o.peer_mut(id) {
-                    p.hero.name = format!("{}{}", p.name, role.tag());
+                    p.hero.name = role.tagged(&p.name);
                 }
             }
             Down::Title(id, title) => {
@@ -1496,7 +1499,7 @@ impl Game {
                     p.spouse = spouse;
                 }
             }
-            Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
+            Down::MarryRequest { from, name, role } => self.ui.marry_request(from, &name, role),
             Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
             Down::ShopOpen { npc, items } => {
                 let keeper = o.npcs.iter().find(|n| n.id == npc);
@@ -1634,7 +1637,7 @@ impl Game {
             Down::TradeAskGone(id) => self.ui.trade_request_gone(id),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peer_mut(id) {
-                    self.ui.trade_request(id, p.name.clone());
+                    self.ui.trade_request(id, &p.name, p.hero.name.clone());
                 }
             }
             Down::PeerEquip(info) => self.view_equipment(crate::ui::PeerEquipView::new(info)),
@@ -1661,7 +1664,12 @@ impl Game {
             } => self.ui.trade_silver(mine, amount, revision),
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
             Down::TeamStates(states) => self.ui.team_states = states,
-            Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
+            Down::TeamRequest {
+                from,
+                name,
+                role,
+                invite,
+            } => self.ui.team_request(from, &name, role, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed => self.ui.close_trade(),
@@ -1941,6 +1949,7 @@ impl Game {
             Down::Said {
                 channel,
                 from,
+                role,
                 to,
                 body,
             } => {
@@ -1948,7 +1957,7 @@ impl Game {
                     self.ui.broadcast_receive(&from, &body, now);
                     return;
                 }
-                let talk = self.ui.hear(channel, &from, &to, &body);
+                let talk = self.ui.hear(channel, &from, role, &to, &body);
                 if talk
                     && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
                     && !p.hero.dead()
@@ -2065,7 +2074,7 @@ impl Game {
                 }
                 hero.mounted = effects.mounted || look.mount.is_some();
                 hero.mount_speed = effects.mount_speed;
-                hero.name = format!("{name}{}", role.tag());
+                hero.name = role.tagged(&name);
                 if dead {
                     // Long dead: lying, or a ghost already.
                     hero.die(now - 2.0 * GHOST_MS);

@@ -1127,9 +1127,10 @@ impl World {
                 self.depart(id);
                 continue;
             }
-            self.tell_near(id, Down::Role(id, role));
+            p.tell(Down::Role(id, role));
+            let p = &self.players[&id];
+            self.tell_watchers(id, Down::Role(id, p.hero.shown_role()));
             if role.commands() {
-                let p = &self.players[&id];
                 p.tell(self.editable(p.hero.map));
             }
         }
@@ -1367,7 +1368,7 @@ impl World {
             title: self.title(&p.hero),
             flower_mark: self.gifts.mark(&p.hero),
             name: p.hero.name.clone(),
-            role: p.hero.role,
+            role: p.hero.shown_role(),
             profession: p.hero.profession,
             level: p.hero.level,
             look: p.look,
@@ -2956,6 +2957,7 @@ impl World {
             body: hero.body,
             face: hero.face,
             title: self.title(hero),
+            role: hero.shown_role(),
         })
     }
 
@@ -3259,6 +3261,7 @@ impl World {
                     let request = Down::TeamRequest {
                         from: id,
                         name: p.hero.name.clone(),
+                        role: p.hero.shown_role(),
                         invite: leader == id,
                     };
                     self.ask(id, other, Ask::Team, None, request);
@@ -3742,8 +3745,12 @@ impl World {
                 };
                 self.player(conn).marry_candidates.clear();
                 if self.can_marry_pair(conn, target, npc_id) {
-                    let name = self.players[&conn].hero.name.clone();
-                    let request = Down::MarryRequest { from: conn, name };
+                    let hero = &self.players[&conn].hero;
+                    let request = Down::MarryRequest {
+                        from: conn,
+                        name: hero.name.clone(),
+                        role: hero.shown_role(),
+                    };
                     let name = self.players[&target].hero.name.clone();
                     let key = match self.ask(conn, target, Ask::Marry, Some(npc_id), request) {
                         true => "marry_sent",
@@ -4240,6 +4247,7 @@ impl World {
                 let said = Down::Said {
                     channel,
                     from: p.hero.name.clone(),
+                    role: p.hero.shown_role(),
                     to: to.clone(),
                     body,
                 };
@@ -5014,6 +5022,12 @@ impl World {
         match command {
             SpeedPreview(active) => self.player(id).speed_preview = active,
             Editing(active) => self.player(id).editing = active,
+            ShowRole(shows) => {
+                let p = self.player(id);
+                (p.hero.shows_role, p.dirty) = (shows, true);
+                let role = p.hero.shown_role();
+                self.tell_watchers(id, Down::Role(id, role));
+            }
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);

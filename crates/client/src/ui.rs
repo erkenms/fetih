@@ -930,7 +930,11 @@ mod inventory_tests {
         game.ui.chat_text("selam");
         assert!(game.ui.submit_chat("Hero", 25100.0));
         assert_eq!(game.ui.said.last().unwrap().0, net::WORLD_CHAT);
-        assert!(!game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
+        assert!(
+            !game
+                .ui
+                .hear(net::GHOST_CHAT, "Other", net::Role::Player, "", "selam")
+        );
         assert_eq!(
             game.ui.chat_messages.last().unwrap().channel.tag(),
             "[Ghost]"
@@ -2411,6 +2415,8 @@ pub struct Ui {
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
     pub me: String,
+    /// Its role as others see it.
+    pub me_role: net::Role,
     me_body: u32,
     me_face: u16,
     npc_dialog: Option<NpcDialogUi>,
@@ -2745,6 +2751,7 @@ impl Ui {
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
+            me_role: net::Role::default(),
             me_body: 3,
             me_face: 0,
             npc_dialog: None,
@@ -4812,7 +4819,7 @@ impl Ui {
         self.said.push((index, target.clone(), body.clone(), seq));
         self.log(ChatMessage {
             channel,
-            sender: sender.to_string(),
+            sender: self.me_role.tagged(sender),
             target,
             body,
         });
@@ -4821,7 +4828,14 @@ impl Ui {
     }
 
     /// What someone else said; false for a channel there's no such of.
-    pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
+    pub fn hear(
+        &mut self,
+        channel: u8,
+        sender: &str,
+        role: net::Role,
+        target: &str,
+        body: &str,
+    ) -> bool {
         if self.pm.is_blacklisted(sender) {
             return false;
         }
@@ -4834,7 +4848,7 @@ impl Ui {
         };
         self.log(ChatMessage {
             channel,
-            sender: sender.into(),
+            sender: role.tagged(sender),
             target: target.into(),
             body: body.into(),
         });
@@ -5607,11 +5621,12 @@ impl Ui {
         self.team.iter().any(|member| member.id == id)
     }
 
-    pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
+    pub fn team_request(&mut self, id: u32, name: &str, role: net::Role, invite: bool) {
         self.team_request_gone(id);
-        if self.pm.is_blacklisted(&name) {
+        if self.pm.is_blacklisted(name) {
             return;
         }
+        let name = role.tagged(name);
         self.team_requests.push(TeamRequest { id, name, invite });
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
@@ -5620,19 +5635,20 @@ impl Ui {
         self.team_requests.retain(|request| request.id != id);
     }
 
-    pub fn marry_request(&mut self, from: u32, name: String) {
-        if self.pm.is_blacklisted(&name) {
+    pub fn marry_request(&mut self, from: u32, name: &str, role: net::Role) {
+        if self.pm.is_blacklisted(name) {
             return;
         }
         self.marry_request_gone(from);
-        self.marry_requests.push((from, name));
+        self.marry_requests.push((from, role.tagged(name)));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
-    pub fn trade_request(&mut self, from: u32, name: String) {
-        if !self.pm.is_blacklisted(&name) {
+    /// Hero `name`, shown as `tagged`, asks to trade.
+    pub fn trade_request(&mut self, from: u32, name: &str, tagged: String) {
+        if !self.pm.is_blacklisted(name) {
             self.trade_request_gone(from);
-            self.trade_requests.push((from, name));
+            self.trade_requests.push((from, tagged));
             self.calls = self.calls.or(Some(UserAttentionType::Informational));
         }
     }

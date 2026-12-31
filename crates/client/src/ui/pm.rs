@@ -212,6 +212,7 @@ pub(crate) struct PmSession {
     pub body: u32,
     pub face: u16,
     pub title: u8,
+    pub role: net::Role,
     pub log: Log,
     pub input: TextInput,
     pub offset: Vec2,
@@ -505,6 +506,7 @@ impl Ui {
                 s.body = d.body;
                 s.face = d.face;
                 s.title = d.title;
+                s.role = d.role;
             }
         }
     }
@@ -550,6 +552,7 @@ impl Ui {
             body: 3,
             face: 0,
             title: 0,
+            role: net::Role::default(),
             log: Log::default(),
             input: TextInput::new(CHAT_MSG_LIMIT),
             offset,
@@ -676,7 +679,7 @@ impl Ui {
         self.remember_whisper(&name);
         self.log(ChatMessage {
             channel: Channel::Whisper,
-            sender: me,
+            sender: self.me_role.tagged(&me),
             target: name,
             body,
         });
@@ -1261,7 +1264,7 @@ impl Ui {
 
             Self::art(pen, "whisper_window", origin, WINDOW_SIZE);
             self.touch(WINDOW_KEY, origin, WINDOW_SIZE, false);
-            let name = self.pm.sessions[i].name.clone();
+            let name = self.pm.sessions[i].role.tagged(&self.pm.sessions[i].name);
             self.heading(pen, &name, origin + PLATE, (140.0, 14.0), arena::GOLD);
 
             // Portraits: target (`2232-2003`) and self (`2232-2004`).
@@ -1657,7 +1660,13 @@ mod tests {
         ui.me = "Hero".into();
 
         // Incoming whisper creates a hidden unread session on the dock without stealing focus.
-        ui.hear(net::WHISPER_CHAT, "Alice", "Hero", "hey there");
+        ui.hear(
+            net::WHISPER_CHAT,
+            "Alice",
+            net::Role::Player,
+            "Hero",
+            "hey there",
+        );
         assert_eq!(ui.pm.sessions.len(), 1);
         assert!(!ui.pm.sessions[0].open);
         assert!(ui.pm.sessions[0].unread);
@@ -1673,7 +1682,13 @@ mod tests {
         assert_eq!(ui.pm.sessions[0].log.lines.len(), 2);
 
         // Next incoming whisper marks unread again; unread hotkey opens it and clears unread.
-        ui.hear(net::WHISPER_CHAT, "Alice", "Hero", "ping");
+        ui.hear(
+            net::WHISPER_CHAT,
+            "Alice",
+            net::Role::Player,
+            "Hero",
+            "ping",
+        );
         assert!(ui.pm.sessions[0].unread);
         assert!(ui.open_unread_pm(1000.0));
         assert!(ui.pm.sessions[0].open);
@@ -1728,7 +1743,13 @@ mod tests {
         ui.open_blacklist(Some("Spammer"));
         ui.blacklist_add_current();
         assert!(ui.pm.is_blacklisted("spammer"));
-        assert!(!ui.hear(net::WHISPER_CHAT, "Spammer", "Hero", "buy gold"));
+        assert!(!ui.hear(
+            net::WHISPER_CHAT,
+            "Spammer",
+            net::Role::Player,
+            "Hero",
+            "buy gold"
+        ));
         assert!(ui.pm.sessions.is_empty());
 
         // Reload into a fresh PmUi confirms persistence.
@@ -1737,7 +1758,13 @@ mod tests {
         assert!(reloaded.is_blacklisted("Spammer"));
 
         // Local PM log appends and reloads cleanly.
-        ui.hear(net::WHISPER_CHAT, "Friend", "Hero", "meet at market");
+        ui.hear(
+            net::WHISPER_CHAT,
+            "Friend",
+            net::Role::Player,
+            "Hero",
+            "meet at market",
+        );
         ui.open_pm_history(Some("Friend"));
         assert_eq!(ui.pm.history.lines.len(), 1);
         assert_eq!(ui.pm.history.lines[0].body, "meet at market");

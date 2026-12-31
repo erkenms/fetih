@@ -185,6 +185,7 @@ impl World {
         self.tell_everyone(Down::Said {
             channel: net::BROADCAST_CHAT,
             from: entry.sender,
+            role: net::Role::Player,
             to: String::new(),
             body: entry.body,
         });

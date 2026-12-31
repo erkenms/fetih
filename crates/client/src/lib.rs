@@ -6326,6 +6326,7 @@ impl Game {
             return;
         }
         self.ui.me.clone_from(&self.hero.name);
+        self.ui.me_role = net::shown_role(self.online.role, self.online.shows_role);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
         // On a floor of the tower, all: its halls lie out of sight.
         let marked = |m: &&Monster| m.kind.boss || m.kind.of_tower();
@@ -6545,7 +6546,7 @@ impl Game {
             };
             role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
         };
-        let tagged = format!("{}{}", self.hero.name, self.online.role.tag());
+        let tagged = self.ui.me_role.tagged(&self.hero.name);
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];

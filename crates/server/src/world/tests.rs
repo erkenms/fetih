@@ -2266,7 +2266,7 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     let heard: Vec<_> = bob.try_iter().collect();
     assert!(heard.iter().any(|m| matches!(
         m,
-        Down::Said { channel: net::WHISPER_CHAT, from, to, body }
+        Down::Said { channel: net::WHISPER_CHAT, from, to, body, .. }
             if from == "Alice" && to == "Bob" && body == "hi"
     )));
     assert!(
