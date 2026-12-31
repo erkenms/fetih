@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Emotes in the game take their time too
+
+An emote, the hero's own or another player's, now goes at the pace of the first screen's gestures, and passes in and out of the way the hero stood. Long dances keep the original's pace. Sheathed weapons stay sheathed, unless the hero fought in the last ten seconds and has them in hand. The scythe is still put away for an emote, and comes back once the hands are down. Walking off or striking breaks an emote at once, as before.
+
+From the owner: all emotes, as on the first screen.
+
 ## 2026-12-31: Gestures on the first screen take their time
 
 As a hero is chosen, it and the others pass from how they stood into their gestures and back out of them, over 1.5 to 2.2 seconds, and the bars close while the chosen one lets go of its own. Before, a gesture began and ended between two frames, and the ninja's laugh was over in a third of a second. Ninjas and pirates leave sheathed weapons sheathed, since drawing them went through the body. The scythe ninja nods, as its chain has no motion for gestures.

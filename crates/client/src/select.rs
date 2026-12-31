@@ -16,7 +16,10 @@ use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
 use crate::kit::{self, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
-use crate::role::{Model, Poise, Pose, ROLE_SCALE, RoleDb};
+use crate::role::{
+    GESTURE_FRAME_MS, INTO_GESTURE_MS, Model, OUT_OF_GESTURE_MS, Poise, Pose, ROLE_SCALE, RoleDb,
+    gesture_ms,
+};
 use crate::sound::Sound;
 use crate::text::Font;
 use crate::ui::Question;
@@ -76,14 +79,7 @@ const STAND: u32 = 100;
 const STAND_MS: f32 = 66.0;
 /// How big the plus's whole texture shows; its picture fills only the top left of it.
 const PLUS: f32 = 32.0;
-/// A gesture's frames, and the least and most it takes: some clips have half the frames of the
-/// others for the same movement.
-const GESTURE_FRAME_MS: f64 = 60.0;
-const GESTURE_MS: [f64; 2] = [1500.0, 2200.0];
-/// How long a hero takes from how it stood into its gesture, and back; and how long after the
-/// chosen one the others take it in.
-const INTO_MS: f64 = 380.0;
-const BACK_MS: f64 = 550.0;
+/// How long after the chosen hero the others take in that it goes.
 const LATER_MS: f64 = 160.0;
 /// What the hero going in does (cool, happy, bow), and the ones left behind (sad, angry).
 const GOING: [u32; 3] = [230, 150, 200];
@@ -220,11 +216,6 @@ impl Held {
             panic: self.panic,
         }
     }
-}
-
-/// How long a gesture of so many frames takes.
-fn gesture_ms(frames: u32) -> f64 {
-    (frames as f64 * GESTURE_FRAME_MS).clamp(GESTURE_MS[0], GESTURE_MS[1])
 }
 
 #[derive(Clone, Copy, Default)]
@@ -953,7 +944,7 @@ impl Select {
         let ends = now + gesture_ms(frames);
         self.going = Some(Going {
             since: now,
-            closes: ends - BACK_MS * 0.5,
+            closes: ends - OUT_OF_GESTURE_MS as f64 * 0.5,
             gestures,
         });
         Outcome::Enter(name, replace)
@@ -1222,10 +1213,9 @@ impl Select {
             gaze.nod.step(nod, 420.0, 1.0, dt.min(100.0));
         }
         // The others fall into the dark as one goes in.
-        let dark = self
-            .going
-            .as_ref()
-            .map_or(0.0, |g| smooth(0.0, INTO_MS as f32, (now - g.since) as f32));
+        let dark = self.going.as_ref().map_or(0.0, |g| {
+            smooth(0.0, INTO_GESTURE_MS, (now - g.since) as f32)
+        });
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
             let shade = match going_in {
@@ -1369,18 +1359,18 @@ impl Select {
         let frames = model.frames(vfs, db, action);
         let ms = gesture_ms(frames);
         let last = frames.saturating_sub(1) as f32;
-        let rest = 1.0 - smooth(0.0, INTO_MS as f32, since as f32);
+        let rest = 1.0 - smooth(0.0, INTO_GESTURE_MS, since as f32);
         if action == COOL.0 && since >= ms {
             // Its loop, out of the pose it ended in.
             model.put_away(vfs, db, COOL.1);
             let held = model.frames(vfs, db, COOL.1).max(1) as f32;
             let frame = ((since - ms) / GESTURE_FRAME_MS) as f32 % held;
-            let w = 1.0 - smooth(0.0, INTO_MS as f32, (since - ms) as f32);
+            let w = 1.0 - smooth(0.0, INTO_GESTURE_MS, (since - ms) as f32);
             return (COOL.1, frame, Some((COOL.0, last, w)));
         }
         let back = match action {
             _ if action == COOL.0 => 0.0,
-            _ => smooth((ms - BACK_MS) as f32, ms as f32, since as f32),
+            _ => smooth(ms as f32 - OUT_OF_GESTURE_MS, ms as f32, since as f32),
         };
         if frames < 2 || back >= 1.0 {
             return (STAND, stand, None);

@@ -8208,7 +8208,7 @@ fn draw_role_effects(
     now: f64,
 ) {
     let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
-    for (part, id) in model.glow_parts(pose.action) {
+    for (part, id) in model.glow_parts(pose) {
         let Some(id) = id else { continue };
         effects.draw_role_effects(
             vfs,

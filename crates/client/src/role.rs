@@ -408,6 +408,8 @@ pub struct Model {
     /// The body's bone each weapon hangs on where the hero stands with it put away, the left
     /// one first; set by `put_away`.
     sheaths: Option<[Option<usize>; 2]>,
+    /// It has its weapons in hand though it stands with them put away, as in a fight.
+    pub drawn: bool,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -726,15 +728,19 @@ impl Model {
 
     /// `CRole::SetActionData` puts the scythe away in gestures: its chain has no motion for them.
     fn stows_weapon(&self, action: u32) -> bool {
-        self.look.stance == SCYTHE
-            && matches!(
-                action,
-                1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | 270 | 271
-            )
+        self.look.stance == SCYTHE && action != rules::hero::SIT && is_gesture(action)
     }
 
-    pub fn glow_parts(&self, action: u32) -> [(&'static str, Option<u32>); 3] {
-        let right = self.look.right.filter(|_| !self.stows_weapon(action));
+    /// It comes back once the hands are nearly down again.
+    fn weapon_stowed(&self, pose: &Pose) -> bool {
+        self.stows_weapon(pose.action)
+            || pose
+                .fade
+                .is_some_and(|(from, _, weight)| weight > 0.15 && self.stows_weapon(from))
+    }
+
+    pub fn glow_parts(&self, pose: &Pose) -> [(&'static str, Option<u32>); 3] {
+        let right = self.look.right.filter(|_| !self.weapon_stowed(pose));
         [
             ("body", (self.look.armor != 0).then_some(self.look.armor)),
             ("r_weapon", right),
@@ -1090,7 +1096,7 @@ impl Model {
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
-        if let Some(Some(bare)) = self.clips.get(&(BARE | action)) {
+        if let Some(bare) = self.bare(action) {
             return bare.frames;
         }
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
@@ -1129,6 +1135,12 @@ impl Model {
                 })
             });
         }
+    }
+
+    /// The empty-handed motion it does `action` with, if its weapons stay put away through it.
+    fn bare(&self, action: u32) -> Option<&Clip> {
+        let away = self.sheaths.is_some() && !self.drawn && self.mount.is_empty();
+        away.then(|| self.have(BARE | action)).flatten()
     }
 
     fn find_sheaths(&self) -> Option<[Option<usize>; 2]> {
@@ -1263,8 +1275,7 @@ impl Model {
         let mut bend_legs = self.bend_legs.take();
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
-        let bare = |action| self.sheaths.and_then(|_| self.have(BARE | action));
-        let clip = bare(pose.action).or(self.have(pose.action));
+        let clip = self.bare(pose.action).or(self.have(pose.action));
         let stand = self.have(STAND);
         let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
@@ -1279,7 +1290,7 @@ impl Model {
         let plain = drop.is_none() && self.dangle.is_none() && pose.upper.is_none();
         let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
             (Some(from), _) if plain && shows(&from) => {
-                (bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
+                (self.bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
             }
             (_, Some(from)) if shows(&from) => self
                 .have(ON_FOOT | from.0)
@@ -1287,6 +1298,8 @@ impl Model {
                 .map(|c| (c, from.1, from.2)),
             _ => None,
         };
+        // The clip it left has no place for the weapon.
+        let unstowed = pose.fade.is_some_and(|(from, ..)| self.stows_weapon(from));
         // A blow's or a spell's, however much of it shows.
         let swift = pose.action >= BLOWS
             || pose.upper.is_some()
@@ -1419,20 +1432,33 @@ impl Model {
                 "v_r_weapon" => on[1],
                 _ => None,
             });
+            let bare = [
+                Some(pose.action),
+                pose.fade.filter(|_| fade.is_some()).map(|f| f.0),
+            ]
+            .map(|action| action.is_some_and(|action| self.bare(action).is_some()));
             let at = if let Some(bone) = sheath
-                && bare(pose.action).is_some()
+                && bare != [false; 2]
                 && let Some((t, body)) = trunk
             {
                 // Where it hangs as the hero stands, carried by the body.
                 let still = dummy_matrix(sm, stand, stand, i, 0.0, bones);
                 sample_whole(body, stand.and_then(|c| c.tracks.get(t)), 0.0, bones);
                 let on = bones[bone].inverse() * still;
-                match &fading {
-                    Some(fading) => fading.now[bone] * on,
-                    None => {
-                        sample_whole(body, motion(t), frame, bones);
+                let mut at = |away: bool, clip, motion, frame| {
+                    if away {
+                        sample_whole(body, motion, frame, bones);
                         bones[bone] * on
+                    } else {
+                        dummy_matrix(sm, clip, stand, i, frame, bones)
                     }
+                };
+                let now = at(bare[0], rider, motion(t), pose.frame);
+                match (&fading, fade) {
+                    (Some(fading), Some((clip, f, _))) => {
+                        fading.grip(now, at(bare[1], Some(clip), clip.tracks.get(t), f))
+                    }
+                    _ => now,
                 }
             } else if let Some(hold) = hold {
                 let motion = hold.tracks.get(i).or(sm.own_motion.as_ref());
@@ -1446,7 +1472,9 @@ impl Model {
                     }
                 };
                 let mut at = dummy(rider, pose.frame, &now_keys);
-                if let Some((from, f, w)) = fade {
+                if let Some((from, f, w)) = fade
+                    && !(unstowed && sm.lower.ends_with("_weapon"))
+                {
                     let from = dummy(Some(from), f, &from_keys);
                     at = match &fading {
                         Some(fading) => fading.grip(at, from),
@@ -1534,7 +1562,7 @@ impl Model {
         };
         for (hand, parent) in [left, right].into_iter().enumerate() {
             held_marks[hand].clear();
-            if self.stows_weapon(pose.action) {
+            if self.weapon_stowed(pose) {
                 continue;
             }
             for (i, sm) in self.held[hand].iter().enumerate() {
@@ -1543,7 +1571,9 @@ impl Model {
                     .filter(|_| hold.is_none())
                     .and_then(|c| c.held[hand].get(i))
                     .or(own);
-                let from = fade.and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
+                let from = fade
+                    .filter(|_| !unstowed)
+                    .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
                         sm,
@@ -3621,6 +3651,30 @@ impl Default for MountOffset {
             drop_t: 1.0,
         }
     }
+}
+
+/// A gesture's frames, and the least and most it takes: some clips have half the frames of the
+/// others for the same movement. A long one, as the dances are, keeps the original's pace.
+pub const GESTURE_FRAME_MS: f64 = 60.0;
+const GESTURE_MS: [f64; 2] = [1500.0, 2200.0];
+const LONG_FRAME_MS: f64 = 33.0;
+/// How long a role takes from how it stood into its gesture, and back.
+pub const INTO_GESTURE_MS: f32 = 380.0;
+pub const OUT_OF_GESTURE_MS: f32 = 550.0;
+
+pub fn is_gesture(action: u32) -> bool {
+    matches!(
+        action,
+        1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | rules::hero::SIT | 270 | 271
+    )
+}
+
+/// How long a gesture of so many frames takes.
+pub fn gesture_ms(frames: u32) -> f64 {
+    let frames = frames as f64;
+    (frames * GESTURE_FRAME_MS)
+        .clamp(GESTURE_MS[0], GESTURE_MS[1])
+        .max(frames * LONG_FRAME_MS)
 }
 
 /// How long (ms) the clip a role leaves fades into the next, so a change of motion (setting off,

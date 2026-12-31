@@ -44,7 +44,6 @@ pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP
 const STAND_MS: f32 = 66.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
-const GESTURE_FRAME_MS: f32 = 33.0;
 /// The frame a bow looses on.
 const DRAW_FRAME: f32 = 24.0;
 const BATTLE_MS: f64 = 10_000.0;
@@ -150,7 +149,7 @@ enum Act {
     Gesture {
         action: u32,
         since: f64,
-        frames: f32,
+        frames: u32,
     },
     /// Holds the hero for `hold` ms; what's left of `ms` is for show, and any order ends it.
     Attack {
@@ -1346,15 +1345,19 @@ impl Hero {
         {
             return false;
         }
-        let Some(clip) = model.clip(&db.vfs, db, action) else {
+        if model.clip(&db.vfs, db, action).is_none() {
             return false;
-        };
+        }
         self.halt();
         self.queued_turn = None;
+        model.drawn = self.in_battle(now);
+        if !model.drawn && !self.mounted {
+            model.put_away(&db.vfs, db, action);
+        }
         self.act = Act::Gesture {
             action,
             since: now,
-            frames: clip.frames as f32,
+            frames: model.frames(&db.vfs, db, action),
         };
         true
     }
@@ -1408,6 +1411,10 @@ impl Hero {
                 self.act = Act::motion(HURT, now, ms, 0.0);
             }
         }
+    }
+
+    fn in_battle(&self, now: f64) -> bool {
+        self.last_battle.is_some_and(|last| now - last < BATTLE_MS)
     }
 
     pub fn stop_gesture(&mut self, now: f64) {
@@ -1795,6 +1802,14 @@ impl Hero {
                 _ if (401..=409).contains(&from) && model.stance() == rules::stroke::SCYTHE => {
                     210.0
                 }
+                Act::Gesture { .. } => role::INTO_GESTURE_MS,
+                // Setting off waits for nothing, and a blade is put up as after any fight.
+                Act::Stand { .. }
+                    if role::is_gesture(from) && !(model.drawn && shown.0 == STAND) =>
+                {
+                    role::OUT_OF_GESTURE_MS
+                }
+                Act::Move { .. } if role::is_gesture(from) => 220.0,
                 _ => role::FADE_MS,
             };
             let (action, frame) = match self.fade {
@@ -2081,7 +2096,7 @@ impl Hero {
                 since,
                 frames,
             } = self.act
-                && now - since >= (frames * GESTURE_FRAME_MS) as f64
+                && now - since >= role::gesture_ms(frames)
             {
                 match gesture_loop(action) {
                     Some(next) if next == action => {}
@@ -2717,7 +2732,7 @@ impl Hero {
         } else {
             match self.act {
                 Act::Stand { since } => {
-                    let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
+                    let battle = self.in_battle(now);
                     let hover = if battle { 502 } else { HOVER };
                     let (action, frame_ms) = if flying && model.clip(&db.vfs, db, hover).is_some() {
                         (hover, ATTACK_FRAME_MS)
@@ -2753,9 +2768,17 @@ impl Hero {
                     since,
                     frames,
                 } => {
-                    let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
-                    let loops = gesture_loop(action) == Some(action);
-                    (action, if loops { frame % frames } else { frame })
+                    // A change of gear makes the model anew.
+                    if !model.drawn && !self.mounted {
+                        model.put_away(&db.vfs, db, action);
+                    }
+                    let (age, count) = ((now - since).max(0.0), f64::from(frames));
+                    let frame = if gesture_loop(action) == Some(action) {
+                        (age / role::GESTURE_FRAME_MS) % count
+                    } else {
+                        (age / role::gesture_ms(frames)).min(1.0) * (count - 1.0)
+                    };
+                    (action, frame as f32)
                 }
                 Act::Dash {
                     action,
