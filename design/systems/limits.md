@@ -37,6 +37,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 
 | Rule | Number |
 |---|---|
+| Walking off from the ground | Gets up first: about 0.3 seconds from sitting, 0.55 from lying; a jump, a blow or a spell does not wait |
 | Risen | 5 seconds unhurt |
 | Out of the game in a fight | The hero stays 10 seconds |
 | Killed by a hero | Nothing lost below level 40, nor again for 10 minutes (`pk.md`) |

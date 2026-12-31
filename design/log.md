@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A hero gets up as a body can
+
+Lying down goes through a squat and a seat. A hero now goes back up the same way, sits down by the first half of it, and lies down from a seat without standing up first. Told to walk, it gets up first, quicker. Before, it swung up on its heels like a plank, and out of a walk a foot rose forward into the seat. The name comes down and goes up with the head.
+
+From the owner: it has to be possible for a real body.
+
 ## 2026-12-31: Emotes in the game take their time too
 
 An emote, the hero's own or another player's, now goes at the pace of the first screen's gestures, and passes in and out of the way the hero stood. Long dances keep the original's pace. Sheathed weapons stay sheathed, unless the hero fought in the last ten seconds and has them in hand. The scythe is still put away for an emote, and comes back once the hands are down. Walking off or striking breaks an emote at once, as before.
