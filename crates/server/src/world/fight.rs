@@ -2525,7 +2525,9 @@ impl World {
             (_, Some(_)) => shot(THROW_MS),
             _ if pistol => shot(rules::gear::PISTOL_MS),
             _ => {
-                let met = rules::stroke::of(p.look.stance, p.look.body, action).meet(far, gap);
+                let look = &p.look;
+                let met = rules::stroke::of(look.stance, look.body, action, look.mount.is_some())
+                    .meet(far, gap);
                 (met.ms, met.free)
             }
         };

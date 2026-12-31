@@ -229,6 +229,65 @@ fn clips(stance: u32) -> [Clips; 2] {
     }
 }
 
+/// The same in the saddle, where many weapons share a clip and a man's third is his first.
+fn mounted_clips(stance: u32) -> [Clips; 2] {
+    match stance {
+        674 | 675 => [RIDING_RAPIER, RIDING_RAPIER],
+        610 | 673 => [RIDING_BEADS, RIDING_BEADS],
+        SCYTHE => [CHAIN, CHAIN],
+        0 | 450 | 460 | 480 | 481 | 751..=758 => [RIDING_SHORT, RIDING_SHORT],
+        510..=580 => [RIDING_POLEARM, RIDING_POLEARM],
+        672 => [
+            &[
+                [11.0, 0.0, 12.5, 1.9, 0.0],
+                [11.0, 0.0, 12.2, 1.5, 0.0],
+                [15.0, 0.9, 17.0, 2.6, 0.0],
+            ],
+            &[
+                [11.0, 0.0, 12.3, 1.7, 0.0],
+                [15.0, 0.9, 17.0, 2.8, 0.0],
+                [11.0, 0.0, 12.3, 1.7, 0.0],
+            ],
+        ],
+        679 => [
+            &[
+                [11.0, 1.8, 13.0, 2.9, 0.0],
+                [5.0, 1.3, 8.0, 6.4, 0.0],
+                [6.0, 0.9, 9.0, 5.4, 0.0],
+            ],
+            &[
+                [11.0, 0.0, 12.3, 2.1, 0.0],
+                [5.0, 1.3, 8.0, 6.4, 0.0],
+                [11.0, 0.0, 12.3, 2.1, 0.0],
+            ],
+        ],
+        611..=699 => [
+            &[
+                [11.0, 0.0, 12.3, 2.6, 0.0],
+                [11.0, 0.0, 12.2, 1.8, 0.0],
+                [12.5, 0.4, 15.5, 2.5, 0.0],
+            ],
+            &[
+                [11.0, 0.0, 12.3, 1.9, 0.0],
+                [12.0, 0.4, 15.0, 2.8, 0.0],
+                [11.0, 0.0, 12.3, 1.9, 0.0],
+            ],
+        ],
+        _ => [
+            &[
+                [12.0, 0.0, 13.5, 2.4, 0.0],
+                [12.0, 0.4, 13.5, 2.5, 0.0],
+                [11.0, 0.5, 14.0, 2.7, 0.0],
+            ],
+            &[
+                [12.0, 0.0, 13.7, 2.4, 0.0],
+                [11.0, 0.5, 13.0, 2.8, 0.0],
+                [12.0, 0.0, 13.7, 2.4, 0.0],
+            ],
+        ],
+    }
+}
+
 /// The scythe's stance: its chain draws out to its foe.
 pub const SCYTHE: u32 = 511;
 
@@ -266,6 +325,23 @@ const RAPIER: Clips = &[
     [6.5, 2.2, 7.5, 3.0, 0.0],
     [4.0, 0.0, 7.0, 3.2, 0.8],
 ];
+/// A chop, a sweep and a thrust.
+const RIDING_RAPIER: Clips = &[
+    [6.7, 0.0, 8.3, 2.8, 0.0],
+    [1.0, 0.9, 4.0, 2.4, 0.0],
+    [1.0, 1.0, 5.0, 2.8, 0.0],
+];
+const RIDING_BEADS: Clips = &[
+    [6.0, 0.2, 10.0, 1.3, 0.0],
+    [4.0, 0.0, 8.0, 1.2, 0.0],
+    [9.0, 0.0, 13.0, 0.5, 0.0],
+];
+const RIDING_SHORT: Clips = &[[11.5, 0.0, 13.0, 1.3, 0.0]];
+const RIDING_POLEARM: Clips = &[
+    [14.5, 0.0, 17.5, 2.0, 0.0],
+    [10.0, 0.4, 18.0, 2.0, 0.0],
+    [14.5, 0.0, 17.5, 2.0, 0.0],
+];
 const KATARS: Clips = &[
     [6.5, 2.0, 8.0, 3.5, 1.1],
     [2.5, 1.4, 4.0, 4.2, 1.0],
@@ -277,9 +353,13 @@ const EPIC: Clips = &[
     [5.0, 1.2, 7.0, 6.6, 1.1],
 ];
 
-/// The stroke of clip `action` of a hero of `body` in `stance`.
-pub fn of(stance: u32, body: u32, action: u32) -> Stroke {
-    let clips = clips(stance)[usize::from(body % 10 >= 3)];
+/// The stroke of clip `action` of a hero of `body` in `stance`, on foot or `mounted`.
+pub fn of(stance: u32, body: u32, action: u32, mounted: bool) -> Stroke {
+    let clips = if mounted {
+        mounted_clips(stance)
+    } else {
+        clips(stance)
+    }[usize::from(body % 10 >= 3)];
     let clip = (action.max(401) as usize - 401) % clips.len();
     let [start, near, strike, far, step] = clips[clip];
     Stroke {
@@ -326,11 +406,12 @@ mod tests {
     #[test]
     fn every_stroke_touches_a_foe_in_reach_sooner_the_nearer_it_is() {
         for stance in (0..=760).chain([SCYTHE]) {
-            for (body, action) in [1, 3]
+            for (body, action, mounted) in [1, 3]
                 .into_iter()
                 .flat_map(|b| (401..=409).map(move |a| (b, a)))
+                .flat_map(|(b, a)| [false, true].map(|mounted| (b, a, mounted)))
             {
-                let s = of(stance, body, action);
+                let s = of(stance, body, action, mounted);
                 assert!(
                     s.start < s.strike && s.near < s.far,
                     "{stance} {body} {action}"

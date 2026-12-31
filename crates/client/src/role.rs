@@ -829,6 +829,12 @@ impl Model {
         self.look.stance
     }
 
+    /// How blow `action` strikes.
+    pub fn stroke(&self, action: u32) -> rules::stroke::Stroke {
+        let Look { stance, body, .. } = self.look;
+        rules::stroke::of(stance, body, action, self.has_mount())
+    }
+
     pub fn armor(&self) -> u32 {
         self.look.armor
     }
@@ -943,6 +949,13 @@ impl Model {
         let (look, stance) = (self.look.body, self.look.stance);
         if action == LOADS {
             return self.loads(vfs, db);
+        }
+        // The rapier's own clips are all on foot; a rider's know the pistol.
+        if mount_id.is_some()
+            && stance == rules::gear::PISTOL_STANCE
+            && (404..=406).contains(&action)
+        {
+            return self.read_clip(vfs, db, action - 3, mount_id);
         }
         let stand_in = self.stand_in(db, action);
         let partner = match (stance, action) {

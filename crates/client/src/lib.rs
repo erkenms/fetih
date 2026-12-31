@@ -12218,7 +12218,7 @@ fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
     for weapon in [510009, 511009, 560009, 420009, 601009] {
         wield(&mut game, weapon);
         for action in 401..=403 {
-            let stroke = rules::stroke::of(game.model.stance(), 3, action);
+            let stroke = game.model.stroke(action);
             for (gap, far) in [skill::SWING_MS, 700.0, 600.0]
                 .into_iter()
                 .flat_map(|gap| [1.0, 2.0, 3.5].map(|far| (gap, far)))
@@ -12249,10 +12249,7 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
             (Some(_), _) => skill::DRAW_MS,
             (_, Some(_)) => skill::THROW_MS,
             _ => {
-                let (stance, look) = (game.model.stance(), game.model.look());
-                rules::stroke::of(stance, look, 401)
-                    .meet(2.0, skill::SWING_MS)
-                    .ms
+                game.model.stroke(401).meet(2.0, skill::SWING_MS).ms
             }
         };
         assert_eq!(held(&mut game).0, hit, "class {class}");

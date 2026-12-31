@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A rider's blade comes down
+
+On a steed the pirate's plain blows all played one bare-handed swing, stopped with the arm still up; Windstorm began it three times. He now chops, sweeps and thrusts. With every melee weapon but the scythe a rider's blow now lands as the blade reaches the foe, and the steed steps up to one out of its reach.
+
+- From Conquer, its three clips of a rapier in the saddle.
+
+A scripted pirate and trojan were filmed on a practice target. No person has played it.
+
 ## 2026-12-31: FatalSpin comes with every third blow
 
 FatalSpin's wheel leaves with every third plain blow while FatalStrike lasts, at each of its levels. Before, each blow had a 25-45% chance of it. The blows that flash the ninja to an enemy neither count nor send it. It leaves as her hand starts to move, not as the blow would land.

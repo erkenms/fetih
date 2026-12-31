@@ -1727,7 +1727,7 @@ impl Hero {
         }
         let stance = model.stance();
         let at = (facing(target - self.pos), cells_between(self.pos, target));
-        let (to, tip) = self.lunge(rules::stroke::of(stance, model.look(), action), at, stance);
+        let (to, tip) = self.lunge(model.stroke(action), at, stance);
         if let Some((chain, tip)) = self.chain.as_mut().zip(tip) {
             chain.at = tip;
         }
@@ -1773,11 +1773,11 @@ impl Hero {
                 rules::skill::THROW_MS,
             ),
             stance if rules::gear::shoots_pistol(stance, action) => {
-                let stroke = rules::stroke::of(stance, model.look(), action);
+                let stroke = model.stroke(action);
                 shot(stroke.strike, rules::gear::PISTOL_MS)
             }
             stance => {
-                let stroke = rules::stroke::of(stance, model.look(), action);
+                let stroke = model.stroke(action);
                 let met = stroke.meet(far, gap);
                 let windup = met.windup as f32;
                 let from = (stroke.start - windup / 22.0).max(0.0);
@@ -2965,7 +2965,7 @@ impl Hero {
         if let Some((_, was)) = &mut self.last_attack {
             *was = action;
         }
-        let stroke = rules::stroke::of(stance, model.look(), action);
+        let stroke = model.stroke(action);
         let met = stroke.meet(far, rules::skill::SWING_MS);
         let touch = (land - now).max(1.0) as f32;
         let windup = touch * 0.4;
