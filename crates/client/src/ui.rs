@@ -256,7 +256,16 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 27] = [
+const GROUPS: &[(&str, &[&str])] = &[
+    ("tree", &["tree"]),
+    ("quest", &["quest"]),
+    ("141", &["141", "268"]),
+    ("456", &["456"]),
+    ("454", &["454"]),
+    ("367", &["367"]),
+    ("452", &["452"]),
+    ("boothprompt", &["boothprompt"]),
+    ("296", &["296"]),
     ("gift", &["gift"]),
     ("heart", &["heart"]),
     ("402", &["402", "404", "530"]),
@@ -2553,7 +2562,11 @@ impl Ui {
         }
         place("428-1681", Vec2::new(9.0, 16.0), None);
         let emotes = EMOTE_TAB.y + EMOTE_PAGE.y + 2.0 * EMOTE_PAD.y + 4.0;
-        place("0-367", bar - Vec2::new(0.0, emotes), None);
+        place(
+            "0-367",
+            bar - Vec2::new(0.0, emotes),
+            Some(EMOTE_PAGE + 2.0 * EMOTE_PAD + Vec2::Y * EMOTE_TAB.y),
+        );
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
@@ -3448,6 +3461,17 @@ impl Ui {
         } else if let Some((group, grab)) = self.moving {
             self.put_window(group, self.mouse - grab);
         }
+    }
+
+    /// Windows whose home or size depends on their contents or the current screen.
+    fn layout_window(&mut self, key: &str, home: Vec2, size: Vec2) -> Vec2 {
+        let group = self.group(key.strip_prefix("0-").unwrap()).unwrap();
+        let control = self.controls.entry(key.into()).or_default();
+        (control.base, control.pos, control.size) = (0, home, size);
+        let limit = (self.screen - size).max(Vec2::ZERO);
+        let offset = self.offsets.entry(group).or_default();
+        *offset = offset.clamp(-home, limit - home);
+        home + *offset
     }
 
     /// Moves a window to `offset`, or as near as the screen has room.
@@ -5207,8 +5231,7 @@ impl Ui {
     /// A question round `center`, answered by `keys`.
     fn question(&mut self, pen: &mut Pen, center: Vec2, ask: &str, keys: [&str; 2]) {
         let mut question = Question::new(&self.font, ask, center, 14.);
-        let limit = (self.screen - question.size).max(Vec2::ZERO);
-        question.at = question.at.clamp(Vec2::ZERO, limit).floor();
+        question.at = self.layout_window("0-452", question.at.floor(), question.size);
         question.draw(pen, &self.font);
         self.touch("0-452", question.at, question.size, false);
         self.yes_or_no(pen, question.foot(), keys);
@@ -7769,6 +7792,16 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
         };
+        if let Some(window) = key.strip_prefix("0-")
+            && let Some(group) = self.group(window)
+        {
+            self.down = Some(key);
+            let offset = self.offset(group);
+            self.moving = Some((group, self.mouse - offset));
+            self.settle = None;
+            (self.row_target, self.gliding) = (offset, false);
+            return Hit::Handled;
+        }
         let keeps = ["145-", "174-", "whisper ", "141-", "268-", "456-"];
         if !keeps.iter().any(|k| key.starts_with(k))
             && !matches!(
@@ -7840,15 +7873,6 @@ impl Ui {
         if self.bar_press(&key) {
             return Hit::Handled;
         }
-        if let Some(window) = key.strip_prefix("0-")
-            && let Some(group) = self.group(window)
-        {
-            let offset = self.offset(group);
-            self.moving = Some((group, self.mouse - offset));
-            self.settle = None;
-            (self.row_target, self.gliding) = (offset, false);
-            return Hit::Handled;
-        }
         // The chat's slider is held, not clicked.
         if key == "357-1198" {
             return self.activate(&key);
@@ -7864,6 +7888,7 @@ impl Ui {
             && !ROWS.contains(&group)
         {
             self.place(&[group]);
+            return Hit::Handled;
         }
         if let Some(key) = down.as_deref()
             && ["booth-", "bank-", "face-"]

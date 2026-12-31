@@ -10089,7 +10089,7 @@ impl ApplicationHandler for App {
         // Keys let go behind the curtain still count, or the hero walks on after it lifts.
         let input = match &event {
             WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
-            WindowEvent::MouseWheel { .. } => true,
+            WindowEvent::MouseWheel { .. } | WindowEvent::PinchGesture { .. } => true,
             WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
             _ => false,
         };
@@ -10141,8 +10141,16 @@ impl ApplicationHandler for App {
                     self.game.mouse_release(button, mouse, now);
                 }
             }
-            WindowEvent::PinchGesture { delta, .. } if self.game.editing() => {
-                self.game.editor_zoom((delta as f32).exp(), true);
+            WindowEvent::PinchGesture { delta, .. } => {
+                let factor = (delta as f32).exp();
+                let mouse = self.game.ui.mouse;
+                if self.game.editing() {
+                    self.game.editor_zoom(factor, true);
+                } else if !self.game.settings.over(mouse)
+                    && !(self.game.gm.open && self.game.gm.board.over(mouse))
+                {
+                    self.game.ui.zoom_tree(factor);
+                }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 if !self.game.editing() && self.game.settings.over(self.game.ui.mouse) {

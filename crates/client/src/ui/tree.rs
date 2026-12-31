@@ -318,26 +318,23 @@ impl Ui {
     }
 
     /// The window's place and size.
-    fn tree_frame(&self) -> (Vec2, Vec2) {
+    fn tree_frame(&mut self) -> (Vec2, Vec2) {
         // The minimap stays clear too, with the buttons beside it.
         let right = if self.minimap_open { MAP } else { MARGIN.x };
         let room = self.screen - Vec2::new(LEFT + right, MARGIN.y + BELOW);
         let size = room.min(WINDOW).max(Vec2::new(480.0, 320.0));
         let at = Vec2::new(LEFT + ((room.x - size.x) / 2.0).max(0.0), MARGIN.y);
-        (at.round(), size.round())
+        (
+            self.layout_window("0-tree", at.round(), size.round()),
+            size.round(),
+        )
     }
 
     fn tree_view_rect(&self) -> (Vec2, Vec2) {
-        let (at, size) = self.tree_frame();
+        let (at, size) = (self.at("0-tree").unwrap(), self.size("0-tree"));
         let [left, top, right, bottom] = ROUND;
         let corner = Vec2::new(left, top);
         (at + corner, size - corner - Vec2::new(right, bottom))
-    }
-
-    /// Where a tree point shows.
-    fn tree_to_screen(&self, view: &TreeView, p: Vec2) -> Vec2 {
-        let (at, size) = self.tree_view_rect();
-        at + size / 2.0 + (p - view.look) * view.zoom
     }
 
     pub(super) fn tree_window(&mut self, pen: &mut Pen, hero: &Hero) {
@@ -364,10 +361,12 @@ impl Ui {
 
         let (at, window) = self.tree_frame();
         let title = data::text("tree_title");
-        self.titled_panel(pen, "tree-frame", (at, window), title, false);
+        self.titled_panel(pen, "0-tree", (at, window), title, false);
         self.close_button(pen, "tree-close", at + Vec2::new(window.x - 27.0, 8.0));
 
         let clip = self.tree_view_rect();
+        let center = clip.0 + clip.1 / 2.0;
+        let to_screen = |p: Vec2| center + (p - view.look) * view.zoom;
         pen.fill(clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
         if let Some(size) = pen.gfx.texture_size(SKY) {
             let size = size * (clip.1 / size).max_element();
@@ -376,7 +375,7 @@ impl Ui {
         }
         if pen.gfx.texture_size(MOON).is_some() {
             let size = Vec2::splat(MOON_SIDE * view.zoom);
-            let at = self.tree_to_screen(&view, Vec2::ZERO) - size / 2.0;
+            let at = to_screen(Vec2::ZERO) - size / 2.0;
             Self::tree_quad(pen.f, MOON, at, size, WHOLE, SKY_LIGHT, clip);
         }
         self.hot.push(("tree-bg".into(), clip.0, clip.1, false));
@@ -397,7 +396,7 @@ impl Ui {
         let screen: Vec<Vec2> = tree()
             .nodes
             .iter()
-            .map(|n| self.tree_to_screen(&view, Vec2::from_array(n.at)))
+            .map(|n| to_screen(Vec2::from_array(n.at)))
             .collect();
         let pulse = 0.5 + 0.5 * (self.clock as f32 / 450.0).sin();
 
@@ -488,6 +487,7 @@ impl Ui {
         }
 
         // Nodes: a glow under what's held, the picture cut round, the ring.
+        let mut ranks = Vec::new();
         let woman = hero.body % 10 < 3;
         for (i, n) in tree().nodes.iter().enumerate() {
             let (frame, units) = ring(&n.kind);
@@ -641,32 +641,35 @@ impl Ui {
                 self.hot.push((format!("tree-node {i}"), p, s, true));
             }
 
-            // A rank under its ring.
-            let under = at + Vec2::new(0.0, edge(&n.kind) * view.zoom + 3.0);
-            let label = (!matches!(n.kind, NodeKind::Start(_)) && n.ranks > 1 && (held || hover))
-                .then(|| (format!("{}/{}", t.rank(i), n.ranks), RANK_PX, held));
-            if let Some((text, px, bright)) = label {
-                let w = self.font.width(&text, px);
-                let p = (under - Vec2::new(w / 2.0, 0.0)).round();
-                let inside =
-                    p.cmpge(clip.0).all() && (p + Vec2::new(w, px)).cmple(clip.0 + clip.1).all();
-                if inside {
-                    let color = if bright {
-                        kit::BRASS
-                    } else {
-                        [0.86, 0.89, 0.96, 1.0]
-                    };
-                    for d in [
-                        Vec2::ONE,
-                        Vec2::NEG_ONE,
-                        Vec2::new(1.0, -1.0),
-                        Vec2::new(-1.0, 1.0),
-                    ] {
-                        self.font
-                            .draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], pen.dpi);
-                    }
-                    self.font.draw(gfx, f, &text, p, px, color, pen.dpi);
+            if !matches!(n.kind, NodeKind::Start(_)) && n.ranks > 1 && (held || hover) {
+                let under = at + Vec2::Y * (edge(&n.kind) * view.zoom + 3.0);
+                ranks.push((under, format!("{}/{}", t.rank(i), n.ranks), held));
+            }
+        }
+
+        // At low zoom a neighbouring ring can cover the rank.
+        let px = (RANK_PX * (view.zoom / ZOOM.1).max(1.0)).round();
+        for (under, text, held) in ranks {
+            let w = self.font.width(&text, px);
+            let p = (under - Vec2::new(w / 2.0, 0.0)).round();
+            let inside =
+                p.cmpge(clip.0).all() && (p + Vec2::new(w, px)).cmple(clip.0 + clip.1).all();
+            if inside {
+                let color = if held {
+                    kit::BRASS
+                } else {
+                    [0.86, 0.89, 0.96, 1.0]
+                };
+                for d in [
+                    Vec2::ONE,
+                    Vec2::NEG_ONE,
+                    Vec2::new(1.0, -1.0),
+                    Vec2::new(-1.0, 1.0),
+                ] {
+                    self.font
+                        .draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], pen.dpi);
                 }
+                self.font.draw(gfx, f, &text, p, px, color, pen.dpi);
             }
         }
 
@@ -1093,7 +1096,10 @@ impl Ui {
         if self.tree.is_none() {
             return false;
         }
-        let Some(key) = self.hit(self.mouse).filter(|key| key.starts_with("tree-")) else {
+        let Some(key) = self
+            .hit(self.mouse)
+            .filter(|key| *key == "0-tree" || key.starts_with("tree-"))
+        else {
             return false;
         };
         if let Some(i) = key
@@ -1114,21 +1120,23 @@ impl Ui {
         true
     }
 
-    /// The wheel over the window zooms about the mouse; true if it was there.
     pub fn scroll_tree(&mut self, lines: f32) -> bool {
-        let (center, over) = {
-            let (at, size) = self.tree_view_rect();
-            (
-                at + size / 2.0,
-                self.tree.is_some() && self.hit(self.mouse).is_some_and(|k| k.starts_with("tree-")),
-            )
-        };
-        let Some(view) = self.tree.as_mut().filter(|_| over) else {
+        self.zoom_tree(1.15f32.powf(lines))
+    }
+
+    pub fn zoom_tree(&mut self, factor: f32) -> bool {
+        if self.tree.is_none() || self.layer_at(self.mouse) != Some("tree") {
             return false;
-        };
+        }
+        let (at, size) = self.tree_view_rect();
+        let center = at + size / 2.0;
+        let view = self.tree.as_mut().unwrap();
         let under = view.look + (self.mouse - center) / view.zoom;
-        view.zoom = (view.zoom * 1.15f32.powf(lines)).clamp(ZOOM.0, ZOOM.2);
+        view.zoom = (view.zoom * factor).clamp(ZOOM.0, ZOOM.2);
         view.look = under - (self.mouse - center) / view.zoom;
+        if view.grab.is_some() {
+            view.grab = Some((self.mouse, view.look));
+        }
         true
     }
 
