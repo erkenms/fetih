@@ -1302,14 +1302,8 @@ impl Select {
                     lift,
                     ground: 0.0,
                     scale: HERO_SCALE,
-                    tip: None,
-                    upper: None,
-                    mount: None,
-                    mount_blend: None,
-                    mount_offset: None,
                     fade,
-                    slid: [Vec2::ZERO; 2],
-                    onto: None,
+                    ..Pose::default()
                 };
                 let alpha = if leaves { shown * 0.45 } else { shown };
                 let first = pen.f.cut();

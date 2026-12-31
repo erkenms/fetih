@@ -420,6 +420,108 @@ pub struct Model {
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
     pub ready: Option<(Vec2, Hull)>,
     pub mesh: RoleMesh,
+    /// How the body was last built, and the time before.
+    seen: [Drawn; 2],
+    /// How it was as the fade it is in began.
+    left: Option<Left>,
+}
+
+/// A body as it was drawn, but for how it held itself (`Poise`).
+#[derive(Default)]
+struct Drawn {
+    at: f64,
+    /// Each mesh's bones, by `Skin::part`.
+    parts: Vec<(usize, Vec<Mat4>)>,
+    marks: Vec<Option<Mat4>>,
+}
+
+impl Drawn {
+    fn part(&self, part: usize) -> Option<&[Mat4]> {
+        (self.parts.iter().find(|(p, _)| *p == part)).map(|(_, bones)| &bones[..])
+    }
+}
+
+/// How a body was as it began to fade into another motion, however far it was in the one before.
+struct Left {
+    /// When that was, as `Pose::began`.
+    began: f64,
+    was: Drawn,
+    /// How each bone turned then against the one it hangs from, and how the first one went, a ms.
+    going: Vec<(Vec3, Vec3)>,
+    /// Which foot steps first, if they step.
+    first: Option<Option<usize>>,
+}
+
+impl Left {
+    /// The way it went dies away over about this long: nothing with weight stops at once.
+    const COASTS_MS: f32 = 70.0;
+
+    fn new(began: f64, was: Drawn, before: &Drawn, trunk: Option<(usize, &SubMesh)>) -> Self {
+        let dt = (was.at - before.at) as f32;
+        let going = trunk
+            .filter(|_| dt > 1.0 && dt < 60.0)
+            .and_then(|(i, sm)| Some((sm, was.part(i)?, before.part(i)?)))
+            .filter(|(_, was, before)| was.len() == before.len())
+            .map(|(sm, was, before)| {
+                let rig = Rig::of(was.len());
+                // A knee and an elbow go no further than straight.
+                let hinge = |bone: usize| {
+                    rig.is_some_and(|r| {
+                        r.legs.iter().any(|leg| bone == leg.start + CALF)
+                            || r.arms.iter().any(|arm| bone == arm.start + FOREARM)
+                    })
+                };
+                let speed = |j: &Joint| {
+                    let hung = |all: &[Mat4]| {
+                        let on = j.from.map_or(Mat4::IDENTITY, |p| all[p]);
+                        (turns(&on) && turns(&all[j.bone])).then(|| on.inverse() * all[j.bone])
+                    };
+                    let (a, b) = (hung(before)?, hung(was)?);
+                    let turn = |m: Mat4| m.to_scale_rotation_translation().1;
+                    let turned = (turn(b) * turn(a).inverse()).normalize();
+                    let turned = if turned.w < 0.0 { -turned } else { turned };
+                    let most = if hinge(j.bone) { 0.1 } else { 0.7 } / Self::COASTS_MS;
+                    let spin = (turned.to_scaled_axis() / dt).clamp_length_max(most);
+                    let goes = if j.from.is_none() {
+                        (b.transform_point3(j.at) - a.transform_point3(j.at)) / dt
+                    } else {
+                        Vec3::ZERO
+                    };
+                    let goes = goes.clamp_length_max(20.0 / Self::COASTS_MS);
+                    (spin.is_finite() && goes.is_finite()).then_some((spin, goes))
+                };
+                (sm.joints.iter())
+                    .map(|j| speed(j).unwrap_or_default())
+                    .collect()
+            })
+            .unwrap_or_default();
+        Self {
+            began,
+            was,
+            going,
+            first: None,
+        }
+    }
+
+    /// The bones of the trunk `age` ms on, had nothing else begun.
+    fn trunk(&self, i: usize, joints: &[Joint], age: f32) -> Option<Vec<Mat4>> {
+        let was = self.was.part(i)?;
+        let mut bones = was.to_vec();
+        let gone = Self::COASTS_MS * (1.0 - (-age.max(0.0) / Self::COASTS_MS).exp());
+        for (j, (spin, goes)) in joints.iter().zip(&self.going) {
+            let on = |all: &[Mat4]| j.from.map_or(Mat4::IDENTITY, |p| all[p]);
+            if !turns(&on(was)) || !turns(&was[j.bone]) {
+                continue;
+            }
+            let hung = on(was).inverse() * was[j.bone];
+            let at = hung.transform_point3(j.at);
+            let turn = Mat4::from_translation(at + *goes * gone)
+                * Mat4::from_quat(Quat::from_scaled_axis(*spin * gone))
+                * Mat4::from_translation(-at);
+            bones[j.bone] = on(&bones) * turn * hung;
+        }
+        Some(bones)
+    }
 }
 
 /// The place the mesh `name` marks.
@@ -538,6 +640,9 @@ fn guide_chain(mesh: &Mesh, world: &mut [Vec3A], tip: Vec3, w: f32) -> Option<Ve
 }
 
 /// One mesh to skin.
+/// Where the parts of what is in the hands begin (`Skin::part`), after the body's.
+const HELD: usize = 1000;
+
 struct Skin<'a> {
     sm: &'a SubMesh,
     of: Of,
@@ -545,6 +650,8 @@ struct Skin<'a> {
     frame: f32,
     /// The motion it leaves, that one's frame, and how much of it still shows.
     from: Option<(&'a Motion, f32, f32)>,
+    /// Which mesh of the body or the hands it is.
+    part: usize,
     /// A cast's motion over it.
     cast: Option<&'a Motion>,
     parent: Mat4,
@@ -796,6 +903,7 @@ impl Model {
                 for (l, r) in left.iter_mut().zip(right) {
                     l.lead_into(r);
                     r.lead_into(l);
+                    l.round(r);
                 }
             }
         }
@@ -1278,17 +1386,25 @@ impl Model {
         self.last_rider_lift
     }
 
+    /// Goes on from how the hero stood in `was`, which it wore until now.
+    pub fn take_over(&mut self, was: &mut Self) {
+        if self.look.body == was.look.body {
+            (self.seen, self.left) = (std::mem::take(&mut was.seen), was.left.take());
+        }
+    }
+
     /// Skins the model as `pose` has it into world-pixel vertices around its feet.
     pub fn build(&mut self, pose: &Pose, look: &Graphics, out: &mut RoleMesh) {
         let mut room = std::mem::take(&mut self.room);
         let mut marks = std::mem::take(&mut self.marks);
         let mut held_marks = std::mem::take(&mut self.held_marks);
         let mut bend_legs = self.bend_legs.take();
+        let (mut kept, mut seen) = (self.left.take(), std::mem::take(&mut self.seen));
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
         let clip = self.bare(pose.action).or(self.have(pose.action));
         let stand = self.have(STAND);
-        let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
+        let shows = |&(_, _, w): &(u32, f32, f32)| w.max(pose.late) > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
         let air = drop.and_then(|m| self.have(ON_FOOT | JUMP).filter(|_| m.unmounted_rider));
         let foot = drop
@@ -1298,7 +1414,8 @@ impl Model {
         let hold = self.dangle.and_then(|_| self.have(HOLD));
         let frame = if hold.is_some() { 0.0 } else { pose.frame };
         // Mount drops and held figures pose themselves; a cast overlay already blends.
-        let plain = drop.is_none() && self.dangle.is_none() && pose.upper.is_none();
+        let gathers = drop.is_some_and(|m| m.seat == 0.0) && pose.fade.is_some();
+        let plain = (drop.is_none() || gathers) && self.dangle.is_none() && pose.upper.is_none();
         let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
             (Some(from), _) if plain && shows(&from) => {
                 (self.bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
@@ -1377,6 +1494,7 @@ impl Model {
             skins.extend(self.mount.iter().filter(|sm| !sm.dummy).map(|sm| Skin {
                 sm,
                 of: Of::Mount,
+                part: 0,
                 motion: mount_motion(sm, clip, stand),
                 frame,
                 from: from.and_then(|(c, f, w)| Some((c.mount.get(sm.track)?, f, w))),
@@ -1393,14 +1511,43 @@ impl Model {
                 None => m.rider_lift,
             }
         });
+        // It goes on from how it was last drawn: another fade may not have been over.
+        let whole = plain && (gathers || self.mount.is_empty());
+        let live = pose.now > 0.0;
+        if let Some(began) = pose.began.filter(|_| live && whole && fade.is_some())
+            && kept.as_ref().is_none_or(|l| l.began != began)
+        {
+            let [was, before] = std::mem::take(&mut seen);
+            let fresh = !was.parts.is_empty() && pose.now - was.at < 100.0;
+            kept = fresh.then(|| Left::new(began, was, &before, trunk));
+        }
+        let mut was =
+            (kept.as_mut()).filter(|l| whole && fade.is_some() && pose.began == Some(l.began));
+        let coasts = (was.as_ref()).and_then(|l| {
+            let (i, sm) = trunk?;
+            l.trunk(i, &sm.joints, (pose.now - l.began) as f32)
+        });
+        let mut drawn = Drawn {
+            at: pose.now,
+            ..Drawn::default()
+        };
+        let late = |bones: usize| {
+            let rig = Rig::of(bones).filter(|_| pose.late > 0.0)?;
+            Some((rig, pose.late))
+        };
         let fading = fade.and_then(|(from, f, w)| {
             let (i, sm) = trunk?;
             let mut fading = Between::new(sm, motion(i), frame, from.tracks.get(i), f, w)?;
+            if let Some(coasts) = coasts.as_ref().filter(|c| c.len() == fading.to.len()) {
+                fading.from.clone_from(coasts);
+                fading.marked = was.as_ref().and_then(|l| l.was.part(i)).map(<[_]>::to_vec);
+            }
             let start = onto.map(|f| {
                 sample_whole(sm, motion(i), f, starts);
                 &starts[..]
             });
-            carry_bones(&sm.joints, &mut fading.now, start, &fading.from, w);
+            let late = late(fading.now.len());
+            carry_bones(&sm.joints, &mut fading.now, start, &fading.from, w, late);
             Some(fading)
         });
         let steps = (fading.as_ref())
@@ -1414,8 +1561,17 @@ impl Model {
                     let on = Vec3::new(on.x, on.y / TILT_DEG.to_radians().sin(), 0.0);
                     turned.transform_vector3(on) / pose.scale
                 });
-                fading.steps(others, Footing::of(from, pose.action)?, slid)
+                let mut still = Vec::new();
+                sample_whole(sm, stand.and_then(|c| c.tracks.get(i)), 0.0, &mut still);
+                let mut plan = None;
+                let was_trunk = was.as_ref().and_then(|l| l.was.part(i)).map(<[_]>::to_vec);
+                let was_trunk = was_trunk.as_deref();
+                let first = was.as_mut().map_or(&mut plan, |l| &mut l.first);
+                let footing = Footing::of(from, pose.action)?;
+                let now = was_trunk.unwrap_or(&fading.from);
+                fading.steps(others, &still, now, footing, (slid, pose.turned), first)
             });
+        let was = was.map(|l| &l.was);
         // The body at the frames its clips have round this one, for its hands to go with it.
         let keys = |clip: Option<&Clip>, frame: f32| {
             let (i, sm) = trunk.filter(|_| swift)?;
@@ -1436,6 +1592,7 @@ impl Model {
                 skins.push(Skin {
                     sm,
                     of: Of::Body,
+                    part: i,
                     motion: motion(i),
                     frame,
                     from: fade.and_then(|(c, f, w)| Some((c.tracks.get(i)?, f, w))),
@@ -1480,7 +1637,10 @@ impl Model {
                 let now = at(bare[0], rider, motion(t), pose.frame);
                 match (&fading, fade) {
                     (Some(fading), Some((clip, f, _))) => {
-                        fading.grip(now, at(bare[1], Some(clip), clip.tracks.get(t), f))
+                        let from = was.and_then(|was| *was.marks.get(i)?);
+                        let from =
+                            from.unwrap_or_else(|| at(bare[1], Some(clip), clip.tracks.get(t), f));
+                        fading.grip(now, from)
                     }
                     _ => now,
                 }
@@ -1499,7 +1659,8 @@ impl Model {
                 if let Some((from, f, w)) = fade
                     && !(unstowed && sm.lower.ends_with("_weapon"))
                 {
-                    let from = dummy(Some(from), f, &from_keys);
+                    let from = (was.and_then(|was| *was.marks.get(i)?))
+                        .unwrap_or_else(|| dummy(Some(from), f, &from_keys));
                     at = match &fading {
                         Some(fading) => fading.grip(at, from),
                         None => blend_mat(at, from, w, None),
@@ -1533,6 +1694,12 @@ impl Model {
             };
             marks.push(Some(body_root * at));
         }
+        if let Some(steps) = &steps {
+            for at in marks.iter_mut().flatten() {
+                at.w_axis.z += steps.down;
+            }
+        }
+        drawn.marks.clone_from(&marks);
         let mut dangling = None;
         if let Some(dangle) = self.dangle.filter(|_| self.mount.is_empty())
             && let Some((i, sm)) = trunk
@@ -1572,6 +1739,7 @@ impl Model {
         skins.extend(self.head.iter().filter(|sm| !sm.dummy).map(|sm| Skin {
             sm,
             of: Of::Head,
+            part: 0,
             motion: sm.own_motion.as_ref(),
             frame: pose.frame,
             from: None,
@@ -1602,6 +1770,7 @@ impl Model {
                     skins.push(Skin {
                         sm,
                         of: Of::Held,
+                        part: HELD * (hand + 1) + i,
                         motion,
                         frame: pose.frame,
                         from,
@@ -1694,7 +1863,17 @@ impl Model {
                         .map(|blade| ((body_root * hand).w_axis.truncate(), blade));
                 }
             } else if let Some((from, f, w)) = s.from {
-                sample(sm, Some(from), f, others);
+                let coasts = (coasts.as_ref()).filter(|_| trunk.is_some_and(|(i, _)| i == s.part));
+                let was = coasts
+                    .map(|c| &c[..])
+                    .or(was.and_then(|was| was.part(s.part)));
+                match was.filter(|was| was.len() == bones.len()) {
+                    Some(was) => {
+                        others.clear();
+                        others.extend_from_slice(was);
+                    }
+                    None => sample(sm, Some(from), f, others),
+                }
                 let start = onto
                     .filter(|_| matches!(s.of, Of::Held | Of::Body))
                     .map(|frame| {
@@ -1704,13 +1883,14 @@ impl Model {
                 if slack {
                     blend_links(&sm.joints, bones, others, w);
                 } else {
-                    carry_bones(&sm.joints, bones, start, others, w);
+                    let late = late(bones.len()).filter(|_| s.of == Of::Body);
+                    carry_bones(&sm.joints, bones, start, others, w, late);
                 }
                 if let Some(steps) = steps.as_ref().filter(|_| s.of == Of::Body) {
-                    for (bone, step) in steps {
-                        if let Some(bone) = bones.get_mut(*bone) {
-                            *bone = *step * *bone;
-                        }
+                    let down = Mat4::from_translation(Vec3::Z * steps.down);
+                    for (i, bone) in bones.iter_mut().enumerate() {
+                        let leg = steps.legs.iter().find(|(leg, _)| *leg == i);
+                        *bone = leg.map_or(down, |(_, step)| *step) * *bone;
                     }
                 }
             }
@@ -1746,6 +1926,9 @@ impl Model {
                 } else if bones.len() == others.len() {
                     c.lay(sm, bones, others);
                 }
+            }
+            if live && matches!(s.of, Of::Body | Of::Held) {
+                drawn.parts.push((s.part, bones.clone()));
             }
             if let Some((_, turns)) = dangling.as_ref().filter(|_| s.of == Of::Body) {
                 for (bone, turn) in bones.iter_mut().zip(turns) {
@@ -1927,6 +2110,16 @@ impl Model {
         (self.marks, self.held_marks) = (marks, held_marks);
         self.bend_legs = bend_legs;
         self.last_rider_lift = pose.ground + rider_lift;
+        self.left = kept;
+        if !live {
+            self.seen = seen;
+        } else if self.mount.is_empty() {
+            if seen[0].at < pose.now {
+                seen.swap(0, 1);
+            }
+            seen[0] = drawn;
+            self.seen = seen;
+        }
         self.room = room;
     }
 }
@@ -2546,12 +2739,20 @@ fn wrap_rad(a: f32) -> f32 {
     (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
+/// How the legs' bones move for the feet to step, and how far the rest of the body sinks.
+struct Steps {
+    legs: Vec<(usize, Mat4)>,
+    down: f32,
+}
+
 /// A body's bones in one motion, in another, and between the two.
 struct Between<'a> {
     joints: &'a [Joint],
     to: Vec<Mat4>,
     from: Vec<Mat4>,
     now: Vec<Mat4>,
+    /// `from` where the places marked on it are known, if it has gone on since.
+    marked: Option<Vec<Mat4>>,
     /// How much of `from` shows.
     w: f32,
 }
@@ -2576,96 +2777,181 @@ impl<'a> Between<'a> {
             now: to.clone(),
             to,
             from,
+            marked: None,
             w,
         })
     }
 
     /// How the legs' bones turn for the feet to step over one after the other, not slide, if it
-    /// is on both of them before and after; `onto` is where the new motion began, and
-    /// `slid` how far the body has come since, and how far it still goes.
+    /// is on both of them before and after. `onto` is where the new motion began, `still` how it
+    /// stands, `was` how it was as the fade began, `slid` and `turned` how far the body has come and turned since, and how far it
+    /// still goes. `first` keeps which foot goes first.
     fn steps(
         &self,
         onto: &[Mat4],
+        still: &[Mat4],
+        was: &[Mat4],
         footing: Footing,
-        slid: [Vec3; 2],
-    ) -> Option<Vec<(usize, Mat4)>> {
-        let rig = Rig::of(self.now.len())?;
+        (slid, turned): ([Vec3; 2], [f32; 2]),
+        first: &mut Option<Option<usize>>,
+    ) -> Option<Steps> {
+        struct Step {
+            bones: Range<usize>,
+            /// Hip, knee and ankle as the motions blend.
+            now: [Vec3; 3],
+            /// Where the knee points, as the thigh has it.
+            knee: Vec3,
+            from: Vec3,
+            /// Where it was as the fade began.
+            left: Vec3,
+            to: Vec3,
+            /// Where the foot comes to stand, seen from where the body is as the fade begins.
+            ends: Vec3,
+            long: f32,
+        }
+        /// A foot on the ground turns no further than this against the body.
+        const TWIST: f32 = 50.0;
+        let rig = Rig::of(self.now.len())
+            .filter(|_| [still, was].map(<[_]>::len) == [self.now.len(); 2])?;
         let hung = |bone| self.joints.iter().find(|j| j.bone == bone).map(|j| j.at);
+        let round = |deg: f32| Mat4::from_rotation_z(deg.to_radians());
+        let goes = slid[0] + slid[1];
         let mut legs = Vec::new();
-        let mut caught = false;
         for leg in &rig.legs {
             let mut at = [Vec3::ZERO; 3];
             for (i, at) in at.iter_mut().enumerate() {
                 *at = hung(leg.start + i)?;
             }
             let on = |bones: &[Mat4], i: usize| bones[leg.start + i].transform_point3(at[i]);
-            let long = on(&self.to, THIGH).distance(on(&self.to, CALF))
-                + on(&self.to, CALF).distance(on(&self.to, FOOT));
-            let stands = |bones: &[Mat4]| {
-                let ankle = on(bones, FOOT).z;
-                ankle - on(bones, THIGH).z > 0.7 * long && ankle > -0.25 * long
-            };
-            if footing == Footing::Stands && !(stands(&self.from) && stands(onto)) {
-                return None;
+            let long = on(still, THIGH).distance(on(still, CALF))
+                + on(still, CALF).distance(on(still, FOOT));
+            if footing == Footing::Stands && first.is_none() {
+                let stands = |bones: &[Mat4]| {
+                    let ankle = on(bones, FOOT).z;
+                    ankle - on(bones, THIGH).z > 0.7 * long && ankle > -0.25 * long
+                };
+                if !(stands(&self.from) && stands(onto)) {
+                    *first = Some(None);
+                }
             }
-            let (from, to) = (on(&self.from, FOOT), on(&self.to, FOOT));
-            let onto = on(onto, FOOT);
-            let far = from.distance(onto);
-            // Whether it already is where the body comes to stand, or farther.
-            let there = from.y <= (onto + slid[0] + slid[1]).y;
-            let now = [THIGH, CALF, FOOT].map(|i| on(&self.now, i));
             // Some clothes have no toes.
             let toe = hung(leg.start + FOOT + 1)
-                .map(|toe| self.now[leg.start + FOOT + 1].transform_point3(toe) - now[FOOT]);
-            let ahead = toe.unwrap_or(Vec3::NEG_Y).with_z(0.0).normalize_or_zero();
-            legs.push((leg.clone(), now, ahead, from, to, far));
-            caught |= there;
+                .map(|toe| still[leg.start + FOOT + 1].transform_point3(toe) - on(still, FOOT));
+            let ahead = toe
+                .unwrap_or(Vec3::NEG_Y)
+                .with_z(0.0)
+                .normalize_or(Vec3::NEG_Y);
+            let shin = (on(still, FOOT) - on(still, THIGH)).normalize();
+            let knee = still[leg.start + THIGH]
+                .inverse()
+                .transform_vector3(ahead.reject_from_normalized(shin));
+            legs.push(Step {
+                bones: leg.clone(),
+                now: [THIGH, CALF, FOOT].map(|i| on(&self.now, i)),
+                knee,
+                from: on(&self.from, FOOT),
+                left: on(was, FOOT),
+                to: on(&self.to, FOOT),
+                ends: round(turned[1]).transform_point3(on(onto, FOOT)) + goes,
+                long,
+            });
         }
-        // Out of a stride the foot ahead is stood on, and the other comes up to it. If it is not
-        // ahead of the body, it first steps there, to catch it.
-        let first = usize::from(if footing == Footing::Stops {
-            let ahead = |from: Vec3| 0.5 * from.z - from.y;
-            (ahead(legs[0].3) > ahead(legs[1].3)) == caught
-        } else {
-            legs[1].5 > legs[0].5
-        });
+        let first = (*first.get_or_insert_with(|| {
+            let far = |l: &Step| l.from.distance(l.ends);
+            Some(usize::from(match footing {
+                // The foot ahead is stood on and the other comes up to it. If it is not ahead of
+                // the body, it first steps there, to catch it.
+                Footing::Stops => {
+                    let ahead = |l: &Step| 0.5 * l.from.z - l.from.y;
+                    let caught = legs.iter().any(|l| l.from.y <= l.ends.y);
+                    (ahead(&legs[0]) > ahead(&legs[1])) == caught
+                }
+                Footing::Shifts if goes.length() > 8.0 => {
+                    legs[1].from.dot(goes) > legs[0].from.dot(goes)
+                }
+                _ => far(&legs[1]) > far(&legs[0]),
+            }))
+        }))?;
         let when = match footing {
             Footing::Stands => [(0.0, 0.6), (0.4, 1.0)],
-            Footing::Stops if caught => [(0.0, 0.6), (0.55, 1.0)],
-            Footing::Stops => [(0.0, 0.35), (0.2, 0.8)],
+            Footing::Stops => [(0.0, 0.45), (0.3, 0.9)],
+            Footing::Shifts => [(0.0, 0.55), (0.4, 0.95)],
             // The feet are in place before the hips are down, and stay until they are up.
             Footing::SitsDown => [(0.0, 0.45), (0.25, 0.7)],
             Footing::GetsUp => [(0.3, 0.75), (0.55, 1.0)],
-            Footing::SetsOff => [(0.0, 0.7); 2],
         };
-        // Which way a knee goes only matters on the way.
-        let pull = 0.6 * self.w * (1.0 - self.w);
-        let mut out = Vec::new();
-        for (side, (leg, [hip, knee, ankle], ahead, from, to, far)) in legs.into_iter().enumerate()
-        {
+        // What the clips don't have comes and goes with the fade.
+        let gone = 1.0 - self.w;
+        let ours = crate::air::smooth(0.0, 0.3, gone) * crate::air::smooth(0.0, 0.3, self.w);
+        let feet = [0, 1].map(|side| {
+            let step = &legs[side];
             let (start, end) = when[usize::from(side != first)];
-            let t = crate::air::smooth(start, end, 1.0 - self.w);
-            let up = 4.0 * t * (1.0 - t) * (0.2 * far).min(7.0);
-            let (mut from, mut to) = (from, to);
-            if footing == Footing::Stops {
-                from -= slid[0];
-                to += slid[1];
-                let lands = crate::air::smooth(0.0, 0.25, 1.0 - self.w);
-                from.z += (to.z - from.z) * lands;
+            let t = crate::air::smooth(start, end, gone);
+            let (mut from, mut to) = (step.from, step.to);
+            if matches!(
+                footing,
+                Footing::Stops | Footing::Shifts | Footing::SitsDown
+            ) {
+                let turn = round(-turned[0].clamp(-TWIST, TWIST));
+                let mut stays = turn.transform_point3(step.left) - slid[0];
+                // One on the ground stays there; one in the air goes on and comes down.
+                let high = crate::air::smooth(3.0, 12.0, to.z - step.left.z);
+                let lands = crate::air::smooth(0.0, 0.3, gone);
+                stays.z += (to.z - stays.z).max(0.0) * lands;
+                from = from.lerp(stays, 1.0 - high * (1.0 - lands));
+                // It goes along with a body that is still on its way at the end.
+                to += slid[1] * crate::air::smooth(0.0, 0.3, self.w);
             }
-            let to = from.lerp(to, t) - Vec3::Z * up;
-            let [thigh, calf] = bent([hip, knee, ankle], to, ahead * pull);
+            let far = from.with_z(0.0).distance(to.with_z(0.0));
+            let up = 4.0 * t * (1.0 - t) * (0.2 * far).min(7.0);
+            let mut foot = from.lerp(to, t) - Vec3::Z * up;
+            let hip = step.now[0];
+            let way = (foot - hip).with_z(0.0);
+            let aside = way.length();
+            // The body leaves no foot too far behind.
+            let near = 0.3 * step.long;
+            if aside > near {
+                let most = 0.22 * step.long;
+                let held = near + most * (1.0 - (-(aside - near) / most).exp());
+                foot += way * (held / aside - 1.0) * ours;
+            }
+            // Nor does one go up into the hip on its way under it.
+            let least = 0.5 * step.long;
+            let room = (least * least - aside * aside).max(0.0).sqrt();
+            let short = (hip.z + room).min(-8.0) - foot.z;
+            foot.z += ours * 0.5 * (short + short.hypot(2.0));
+            foot
+        });
+        /// How far the hips sink at most.
+        const SINKS: f32 = 16.0;
+        // The hips sink for the legs to reach, or a knee would snap straight.
+        let sinks = |step: &Step, foot: Vec3| {
+            let way = foot - step.now[0];
+            let aside = way.with_z(0.0).length();
+            let reach = 0.97 * step.long;
+            let room = (reach * reach - aside * aside).max(0.0).sqrt();
+            let over = way.z - room;
+            0.5 * (over + over.hypot(3.0))
+        };
+        let down = sinks(&legs[0], feet[0]).max(sinks(&legs[1], feet[1]));
+        let down = ours * SINKS * (1.0 - (-down / SINKS).exp());
+        let mut out = Vec::new();
+        for (step, to) in legs.into_iter().zip(feet) {
+            let sunk = Mat4::from_translation(Vec3::Z * down);
+            let [hip, knee, ankle] = step.now.map(|at| at + Vec3::Z * down);
+            let ahead = self.now[step.bones.start + THIGH].transform_vector3(step.knee);
+            let [thigh, calf] = stepped([hip, knee, ankle], to, ahead, ours);
             let turn = |rot, was: Vec3, is: Vec3| {
                 Mat4::from_translation(is) * Mat4::from_quat(rot) * Mat4::from_translation(-was)
             };
             let bend = hip + thigh * (knee - hip);
             let end = bend + calf * (ankle - knee);
-            out.push((leg.start + THIGH, turn(thigh, hip, hip)));
-            out.push((leg.start + CALF, turn(calf, knee, bend)));
-            let foot = Mat4::from_translation(end - ankle);
-            out.extend((leg.start + FOOT..leg.end).map(|bone| (bone, foot)));
+            out.push((step.bones.start + THIGH, turn(thigh, hip, hip) * sunk));
+            out.push((step.bones.start + CALF, turn(calf, knee, bend) * sunk));
+            let foot = Mat4::from_translation(end - ankle) * sunk;
+            out.extend((step.bones.start + FOOT..step.bones.end).map(|bone| (bone, foot)));
         }
-        Some(out)
+        Some(Steps { legs: out, down })
     }
 
     /// Fades a grip from `b` to `a` along with the bone that holds it: the one it moves least
@@ -2677,9 +2963,10 @@ impl<'a> Between<'a> {
     /// The same along one of `on`.
     fn grip_on(&self, on: impl Iterator<Item = usize>, a: Mat4, b: Mat4) -> Mat4 {
         let bones = [&self.to, &self.from, &self.now];
+        let marked = self.marked.as_ref().unwrap_or(&self.from);
         let held = on
-            .filter(|&i| bones.iter().all(|m| m.get(i).is_some_and(turns)))
-            .map(|i| (i, self.to[i].inverse() * a, self.from[i].inverse() * b))
+            .filter(|&i| bones.iter().all(|m| m.get(i).is_some_and(turns)) && turns(&marked[i]))
+            .map(|i| (i, self.to[i].inverse() * a, marked[i].inverse() * b))
             .min_by(|(_, a, b), (_, c, d)| {
                 let off = |a: &Mat4, b: &Mat4| {
                     let turned = a.x_axis.distance(b.x_axis) + a.y_axis.distance(b.y_axis);
@@ -3035,18 +3322,19 @@ fn turns(m: &Mat4) -> bool {
 /// Fades `bones` towards `from` by `w`, each about its joint with the bone it hangs from, so
 /// that the body stays whole however far it turns between the two.
 fn blend_bones(joints: &[Joint], bones: &mut [Mat4], from: &[Mat4], w: f32) {
-    carry_bones(joints, bones, None, from, w);
+    carry_bones(joints, bones, None, from, w, None);
 }
 
 /// `blend_bones` for bones that were at `start` as the fade began: they are off their way by as
 /// much as `from` was then, less and less. While both go on, the nearer way round from one to
-/// the other would change sides.
+/// the other would change sides. The chest and arms go `late`, so much of `from` still in them.
 fn carry_bones(
     joints: &[Joint],
     bones: &mut [Mat4],
     start: Option<&[Mat4]>,
     from: &[Mat4],
     w: f32,
+    late: Option<(&Rig, f32)>,
 ) {
     if bones.len() != from.len() {
         return;
@@ -3065,6 +3353,7 @@ fn carry_bones(
             Some(start) => a * start.inverse() * hung(from),
             None => hung(from),
         };
+        let w = late.map_or(w, |(rig, late)| w + rig.upper_weight(j.bone, late - w));
         let now = blend_mat(a, b, w, Some(j.at));
         bones[j.bone] = on.map_or(now, |p| bones[p] * now);
     }
@@ -3288,6 +3577,36 @@ fn bent([shoulder, elbow, wrist]: [Vec3; 3], to: Vec3, pull: Vec3) -> [Quat; 2] 
     let bend = way * along + off * (a * a - along * along).max(0.0).sqrt();
     let first = Quat::from_rotation_arc(upper / a, bend / a);
     let second = Quat::from_rotation_arc(first * fore / b, (way * far - bend) / b);
+    [first, second * first]
+}
+
+/// How a leg's thigh and calf turn for its ankle to come to `to`, its knee on the side it is on.
+/// One nearly straight tells no side: its knee goes `ahead`, as far as that is `ours` to say.
+fn stepped([hip, knee, ankle]: [Vec3; 3], to: Vec3, ahead: Vec3, ours: f32) -> [Quat; 2] {
+    let (thigh, calf) = (knee - hip, ankle - knee);
+    let (a, b) = (thigh.length(), calf.length());
+    let (was, way) = ((ankle - hip).normalize(), to - hip);
+    let far = way.length();
+    // It comes to its full length slowly.
+    let (long, last) = (0.955 * (a + b), 0.04 * (a + b));
+    let slow = if far > long {
+        long + last * (1.0 - (-(far - long) / last).exp())
+    } else {
+        far
+    };
+    let far = (far + (slow - far) * ours).clamp((a - b).abs() * 1.01, (a + b) * 0.9995);
+    let way = way.normalize_or(was);
+    let off = (thigh / a).reject_from_normalized(was);
+    let straight = ours * (1.0 - crate::air::smooth(0.05, 0.3, off.length()));
+    let side = off.normalize_or_zero() * (1.0 - straight)
+        + ahead.reject_from_normalized(was).normalize_or_zero() * straight;
+    // The knee is a hinge: its axis stays while the leg swings.
+    let off = was.cross(side).cross(way);
+    let along = (a * a + far * far - b * b) / (2.0 * far);
+    let bend = way * along + off.normalize_or_zero() * (a * a - along * along).max(0.0).sqrt();
+    let first = Quat::from_rotation_arc(thigh / a, (bend / a).normalize());
+    let second = first * calf / b;
+    let second = Quat::from_rotation_arc(second.normalize(), ((way * far - bend) / b).normalize());
     [first, second * first]
 }
 
@@ -3818,21 +4137,16 @@ pub fn fade_weight(ms: f32, span: f32) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
-/// How much of its time a fade has gone when `w` still shows: `fade_weight` the other way.
-pub fn faded(w: f32) -> f32 {
-    0.5 + ((1.0 - 2.0 * w).clamp(-1.0, 1.0).asin() / 3.0).sin()
-}
-
 /// What the feet do as one motion goes over into another.
 #[derive(Clone, Copy, PartialEq)]
 enum Footing {
     Stands,
     /// Out of a stride.
     Stops,
+    /// Standing before and after, but elsewhere or turned another way.
+    Shifts,
     SitsDown,
     GetsUp,
-    /// Off the ground straight into a walk.
-    SetsOff,
 }
 
 impl Footing {
@@ -3841,10 +4155,12 @@ impl Footing {
         const SIT: u32 = rules::hero::SIT;
         let strides = |a| matches!(a, 110 | 111 | 120 | 121);
         match (from, to) {
-            (SIT | 270, to) if strides(to) => Some(Self::SetsOff),
+            // Off the ground into a stride, the legs unfold as they go.
+            (SIT, to) if strides(to) => None,
             (270 | 271, _) | (_, 270 | 271) => None,
             (SIT, _) => Some(Self::GetsUp),
             (_, SIT) => Some(Self::SitsDown),
+            (from, to) if from == to => Some(Self::Shifts),
             (from, to) if strides(from) => {
                 (to == STAND || to == crate::hero::BATTLE_STAND || is_gesture(to))
                     .then_some(Self::Stops)
@@ -3912,8 +4228,16 @@ pub struct Pose {
     /// The clip it just left `(action, frame, weight)`, faded out over the new one so a change
     /// of motion never pops.
     pub fade: Option<(u32, f32, f32)>,
+    /// When this is, for a hero who goes on from how it was last drawn, and none for an image it
+    /// left; and when that fade began.
+    pub now: f64,
+    pub began: Option<f64>,
+    /// How much of the clip it left the chest and arms still show, if they come after the legs.
+    pub late: f32,
     /// How far on the screen the hero has come since that fade began, and still goes.
     pub slid: [Vec2; 2],
+    /// How far it has turned since, and still turns, in degrees.
+    pub turned: [f32; 2],
     /// The frame it was on itself as that fade began.
     pub onto: Option<f32>,
 }
@@ -3934,7 +4258,11 @@ impl Default for Pose {
             mount_blend: None,
             mount_offset: None,
             fade: None,
+            now: 0.0,
+            began: None,
+            late: 0.0,
             slid: [Vec2::ZERO; 2],
+            turned: [0.0; 2],
             onto: None,
         }
     }

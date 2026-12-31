@@ -150,6 +150,64 @@ impl Motion {
         self.finish_stride(next.keys.first().map(|k| k.bones.clone()));
     }
 
+    /// Makes two strides that lead into each other flow: keys between their keys, on a curve
+    /// through them. A straight way from one to the next jerks at each.
+    pub fn round(&mut self, other: &mut Motion) {
+        let (mine, others) = (self.curved(&other.keys), other.curved(&self.keys));
+        (self.keys, other.keys) = (mine, others);
+    }
+
+    /// Its keys and those between them, with the stride `other` before and after it.
+    fn curved(&self, other: &[Key]) -> Vec<Key> {
+        const PARTS: u32 = 4;
+        let old = |k: &Key| (k.frame, k.bones.clone());
+        let whole = |k: &Key| Key {
+            frame: k.frame,
+            bones: k.bones.clone(),
+        };
+        let (Some(last), true) = (self.keys.last(), self.keys.len() > 2) else {
+            return self.keys.iter().map(whole).collect();
+        };
+        let near = |keys: &[Key], i: usize| {
+            let key = keys.get(i).filter(|k| k.bones.len() == self.bones);
+            key.map(|k| (k.frame, k.bones.clone()))
+        };
+        let end = last.frame;
+        let mut all: Vec<(f32, Vec<Mat4>)> = Vec::new();
+        let ends = other.last().map_or(0.0, |k| k.frame);
+        all.push(near(other, other.len().wrapping_sub(2)).map_or_else(
+            || old(&self.keys[0]),
+            |(frame, bones)| (frame - ends, bones),
+        ));
+        all.extend(self.keys.iter().map(old));
+        all.push(near(other, 1).map_or_else(|| old(last), |(frame, bones)| (frame + end, bones)));
+        let mut keys = Vec::new();
+        for four in all.windows(4) {
+            let [(fa, a), (fb, b), (fc, c), (fd, d)] = four else {
+                break;
+            };
+            let long = fc - fb;
+            for part in 0..PARTS {
+                let t = part as f32 / PARTS as f32;
+                let (t2, t3) = (t * t, t * t * t);
+                let way = |p: Mat4, q: Mat4, dt: f32| (q - p) * (long / dt.max(1e-3));
+                let bones = (0..self.bones).map(|i| {
+                    let (go, come) = (way(a[i], c[i], fc - fa), way(b[i], d[i], fd - fb));
+                    b[i] * (2.0 * t3 - 3.0 * t2 + 1.0)
+                        + go * (t3 - 2.0 * t2 + t)
+                        + c[i] * (3.0 * t2 - 2.0 * t3)
+                        + come * (t3 - t2)
+                });
+                keys.push(Key {
+                    frame: fb + long * t,
+                    bones: bones.collect(),
+                });
+            }
+        }
+        keys.push(whole(last));
+        keys
+    }
+
     /// Takes out the one turn about its feet that it makes, for its role to make instead.
     pub fn unwind(&mut self) {
         let turn = -std::f32::consts::TAU / self.frames as f32;

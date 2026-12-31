@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: No leg jumps from one pose to the next
+
+A hero goes on from exactly how it was last drawn, with the way its limbs were going, whatever is ordered in the middle of a motion: out of a run into the seat, a skill, or the leap to a horse. Before, legs could flip or jump for a moment, because each motion began from a pose of its own.
+
+A click one cell away is one step: a foot goes, the other follows, and the arms stay as they were. Before, it was the start of a run, so a ninja reached for the sword on its back and let go again. One turned round where it stands steps round. A hero pressed against others no longer flickers between running and standing. Other players' heroes still show a run for one cell.
+
+It only shows so: the hero goes, turns and strikes as fast as before, at the same speed.
+
+From the owner: legs broke up from a run into the seat and on short clicks.
+
 ## 2026-12-31: One fights or loads, not both
 
 A pirate with an empty pistol who strikes or casts leaves the loading alone, and goes on where he was one second after the last blow or skill. Before, he began to load between any two blows of the rapier, his hands jumping from one to the other, and the pistol was full again after a few blows.
