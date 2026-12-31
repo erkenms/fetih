@@ -405,6 +405,8 @@ const TEAM_RULE: Vec2 = Vec2::new(118.0, 25.0);
 const CHAT_LINES: usize = 5;
 const CHAT_LINES_MOST: usize = 18;
 const CHAT_SLIDER_GAP: f32 = 9.0;
+/// How fast the messages and what stands on them glide as the bar opens and shuts, per second.
+const CHAT_GLIDE: f32 = 14.0;
 /// Between the last message and the bar.
 const CHAT_FOOT: f32 = 4.0;
 /// How long a message stays while the bar is shut, and how long it then takes to go.
@@ -2460,6 +2462,9 @@ pub struct Ui {
     /// The lines the slider asks for, and those there is room for now.
     chat_lines: usize,
     chat_room: usize,
+    /// `chat_room` as drawn, gliding to it, and how far the old messages have come back.
+    chat_rise: f32,
+    chat_shown: f32,
     slider_grab: f32,
     action_panel: Option<ActionPanel>,
     /// `CDlgPk`, the PK modes to choose from.
@@ -2818,6 +2823,8 @@ impl Ui {
             chat_scrolled: 0.0,
             chat_lines: CHAT_LINES,
             chat_room: CHAT_LINES,
+            chat_rise: CHAT_LINES as f32,
+            chat_shown: 0.0,
             slider_grab: 0.0,
             action_panel: None,
             pk_open: false,
@@ -3248,9 +3255,10 @@ impl Ui {
             && let Some(at) = self.chat_slider_at()
         {
             let up = at.y - (self.mouse.y - self.slider_grab);
-            let lines = self.chat_room as f32 + (up / CHAT_LINE).round();
+            let lines = (self.chat_rise + up / CHAT_LINE).round();
             self.chat_lines = lines.clamp(1.0, CHAT_LINES_MOST as f32) as usize;
         }
+        self.glide_chat(dt);
 
         let stats = hero.stats(self.worn_items());
         self.profession = hero.profession.0;
@@ -4425,6 +4433,35 @@ impl Ui {
         }
     }
 
+    fn chat_open(&self) -> bool {
+        self.chat_focus == ChatFocus::Message
+            || self.at_hud
+            || self.chat_menu
+            || self.action_panel.is_some()
+    }
+
+    fn glide_chat(&mut self, dt: f32) {
+        let (open, held) = (self.chat_open(), self.held("357-1198"));
+        self.chat_room = if open && !held {
+            self.chat_lines.max(CHAT_LINES_OPEN)
+        } else {
+            self.chat_lines
+        };
+        let step = 1.0 - (-CHAT_GLIDE * dt).exp();
+        let glide = |from: f32, to: f32| {
+            let next = from + (to - from) * step;
+            if (to - next).abs() < 0.01 { to } else { next }
+        };
+        let room = self.chat_room as f32;
+        self.chat_rise = if held {
+            room
+        } else {
+            glide(self.chat_rise, room)
+        };
+        let all = open || held || self.chat_scroll > 0;
+        self.chat_shown = glide(self.chat_shown, if all { 1.0 } else { 0.0 });
+    }
+
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
     fn chat(&mut self, pen: &mut Pen) {
@@ -4432,7 +4469,7 @@ impl Ui {
             return;
         };
         let focused = self.chat_focus == ChatFocus::Message;
-        let open = focused || self.at_hud || self.chat_menu || self.action_panel.is_some();
+        let open = self.chat_open();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         if self
@@ -4467,23 +4504,17 @@ impl Ui {
             }
             self.chat_cache = Some((max_w, lines));
         }
-        let held = self.held("357-1198");
-        self.chat_room = if open && !held {
-            self.chat_lines.max(CHAT_LINES_OPEN)
-        } else {
-            self.chat_lines
-        };
         let now = self.clock;
         if !open && now - self.chat_scrolled > CHAT_STAY_MS {
             self.chat_scroll = 0;
         }
-        let all = open || held || self.chat_scroll > 0;
+        let shown = self.chat_shown;
         let looks: Vec<(f32, f32)> = (self.chat_messages.iter_mut())
             .map(|m| {
                 m.at.get_or_insert(now);
                 m.on_screen = false;
                 let (left, light) = m.look(now);
-                (if all { 1.0 } else { left }, light)
+                (left.max(shown), light)
             })
             .collect();
         let cache = self.chat_cache.take().unwrap();
@@ -4494,16 +4525,20 @@ impl Ui {
             let max_scroll = rows.len().saturating_sub(self.chat_room);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
             let end = rows.len() - self.chat_scroll;
-            let rows = &rows[end.saturating_sub(self.chat_room)..end];
+            let rows = &rows[end.saturating_sub(self.chat_rise.ceil() as usize)..end];
             let total_h = rows.len() as f32 * CHAT_LINE;
+            // The top line comes and goes as the slider passes it.
+            let part = 1.0 - (rows.len() as f32 - self.chat_rise).max(0.0);
             let top_y = (bar.y - CHAT_FOOT - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             // A shade under the words, gone toward the right and the top.
             let left = rows.iter().map(|(n, _)| looks[*n].0).fold(0.0, f32::max);
-            let (dark, ink) = (left * if open { 0.8 } else { 0.68 }, [0.0, 0.01, 0.03]);
+            let (dark, ink) = (left * (0.68 + 0.12 * shown), [0.0, 0.01, 0.03]);
             let (left, right) = (0.0, CHAT_X + max_w + 30.0);
-            let (head, foot) = (top_y - CHAT_LINE, top_y + total_h + 3.0);
+            let foot = top_y + total_h + 3.0;
+            let top = top_y + (1.0 - part) * CHAT_LINE;
+            let head = top - CHAT_LINE;
             let corner = |x: f32, y: f32, a: f32| Vertex {
                 pos: [x, y, 0.0],
                 uv: [0.5; 2],
@@ -4512,7 +4547,7 @@ impl Ui {
             let middle = left + (right - left) * 0.55;
             let mut shade = Vec::new();
             for (x0, a0, x1, a1) in [(left, 1.0, middle, 0.75), (middle, 0.75, right, 0.0)] {
-                for (y0, b0, y1) in [(head, 0.0, top_y), (top_y, 1.0, foot)] {
+                for (y0, b0, y1) in [(head, 0.0, top), (top, 1.0, foot)] {
                     shade.extend([
                         corner(x0, y0, dark * a0 * b0),
                         corner(x1, y0, dark * a1 * b0),
@@ -4525,7 +4560,9 @@ impl Ui {
 
             for (i, (n, row)) in rows.iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
-                self.rich(pen, row, Vec2::new(CHAT_X, y), looks[*n]);
+                let (left, light) = looks[*n];
+                let left = if i == 0 { left * part } else { left };
+                self.rich(pen, row, Vec2::new(CHAT_X, y), (left, light));
                 self.chat_messages[*n].on_screen = true;
             }
         } else {
@@ -4569,7 +4606,7 @@ impl Ui {
 
     pub(super) fn chat_slider_at(&self) -> Option<Vec2> {
         let bar = self.at("0-145")?;
-        let up = CHAT_FOOT + self.chat_room as f32 * CHAT_LINE + CHAT_SLIDER_GAP;
+        let up = CHAT_FOOT + self.chat_rise * CHAT_LINE + CHAT_SLIDER_GAP;
         Some(Vec2::new(0.0, bar.y - up - self.size("357-1198").y))
     }
 

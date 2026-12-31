@@ -9,6 +9,8 @@ pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(360.0, 444.0);
 const QUERY_TEX: &str = "data/main/ad_query.dds";
 const QUERY_CLICK_TEX: &str = "data/main/ad_queryClick.dds";
 const BANNER_BTN_SIZE: Vec2 = Vec2::new(31.0, 22.0);
+/// In line with the slider's art, which starts 1 px into its picture.
+const BANNER_X: f32 = 1.0;
 const PAD: f32 = 26.0;
 const ROW_H: f32 = 34.0;
 const ROWS_TOP: f32 = 44.0;
@@ -287,8 +289,13 @@ impl Ui {
     /// above the chat slider thumb.
     pub(super) fn broadcast_banner_at(&self) -> Vec2 {
         self.chat_slider_at().map_or_else(
-            || Vec2::new(8.0, (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0)),
-            |thumb| Vec2::new(8.0, (thumb.y - BANNER_BTN_SIZE.y - 10.0).floor()),
+            || {
+                Vec2::new(
+                    BANNER_X,
+                    (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0),
+                )
+            },
+            |thumb| Vec2::new(BANNER_X, thumb.y - BANNER_BTN_SIZE.y - 10.0),
         )
     }
 
