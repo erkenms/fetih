@@ -2239,7 +2239,7 @@ impl Game {
                         || (m.struck > 0 && !m.blow.falls && m.blow.hall.is_none())
                 });
             }
-            Down::Buried { by, on, gear } => self.dagger_in(by, on, gear),
+            Down::Buried { by, on, stuck } => self.dagger_in(by, on, stuck),
             Down::Flames { by, on, count } => {
                 self.flames.retain(|f| (f.0, f.1) != (by, on) && now < f.3);
                 let most = rules::skill::BURN_MS * f64::from(rules::skill::FLAME_BITES + 1);

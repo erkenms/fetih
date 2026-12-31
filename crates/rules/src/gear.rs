@@ -434,6 +434,8 @@ pub struct Inventory {
     pub perseveres: bool,
     /// Weapon family of the active ultimate (`Status::epic`).
     pub epic: Option<u32>,
+    /// The daggers thrown out of the right and the left hand, not yet taken up.
+    pub away: [bool; 2],
 }
 
 impl Default for Inventory {
@@ -445,6 +447,7 @@ impl Default for Inventory {
             alt_on: false,
             perseveres: false,
             epic: None,
+            away: [false; 2],
         }
     }
 }
@@ -541,6 +544,7 @@ impl Inventory {
         if !bag.is_empty() || !main.is_empty() || !alt.is_empty() {
             *self = Self {
                 perseveres: self.perseveres,
+                away: self.away,
                 ..Self::from_stacks(bag, main, alt, alt_on)
             };
         }
@@ -588,6 +592,37 @@ impl Inventory {
         self.wearing(g).map(|s| s.id)
     }
 
+    /// The place whose weapon hand `g` holds: with the right one's dagger thrown, the left one's
+    /// goes over to it.
+    pub fn held_from(&self, g: Gear) -> Option<Gear> {
+        let [right, left] = self.away;
+        let over = || self.worn(Gear::Left).and_then(Gear::of) == Some(Gear::Right);
+        match g {
+            Gear::Right if right => (!left && over()).then_some(Gear::Left),
+            Gear::Left if left || right && over() => None,
+            g => Some(g),
+        }
+    }
+
+    pub fn in_hand(&self, g: Gear) -> Option<u32> {
+        self.worn(self.held_from(g)?)
+    }
+
+    /// The dagger he throws next: the hand that holds it, and the place it is worn in.
+    pub fn next_dagger(&self) -> Option<(Gear, Gear)> {
+        let dagger = |hand| {
+            let from = self.held_from(hand)?;
+            (self.worn(from)? / 1000 == crate::skill::DAGGER).then_some((hand, from))
+        };
+        [Gear::Right, Gear::Left].into_iter().find_map(dagger)
+    }
+
+    /// Whether `spot` is a hand's, and stays as it is till the thrown daggers are back.
+    pub fn locked(&self, spot: Spot) -> bool {
+        self.away != [false; 2]
+            && matches!(spot, Spot::Worn(g) | Spot::Alt(g) if matches!(g, Gear::Right | Gear::Left))
+    }
+
     /// The worn arrows' place.
     pub fn quiver(&mut self) -> &mut Option<Stack> {
         let set = if self.worn_from_alt(Gear::Left) {
@@ -625,12 +660,13 @@ impl Inventory {
         held.map(|s| s.amount).sum()
     }
 
-    /// What it wears, as items.
+    /// What it wears, but for daggers out of its hands, as items.
     pub fn worn_items(&self) -> impl Iterator<Item = &'static data::Item> + use<> {
-        self.outfit()
-            .into_iter()
-            .flatten()
-            .filter_map(crate::forge::strong)
+        let mut worn = self.outfit();
+        for (hand, away) in [Gear::Right, Gear::Left].into_iter().zip(self.away) {
+            worn[hand as usize].take_if(|_| away);
+        }
+        worn.into_iter().flatten().filter_map(crate::forge::strong)
     }
 
     /// Skill requirements count the ultimate's pair even with one weapon equipped.

@@ -7,11 +7,11 @@ about = "Leap up to {distance} paces onto an enemy for {share}% damage, up to tw
 
 [skipping_blade]
 name = "SkippingBlade"
-about = "With a dagger: throw one at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. It lies there for {secs} seconds."
+about = "With a dagger in hand: throw it at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. It lies there for {secs} seconds, then is back in your hand."
 
 [swallow_return]
 name = "SwallowReturn"
-about = "With a dagger: toss one up, to fall where you stand, and run {bonus}% faster, less and less for a second. Cast it again within {times} seconds to fly back to the dagger. Coming to any dagger of yours on the ground takes it up: you turn once and cut all around you for {close}% damage."
+about = "With a dagger in hand: toss it up, to fall where you stand, and run {bonus}% faster, less and less for a second. Cast it again within {times} seconds to fly back to the dagger. Coming to a dagger of yours on the ground takes it back in hand: you turn once and cut all around you for {close}% damage."
 
 [pounce]
 name = "Pounce"
@@ -19,7 +19,7 @@ about = "With a dagger: spring up to {distance} paces to an enemy's back and str
 
 [buried_blade]
 name = "BuriedBlade"
-about = "With a dagger: leave one in an enemy up to {distance} paces away for {share}% damage. For {secs} seconds the enemy steadily bleeds for {share}% damage a second and heals 50% less. If the enemy dies first, the dagger falls to the ground."
+about = "With a dagger: leave a magic dagger in an enemy up to {distance} paces away for {share}% damage. For {secs} seconds the enemy steadily bleeds for {share}% damage a second and heals 50% less."
 
 [hercules]
 name = "Hercules"

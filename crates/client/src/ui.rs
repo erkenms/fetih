@@ -3130,6 +3130,9 @@ impl Ui {
             self.refuse("item_reserved");
             return false;
         }
+        if self.inv.locked(from) || self.inv.locked(to) {
+            return false;
+        }
         let before = [self.inv.worn, self.inv.alt];
         let swapped = self
             .inv
@@ -5056,6 +5059,9 @@ impl Ui {
     /// Why the hands don't allow the move of `from` to `to`, if it is they.
     fn hands_refusal(&self, hero: &Hero, from: Spot, to: Spot) -> Option<net::Line> {
         let id = self.inv.get(from)?.id;
+        if self.inv.locked(from) || self.inv.locked(to) {
+            return Some(net::Line::new("dagger_away"));
+        }
         match (from, to) {
             (Spot::Bag(_), Spot::Worn(Gear::Left) | Spot::Alt(Gear::Left)) => {
                 let right = match to {
@@ -8472,6 +8478,10 @@ impl Ui {
 
     /// Goes to the other set of gear (`CDlgSubWeapon::OnBtnChgEquipMode`).
     fn swap_sets(&mut self) -> Hit {
+        if self.inv.away != [false; 2] {
+            self.refuse("dagger_away");
+            return Hit::Handled;
+        }
         self.inv.alt_on = !self.inv.alt_on;
         self.sounds.push("sound/Equip.wav");
         self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));

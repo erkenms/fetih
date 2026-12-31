@@ -1,18 +1,18 @@
 //! The trojan's daggers: those on the ground, which he springs or flies back to, and the one he
-//! leaves in an enemy, who bleeds from it.
+//! leaves in an enemy, who bleeds from it. Those on the ground are out of his hands.
 
 use super::*;
 
 /// How long after a dagger is gone a leap to it, sent before its hero knew, still counts.
 const LATE_MS: f64 = 400.0;
+/// The longest a thrown one flies before it lies on the ground.
+const FLIES_MS: f64 = 5000.0;
 
-/// Hero `by`'s dagger in an enemy, which drains it of `bite` life a second until `until`. It has
+/// Hero `by`'s magic dagger in an enemy, which drains it of `bite` life a second until `until`. It has
 /// `owed` of a point to take yet since `then`.
 pub(in crate::world) struct Buried {
     by: u32,
     on: Target,
-    level: usize,
-    gear: u32,
     bite: u32,
     owed: f64,
     then: f64,
@@ -30,10 +30,64 @@ pub(in crate::world) struct Twirl {
 }
 
 impl World {
-    /// The dagger seen in hero `by`'s hand.
-    fn in_hand(&self, by: u32) -> u32 {
-        let look = &self.players[&by].look;
-        look.right.or(look.left).unwrap_or(0)
+    /// The dagger worn in `place` is out of hero `by`'s hands until then, or back in them if 0.
+    fn hand_keeps(&mut self, by: u32, place: Gear, until: f64) {
+        let Some(p) = self.players.get_mut(&by) else {
+            return;
+        };
+        p.fight.status.away_until[usize::from(place == Gear::Left)] = until;
+        p.refit();
+        self.refresh_look(by);
+        self.send_me(by);
+    }
+
+    /// The dagger hero `by` throws next leaves its hand: the place it is worn in, and its look.
+    fn throw_dagger(&mut self, by: u32, now: f64) -> Option<(Gear, u32)> {
+        let p = &self.players[&by];
+        let (hand, place) = p.worn().next_dagger()?;
+        let shown = match hand {
+            Gear::Left => p.look.left,
+            _ => p.look.right,
+        };
+        let gear = shown.or(p.worn().worn(place))?;
+        self.hand_keeps(by, place, now + FLIES_MS);
+        Some((place, gear))
+    }
+
+    /// `dagger` out of a hand lies on the ground for `ms`, then is back in it.
+    fn lay_dagger(
+        &mut self,
+        what: (u32, u32, usize),
+        (at, toward, dagger): (Vec2, Vec2, (Gear, u32)),
+        ms: f64,
+        now: f64,
+    ) {
+        let (place, gear) = dagger;
+        self.place(what, (at, toward, gear), ms, Some(1), now);
+        self.placed.last_mut().unwrap().worn_in = Some(place);
+        self.hand_keeps(what.0, place, now + ms + SLACK_MS);
+    }
+
+    /// The dagger taken off the ground is in its hero's hand again.
+    pub(super) fn dagger_back(&mut self, placed: &Placed) {
+        if let Some(place) = placed.worn_in {
+            self.hand_keeps(placed.by, place, 0.0);
+        }
+    }
+
+    /// A blow of a dagger skill, as strong with his daggers out of his hands as in them.
+    pub(super) fn dagger_blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
+        let p = self.player(by);
+        let away = std::mem::take(&mut p.fight.status.away_until);
+        if away == [0.0; 2] {
+            return self.blow(by, share, target, now);
+        }
+        p.refit();
+        let roll = self.blow(by, share, target, now);
+        let p = self.player(by);
+        p.fight.status.away_until = away;
+        p.refit();
+        roll
     }
 
     fn dagger(&self, by: u32, fits: impl Fn(&Placed) -> bool) -> Option<usize> {
@@ -79,7 +133,6 @@ impl World {
                 && there
                 && !hero.dead()
                 && (hero.hero.map, hero.room()) == (p.map, p.room)
-                && self.in_hand(p.by) / 1000 == DAGGER
         };
         let here = self
             .placed
@@ -129,7 +182,7 @@ impl World {
             .map(|(on, ..)| on)
             .collect();
         for on in met {
-            let roll = self.blow(by, rank.close_share, on, now);
+            let roll = self.dagger_blow(by, rank.close_share, on, now);
             let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
             self.schedule_hit(now.max(twirl.since + TWIRL_CUT_MS), &sp, on, Some(roll));
             twirl.met.push(on);
@@ -203,16 +256,19 @@ impl World {
     /// falls past the last.
     pub(super) fn skip_blade(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
         let Aim::Role(first) = sp.aim else { return };
+        let Some(dagger) = self.throw_dagger(sp.by, now) else {
+            return;
+        };
         let share = rank.weapon_share().unwrap_or(100);
         let (mut at, mut from, mut came) = (now + THROW_MS, sp.stood(), sp.stood());
         let (mut met, mut next) = (Vec::new(), Some(first));
         while let Some(target) = next
             && let Some(to) = self.target_cell(target)
         {
-            let gear = Some([self.in_hand(sp.by); 2]);
+            let gear = Some([dagger.1; 2]);
             self.tell_flight(sp, from, target, at - now, gear);
             at += ARROW_MS_PER_PIXEL * f64::from(geo::pixels(from, to));
-            let roll = self.blow(sp.by, share, target, now);
+            let roll = self.dagger_blow(sp.by, share, target, now);
             let leg = Spell::new(sp.by, sp.id, sp.level, sp.aim, from);
             self.schedule_hit(at, &leg, target, Some(roll));
             (came, from) = (from, to);
@@ -226,36 +282,31 @@ impl World {
         let map = self.players[&sp.by].hero.map;
         let end = self.walkable_line(map, from, (from - came).as_vec2(), SKIP_PAST);
         let mut falls = Spell::new(sp.by, sp.id, sp.level, sp.aim, from);
-        falls.dest = Some(end);
+        (falls.dest, falls.dagger) = (Some(end), Some(dagger));
         self.schedule(at, Pending::Spell(Box::new(falls)));
     }
 
     /// The dagger thrown by `sp` lies where it fell.
     pub(super) fn dagger_falls(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
-        if let Some(end) = sp.dest {
+        if let (Some(end), Some(dagger)) = (sp.dest, sp.dagger) {
             let ms = f64::from(rank.step_secs) * 1000.0;
             let (at, what) = (end.as_vec2(), (sp.by, sp.id, sp.level));
-            let gear = self.in_hand(sp.by);
-            self.place(what, (at, sp.from - at, gear), ms, Some(1), now);
+            self.lay_dagger(what, (at, sp.from - at, dagger), ms, now);
         }
     }
 
     /// SwallowReturn: hero `sp.by` tosses up a dagger, which falls at its feet, and runs.
     pub(super) fn leave_dagger(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
+        let Some(dagger) = self.throw_dagger(sp.by, now) else {
+            return;
+        };
         let p = self.player(sp.by);
         let at = p.cell().as_vec2();
         let share = rank.weapon_share().unwrap_or(100);
         p.fight.status.give_buff(sp.id, share, now + SWIFT_MS);
         let ms = f64::from(rank.times) * 1000.0;
-        let gear = self.in_hand(sp.by);
-        self.place(
-            (sp.by, sp.id, sp.level),
-            (at, Vec2::ZERO, gear),
-            ms,
-            Some(1),
-            now,
-        );
-        self.send_me(sp.by);
+        let what = (sp.by, sp.id, sp.level);
+        self.lay_dagger(what, (at, Vec2::ZERO, dagger), ms, now);
     }
 
     /// SwallowReturn again: hero `id` is back at its dagger. Whether one lay there.
@@ -278,7 +329,7 @@ impl World {
         true
     }
 
-    /// Hero `by` leaves its dagger in `on`, whom it drains each second of as much as this blow of `damage`.
+    /// Hero `by` leaves a magic dagger in `on`, whom it drains each second of as much as this blow of `damage`.
     pub(super) fn bury(&mut self, by: u32, on: Target, level: usize, damage: u32, now: f64) {
         let Some(rank) = skill(BURIED_BLADE).and_then(|s| s.ranks.get(level)) else {
             return;
@@ -304,18 +355,15 @@ impl World {
             }
         };
         self.buried.retain(|b| b.by != by);
-        let gear = self.in_hand(by);
         self.buried.push(Buried {
             by,
             on,
-            level,
-            gear,
             bite,
             owed: 0.0,
             then: now,
             until,
         });
-        self.tell_buried(by, on, gear);
+        self.tell_buried(by, on, true);
     }
 
     pub(super) fn buried_tick(&mut self, now: f64) {
@@ -329,22 +377,10 @@ impl World {
                 continue;
             }
             let there = map(on) == map(Target::Hero(by));
-            if there && self.alive(Target::Hero(by)) && !self.alive(on) {
-                // It falls from the dead.
-                self.tell_buried(by, on, 0);
-                let ms = skill(SKIPPING_BLADE).map_or(0.0, |s| {
-                    f64::from(s.ranks[b.level.min(s.ranks.len() - 1)].step_secs) * 1000.0
-                });
-                if let Some(at) = self.target_cell(on).map(|c| c.as_vec2()) {
-                    let what = (by, SKIPPING_BLADE, b.level);
-                    self.place(what, (at, Vec2::ZERO, b.gear), ms, Some(1), now);
-                }
-                continue;
-            }
             let cleansed = matches!(on, Target::Hero(q)
                 if now.min(b.until - 1.0) >= self.players[&q].fight.status.bleeding_until);
             if !there || !self.alive(on) || cleansed {
-                self.tell_buried(by, on, 0);
+                self.tell_buried(by, on, false);
                 continue;
             }
             b.owed += f64::from(b.bite) * (now.min(b.until) - b.then) / 1000.0;
@@ -357,15 +393,15 @@ impl World {
                 Target::Monster(m) => self.hurt_monster(by, m, bite, None, Harm::Drain, false),
             }
             if now >= b.until {
-                self.tell_buried(by, on, 0);
+                self.tell_buried(by, on, false);
             } else {
                 self.buried.push(b);
             }
         }
     }
 
-    fn tell_buried(&self, by: u32, on: Target, gear: u32) {
-        let told = Down::Buried { by, on, gear };
+    fn tell_buried(&self, by: u32, on: Target, stuck: bool) {
+        let told = Down::Buried { by, on, stuck };
         match on {
             Target::Hero(id) => self.tell_near(id, told),
             Target::Monster(id) => self.tell_monster_watchers(id, told),

@@ -20,6 +20,8 @@ pub(in crate::world) struct Placed {
     pub(super) at: Vec2,
     toward: Vec2,
     gear: u32,
+    /// The place a dagger out of a hand is worn in.
+    pub(super) worn_in: Option<Gear>,
     pub(super) since: f64,
     pub(super) until: f64,
     /// When rain on the ground heals next, or fire burns.
@@ -68,6 +70,7 @@ impl World {
             at,
             toward,
             gear,
+            worn_in: None,
             since: now,
             until: now + ms,
             next: now,
@@ -97,6 +100,7 @@ impl World {
                 spent,
             },
         );
+        self.dagger_back(&placed);
         placed
     }
 

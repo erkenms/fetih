@@ -1988,7 +1988,7 @@ impl Game {
     /// What it reaches with a blow, with the tree's range.
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>, reach_bonus: i32) -> i32 {
         let ammo = bow.and(ammo).map(|s| s.id);
-        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo) + reach_bonus
+        rules::gear::attack_range(self.ui.inv.in_hand(Gear::Right), ammo) + reach_bonus
     }
 
     fn bow(&self) -> Option<u32> {
@@ -2037,8 +2037,9 @@ impl Game {
 
     /// Puts the epic weapon an ultimate lends in the hero's hands, or takes it back.
     fn wield_epic(&mut self) {
-        if self.ui.inv.epic != self.status.epic {
-            self.ui.inv.epic = self.status.epic;
+        let (epic, away) = (self.status.epic, self.status.away());
+        if (self.ui.inv.epic, self.ui.inv.away) != (epic, away) {
+            (self.ui.inv.epic, self.ui.inv.away) = (epic, away);
             self.refresh_model();
         }
     }
@@ -2433,6 +2434,9 @@ impl Game {
         };
         if !magic.held(self.hands()) {
             return Some("need_weapon");
+        }
+        if skill::leaves_dagger(known.id) && self.ui.inv.next_dagger().is_none() {
+            return Some("need_dagger");
         }
         let quiver = self.ui.available_arrows(&self.hero, arrows);
         let enough = arrows == 0 || quiver.is_some_and(|stack| stack.amount >= arrows);
@@ -6314,8 +6318,8 @@ impl Game {
                             let burns = flames_on(&self.flames, self.online.id, on, now);
                             draw_flames(gfx, f, at, layer, burns, now);
                             let back = (at - Vec2::Y * 62.0, hero.facing());
-                            for b in self.buried.iter().filter(|b| b.on == on) {
-                                daggers::draw_buried(&self.daggers, gfx, f, back, layer, b, now);
+                            for _ in self.buried.iter().filter(|b| b.on == on) {
+                                daggers::draw_buried(&self.daggers, gfx, f, back, layer, now);
                             }
                         }
                         if let Some(began) = hero.twirl {
@@ -6427,9 +6431,9 @@ impl Game {
                             // Out of a big one's thick body.
                             let front = layer - (m.height() - 100.0).max(0.0);
                             draw_flames(gfx, f, body, front, burns, now);
-                            for b in self.buried.iter().filter(|b| b.on == on) {
+                            for _ in self.buried.iter().filter(|b| b.on == on) {
                                 let back = (at - Vec2::Y * m.height() * 0.75, m.facing());
-                                daggers::draw_buried(&self.daggers, gfx, f, back, front, b, now);
+                                daggers::draw_buried(&self.daggers, gfx, f, back, front, now);
                             }
                         } else if self
                             .marks

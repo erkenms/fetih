@@ -63,7 +63,7 @@ spread = 50
 reach = 2
 attack = 24
 edge = "backstab"
-speed = 8
+speed = 10
 spread = 10
 [kinds.ninja_weapon]
 reach = 2

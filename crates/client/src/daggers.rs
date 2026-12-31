@@ -23,6 +23,10 @@ const TOSS_TURNS: f32 = 3.0;
 /// How long a thrown one takes to turn over.
 const SPIN_MS: f64 = 180.0;
 
+/// The model of the magic dagger he leaves in an enemy, and its light.
+const MAGIC: u32 = 490389;
+const MAGIC_LIGHT: [f32; 3] = [2.6, 0.35, 0.5];
+
 /// The original's blood, a few drops of it at a time.
 const BLOOD: &str = "c3/effect/blood/1.dds";
 const DROPS: u32 = 5;
@@ -42,10 +46,11 @@ pub(crate) struct Dagger {
 /// The light of a blade of plain steel.
 const STEEL: [f32; 3] = [0.45, 0.7, 1.0];
 
-/// The light of the daggers in both hands.
+/// The light of the daggers in both hands, the one in hand alone lighting both.
 pub(crate) fn lights(models: &Models, hands: [Option<u32>; 2]) -> [[f32; 3]; 2] {
     let light = |gear| models.get(&gear)?.as_ref().map(|dagger| dagger.light);
-    hands.map(|gear| gear.and_then(light).unwrap_or(STEEL))
+    let [right, left] = hands.map(|gear| gear.and_then(light));
+    [right.or(left), left.or(right)].map(|light| light.unwrap_or(STEEL))
 }
 
 /// The colour that stands out in `pictures`, as bright as it goes, or steel's if they are grey.
@@ -65,11 +70,10 @@ fn light_of(pictures: impl Iterator<Item = tq::tex::Rgba>) -> [f32; 3] {
     (sum / sum.max_element()).lerp(Vec3::ONE, 0.05).to_array()
 }
 
-/// Hero `by`'s dagger in an enemy.
+/// Hero `by`'s magic dagger in an enemy.
 pub(crate) struct Buried {
     by: u32,
     pub(crate) on: net::Target,
-    gear: u32,
 }
 
 /// Where Pounce at `aim` lands from `from`, and its leap.
@@ -192,12 +196,12 @@ impl Game {
         }
     }
 
-    /// Hero `by`'s dagger `gear` is in `on`, or out of it if 0.
-    pub(crate) fn dagger_in(&mut self, by: u32, on: net::Target, gear: u32) {
+    /// Hero `by`'s magic dagger is in `on`, or out of it.
+    pub(crate) fn dagger_in(&mut self, by: u32, on: net::Target, stuck: bool) {
         self.buried.retain(|b| b.by != by);
-        if gear != 0 {
-            self.know_dagger(gear);
-            self.buried.push(Buried { by, on, gear });
+        if stuck {
+            self.know_dagger(MAGIC);
+            self.buried.push(Buried { by, on });
         }
     }
 
@@ -235,6 +239,23 @@ fn draw(
         return;
     };
     model.mesh.stick(at, up, sunk, gfx.look(), &mut f.role);
+    for b in &f.role.batches {
+        gfx.texture_size(&b.texture);
+    }
+    f.take_role(depth);
+}
+
+/// The magic dagger from its point at `at` up along `up`: red, whatever its steel.
+fn draw_magic(models: &Models, gfx: &mut Gfx, f: &mut Frame, at: Vec2, up: Vec2, depth: f32) {
+    let Some(Some(model)) = models.get(&MAGIC) else {
+        return;
+    };
+    (model.mesh).stick(at, up, 0.3, gfx.look(), &mut f.role);
+    let [r, g, b] = MAGIC_LIGHT;
+    for v in &mut f.role.vertices {
+        let [x, y, z, a] = v.color;
+        v.color = [x * r, y * g, z * b, a];
+    }
     for b in &f.role.batches {
         gfx.texture_size(&b.texture);
     }
@@ -292,14 +313,12 @@ pub(crate) fn draw_buried(
     f: &mut Frame,
     (chest, front): (Vec2, f32),
     layer: f32,
-    buried: &Buried,
     now: f64,
 ) {
     let back = -crate::role::way(front);
     let up = (back - Vec2::Y * 0.6).normalize();
     let depth = layer - 60.0 * back.y.signum();
-    let dagger = (models, buried.gear);
-    draw(dagger, gfx, f, chest + back * 10.0, up, 0.3, depth);
+    draw_magic(models, gfx, f, chest + back * 10.0, up, depth);
     gfx.texture_size(BLOOD);
     for i in 0..DROPS {
         let turn = now / DROP_MS + f64::from(i) / f64::from(DROPS);

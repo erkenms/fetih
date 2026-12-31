@@ -197,6 +197,8 @@ pub(super) struct Spell {
     met: Vec<Target>,
     /// The vortex's blades in hand, not those it throws.
     held: bool,
+    /// The dagger in flight: the place it is worn in, and how it looks.
+    dagger: Option<(Gear, u32)>,
 }
 
 /// What `spell` threw from where it left, `toward` so many radians.
@@ -231,6 +233,7 @@ impl Spell {
             gap: 0.0,
             met: Vec::new(),
             held: false,
+            dagger: None,
         }
     }
 
@@ -493,8 +496,11 @@ pub(super) struct Fit {
 }
 
 impl Fit {
-    pub(super) fn of(hero: &net::Hero) -> Self {
-        let worn = Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
+    pub(super) fn of(hero: &net::Hero, away: [bool; 2]) -> Self {
+        let worn = Inventory {
+            away,
+            ..Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on)
+        };
         let (stats, gifts) = hero::stats_and_gifts(
             Profession(hero.profession),
             hero.level,
@@ -517,7 +523,7 @@ impl Fit {
 impl Player {
     /// To call after each change of what `Fit` is made of.
     pub(super) fn refit(&mut self) {
-        self.fit = Fit::of(&self.hero);
+        self.fit = Fit::of(&self.hero, self.fight.status.away());
         let st = &mut self.fight.status;
         if st.fly_until != 0.0 && self.fit.worn.bow().is_none() {
             st.fly_until = 0.0;
@@ -526,7 +532,10 @@ impl Player {
     }
 
     fn fitted(&self) -> &Fit {
-        debug_assert!(self.fit == Fit::of(&self.hero), "changed without a refit");
+        debug_assert!(
+            self.fit == Fit::of(&self.hero, self.fight.status.away()),
+            "changed without a refit"
+        );
         &self.fit
     }
 
@@ -546,6 +555,7 @@ impl Player {
         Inventory {
             perseveres: self.known(PERSEVERANCE_ID).is_some(),
             epic: self.fight.status.epic,
+            away: self.fight.status.away(),
             ..Inventory::from_stacks(
                 &self.hero.bag,
                 &self.hero.worn,
@@ -672,6 +682,9 @@ impl Player {
             return false;
         }
         if !held(s.weapon, self.hands()) {
+            return false;
+        }
+        if leaves_dagger(s.kind) && self.worn().next_dagger().is_none() {
             return false;
         }
         let arrows = if s.weapon == 500 {
@@ -2542,7 +2555,7 @@ impl World {
         } else {
             knife
         };
-        let weapon = bow.or(knife).or(inv.worn(Gear::Right));
+        let weapon = bow.or(knife).or(inv.in_hand(Gear::Right));
         let range = if pistol {
             rules::gear::PISTOL_RANGE
         } else {
@@ -4262,7 +4275,11 @@ impl World {
                     }
                     (_, _, Some(share), _) => {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
-                        self.blow(by, share, target, now)
+                        if id == BURIED_BLADE {
+                            self.dagger_blow(by, share, target, now)
+                        } else {
+                            self.blow(by, share, target, now)
+                        }
                     }
                     _ => {
                         let more = rank.on_monsters.filter(|_| !hero).unwrap_or(100);
@@ -4773,6 +4790,15 @@ impl World {
             st.turn_off(BLADE_FLURRY);
         }
         st.forget_past(now);
+        for until in &mut st.away_until {
+            if *until != 0.0 && now >= *until {
+                *until = 0.0;
+                look = true;
+            }
+        }
+        if look {
+            p.refit();
+        }
         p.fit_life();
         let bite = Poison::tick(&mut p.fight.status.poison, p.hero.hp, now)
             .map(|bite| (u64::from(bite) * u64::from(100 - detox.min(100)) / 100).max(1) as u32);

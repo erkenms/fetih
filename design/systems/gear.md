@@ -77,7 +77,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 | Slow | Whip, hammer | The enemy walks slower for 1.5 seconds |
 | Deep wound | Scepter | The enemy heals 30% less for 5 seconds |
 
-- Each dagger in hand makes its hero swing 8% faster, so two make it 16%.
+- Each dagger in hand makes its hero swing 10% faster, so two make it 20%.
 - Two weapons bring both their effects, but two of one kind bring it once.
 - **Where one's back is**: opposite to where one last went or struck.
 - Four weapons keep a skill of their class instead, taken in the passive tree: TripleAttack of the prayer beads, Windstorm of the rapier, KineticSpark of the throwing knife, GapingWounds of the ninja.

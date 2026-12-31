@@ -1716,12 +1716,11 @@ pub enum Down {
         on: Target,
         count: u32,
     },
-    /// Hero `by`'s dagger is in it, or out.
+    /// Hero `by`'s magic dagger is in it, or out.
     Buried {
         by: u32,
         on: Target,
-        /// The dagger's item, 0 if out.
-        gear: u32,
+        stuck: bool,
     },
     /// It is gone; `spent` if it did its work.
     Unplaced {

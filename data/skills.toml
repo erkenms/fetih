@@ -140,7 +140,7 @@ target = 2
 weapon = 490
 represent = 1
 levels = 5
-power = { base = 30130, step = 5 }
+power = { base = 30150, step = 10 }
 close = { base = 60, step = 10 }
 percent = 100
 times = 6

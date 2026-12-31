@@ -1593,7 +1593,7 @@ impl World {
             thief_comes: 0.0,
             account,
             history: edit::History::default(),
-            fit: fight::Fit::of(&hero),
+            fit: fight::Fit::of(&hero, [false; 2]),
             hero,
             look: Look::default(),
             gesture: 0,
@@ -4750,6 +4750,8 @@ impl World {
         if p.dead()
             || p.spot_offered(from)
             || p.spot_offered(to)
+            || inv.locked(from)
+            || inv.locked(to)
             || !inv.swap(p.profession(), p.hero.level, p.hero.body, from, to)
         {
             p.inventory();
@@ -4810,7 +4812,7 @@ impl World {
     fn wear_alt(&mut self, id: u32, on: bool) {
         let p = &self.players[&id];
         let mut inv = p.inv();
-        if p.dead() {
+        if p.dead() || inv.away != [false; 2] {
             p.inventory();
             return;
         }

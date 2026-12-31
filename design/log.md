@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: The trojan's hands are empty once he throws
+
+SkippingBlade and SwallowReturn now throw the daggers out of his hands. With both on the ground he fights with his fists until he takes one up, or until it comes back by itself. BuriedBlade leaves a magic dagger of its own and needs none of his. SwallowReturn runs 50-90% faster at first (before, 30-50%), and each dagger in hand gives 10% attack speed (before, 8%).
+
+- All of it is the owner's idea: a thrown dagger should be truly thrown. It gives him a risk, and a reason to go to his daggers, that Katarina does not have.
+- His skills keep the strength of both daggers. Else SkippingBlade, his first strike, would weaken all that follows it.
+
+Seen in scripted films only.
+
 ## 2026-12-31: Knees stay as a body has them
 
 A hero turned round where it stands turns as one piece, legs and all. Before, the body was round in a moment while the feet stayed behind and stepped after it, so the legs crossed and the knees worked for a third of a second. Out of a run into a turn, the feet now go round with the body too.

@@ -127,6 +127,8 @@ pub struct Status {
     pub lasting: Vec<(u32, f64)>,
     /// Weapon family of the active ultimate.
     pub epic: Option<u32>,
+    /// Until when the daggers thrown out of its right and left hand are away, 0 for in hand.
+    pub away_until: [f64; 2],
     /// Whom it was challenged by, how much less it hurts everybody, in percent, and until when.
     pub dared: Option<(u32, u32, f64)>,
     /// What `skill::buffs` left on it: the skill, its share in percent, until when.
@@ -185,6 +187,7 @@ impl Default for Status {
             ult: None,
             lasting: Vec::new(),
             epic: None,
+            away_until: [0.0; 2],
             dared: None,
             buffs: Vec::new(),
             shadow: None,
@@ -254,6 +257,7 @@ impl Status {
             }),
             lasting: each(&self.lasting),
             epic: self.epic,
+            away_until: self.away_until.map(t),
             dared: (self.dared).map(|(who, share, until)| (who, share, until + by)),
             buffs: (self.buffs.iter())
                 .map(|&(id, share, until)| (id, share, until + by))
@@ -404,6 +408,10 @@ impl Status {
         };
     }
 
+    pub fn away(&self) -> [bool; 2] {
+        self.away_until.map(|until| until != 0.0)
+    }
+
     pub fn strength(&self, now: f64) -> Option<u32> {
         on(self.strength, now)
     }
@@ -496,6 +504,7 @@ impl Status {
         *self = Self {
             vigor: self.vigor,
             luck: self.luck,
+            away_until: self.away_until,
             ..Self::default()
         };
     }
