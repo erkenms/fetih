@@ -952,8 +952,8 @@ impl Model {
         }
         // The rapier's own clips are all on foot; a rider's know the pistol, but never aim it.
         let action = match (mount_id, stance, action) {
-            (Some(_), rules::gear::PISTOL_STANCE, rules::gear::PISTOL_CLIP) => {
-                return self.aims_riding(vfs, db, mount_id);
+            (Some(_), ..) if rules::gear::fires(stance, action).is_some() => {
+                return self.aims_riding(vfs, db, action, mount_id);
             }
             (Some(_), rules::gear::PISTOL_STANCE, 404..=406) => action - 3,
             _ => action,
@@ -1035,6 +1035,9 @@ impl Model {
         if action == STAND {
             clip.all().for_each(Motion::close_loop);
         }
+        if let Some(fires) = rules::gear::fires(stance, action) {
+            self.kicks(&mut clip, fires);
+        }
         Some(clip)
     }
 
@@ -1077,10 +1080,10 @@ impl Model {
 
     /// How a rider shoots: seated as it stands, with the chest and arms of the shot on foot, turned
     /// for the pistol to pass the steed's neck.
-    fn aims_riding(&self, vfs: &Vfs, db: &RoleDb, mount: Option<u32>) -> Option<Clip> {
-        const PAST_NECK: f32 = 32.0;
+    fn aims_riding(&self, vfs: &Vfs, db: &RoleDb, action: u32, mount: Option<u32>) -> Option<Clip> {
+        const PAST_NECK: f32 = 40.0;
         let mut seat = self.read_clip(vfs, db, STAND, mount)?;
-        let aim = self.read_clip(vfs, db, rules::gear::PISTOL_CLIP, None)?;
+        let aim = self.read_clip(vfs, db, action, None)?;
         let (trunk, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
         let grip = self.body.iter().position(|sm| sm.lower == "v_l_weapon")?;
         let mut room = Vec::new();
@@ -1089,13 +1092,7 @@ impl Model {
             let barrel = first_bone(aim.tracks.get(grip), frame, &mut room).y_axis;
             barrel.x.atan2(-barrel.y)
         };
-        let shot = rules::stroke::of(
-            self.look.stance,
-            self.look.body,
-            rules::gear::PISTOL_CLIP,
-            true,
-        );
-        let level = aside(shot.strike);
+        let level = aside(rules::gear::fires(self.look.stance, action)?);
         let swings: Vec<f32> = (0..aim.frames).map(|frame| aside(frame as f32)).collect();
         let at = |bone| Some(sm.joints.iter().find(|j| j.bone == bone)?.at);
         let mut poses = Vec::new();
@@ -1106,7 +1103,7 @@ impl Model {
             let turn = PAST_NECK.to_radians() * past;
             let root = self.mount_root(Some(&seat), None, frame, &mut room);
             let upper = UpperPose {
-                action: rules::gear::PISTOL_CLIP,
+                action,
                 frame,
                 weight: 1.0,
                 turn: PAST_NECK * past,
@@ -1115,9 +1112,10 @@ impl Model {
             let seated = seat.tracks.get(trunk);
             let cast = Cast::new(sm, trunk, seated, frame, &aim, upper, None, Some(ridden))?;
             let (rig, mut bones) = (cast.rig, cast.over.now);
-            // The face stays on the foe, and the barrel never points in at the neck.
+            // The face stays on the foe, and what throws the barrel in at the neck throws it out.
             let hand = rig.arms[0].start + HAND;
-            let barrel = swing.max(level) - level * past - swing - turn;
+            let out = swing - level;
+            let barrel = out.max(-0.6 * out) + level * (1.0 - past) - swing - turn;
             for (part, by) in [
                 (rig.head..rig.head + 1, -turn),
                 (hand..rig.arms[0].end, barrel),
@@ -1128,33 +1126,112 @@ impl Model {
             }
             poses.push((rig, bones));
         }
-        let bare = sm.mesh.initial.inverse();
-        for (i, part) in self.body.iter().enumerate() {
-            let on = |rig: &Rig| match part.lower.as_str() {
-                "v_l_weapon" => Some(rig.arms[0].start + HAND),
-                "v_r_weapon" => Some(rig.arms[1].start + HAND),
-                "v_armet" => Some(rig.head),
-                _ => None,
-            };
-            let frames = (0..).zip(&poses).map(|(frame, (rig, bones))| {
-                if i == trunk {
-                    return Some(bones.iter().map(|b| *b * bare).collect());
-                }
-                let (bone, frame) = (on(rig)?, frame as f32);
-                let mut afoot = Vec::new();
-                sample_skin(sm, aim.tracks.get(trunk), frame, &mut afoot);
-                let held = first_bone(aim.tracks.get(i), frame, &mut room);
-                Some(vec![bones[bone] * afoot[bone].inverse() * held])
-            });
-            if let Some(frames) = frames.collect::<Option<Vec<_>>>() {
-                *seat.tracks.get_mut(i)? = Motion::of_frames(frames.into_iter());
-            }
+        for (i, track) in self.posed(trunk, &aim.tracks, &poses) {
+            *seat.tracks.get_mut(i)? = track;
         }
         Some(Clip {
             frames: aim.frames,
             held: aim.held,
             ..seat
         })
+    }
+
+    /// A pistol's kick, as it goes off at frame `fires`: the barrel flies up, the elbow gives, and he
+    /// rocks back from it.
+    fn kicks(&self, clip: &mut Clip, fires: f32) -> Option<()> {
+        /// How much of it shows in each frame from there on.
+        const FADES: [f32; 6] = [0.0, 1.0, 0.8, 0.45, 0.2, 0.06];
+        const RISE: f32 = 0.6;
+        const ROCK: f32 = 0.09;
+        /// In arms' lengths.
+        const BACK: f32 = 0.26;
+        const UP: f32 = 0.12;
+        let (trunk, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+        let grip = self.body.iter().position(|sm| sm.lower == "v_l_weapon")?;
+        let barrel = first_bone(clip.tracks.get(grip), fires, &mut Vec::new()).y_axis;
+        let ahead = barrel.truncate().with_z(0.0).normalize();
+        let up = Vec3::NEG_Z;
+        let tips = ahead.cross(up);
+        let mut poses = Vec::new();
+        for frame in 0..clip.frames {
+            let mut bones = Vec::new();
+            sample_skin(sm, clip.tracks.get(trunk), frame as f32, &mut bones);
+            let rig = Rig::of(bones.len())?;
+            let k = (frame.checked_sub(fires as u32))
+                .and_then(|on| FADES.get(on as usize))
+                .map_or(0.0, |k| *k);
+            let at = |bones: &[Mat4], bone: usize| {
+                let joint = sm.joints.iter().find(|j| j.bone == bone)?;
+                Some(bones[bone].transform_point3(joint.at))
+            };
+            if k > 0.0 {
+                let rock = rot_around(at(&bones, rig.spine)?, tips, ROCK * k);
+                (bones[rig.spine..rig.cape.end].iter_mut()).for_each(|b| *b = rock * *b);
+                let arm = rig.arms[0].clone();
+                let joints = [UPPER_ARM, FOREARM, HAND].map(|part| at(&bones, arm.start + part));
+                let [shoulder, elbow, wrist] = [joints[0]?, joints[1]?, joints[2]?];
+                let reach = shoulder.distance(elbow) + elbow.distance(wrist);
+                let to = wrist + (up * UP - ahead * BACK) * reach * k;
+                let [upper, fore] = bent([shoulder, elbow, wrist], to, -up * k);
+                let moved = |at: Vec3, turn: Quat, from: Vec3| {
+                    Mat4::from_translation(at)
+                        * Mat4::from_quat(turn)
+                        * Mat4::from_translation(-from)
+                };
+                let upper = moved(shoulder, upper, shoulder);
+                let fore = moved(upper.transform_point3(elbow), fore, elbow);
+                let rise = Quat::from_axis_angle(tips, RISE * k);
+                let hand = moved(fore.transform_point3(wrist), rise, wrist);
+                bones[arm.start + UPPER_ARM] = upper * bones[arm.start + UPPER_ARM];
+                bones[arm.start + FOREARM] = fore * bones[arm.start + FOREARM];
+                bones[arm.start + HAND..arm.end]
+                    .iter_mut()
+                    .for_each(|b| *b = hand * *b);
+            }
+            poses.push((rig, bones));
+        }
+        for (i, track) in self.posed(trunk, &clip.tracks, &poses) {
+            *clip.tracks.get_mut(i)? = track;
+        }
+        Some(())
+    }
+
+    /// The motions of the body in `poses`, a frame each, and of what its hands and head hold in
+    /// `was`, by their parts.
+    fn posed(
+        &self,
+        trunk: usize,
+        was: &[Motion],
+        poses: &[(&'static Rig, Vec<Mat4>)],
+    ) -> Vec<(usize, Motion)> {
+        let sm = &self.body[trunk];
+        let bare = sm.mesh.initial.inverse();
+        let mut room = Vec::new();
+        let mut motion = |(i, part): (usize, &SubMesh)| {
+            let on = |rig: &Rig| match part.lower.as_str() {
+                "v_l_weapon" => Some(rig.arms[0].start + HAND),
+                "v_r_weapon" => Some(rig.arms[1].start + HAND),
+                "v_armet" => Some(rig.head),
+                _ => None,
+            };
+            let frames = (0..).zip(poses).map(|(frame, (rig, bones))| {
+                if i == trunk {
+                    return Some(bones.iter().map(|b| *b * bare).collect());
+                }
+                let (bone, frame) = (on(rig)?, frame as f32);
+                let mut before = Vec::new();
+                sample_skin(sm, was.get(trunk), frame, &mut before);
+                let held = first_bone(was.get(i), frame, &mut room);
+                Some(vec![bones[bone] * before[bone].inverse() * held])
+            });
+            let frames: Vec<_> = frames.collect::<Option<_>>()?;
+            Some((i, Motion::of_frames(frames.into_iter())))
+        };
+        self.body
+            .iter()
+            .enumerate()
+            .filter_map(&mut motion)
+            .collect()
     }
 
     /// How the hero loads its pistol, made from how it stands in a fight: it turns the pistol up before its

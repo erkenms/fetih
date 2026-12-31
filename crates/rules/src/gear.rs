@@ -1150,6 +1150,18 @@ pub fn shoots_pistol(stance: u32, action: u32) -> bool {
     (stance, action) == (PISTOL_STANCE, PISTOL_CLIP)
 }
 
+/// The clip `ActOfAttacker` has for EagleEye and Blackbeard'sRage.
+pub const PISTOL_SKILL_CLIP: u32 = 930;
+
+/// The frame of clip `action` in `stance` its pistol goes off at: the next throws the hand back.
+pub fn fires(stance: u32, action: u32) -> Option<f32> {
+    match (stance, action) {
+        (PISTOL_STANCE, PISTOL_CLIP) => Some(4.0),
+        (PISTOL_STANCE, PISTOL_SKILL_CLIP) => Some(6.0),
+        _ => None,
+    }
+}
+
 /// The clip a rapier's first blow has in `stance`.
 pub fn thrust(stance: u32) -> u32 {
     match stance {

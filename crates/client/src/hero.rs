@@ -1772,9 +1772,8 @@ impl Hero {
                 rules::skill::THROW_MS as f32 / ATTACK_FRAME_MS,
                 rules::skill::THROW_MS,
             ),
-            stance if rules::gear::shoots_pistol(stance, action) => {
-                let stroke = model.stroke(action);
-                shot(stroke.strike, rules::gear::PISTOL_MS)
+            stance if let Some(fires) = rules::gear::fires(stance, action) => {
+                shot(fires, rules::gear::PISTOL_MS)
             }
             stance => {
                 let stroke = model.stroke(action);
@@ -1857,6 +1856,13 @@ impl Hero {
             Pace {
                 strike: DRAW_FRAME,
                 ms: rules::skill::DRAW_MS as f32,
+                ..Pace::PLAIN
+            }
+        } else if let Some(fires) = rules::gear::fires(model.stance(), action) {
+            // The bullet leaves at once.
+            Pace {
+                strike: fires,
+                ms: 40.0,
                 ..Pace::PLAIN
             }
         } else {

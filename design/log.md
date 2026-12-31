@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A pistol kicks
+
+As a pirate's pistol goes off, the barrel flies up, his elbow gives and he rocks back, then he levels it again: in a plain shot, EagleEye and Blackbeard'sRage, on foot and on a steed. Before, the arm stayed stiff, and the bullet left as the hand was already going forward again.
+
+- Conquer's clips have only a small jerk of the hand; the bullet now leaves just before it, and ours goes on top.
+- When a shot lands and how fast he shoots stay as they were.
+- From the owner: no feel of a gun, no recoil.
+
+A scripted pirate was filmed on foot and on a steed. No person has played it.
+
 ## 2026-12-31: A rider aims his pistol
 
 A pirate on a steed holds his pistol out at the foe as he shoots, as he does on foot, past the left side of the steed's neck. Before, he thrust his rapier while the pistol pointed aside.
