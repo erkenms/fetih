@@ -872,18 +872,22 @@ impl Inventory {
 
     /// Takes `next`, after a move between `a` and `b`, if its hands still go together.
     fn settle(&mut self, mut next: Self, a: Spot, b: Spot) -> bool {
-        if let Some(left) = next.get(Spot::Worn(Gear::Left)) {
+        let hand = |s| matches!(s, Spot::Worn(Gear::Right | Gear::Left));
+        if let Some(left) = next.get(Spot::Worn(Gear::Left))
+            && (hand(a) || hand(b))
+        {
             let right = next.worn[Gear::Right as usize].map(|s| s.id);
             let moving_left =
                 matches!(a, Spot::Worn(Gear::Left)) || matches!(b, Spot::Worn(Gear::Left));
-            let incompatible = if right.is_some_and(is_two_handed) {
+            let incompatible = if right.is_none() {
+                true
+            } else if right.is_some_and(is_two_handed) {
                 !self.perseveres || left.id / 1000 != SHIELD
             } else if is_arrow(left.id) || right.is_some_and(is_bow) {
                 is_arrow(left.id) != right.is_some_and(is_bow)
             } else {
                 Gear::of(left.id) == Some(Gear::Right)
                     && !right.is_some_and(|r| Gear::dual_stance(r, left.id).is_some())
-                    && (moving_left || right.is_some() || left.id / 1000 == 612)
             };
             if incompatible {
                 if moving_left {
@@ -900,15 +904,15 @@ impl Inventory {
         true
     }
 
-    /// Bags the shield of a hero that no longer perseveres, from beside a two-handed weapon in
-    /// either set; false if the bag has no room for one.
-    pub fn part_shields(&mut self) -> bool {
+    /// Bags what either set's left hand holds with the right one empty, and a shield beside a
+    /// two-handed weapon if the hero doesn't persevere; false if the bag has no room for one.
+    pub fn free_left_hands(&mut self) -> bool {
         for _ in 0..2 {
-            if let (Some(right), Some(left)) = (
-                self.worn[Gear::Right as usize],
-                self.worn[Gear::Left as usize],
-            ) && is_two_handed(right.id)
-                && left.id / 1000 == SHIELD
+            let right = self.worn[Gear::Right as usize];
+            if let Some(left) = self.worn[Gear::Left as usize]
+                && right.is_none_or(|right| {
+                    !self.perseveres && is_two_handed(right.id) && left.id / 1000 == SHIELD
+                })
             {
                 let Some(free) = self.free_spot(left.id) else {
                     return false;
@@ -1395,11 +1399,34 @@ mod tests {
 
         inv.perseveres = true;
         assert!(inv.swap_unchecked(Spot::Bag(1), left));
-        assert!(inv.part_shields());
+        inv.perseveres = false;
+        assert!(inv.free_left_hands());
         assert_eq!((inv.get(left), inv.get(right)), (None, stack(560209)));
         inv.bag = [stack(1000000); BAG_SLOTS];
         inv.set(left, stack(900209));
-        assert!(!inv.part_shields());
+        assert!(!inv.free_left_hands());
+    }
+
+    #[test]
+    fn the_left_hand_holds_nothing_alone() {
+        let right = Spot::Worn(Gear::Right);
+        let left = Spot::Worn(Gear::Left);
+        for (main, off) in [(410309, 420309), (410309, 900209), (601209, 601209)] {
+            let mut inv = Inventory::default();
+            inv.bag[0] = stack(off);
+            assert!(!inv.swap_unchecked(Spot::Bag(0), left));
+            inv.set(right, stack(main));
+            assert!(inv.swap_unchecked(Spot::Bag(0), left));
+            let mut full = inv;
+            full.bag = [stack(1000000); BAG_SLOTS];
+            for cell in [0, 6, 12, 18] {
+                full.bag[cell] = None;
+            }
+            assert!(!full.swap_unchecked(right, Spot::Bag(0)));
+            assert!(inv.swap_unchecked(right, Spot::Bag(0)));
+            assert_eq!((inv.get(right), inv.get(left)), (None, None));
+            assert_eq!((inv.count(main) > 0, inv.count(off) > 0), (true, true));
+        }
     }
 
     #[test]
@@ -1578,6 +1605,10 @@ mod tests {
                 }
             }
             if let Some(l) = inv.worn(Gear::Left) {
+                assert!(
+                    inv.worn(Gear::Right).is_some(),
+                    "{l} alone in the left hand"
+                );
                 assert!(
                     !inv.worn(Gear::Right).is_some_and(is_two_handed),
                     "{l} beside a two-handed weapon"

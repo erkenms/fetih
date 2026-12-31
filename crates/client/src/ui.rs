@@ -5018,6 +5018,33 @@ impl Ui {
         self.refused = Some((line.into().say(), self.clock));
     }
 
+    /// Why the hands don't allow the move of `from` to `to`, if it is they.
+    fn hands_refusal(&self, hero: &Hero, from: Spot, to: Spot) -> Option<net::Line> {
+        let id = self.inv.get(from)?.id;
+        match (from, to) {
+            (Spot::Bag(_), Spot::Worn(Gear::Left) | Spot::Alt(Gear::Left)) => {
+                let right = match to {
+                    Spot::Alt(_) => Spot::Alt(Gear::Right),
+                    _ => Spot::Worn(Gear::Right),
+                };
+                (self.inv.get(right).is_none()
+                    && rules::gear::can_equip(hero.profession, hero.level, id, Gear::Left))
+                .then(|| net::Line::new("need_right_hand"))
+            }
+            // The bag takes the right hand's, but not the left's that comes off with it.
+            (Spot::Worn(Gear::Right) | Spot::Alt(Gear::Right), Spot::Bag(cell))
+                if self.inv.fits(cell, id) =>
+            {
+                let left = match from {
+                    Spot::Alt(_) => Spot::Alt(Gear::Left),
+                    _ => Spot::Worn(Gear::Left),
+                };
+                Some(self.bag_full_line(self.inv.get(left)?.id))
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn bag_full_line(&self, id: u32) -> net::Line {
         match self.inv.needed_space(id) {
             Some((w, h)) => net::Line::new("bag_needs_space")
@@ -8204,6 +8231,9 @@ impl Ui {
                 .and_then(|(i, stack)| self.gear_drop_cell(i, stack.id));
             let moved = from != to;
             if moved && !self.swap(hero, from, to) {
+                if let Some(line) = self.hands_refusal(hero, from, to) {
+                    self.refuse(line);
+                }
                 return Hit::Handled;
             }
             if let Some(cell) = target_cell {
@@ -8418,11 +8448,12 @@ impl Ui {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
                 self.sounds.push("sound/error.wav");
-                let line = match (spot, to) {
+                let hands = to.and_then(|to| self.hands_refusal(hero, spot, to));
+                let line = hands.unwrap_or_else(|| match (spot, to) {
                     (Spot::Bag(_), Some(_)) => net::Line::new("cannot_wear"),
                     (Spot::Bag(_), None) => net::Line::new("cannot_use"),
                     _ => self.bag_full_line(id),
-                };
+                });
                 self.refuse(line);
                 Hit::Handled
             }

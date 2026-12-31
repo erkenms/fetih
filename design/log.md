@@ -8,6 +8,12 @@ A pirate with an empty pistol who strikes or casts leaves the loading alone, and
 
 From the owner: it looked bad and made no sense.
 
+## 2026-12-31: Nothing in the left hand alone
+
+A second weapon or a shield needs a weapon in the right hand first, as in the original. Taking off the right hand's puts both in the bag; the original told you to empty the left one first. A hero saved with only a left hand finds it in the bag. Before, such a hero struck with a bare fist while moving as if armed.
+
+From the owner: a lone left hand must not happen, and taking off both is kinder than a warning.
+
 ## 2026-12-31: Who stands still breathes slowly
 
 Heroes, NPCs and monsters at rest take 3 seconds for a breath; bats and robins beat their wings as before. The oldest stands were made with half the frames of the later ones: the big man swung his arm every second, and the ArcherGod and the TaoistMoon every half second. Fight stands keep the original's pace: their motions are too rough to be seen slowly.

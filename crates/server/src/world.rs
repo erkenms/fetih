@@ -1633,9 +1633,7 @@ impl World {
         own.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
         let mut inv = player.inv();
         // Its tree may have come back since it left, and Perseverance with it.
-        if !inv.perseveres {
-            inv.part_shields();
-        }
+        inv.free_left_hands();
         player.set_inv(&inv);
         player.refit();
         for (skill, level) in rules::skill::starter() {
@@ -4992,7 +4990,7 @@ impl World {
                 .any(|&(k, _)| k == rules::skill::PERSEVERANCE_ID)
         {
             inv.perseveres = false;
-            if !inv.part_shields() {
+            if !inv.free_left_hands() {
                 p.refuse("bag_full");
                 return;
             }
