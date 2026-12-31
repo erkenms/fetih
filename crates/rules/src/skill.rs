@@ -142,7 +142,7 @@ pub const POWDER_KEG: u32 = 31019;
 /// Its knives lie where they fell until called.
 pub const RECALL: u32 = 31020;
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.
-pub const STEP_BACK_MS: f64 = 1500.0;
+pub const STEP_BACK_MS: f64 = 1000.0;
 /// How far past where a step lands it still hits, and either side, in cells.
 pub const STEP_REACH: f32 = 1.0;
 pub const STEP_WIDTH: f32 = 1.8;
