@@ -44,10 +44,19 @@ strong { color: var(--green); }
 .languages [aria-current] { color: var(--parchment); font-weight: bold; }
 
 header, nav {
+  position: relative;
   margin-inline: -5px;
   border: 7px solid transparent;
+}
+
+/* Over what it frames, for its corners reach inside. */
+:is(header, nav)::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 7px solid transparent;
   border-image: url("art/brass.png") 33 / 17px;
-  background-clip: padding-box;
+  pointer-events: none;
 }
 
 header {
@@ -69,7 +78,7 @@ nav { margin-block: 3px 10px; }
 
 nav a {
   flex: 1 1 0;
-  padding: 11px 3px;
+  padding: 6px 3px 7px;
   text-align: center;
   font: bold 13px 'Trebuchet MS', Tahoma, sans-serif;
   background: linear-gradient(#fff2, transparent 45%, #0003);
@@ -231,6 +240,8 @@ footer {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
   }
+
+  nav a { padding-block: 10px; }
 }
 
 /* Three columns plus the page gutters need 1008px. */
