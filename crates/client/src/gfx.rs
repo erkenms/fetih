@@ -134,6 +134,12 @@ pub enum Blend {
     Raw,
 }
 
+/// `light` as the blue of a [`Blend::Raw`] vertex, for its texture to be drawn in that light.
+pub fn lit_in(light: [f32; 3]) -> f32 {
+    let n = (light.iter()).fold(0, |n, c| n << 5 | (c.clamp(0.0, 1.0) * 31.0).round() as u32);
+    -(n as f32) - 1.0
+}
+
 /// How a soft quad (see [`Frame::soft`]) meets what's under it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Soft {
@@ -5712,10 +5718,17 @@ fn raw_fit(y0: vec3<f32>, y1: vec3<f32>, y2: vec3<f32>, per_channel: bool) -> Ra
     return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep);
 }
 
-// At a blue of 0 its colours turn round: pink to blue.
+// At a blue below 0 its light takes the colour `lit_in` packed there, and its white a little.
 fn raw_texel(i: Out) -> vec4<f32> {
     let c = textureSampleBias(tex, smp, i.uv, -0.5);
-    return select(c, vec4<f32>(c.gbr, c.a), i.color.b < 0.5);
+    if i.color.b >= 0.0 {
+        return c;
+    }
+    let n = u32(round(-i.color.b)) - 1u;
+    let tint = vec3<f32>(vec3<u32>(n >> 10u, n >> 5u, n) & vec3<u32>(31u)) / 31.0;
+    let low = min(c.r, min(c.g, c.b));
+    let high = max(c.r, max(c.g, c.b));
+    return vec4<f32>(tint * high + (1.0 - tint) * low * 0.35, c.a);
 }
 
 fn raw(i: Out, per_channel: bool) -> Raw {

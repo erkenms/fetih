@@ -10,7 +10,7 @@ mod placed;
 use std::time::Duration;
 
 use glam::{IVec2, Vec2};
-use net::{Aim, Displacement, Down, SkillImpact, Target};
+use net::{Aim, Displacement, Down, Harm, SkillImpact, Target};
 use rules::gear::{Gear, Inventory};
 use rules::geo::{self, paces};
 use rules::hero::{self, Look, Profession, Stats, mitigate};
@@ -262,6 +262,8 @@ pub(super) struct Fighter {
     pub front: f32,
     /// How much less it is healed now, in percent.
     wounded: u32,
+    /// Hundredths of life and mana it leeched, less than a point.
+    leeched: [u64; 2],
     /// Its blows since its last Sweep.
     swept: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
@@ -356,6 +358,7 @@ impl Fighter {
             bleed: None,
             front: 0.0,
             wounded: 0,
+            leeched: [0; 2],
             lifted: None,
             swept: 0,
             potions: [None; 2],
@@ -1466,7 +1469,7 @@ impl World {
         }
         match by {
             Target::Monster(m) => {
-                self.hurt_monster(id, m, total, None, false, false);
+                self.hurt_monster(id, m, total, None, Harm::Blow, false);
             }
             Target::Hero(q) => {
                 if self.players.get(&q).is_some_and(|q| q.hurtable(now)) {
@@ -1524,7 +1527,7 @@ impl World {
         id: u32,
         damage: u32,
         from: Option<IVec2>,
-        poison: bool,
+        harm: Harm,
         fatal: bool,
     ) {
         let now = self.now();
@@ -1549,8 +1552,13 @@ impl World {
         }
         let m = &self.monsters[&id];
         let defense = rules::edge::left(kind.defense, m.marks.sundered, now);
-        let damage = mitigate(damage, defense);
-        let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
+        // A drain's was reckoned as it began.
+        let damage = match harm {
+            Harm::Drain => damage,
+            _ => mitigate(damage, defense),
+        };
+        let left = u32::from(harm == Harm::Poison);
+        let dealt = damage.min(m.hp - left);
         if dealt == 0 {
             return;
         }
@@ -1584,7 +1592,7 @@ impl World {
                 dealt,
                 hp,
                 from,
-                poison,
+                harm,
                 fatal,
             },
         );
@@ -1598,7 +1606,7 @@ impl World {
         {
             self.pay_blow(id, by, dealt);
         }
-        if !poison {
+        if harm != Harm::Poison {
             self.leech(by, dealt);
         }
         if hp == 0 {
@@ -1745,10 +1753,10 @@ impl World {
 
     /// A blow of `damage` lands on hero `id`: Shuriken Vortex takes all but a point.
     pub(super) fn take_blow(&mut self, id: u32, by: Target, damage: u32, now: f64) {
-        self.take_harm(id, by, damage, false, now);
+        self.take_harm(id, by, damage, Harm::Blow, now);
     }
 
-    fn take_harm(&mut self, id: u32, by: Target, damage: u32, poison: bool, now: f64) {
+    fn take_harm(&mut self, id: u32, by: Target, damage: u32, harm: Harm, now: f64) {
         let duels = match by {
             Target::Hero(by) => by != id,
             Target::Monster(m) => self.monsters.get(&m).is_some_and(|m| m.kind.guard),
@@ -1819,7 +1827,7 @@ impl World {
             damage,
             absorbed,
             hp,
-            poison,
+            harm,
         };
         self.tell_near(id, struck);
         if saved {
@@ -1899,8 +1907,13 @@ impl World {
         let Some(p) = self.players.get_mut(&by).filter(|p| !p.dead()) else {
             return;
         };
-        let share = |g| (u64::from(dealt) * u64::from(p.share(g)) / 100) as u32;
-        let (heal, mana) = (share(data::Gift::LifeLeech), share(data::Gift::ManaLeech));
+        let shares = [data::Gift::LifeLeech, data::Gift::ManaLeech].map(|g| p.share(g));
+        // What is less than a whole point waits for the next.
+        let [heal, mana] = std::array::from_fn(|i| {
+            let won = u64::from(dealt) * u64::from(shares[i]) + p.fight.leeched[i];
+            p.fight.leeched[i] = won % 100;
+            (won / 100) as u32
+        });
         if heal > 0 || mana > 0 {
             p.restore(heal, mana);
             self.send_me(by);
@@ -2748,7 +2761,7 @@ impl World {
         match target {
             Target::Monster(m) => {
                 self.attacks(id, target, now);
-                self.hurt_monster(id, m, damage, Some(cell), false, true);
+                self.hurt_monster(id, m, damage, Some(cell), Harm::Blow, true);
             }
             Target::Hero(q) => {
                 self.pk_attack(id, q, now);
@@ -2868,7 +2881,7 @@ impl World {
                 let damage = damage * (100 + through) / 100;
                 // Before it falls, or its killer would not count as one who fights.
                 self.attacks(by, target, now);
-                self.hurt_monster(by, m, damage, Some(from), false, false);
+                self.hurt_monster(by, m, damage, Some(from), Harm::Blow, false);
                 true
             }
             Target::Hero(q) => {
@@ -2982,7 +2995,7 @@ impl World {
                     .is_some_and(|q| q.map == map && paces(cell, q.cell) <= reach)
                 {
                     let damage = self.range(lo, hi);
-                    self.hurt_monster(0, q, damage, Some(cell), false, false);
+                    self.hurt_monster(0, q, damage, Some(cell), Harm::Blow, false);
                 }
             }
         }
@@ -4300,7 +4313,7 @@ impl World {
             if let Target::Monster(m) = target {
                 let turns = share.is_some() || rank.trace.is_some();
                 let from = turns.then_some(sp.stood());
-                self.hurt_monster(by, m, damage, from, false, false);
+                self.hurt_monster(by, m, damage, from, Harm::Blow, false);
             }
             if s.weapon == rules::gear::KNIFE
                 && id != RECALL
@@ -4545,7 +4558,7 @@ impl World {
                 self.tell_critical(by, target);
             }
             match target {
-                Target::Monster(m) => self.hurt_monster(by, m, damage, None, false, false),
+                Target::Monster(m) => self.hurt_monster(by, m, damage, None, Harm::Blow, false),
                 Target::Hero(q) => {
                     if !self.impact_hero(by, q, Some(spell), SkillImpact::Damage(damage), now) {
                         continue;
@@ -4659,7 +4672,7 @@ impl World {
                 let bite = Poison::tick(&mut slot, m.hp, now);
                 m.marks.poison = slot.map(|p| (p, by));
                 if let Some(bite) = bite {
-                    self.hurt_monster(by, id, bite, None, true, false);
+                    self.hurt_monster(by, id, bite, None, Harm::Poison, false);
                 }
             }
             let m = self.monster(id);
@@ -4667,7 +4680,7 @@ impl World {
             if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now)
                 && !thief
             {
-                self.hurt_monster(by, id, bite, None, false, false);
+                self.hurt_monster(by, id, bite, None, Harm::Blow, false);
             }
         }
     }
@@ -4788,16 +4801,16 @@ impl World {
             p.restore(drunk[0], drunk[1]);
         }
         let bled = Bleed::tick(&mut p.fight.bleed, now);
-        let bled = bled.map(|(bite, by)| (bite, by, false));
-        let poisoned = bite.map(|bite| (bite, p.fight.poisoner.unwrap_or(id), true));
-        for (bite, by, poison) in poisoned.into_iter().chain(bled) {
+        let bled = bled.map(|(bite, by)| (bite, by, Harm::Blow));
+        let poisoned = bite.map(|bite| (bite, p.fight.poisoner.unwrap_or(id), Harm::Poison));
+        for (bite, by, harm) in poisoned.into_iter().chain(bled) {
             // One who is gone can't be blamed.
             let by = if self.players.contains_key(&by) {
                 by
             } else {
                 id
             };
-            self.take_harm(id, Target::Hero(by), bite, poison, now);
+            self.take_harm(id, Target::Hero(by), bite, harm, now);
         }
         if look {
             self.refresh_look(id);

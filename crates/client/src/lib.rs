@@ -1597,7 +1597,7 @@ impl Game {
     /// The server says the hero took `damage`, leaving it `hp`.
     pub(crate) fn struck(
         &mut self,
-        (damage, critical, poison): (u32, bool, bool),
+        (damage, critical, harm): (u32, bool, net::Harm),
         absorbed: u32,
         hp: u32,
         now: f64,
@@ -1612,10 +1612,13 @@ impl Game {
         }
         self.ui.fought_at = now;
         self.hero.hp = hp;
+        if harm == net::Harm::Drain {
+            return;
+        }
         let dx = zoomnum::aside(&mut self.rng);
         let numbers = &mut self.hero_numbers;
         if let Some(dx) = zoomnum::absorb(numbers, absorbed, damage, dx, now) {
-            if poison {
+            if harm == net::Harm::Poison {
                 zoomnum::poison(numbers, damage, zoomnum::HERO_POISONED, now);
             } else if critical {
                 numbers.push(ZoomNum::critical(damage, now));
@@ -1736,7 +1739,9 @@ impl Game {
                 .push((Some(Target::Monster(i)), glyph.into(), now));
             self.fatal_kills += u32::from(killed);
         }
-        self.monster_number(i, damage, critical, now);
+        if damage > 0 {
+            self.monster_number(i, damage, critical, now);
+        }
         let look = self.monsters[i].look();
         if killed {
             self.sound.monster_death(&self.vfs, look, now);
@@ -3593,8 +3598,13 @@ impl Game {
             }
             id if skill::leaves_dagger(id) && spent => {
                 self.sound.impact(&self.vfs, "sound/twoknife_hit.wav", now);
+                let mut hands = self.model.hands();
                 if let Some(p) = self.online.peer_mut(placed.by) {
                     p.hero.twirl = Some(now);
+                    hands = p.model.hands();
+                }
+                for gear in hands.into_iter().flatten() {
+                    self.know_dagger(gear);
                 }
                 if placed.by == self.online.id {
                     self.hero.twirl = Some(now);
@@ -5465,14 +5475,6 @@ impl Game {
             ));
         }
         let mut cast_fx = Vec::new();
-        let peers = self.online.peers.iter();
-        let heroes = peers.map(|p| (Some(Target::Peer(p.id)), &p.hero));
-        for (who, hero) in heroes.chain([(None, &self.hero)]) {
-            if let Some(began) = hero.twirl {
-                let light = (effect::TWIRL, hero.facing(), now - began);
-                cast_fx.push((who, light.0, light.1, light.2, false, 0.0, 1.0));
-            }
-        }
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
@@ -6269,6 +6271,7 @@ impl Game {
                         let dead = hero.dead();
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
+                        let hands = model.hands();
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
@@ -6312,8 +6315,13 @@ impl Game {
                             draw_flames(gfx, f, at, layer, burns, now);
                             let back = (at - Vec2::Y * 62.0, hero.facing());
                             for b in self.buried.iter().filter(|b| b.on == on) {
-                                daggers::draw_buried(&self.daggers, gfx, f, back, layer, b);
+                                daggers::draw_buried(&self.daggers, gfx, f, back, layer, b, now);
                             }
+                        }
+                        if let Some(began) = hero.twirl {
+                            let lights = daggers::lights(&self.daggers, hands);
+                            let (front, age) = (hero.facing(), now - began);
+                            fx.draw_twirl(gfx, f, at, front, layer, age, lights);
                         }
                         if !cast_fx.is_empty() {
                             for (_, name, angle, age, repeat, fade, wide) in
@@ -6421,7 +6429,7 @@ impl Game {
                             draw_flames(gfx, f, body, front, burns, now);
                             for b in self.buried.iter().filter(|b| b.on == on) {
                                 let back = (at - Vec2::Y * m.height() * 0.75, m.facing());
-                                daggers::draw_buried(&self.daggers, gfx, f, back, front, b);
+                                daggers::draw_buried(&self.daggers, gfx, f, back, front, b, now);
                             }
                         } else if self
                             .marks

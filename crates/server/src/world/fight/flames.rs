@@ -100,7 +100,7 @@ impl World {
                         }
                         Target::Monster(m) if self.monsters[&m].kind.thief => {}
                         Target::Monster(m) => {
-                            self.hurt_monster(by, m, bite, None, false, false);
+                            self.hurt_monster(by, m, bite, None, Harm::Blow, false);
                         }
                     }
                     for flame in &mut f.flames {

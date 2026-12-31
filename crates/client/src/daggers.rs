@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use glam::{IVec2, Vec2};
+use glam::{IVec2, Vec2, Vec3};
 use rules::geo::within;
 
 use crate::gfx::{self, Frame, Gfx};
@@ -23,8 +23,47 @@ const TOSS_TURNS: f32 = 3.0;
 /// How long a thrown one takes to turn over.
 const SPIN_MS: f64 = 180.0;
 
+/// The original's blood, a few drops of it at a time.
+const BLOOD: &str = "c3/effect/blood/1.dds";
+const DROPS: u32 = 5;
+const DROP_MS: f64 = 900.0;
+const DROP_FALL: f32 = 55.0;
+const DROP_HALF: f32 = 10.0;
+
 /// The models of the daggers out of their heroes' hands, by item.
-pub(crate) type Models = HashMap<u32, Option<ItemMesh>>;
+pub(crate) type Models = HashMap<u32, Option<Dagger>>;
+
+pub(crate) struct Dagger {
+    mesh: ItemMesh,
+    /// What its blade's light looks like.
+    light: [f32; 3],
+}
+
+/// The light of a blade of plain steel.
+const STEEL: [f32; 3] = [0.45, 0.7, 1.0];
+
+/// The light of the daggers in both hands.
+pub(crate) fn lights(models: &Models, hands: [Option<u32>; 2]) -> [[f32; 3]; 2] {
+    let light = |gear| models.get(&gear)?.as_ref().map(|dagger| dagger.light);
+    hands.map(|gear| gear.and_then(light).unwrap_or(STEEL))
+}
+
+/// The colour that stands out in `pictures`, as bright as it goes, or steel's if they are grey.
+fn light_of(pictures: impl Iterator<Item = tq::tex::Rgba>) -> [f32; 3] {
+    let (mut sum, mut colour, mut all) = (Vec3::ZERO, 0.0, 0.0);
+    for picture in pictures {
+        for &[r, g, b, a] in picture.pixels.as_chunks().0 {
+            let c = Vec3::new(r.into(), g.into(), b.into()) / 255.0;
+            let vivid = (c.max_element() - c.min_element()) * f32::from(a) / 255.0;
+            sum += (c - c.min_element()) * vivid;
+            (colour, all) = (colour + vivid, all + f32::from(a) / 255.0);
+        }
+    }
+    if colour < 0.1 * all || sum == Vec3::ZERO {
+        return STEEL;
+    }
+    (sum / sum.max_element()).lerp(Vec3::ONE, 0.05).to_array()
+}
 
 /// Hero `by`'s dagger in an enemy.
 pub(crate) struct Buried {
@@ -143,7 +182,12 @@ impl Game {
     /// Loads the model of dagger `gear`, to be drawn out of a hand.
     pub(crate) fn know_dagger(&mut self, gear: u32) {
         if gear / 1000 == skill::DAGGER {
-            let load = || ItemMesh::load(&self.vfs, &self.db, gear);
+            let load = || {
+                let mesh = ItemMesh::load(&self.vfs, &self.db, gear)?;
+                let pictures = mesh.textures().filter_map(|path| self.vfs.picture(path));
+                let light = light_of(pictures);
+                Some(Dagger { mesh, light })
+            };
             self.daggers.entry(gear).or_insert_with(load);
         }
     }
@@ -190,7 +234,7 @@ fn draw(
     let Some(Some(model)) = models.get(&gear) else {
         return;
     };
-    model.stick(at, up, sunk, gfx.look(), &mut f.role);
+    model.mesh.stick(at, up, sunk, gfx.look(), &mut f.role);
     for b in &f.role.batches {
         gfx.texture_size(&b.texture);
     }
@@ -240,7 +284,8 @@ pub(crate) fn draw_fallen(
     draw((models, placed.gear), gfx, f, at, up, sunk, depth);
 }
 
-/// A dagger in the back of one whose chest is at `chest` and who faces `front`.
+/// A dagger in the back of one whose chest is at `chest` and who faces `front`, and the blood that
+/// drips from it.
 pub(crate) fn draw_buried(
     models: &Models,
     gfx: &mut Gfx,
@@ -248,10 +293,31 @@ pub(crate) fn draw_buried(
     (chest, front): (Vec2, f32),
     layer: f32,
     buried: &Buried,
+    now: f64,
 ) {
     let back = -crate::role::way(front);
     let up = (back - Vec2::Y * 0.6).normalize();
     let depth = layer - 60.0 * back.y.signum();
     let dagger = (models, buried.gear);
     draw(dagger, gfx, f, chest + back * 10.0, up, 0.3, depth);
+    gfx.texture_size(BLOOD);
+    for i in 0..DROPS {
+        let turn = now / DROP_MS + f64::from(i) / f64::from(DROPS);
+        // Each falls from another place than the last.
+        let aside = ((turn.floor() * 7.0 + f64::from(i) * 3.0) % 5.0 - 2.0) as f32 * 4.0;
+        let t = turn.fract() as f32;
+        let at = chest + back * 8.0 + Vec2::new(aside, DROP_FALL * t * t);
+        let shown = crate::smoothstep(0.0, 0.1, t) * crate::smoothstep(1.0, 0.7, t);
+        let half = Vec2::splat(DROP_HALF * (1.0 - 0.4 * t));
+        let verts = crate::quad(at, half, [1.0, 1.0, 1.0, shown]);
+        let tris = [0, 1, 2, 0, 2, 3];
+        f.effect(
+            BLOOD,
+            gfx::Blend::Over,
+            true,
+            Some(layer - 60.0),
+            &verts,
+            &tris,
+        );
+    }
 }

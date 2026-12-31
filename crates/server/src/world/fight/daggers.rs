@@ -6,15 +6,17 @@ use super::*;
 /// How long after a dagger is gone a leap to it, sent before its hero knew, still counts.
 const LATE_MS: f64 = 400.0;
 
-/// Hero `by`'s dagger in an enemy, which bites it `left` more times.
+/// Hero `by`'s dagger in an enemy, which drains it of `bite` life a second until `until`. It has
+/// `owed` of a point to take yet since `then`.
 pub(in crate::world) struct Buried {
     by: u32,
     on: Target,
     level: usize,
     gear: u32,
     bite: u32,
-    left: u32,
-    next: f64,
+    owed: f64,
+    then: f64,
+    until: f64,
 }
 
 /// The turn hero `by` makes as it takes up the dagger of a skill, since when, where it was last,
@@ -242,9 +244,8 @@ impl World {
     pub(super) fn leave_dagger(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
         let p = self.player(sp.by);
         let at = p.cell().as_vec2();
-        let swift = now + f64::from(rank.step_secs) * 1000.0;
         let share = rank.weapon_share().unwrap_or(100);
-        p.fight.status.give_buff(sp.id, share, swift);
+        p.fight.status.give_buff(sp.id, share, now + SWIFT_MS);
         let ms = f64::from(rank.times) * 1000.0;
         let gear = self.in_hand(sp.by);
         self.place(
@@ -277,21 +278,24 @@ impl World {
         true
     }
 
-    /// Hero `by` leaves its dagger in `on`, whom each bite of it hurts as this blow of `damage`.
+    /// Hero `by` leaves its dagger in `on`, whom it drains each second of as much as this blow of `damage`.
     pub(super) fn bury(&mut self, by: u32, on: Target, level: usize, damage: u32, now: f64) {
         let Some(rank) = skill(BURIED_BLADE).and_then(|s| s.ranks.get(level)) else {
             return;
         };
+        let until = now + f64::from(rank.step_secs) * 1000.0;
         let bite = match on {
             Target::Monster(m) if self.monsters[&m].kind.thief => return,
-            Target::Monster(_) => damage,
+            Target::Monster(m) => {
+                let m = &self.monsters[&m];
+                let defense = rules::edge::left(m.kind.defense, m.marks.sundered, now);
+                mitigate(damage, defense)
+            }
             Target::Hero(q) => {
                 let q = self.player(q);
                 if now < q.fight.clear_until {
                     return;
                 }
-                // A little longer than its last bite.
-                let until = now + f64::from(rank.step_secs) * BLEED_EVERY_MS + 200.0;
                 let st = &mut q.fight.status;
                 st.bleeding_until = st.bleeding_until.max(until);
                 st.wound(BURIED_WOUND, until, now);
@@ -307,8 +311,9 @@ impl World {
             level,
             gear,
             bite,
-            left: rank.step_secs,
-            next: now + BLEED_EVERY_MS,
+            owed: 0.0,
+            then: now,
+            until,
         });
         self.tell_buried(by, on, gear);
     }
@@ -337,19 +342,21 @@ impl World {
                 continue;
             }
             let cleansed = matches!(on, Target::Hero(q)
-                if now >= self.players[&q].fight.status.bleeding_until);
+                if now.min(b.until - 1.0) >= self.players[&q].fight.status.bleeding_until);
             if !there || !self.alive(on) || cleansed {
                 self.tell_buried(by, on, 0);
                 continue;
             }
-            if now >= b.next {
-                (b.next, b.left) = (b.next + BLEED_EVERY_MS, b.left - 1);
-                match on {
-                    Target::Hero(q) => self.take_harm(q, Target::Hero(by), b.bite, false, now),
-                    Target::Monster(m) => self.hurt_monster(by, m, b.bite, None, false, false),
-                }
+            b.owed += f64::from(b.bite) * (now.min(b.until) - b.then) / 1000.0;
+            b.then = now;
+            let bite = b.owed as u32;
+            b.owed -= f64::from(bite);
+            match on {
+                _ if bite == 0 => {}
+                Target::Hero(q) => self.take_harm(q, Target::Hero(by), bite, Harm::Drain, now),
+                Target::Monster(m) => self.hurt_monster(by, m, bite, None, Harm::Drain, false),
             }
-            if b.left == 0 {
+            if now >= b.until {
                 self.tell_buried(by, on, 0);
             } else {
                 self.buried.push(b);

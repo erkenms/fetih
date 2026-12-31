@@ -247,7 +247,7 @@ impl Tree {
         let mut len = 0;
         let mut extra = Vec::new();
         for item in worn {
-            speed = speed.max(item.speed);
+            speed += item.speed;
             let kind = item.kind_key.as_str();
             if len < stack.len() {
                 stack[len] = kind;

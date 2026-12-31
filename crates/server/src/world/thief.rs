@@ -470,7 +470,7 @@ impl World {
                 dealt: 1,
                 hp,
                 from: None,
-                poison: false,
+                harm: net::Harm::Blow,
                 fatal: false,
             },
         );

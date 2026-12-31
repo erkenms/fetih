@@ -45,9 +45,9 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 4 paces behind the last one and lies there for 6 seconds. | 11-7 s |
-| W | SwallowReturn | Toss a dagger up and run 30-50% faster for 3 seconds. After 1 second it falls where you stood, and until 6 seconds after the cast you can cast again to fly back to it. | 16-12 s |
+| W | SwallowReturn | Toss a dagger up and run 30-50% faster, less and less for a second. After 1 second it falls where you stood, and until 6 seconds after the cast you can cast again to fly back to it. | 16-12 s |
 | E | Pounce | Spring up to 12 paces to an enemy's back and strike once, or to where you point in the ring of a dagger of yours. | 14-10 s |
-| R | BuriedBlade | Leave a dagger in an enemy within 3 paces for 40-60% damage. For 8 seconds it bleeds for the same each second and heals 50% less. If it dies first, the dagger falls to the ground. | 80-60 s |
+| R | BuriedBlade | Leave a dagger in an enemy within 3 paces for 40-60% damage. For 8 seconds its life drains steadily, by as much each second, and it heals 50% less. If it dies first, the dagger falls to the ground. | 80-60 s |
 
 - He takes up a dagger on the ground when he comes within 2 paces of it: on foot, by a jump, by Pounce or by SwallowReturn. One still in the air he cannot take, but he can leap so that he lands as it does.
 - As he takes one up he turns once and his blades cut whom they meet within 3 paces, along the way he runs too, for 60-100% damage, and Pounce is ready again.
@@ -55,7 +55,8 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 - The daggers stand upright, and a ring always shows from where they are taken: blue for his side, red for the others.
 - From behind, every blow of a dagger is critical, skills too; from behind, so is the whole bleeding of BuriedBlade (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
 - R is about one enemy and its back. No spin and no rain of daggers in it: the turn at a dagger is Katarina's already.
-- The daggers on the ground, in the air and in a back are the one from his hand.
+- The daggers on the ground, in the air and in a back are the one from his hand, and the light of each blade in the turn has the colour of its dagger.
+- Only the stab of BuriedBlade shows a number. After it blood drips from the dagger as long as it is in.
 - The ninja goes *back* to where she was, the assassin *calls* his knives, and he goes to where his daggers lie.
 - Everybody sees the daggers. The answers: stand on the one on the ground, put your back to a wall, cleanse one in your back, and keep your face to him.
 - No hiding and no robbing: together with this they are too much.

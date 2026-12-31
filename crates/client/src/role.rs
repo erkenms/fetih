@@ -819,6 +819,11 @@ impl Model {
         self.have(action).is_some()
     }
 
+    /// What it holds in its right hand and in its left.
+    pub fn hands(&self) -> [Option<u32>; 2] {
+        [self.look.right, self.look.left]
+    }
+
     pub fn look(&self) -> u32 {
         self.look.body
     }
@@ -2440,6 +2445,10 @@ impl ItemMesh {
             tris,
             leans: true,
         })
+    }
+
+    pub fn textures(&self) -> impl Iterator<Item = &str> {
+        self.parts.iter().filter_map(|sm| sm.texture.as_deref())
     }
 
     /// Builds it as large as in a hand, its tip at `at` and the rest up along `up`, but for the

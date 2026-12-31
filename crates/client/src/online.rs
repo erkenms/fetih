@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
-use net::{ArenaState, Down, SkillImpact, Step, Up};
+use net::{ArenaState, Down, Harm, SkillImpact, Step, Up};
 
 use crate::hero::{GHOST_MS, Hero, Profession};
 use crate::monster::Monster;
@@ -950,7 +950,7 @@ impl Game {
         &mut self,
         id: u32,
         by: net::Target,
-        (damage, poison): (u32, bool),
+        (damage, harm): (u32, Harm),
         absorbed: u32,
         now: f64,
     ) {
@@ -958,7 +958,7 @@ impl Game {
         let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
-                if poison {
+                if harm == Harm::Poison {
                     zoomnum::poison(&mut p.numbers, damage, zoomnum::POISON, now);
                 } else if critical {
                     p.numbers.push(ZoomNum::critical(damage, now));
@@ -1773,10 +1773,10 @@ impl Game {
                 damage,
                 absorbed,
                 hp,
-                poison,
+                harm,
             } if id == o.id => {
-                let critical = self.struck_critically(id, by, now);
-                self.struck((damage, critical, poison), absorbed, hp, now);
+                let critical = harm == Harm::Blow && self.struck_critically(id, by, now);
+                self.struck((damage, critical, harm), absorbed, hp, now);
             }
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
@@ -2250,10 +2250,12 @@ impl Game {
                 by,
                 damage,
                 absorbed,
-                poison,
+                harm,
                 ..
             } => {
-                self.peer_hit(id, by, (damage, poison), absorbed, now);
+                if harm != Harm::Drain {
+                    self.peer_hit(id, by, (damage, harm), absorbed, now);
+                }
             }
             Down::Died(id) => {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
@@ -2491,12 +2493,18 @@ impl Game {
                 dealt,
                 hp,
                 from,
-                poison,
+                harm,
                 fatal,
             } => {
                 let Some(i) = o.monster(id) else { return };
                 let mine = by == o.id;
-                if poison {
+                if harm == Harm::Drain && hp > 0 {
+                    self.monsters[i].hp = hp;
+                    return;
+                }
+                // Its last drop shows no number either.
+                let damage = if harm == Harm::Drain { 0 } else { damage };
+                if harm == Harm::Poison {
                     self.monsters[i].hp = hp;
                     if mine {
                         let numbers = &mut self.monsters[i].numbers;
@@ -2792,7 +2800,7 @@ mod tests {
                 damage: 7,
                 absorbed: 0,
                 hp: 5,
-                poison: false,
+                harm: Harm::Blow,
             },
             3200.0,
         );
@@ -2854,7 +2862,7 @@ mod tests {
             dealt,
             hp,
             from,
-            poison: false,
+            harm: Harm::Blow,
             fatal: false,
         };
         let mine = game.online.id;

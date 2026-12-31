@@ -700,7 +700,7 @@ fn game_masters_move_npcs_and_change_spawns() {
     world.commands(1, Command::SpawnMonster { monster, cell });
     assert_eq!(world.monsters.len(), monsters + 1);
     let one = *world.monsters.keys().max().unwrap();
-    world.hurt_monster(1, one, u32::MAX, None, false, false);
+    world.hurt_monster(1, one, u32::MAX, None, net::Harm::Blow, false);
     world.tick(world.now() + 6000.0);
     assert!(!world.monsters.contains_key(&one));
 }
@@ -906,7 +906,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     let near = world.monsters[&prey].cell;
     world.relocate(2, start().map, near.to_array());
     let had = [1, 2, 3].map(|id| world.hero(id).exp);
-    world.hurt_monster(1, prey, u32::MAX, None, false, false);
+    world.hurt_monster(1, prey, u32::MAX, None, net::Harm::Blow, false);
     let got = [1, 2, 3].map(|id| world.hero(id).exp - had[id as usize - 1]);
     assert!(got[0] > 0 && got[0] == got[1] && got[2] == 0, "{got:?}");
 
@@ -1201,24 +1201,27 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     for id in [1, 2] {
         world.put(id, map, at);
     }
-    let mut hurt = |by, poison| {
+    let mut hurt = |by, harm| {
         two.forget();
-        world.hurt_monster(by, prey, u32::MAX, None, poison, false);
+        world.hurt_monster(by, prey, u32::MAX, None, harm, false);
         assert!(world.ground.is_empty());
         two.try_iter().find_map(|msg| match msg {
             Down::MonsterHurt {
                 by,
                 hp,
                 dealt,
-                poison,
+                harm,
                 ..
-            } => Some((by, hp, dealt, poison)),
+            } => Some((by, hp, dealt, harm)),
             _ => None,
         })
     };
-    assert_eq!(hurt(2, true), Some((2, 1, life - 1, true)));
-    assert_eq!(hurt(1, false), Some((1, 0, 1, false)));
-    assert_eq!(hurt(2, false), None);
+    assert_eq!(
+        hurt(2, net::Harm::Poison),
+        Some((2, 1, life - 1, net::Harm::Poison))
+    );
+    assert_eq!(hurt(1, net::Harm::Blow), Some((1, 0, 1, net::Harm::Blow)));
+    assert_eq!(hurt(2, net::Harm::Blow), None);
 
     world.left(2);
     let joined = join(&mut world, 3, "Second");
@@ -1326,7 +1329,7 @@ fn only_configured_items_drop_once_even_for_bosses() {
         ];
         world.monster(id).kind = Box::leak(Box::new(kind));
         let next = world.next_ground;
-        world.hurt_monster(1, id, u32::MAX, None, false, false);
+        world.hurt_monster(1, id, u32::MAX, None, net::Harm::Blow, false);
         assert_eq!(world.next_ground, next + 1);
         let item = &world.ground[&next];
         assert_eq!(item.stack, [meteor, 1, 0]);
@@ -1367,7 +1370,7 @@ fn messengers_call_their_camp_and_aides_bring_their_king() {
     for (n, id) in of(&world, "bandit_aide").into_iter().enumerate() {
         world.put(1, castle, world.monsters[&id].cell);
         let now = world.now();
-        world.hurt_monster(1, id, u32::MAX, None, false, false);
+        world.hurt_monster(1, id, u32::MAX, None, net::Harm::Blow, false);
         world.fight_tick(now + KING_COMES_MS + 100.0);
         let kings = usize::from(n as u32 + 1 >= AIDES);
         assert_eq!(of(&world, "bandit_king").len(), kings, "after {}", n + 1);
@@ -1993,7 +1996,7 @@ fn practice_targets_stand_still_and_never_hit_back() {
         let (map, cell) = (world.monsters[&id].map, world.monsters[&id].cell);
         world.put(1, map, cell);
         let (hp, exp) = (world.hero(1).hp, world.hero(1).exp);
-        world.hurt_monster(1, id, 500, None, false, false);
+        world.hurt_monster(1, id, 500, None, net::Harm::Blow, false);
         for step in 1..40 {
             world.tick(world.now() + f64::from(step) * 100.0);
         }

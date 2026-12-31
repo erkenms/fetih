@@ -1347,6 +1347,14 @@ pub struct WhisperDetails {
     pub role: Role,
 }
 
+/// How life is lost: at a blow, by poison's bites, or little by little to a dagger left in a wound.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug)]
+pub enum Harm {
+    Blow,
+    Poison,
+    Drain,
+}
+
 /// Server to client.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Down {
@@ -1496,7 +1504,7 @@ pub enum Down {
         dealt: u32,
         hp: u32,
         from: Option<[f32; 2]>,
-        poison: bool,
+        harm: Harm,
         fatal: bool,
     },
     MonsterBorn {
@@ -1540,7 +1548,7 @@ pub enum Down {
         damage: u32,
         absorbed: u32,
         hp: u32,
-        poison: bool,
+        harm: Harm,
     },
     Died(u32),
     /// Hero `id` lives again.

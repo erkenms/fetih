@@ -150,6 +150,8 @@ pub const RECALL: u32 = 31020;
 pub const SKIPPING_BLADE: u32 = 31024;
 pub const POUNCE: u32 = 31025;
 pub const SWALLOW_RETURN: u32 = 31026;
+/// How long its speed takes to fade.
+pub const SWIFT_MS: f64 = 1000.0;
 pub const BURIED_BLADE: u32 = 31027;
 /// How far behind the last it struck the skipping dagger falls, in cells.
 pub const SKIP_PAST: i32 = 4;

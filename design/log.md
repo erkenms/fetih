@@ -27,7 +27,7 @@ With daggers a trojan now has four skills of his own: SkippingBlade, SwallowRetu
 - SwallowReturn is the owner's: Katarina's dagger at her feet and her speed (League of Legends), and the way back of the ninja's ShadowStep.
 - BuriedBlade is the other way from Katarina: one enemy, and one dagger left in its back.
 - From the owner: a blow from behind is a sure critical instead of 40% more, and daggers swing faster, as they should. The light of the turn is the scythe's, in steel blue, at the height of his hands.
-- From the owner: BuriedBlade is a long bleeding that halves healing, not a dagger driven deeper. Pounce strikes once by itself.
+- From the owner: BuriedBlade is a long bleeding that halves healing, not a dagger driven deeper. Pounce strikes once by itself. It drains without numbers, and SwallowReturn's speed fades within a second as speeds do there.
 - The turn at a dagger cuts by contact along his way, for its 0.36 seconds: with one look as it began, one who ran through enemies missed them.
 - From the owner: no spin with daggers flying about, and the true daggers, not their icons.
 

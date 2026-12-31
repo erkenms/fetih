@@ -468,13 +468,17 @@ impl Status {
 
     /// What its slow and SwallowReturn make of its steps' speed.
     pub fn pace(&self, now: f64) -> f64 {
-        let swift = self.buff(SWALLOW_RETURN, now).unwrap_or(100);
+        let swift = self.buffs.iter().find(|b| b.0 == SWALLOW_RETURN);
+        let swift = swift.map_or(1.0, |&(_, share, until)| {
+            let left = ((until - now) / SWIFT_MS).clamp(0.0, 1.0);
+            1.0 + (f64::from(share) / 100.0 - 1.0) * left
+        });
         let slow = if now < self.slowed_until {
             SLOW_STEP
         } else {
             1.0
         };
-        f64::from(swift) / 100.0 / slow
+        swift / slow
     }
 
     /// Clears all that ails it (Serenity, AzureShield).

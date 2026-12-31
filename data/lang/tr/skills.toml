@@ -10,7 +10,7 @@ about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer fırl
 
 [swallow_return]
 name = "KırlangıçDönüşü"
-about = "Hançerle: durduğun yere düşecek bir hançeri havaya atar, {secs} saniye boyunca %{bonus} daha hızlı koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın. Yerdeki bir hançerine varınca onu alır, bir tur dönüp çevrendeki herkese %{close} hasar verirsin."
+about = "Hançerle: durduğun yere düşecek bir hançeri havaya atar, bir saniyede giderek azalan %{bonus} hızla koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın. Yerdeki bir hançerine varınca onu alır, bir tur dönüp çevrendeki herkese %{close} hasar verirsin."
 
 [pounce]
 name = "Pusu"
@@ -18,7 +18,7 @@ about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmanın sırtına s
 
 [buried_blade]
 name = "GömülüHançer"
-about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer saplayıp %{share} hasar verirsin. Düşman {secs} saniye boyunca her saniye %{share} hasarla kanar ve %50 daha az iyileşir. Düşman daha önce ölürse hançer yere düşer."
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer saplayıp %{share} hasar verirsin. Düşman {secs} saniye boyunca saniyede %{share} hasarla durmadan kanar ve %50 daha az iyileşir. Düşman daha önce ölürse hançer yere düşer."
 
 [hercules]
 name = "Herkül"

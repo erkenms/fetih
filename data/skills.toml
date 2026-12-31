@@ -143,7 +143,6 @@ levels = 5
 power = { base = 30130, step = 5 }
 close = { base = 60, step = 10 }
 percent = 100
-secs = 3
 times = 6
 cooldown = { base = 16000, step = -1000 }
 

@@ -500,19 +500,7 @@ impl EffectDb {
             let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
             let toward = (90.0 - facing_deg).to_radians();
             let tip = |age| skill::whirl_tip(toward, age);
-            self.draw_whirl(gfx, f, tip, (cut, 1.0, false), pos, depth, age);
-            return;
-        }
-        if name == TWIRL {
-            let size = skill::TWIRL_REACH as f32 / skill::WHIRL_REACH as f32;
-            for side in [0.0, 180.0] {
-                let tip = |age| {
-                    let turned = facing_deg + side + skill::twirled(age) * 360.0;
-                    let way = Vec2::from_angle(-turned.to_radians());
-                    way * skill::TWIRL_REACH as f32 * skill::CELL
-                };
-                self.draw_whirl(gfx, f, tip, (skill::TWIRL_MS, size, true), pos, depth, age);
-            }
+            self.draw_whirl(gfx, f, tip, (cut, 1.0, None), pos, depth, age);
             return;
         }
         // Dragon Whirl's rings lie over each other and would hide the hero.
@@ -533,6 +521,30 @@ impl EffectDb {
             fade_ms,
             strength,
         );
+    }
+
+    /// The turn of a hero at `pos` with a dagger in each hand, each blade's light of its own.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_twirl(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        pos: Vec2,
+        facing_deg: f32,
+        depth: f32,
+        age: f64,
+        lights: [[f32; 3]; 2],
+    ) {
+        let size = skill::TWIRL_REACH as f32 / skill::WHIRL_REACH as f32;
+        for (side, light) in [0.0, 180.0].into_iter().zip(lights) {
+            let tip = |age| {
+                let turned = facing_deg + side + skill::twirled(age) * 360.0;
+                let way = Vec2::from_angle(-turned.to_radians());
+                way * skill::TWIRL_REACH as f32 * skill::CELL
+            };
+            let kind = (skill::TWIRL_MS, size, Some(light));
+            self.draw_whirl(gfx, f, tip, kind, pos, Some(depth), age);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -715,7 +727,7 @@ impl EffectDb {
         gfx: &mut Gfx,
         f: &mut Frame,
         tip: impl Fn(f64) -> Vec2,
-        (cut, size, twirl): (f64, f32, bool),
+        (cut, size, light): (f64, f32, Option<[f32; 3]>),
         origin: Vec2,
         depth: Option<f32>,
         age: f64,
@@ -729,8 +741,8 @@ impl EffectDb {
             return;
         }
         let tilt = Mat4::from_rotation_x(TILT_DEG.to_radians());
-        // The scythe's pink, or steel blue.
-        let hue = if twirl { 0.0 } else { 1.0 };
+        // The scythe's pink, or `light`.
+        let hue = light.map_or(1.0, crate::gfx::lit_in);
         for (id, [u0, v0, u1, v1], [inner, outer], trail, strength) in SCYTHE_LIGHT {
             let Some(part) = def.parts.iter().find(|part| part.effect == id) else {
                 continue;
@@ -755,7 +767,7 @@ impl EffectDb {
                 let (thin, lit) = (1.0 - 0.75 * t, crate::smoothstep(0.0, 0.1, t));
                 for (off, v) in [(-inner * thin, v0), (outer * thin, v1)] {
                     let at = tip + way * off * size * skill::CELL;
-                    let high = if twirl {
+                    let high = if light.is_some() {
                         HANDS_HIGH
                     } else {
                         crate::role::WHIRL_HIGH
@@ -1338,8 +1350,6 @@ fn filter_vortex_ptcls(
         .collect()
 }
 
-/// The light of the turn a trojan makes as he takes up a dagger.
-pub const TWIRL: &str = "twirl";
 /// How high he holds his daggers in it.
 const HANDS_HIGH: f32 = 100.0;
 /// How far out Dragon Whirl's light goes, in cells.
