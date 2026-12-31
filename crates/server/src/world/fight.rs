@@ -277,6 +277,8 @@ pub(super) struct Fighter {
     pub parry_until: f64,
     /// When the hero's last jump landed.
     pub jumped_at: f64,
+    /// Its last Pounce: from where, to where and since when.
+    leap: Option<(IVec2, IVec2, f64)>,
     /// Where the last dagger it had on the ground was, and when that went.
     lifted: Option<(Vec2, f64)>,
     /// As `Marks::aloft`.
@@ -369,6 +371,7 @@ impl Fighter {
             clear_until: 0.0,
             parry_until: 0.0,
             jumped_at: f64::NEG_INFINITY,
+            leap: None,
             aloft: None,
             fights_until: 0.0,
             duels_until: 0.0,

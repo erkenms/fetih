@@ -29,9 +29,17 @@ pub(in crate::world) struct Twirl {
     met: Vec<Target>,
 }
 
-/// Where `hero` is, on its way too when it jumps.
+/// Where `hero` is, on its way too when it jumps or pounces.
 fn spot(hero: &Player, now: f64) -> Vec2 {
     let cell = hero.cell();
+    if let Some((from, to, since)) = hero.fight.leap
+        && to == cell
+        && now < since + LEAP_MS
+    {
+        return from
+            .as_vec2()
+            .lerp(to.as_vec2(), ((now - since) / LEAP_MS) as f32);
+    }
     match hero.jump.filter(|&(_, to, ..)| to == cell) {
         Some((from, to, air, until)) => {
             let left = ((until - crate::world::AIR_SLACK_MS - now) / air).clamp(0.0, 1.0) as f32;
@@ -92,11 +100,19 @@ impl World {
         }
     }
 
-    /// A blow of the magic dagger, as strong with his own out of his hands as in them.
-    pub(super) fn dagger_blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
+    /// A blow as strong as if the daggers worn in `back` were in hero `by`'s hands already.
+    fn blow_with(
+        &mut self,
+        back: &[Gear],
+        (by, share, target): (u32, u32, Target),
+        now: f64,
+    ) -> Roll {
         let p = self.player(by);
-        let away = std::mem::take(&mut p.fight.status.away_until);
-        if away == [0.0; 2] {
+        let away = p.fight.status.away_until;
+        for &place in back {
+            p.fight.status.away_until[usize::from(place == Gear::Left)] = 0.0;
+        }
+        if away == p.fight.status.away_until {
             return self.blow(by, share, target, now);
         }
         p.refit();
@@ -186,10 +202,6 @@ impl World {
         let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
             return;
         };
-        // Pounce takes it out of the turn.
-        if hero.jump.is_none_or(|(_, to, ..)| to != hero.cell()) && now < hero.fight.jumped_at {
-            return;
-        }
         let (cell, is) = (hero.cell(), spot(hero, now));
         let was = twirl.was;
         let meets = |at: Vec2| geo::way(was, is).any(|hero| geo::within(at, hero, TWIRL_REACH));
@@ -254,6 +266,36 @@ impl World {
         self.schedule(now + POUNCE_LANDS_MS, Pending::Takes { by });
     }
 
+    /// The Pounce `sp` takes up in the air each dagger it flies over, as it passes. Returns the
+    /// places those are worn in.
+    fn catch_daggers(&mut self, sp: &Spell, now: f64) -> Vec<Gear> {
+        let Some(to) = sp.dest.filter(|_| sp.id == POUNCE) else {
+            return Vec::new();
+        };
+        self.player(sp.by).fight.leap = Some((sp.stood(), to, now));
+        let (from, way) = (sp.stood().as_vec2(), (to - sp.stood()).as_vec2());
+        let (mut caught, mut dues) = (Vec::new(), Vec::new());
+        for p in &mut self.placed {
+            if p.by != sp.by || !leaves_dagger(p.skill) || p.takes.is_some() {
+                continue;
+            }
+            let along = (p.at - from).dot(way) / way.length_squared().max(1.0);
+            let along = along.clamp(0.0, 1.0);
+            let due = now + LEAP_MS * f64::from(along);
+            if geo::within(from + way * along, p.at, DAGGER_REACH)
+                && due >= p.since + falls_ms(p.skill)
+            {
+                (p.takes, p.until) = (Some(due), p.until.max(due + LEAP_MS));
+                caught.extend(p.worn_in);
+                dues.push(due);
+            }
+        }
+        for due in dues {
+            self.schedule(due, Pending::Takes { by: sp.by });
+        }
+        caught
+    }
+
     /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or by the dagger.
     pub(super) fn pounce_way(
         &self,
@@ -286,13 +328,15 @@ impl World {
                     let m = self.monster(m);
                     m.next_swing = m.next_swing.max(now + LEAP_MS + POUNCED_MS);
                 }
+                let caught = self.catch_daggers(&sp, now);
                 let roll = if sp.id == BURIED_BLADE {
-                    self.dagger_blow(id, share, target, now)
+                    // The magic dagger's, as strong with his own out of his hands as in them.
+                    self.blow_with(&[Gear::Right, Gear::Left], (id, share, target), now)
                 } else {
                     let (gap, scale) = self.swing_timing_of(id, now);
                     let f = &mut self.player(id).fight;
                     f.next_swing = f.next_swing.max(now + POUNCE_LANDS_MS + gap);
-                    let mut roll = self.blow(id, 100, target, now);
+                    let mut roll = self.blow_with(&caught, (id, 100, target), now);
                     roll.damage = scaled(roll.damage, scale);
                     roll
                 };
@@ -302,6 +346,7 @@ impl World {
             Aim::Ground(at) => {
                 if let Some(i) = self.dagger(id, |p| geo::within(at.into(), p.at, DAGGER_REACH)) {
                     self.leap_to(id, i, now);
+                    self.catch_daggers(&sp, now);
                 }
             }
             _ => {}
