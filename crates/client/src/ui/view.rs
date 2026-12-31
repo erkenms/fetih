@@ -108,7 +108,7 @@ impl Ui {
         };
         if let Some(tex) = pen.gfx.texture_size(path) {
             let uv = [0.0, 0.0, BTN_SIZE.x / tex.x, BTN_SIZE.y / tex.y];
-            pen.cast(path, at, BTN_SIZE, uv);
+            pen.deep_shadow(|pen| pen.f.quad(path, at, BTN_SIZE, uv, WHITE));
             pen.f.quad(path, at, BTN_SIZE, uv, WHITE);
         }
         self.touch(BTN_KEY, at, BTN_SIZE, true);

@@ -5,8 +5,8 @@ use rules::gear::Cylinder;
 
 use super::{Pen, WHITE};
 
-/// As high as the steed's button.
-const WIDE: f32 = 45.0;
+/// From the bronze of the steed's button at its top to that at its foot.
+pub(super) const WIDE: f32 = 50.0;
 /// Of the wheel's half: from its middle to a chamber's, and half a round.
 const CHAMBER: f32 = 0.572;
 const ROUND: f32 = 0.262;
@@ -40,7 +40,11 @@ pub(super) fn draw(pen: &mut Pen, foot: Vec2, cylinder: &Cylinder, shot: f64, no
         return;
     }
     let drum = [0.0, 0.0, 1.0 / 3.0, 0.5];
-    pen.cast(ART, foot - Vec2::Y * WIDE, Vec2::splat(WIDE), drum);
+    let foot = foot - Vec2::Y;
+    pen.deep_shadow(|pen| {
+        let at = foot - Vec2::Y * WIDE;
+        pen.f.quad(ART, at, Vec2::splat(WIDE), drum, WHITE);
+    });
     let mut part = |n: usize, middle: Vec2, half: f32| {
         let at = Vec2::new((n % 3) as f32, (n / 3) as f32);
         let uv = [

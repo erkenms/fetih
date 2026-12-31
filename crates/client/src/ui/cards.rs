@@ -260,11 +260,17 @@ impl Ui {
             } else {
                 (at, size)
             };
-            if card.face == Face::Lucky {
-                pen.cast(MOON, draw_at, draw_size, WHOLE);
-            } else {
-                pen.shadow(at, size);
-            }
+            let part = match card.face {
+                Face::Skill(_) => (0.0, super::SPELL_CELL),
+                // The moon has a clear rim.
+                Face::Lucky => (0.5, 31.5),
+                _ => (0.0, PICTURE),
+            };
+            pen.shadow(|pen| match &path {
+                _ if card.face.effect() => pen.fill(at - 1.0, size + 2.0, super::WHITE),
+                Some(path) => _ = super::draw_part(pen, path, draw_at, draw_size, part),
+                None => {}
+            });
             if let (Some(path), Face::Gift(_, ready)) = (&path, card.face) {
                 if pen.gfx.texture_size(path).is_some() {
                     let shade = if ready { 1.0 } else { 0.35 };
@@ -272,12 +278,6 @@ impl Ui {
                     pen.f.quad(path, at, size, [0.0, 0.0, 1.0, 1.0], color);
                 }
             } else if let Some(path) = path {
-                let part = match card.face {
-                    Face::Skill(_) => (0.0, super::SPELL_CELL),
-                    // The moon has a clear rim.
-                    Face::Lucky => (0.5, 31.5),
-                    _ => (0.0, PICTURE),
-                };
                 super::draw_part(pen, &path, draw_at, draw_size, part);
             }
             if card.face == Face::Lucky {

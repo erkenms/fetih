@@ -389,7 +389,7 @@ impl Ui {
         let Some(bar) = self.at("0-items") else {
             return;
         };
-        pen.shadow(bar, SIZE);
+        pen.shadow(|pen| pen.button_frame(bar, SIZE, WHITE));
         pen.button_frame(bar, SIZE, WHITE);
         self.touch("0-items", bar, SIZE, false);
         for k in 0..SLOTS {

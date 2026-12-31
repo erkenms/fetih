@@ -285,6 +285,18 @@ impl Frame {
         )
     }
 
+    pub fn vertex_count(&self) -> usize {
+        self.vertices.len()
+    }
+
+    /// Makes the quads from vertex `from` on black, `dark` where they were solid, and moves them.
+    pub fn blacken(&mut self, from: usize, by: Vec2, dark: f32) {
+        for v in &mut self.vertices[from..] {
+            (v.pos[0], v.pos[1]) = (v.pos[0] + by.x, v.pos[1] + by.y);
+            v.color = [0.0, 0.0, 0.0, dark * v.color[3]];
+        }
+    }
+
     /// Ends the draws so far, and says how many there are.
     pub fn cut(&mut self) -> usize {
         self.cut = self.draws.len();

@@ -90,45 +90,28 @@ impl<'a> Pen<'a> {
         self.fill(at + Vec2::X * (size.x - width), down, color);
     }
 
-    /// What a box standing off the ground casts round it, more down and right: the light comes
-    /// from the upper left, as on the orbs.
-    pub fn shadow(&mut self, at: Vec2, size: Vec2) {
-        const KEY: &str = "box shadow";
-        /// Texels to a unit.
-        const FINE: f32 = 4.0;
-        const REACH: f32 = 5.0;
-        const SIDE: u32 = (4.0 * REACH * FINE) as u32;
-        if !self.gfx.has(KEY) {
-            let pixels = (0..SIDE * SIDE).flat_map(|i| {
-                let at = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) + 0.5;
-                let off = (at / FINE - 2.0 * REACH).abs() - REACH;
-                let far = (off.max(Vec2::ZERO).length() / REACH).min(1.0);
-                [0, 0, 0, (150.0 * (1.0 - far).powf(1.6)).round() as u8]
-            });
-            let pixels = pixels.collect();
-            let (width, height) = (SIDE, SIDE);
-            let shadow = Rgba {
-                width,
-                height,
-                pixels,
-            };
-            self.gfx.upload(KEY, &shadow);
-        }
-        let at = at + Vec2::new(0.5, 1.0) - REACH;
-        let size = size + 2.0 * REACH;
-        let cap = (2.0 * REACH).min(size.min_element() / 2.0);
-        let share = Vec2::splat(cap / (4.0 * REACH));
-        self.nine(KEY, at, size, cap, share, WHITE);
+    /// The shadow of what `draw` draws, in its very shape, more down and right of it: the light
+    /// comes from the upper left, as on the orbs. Tight and light, for what has a frame.
+    pub fn shadow(&mut self, draw: impl Fn(&mut Self)) {
+        let rings = [(0.0, 0.9, 0.1), (0.5, 2.4, 0.055), (0.0, 4.0, 0.02)];
+        self.shade(Vec2::new(0.5, 1.0), rings, draw);
     }
 
-    /// The same for the part `uv` of a picture of any shape.
-    pub fn cast(&mut self, path: &str, at: Vec2, size: Vec2, uv: [f32; 4]) {
-        for (ring, reach, dark) in [(0.0, 1.2, 0.3), (0.5, 3.0, 0.17), (0.0, 5.2, 0.1)] {
+    /// The same, deeper: for a thin thing that stands alone.
+    pub fn deep_shadow(&mut self, draw: impl Fn(&mut Self)) {
+        let rings = [(0.0, 1.2, 0.3), (0.5, 3.0, 0.17), (0.0, 5.2, 0.1)];
+        self.shade(Vec2::new(1.0, 1.8), rings, draw);
+    }
+
+    /// `draw` in black, eight times round each ring: its turn, its radius and how dark.
+    fn shade(&mut self, off: Vec2, rings: [(f32, f32, f32); 3], draw: impl Fn(&mut Self)) {
+        for (ring, reach, dark) in rings {
             for i in 0..8 {
                 let turn = (i as f32 + ring) * std::f32::consts::FRAC_PI_4;
-                let off = Vec2::new(1.0, 1.8) + Vec2::from_angle(turn) * reach;
-                self.f
-                    .glyph(path, at + off, size, uv, [0.0, 0.0, 0.0, dark]);
+                let from = self.f.vertex_count();
+                draw(self);
+                let off = off + Vec2::from_angle(turn) * reach;
+                self.f.blacken(from, off, dark);
             }
         }
     }

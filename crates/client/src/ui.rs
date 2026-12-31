@@ -3255,11 +3255,17 @@ impl Ui {
 
         self.layer(pen, "chat", Self::chat);
         // Both first: they stand edge to edge.
-        for row in ["0-menu", "0-skills"] {
-            if let Some(at) = self.at(row) {
-                pen.shadow(at, self.size(row));
+        let rows = [("0-menu", MENU.len()), ("0-skills", QUICK)];
+        pen.shadow(|pen| {
+            for (row, count) in rows {
+                let Some(at) = self.at(row) else { continue };
+                self.menu_grip.draw(pen, at);
+                for i in 0..count {
+                    let at = at + Vec2::X * (Grip::STEP + i as f32 * MENU_STEP);
+                    pen.picture(kit::EMPTY_BUTTON, at, kit::BUTTON);
+                }
             }
-        }
+        });
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(pen, at);
             if let Some(family) = self.pad {
@@ -3853,7 +3859,7 @@ impl Ui {
         while up && let Some(top) = covers(at).filter(|top| *top >= size.y) {
             at.y = top - size.y;
         }
-        pen.shadow(at, size);
+        pen.shadow(|pen| pen.fill(at, size, BLACK));
         pen.fill(at, size, kit::WELL);
         pen.outline(at, size, kit::BRASS_DARK);
         self.touch("chooser", at, size, false);
@@ -3958,7 +3964,7 @@ impl Ui {
             let panel = Vec2::new(bar::STEED, bar::STEED + bar::LINE + VIGOR_H);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
             let at = pos + kit::FRAME;
-            pen.shadow(pos, panel);
+            pen.shadow(|pen| pen.button_frame(pos, panel, WHITE));
             pen.button_frame(pos, panel, if hero.mounted { RIDING } else { WHITE });
             self.bar_spell(pen, crate::skill::RIDING_ID, at, btn);
             if self.dead {
@@ -3993,10 +3999,10 @@ impl Ui {
             && let Some(icon) = &self.arrow_icon
             && let Some(tex) = pen.gfx.texture_size(icon)
         {
-            let height = 39.0;
+            let height = pistol::WIDE;
             let draw = tex * (height / tex.y);
-            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
-            pen.cast(icon, pos, draw, kit::WHOLE);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - 1.0 - draw.y);
+            pen.deep_shadow(|pen| _ = pen.picture(icon, pos, draw));
             pen.picture(icon, pos, draw);
             let worn = self.inv.arrows();
             let total = worn.map_or(0, |s| s.amount) + self.arrow_reserve(hero);
@@ -6427,13 +6433,9 @@ impl Ui {
         };
         let at = Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0);
         if self.minimap_open {
-            pen.shadow(outer_pos, outer_size);
+            pen.shadow(|pen| self.frame(pen, outer_pos, outer_size));
         }
-        if let Some(path) = self.picture("check40", run as usize)
-            && let Some(size) = pen.gfx.texture_size(path)
-        {
-            pen.cast(path, at, size, kit::WHOLE);
-        }
+        pen.deep_shadow(|pen| self.pic_of(pen, "check40", run as usize, at));
         self.picture_button(pen, "579-4167", "check40", at, Vec2::new(38.0, 37.0), run);
         let word = data::text(if run { "gait_run" } else { "gait_walk" });
         self.heading(pen, word, at + Vec2::new(19.0, 29.0), (40.0, 14.0), GAIT);
@@ -6481,7 +6483,7 @@ impl Ui {
         let view = big_map_view(self.screen, world_rect(world));
         self.big_map_view = view;
         let (outer_pos, outer_size) = (view.at - FRAME_EDGE, view.size + 2.0 * FRAME_EDGE);
-        pen.shadow(outer_pos, outer_size);
+        pen.shadow(|pen| self.frame(pen, outer_pos, outer_size));
         self.touch("minimap-frame", outer_pos, outer_size, false);
         self.touch("big-map", view.at, view.size, false);
         self.draw_map(pen, view, world, hero_pos, hero_route);
@@ -6784,10 +6786,14 @@ impl Ui {
     }
 
     pub(crate) fn draw_window_scaled(pen: &mut Pen, at: Vec2, size: Vec2, scale: f32) {
+        pen.shadow(|pen| Self::window_art(pen, at, size, scale));
+        Self::window_art(pen, at, size, scale);
+    }
+
+    fn window_art(pen: &mut Pen, at: Vec2, size: Vec2, scale: f32) {
         if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }
-        pen.shadow(at, size);
         let mut quad = |pos: Vec2, size: Vec2, from: Vec2, span: Vec2| {
             let (a, b) = (from / PANEL_SIZE, (from + span) / PANEL_SIZE);
             pen.f
@@ -6840,7 +6846,7 @@ impl Ui {
         if pen.gfx.texture_size(SHEET).is_none() {
             return;
         }
-        pen.cast(SHEET, at, SHEET_SIZE, kit::WHOLE);
+        pen.shadow(|pen| _ = pen.picture(SHEET, at, SHEET_SIZE));
         pen.picture(SHEET, at, SHEET_SIZE);
         let (plate, room) = SHEET_PLATE;
         let px = self.title.fit(title, room.x, 13.0);
@@ -7614,7 +7620,7 @@ impl Ui {
                 (self.mouse.y - 32.0 - size.y).max(0.0)
             },
         );
-        pen.shadow(at, size);
+        pen.shadow(|pen| pen.fill(at, size, BLACK));
         pen.fill(at, size, TIP_GROUND);
         pen.outline(at, size, MAGIC_TIP_FRAME);
         for (row, (line, color)) in rows.iter().enumerate() {
