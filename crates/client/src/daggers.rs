@@ -123,60 +123,13 @@ impl Game {
             .or_else(|| self.hostile_near(p, meant).map(Aim::Role))
     }
 
-    fn return_dagger(&self) -> Option<&Placed> {
-        (self.placed.iter()).find(|p| p.skill == skill::SWALLOW_RETURN && p.by == self.online.id)
-    }
-
     /// The skills that end what they began when cast again: from when, and until when.
     pub(crate) fn again(&self) -> Vec<(u32, f64, f64)> {
-        let shadow = (self.status.buffs.iter())
+        (self.status.buffs.iter())
             .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
-            .map(|buff| (buff.0, self.ready_at(buff.0), buff.2));
-        let lasts = |id, secs: fn(&skill::Rank) -> u32, since: f64| {
-            let (_, _, rank) = self.spell_rank(id)?;
-            let until = since + f64::from(secs(rank)) * 1000.0;
-            Some((id, since + skill::STEP_BACK_MS, until))
-        };
-        let back = (self.return_dagger())
-            .and_then(|p| lasts(skill::SWALLOW_RETURN, |rank| rank.times, p.since));
-        [shadow, back].into_iter().flatten().collect()
-    }
-
-    /// Swallow's Return again: the hero flies back to its dagger. Whether one lies there.
-    pub(crate) fn fly_back(&mut self, now: f64) -> bool {
-        let Some((at, since)) = self.return_dagger().map(|p| (p.at, p.since)) else {
-            return false;
-        };
-        if now < since + skill::STEP_BACK_MS || self.status.held(now) || self.hero.dead() {
-            return true;
-        }
-        if now < self.next_cast {
-            self.steps_back = Some(skill::SWALLOW_RETURN);
-            return true;
-        }
-        self.spell = None;
-        let aim = net::Aim::Ground(at.to_array());
-        self.send_cast(skill::SWALLOW_RETURN, aim);
-        self.flies_to(None, at, now);
-        self.chanted(now, skill::STEP, skill::CAST_MS);
-        true
-    }
-
-    /// The hero or a `peer` flies back to its dagger at `to`.
-    pub(crate) fn flies_to(&mut self, peer: Option<u32>, to: Vec2, now: f64) {
-        let (hero, model) = match peer {
-            Some(id) => match self.online.peer_mut(id) {
-                Some(p) => (&mut p.hero, &mut p.model),
-                None => return,
-            },
-            None => (&mut self.hero, &mut self.model),
-        };
-        let from = self.world.cell_at(hero.pos);
-        let way = (to, (from != to).then_some((from, to)));
-        let ahead = self.world.point_at(to);
-        hero.dash(now, ahead, way, 403, &self.db, model);
-        self.sound
-            .spell(&self.vfs, "sound/jump.wav", now, peer.is_some());
+            .map(|buff| (buff.0, self.ready_at(buff.0), buff.2))
+            .into_iter()
+            .collect()
     }
 
     /// Loads the model of dagger `gear`, to be drawn out of a hand.

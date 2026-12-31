@@ -147,7 +147,7 @@ pub const KEG_HITS: u8 = 3;
 /// Its knives lie where they fell until called.
 pub const RECALL: u32 = 31020;
 /// The trojan's with a dagger. Those that SkippingBlade and SwallowReturn leave on the ground he
-/// can spring to with Pounce, and SwallowReturn cast again flies back to its own.
+/// can spring to with Pounce.
 pub const SKIPPING_BLADE: u32 = 31024;
 pub const POUNCE: u32 = 31025;
 pub const SWALLOW_RETURN: u32 = 31026;
@@ -157,7 +157,7 @@ pub const BURIED_BLADE: u32 = 31027;
 /// How far behind the last it struck the skipping dagger falls, in cells.
 pub const SKIP_PAST: i32 = 4;
 pub const DAGGER: u32 = 490;
-/// How long after Pounce or SwallowReturn begins its leap he stands and can take up a dagger.
+/// How long after Pounce begins its leap he stands and can take up a dagger.
 pub const POUNCE_LANDS_MS: f64 = 330.0;
 /// When the blow at the end of a leap to an enemy's back begins and lands, and how quick it is
 /// drawn, as the time between two blows.

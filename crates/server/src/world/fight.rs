@@ -3147,9 +3147,6 @@ impl World {
                 return self.step_back(id, level, s, rank, shadow, now);
             }
         }
-        if skill_id == SWALLOW_RETURN && self.fly_back(id, level, now) {
-            return;
-        }
         let st = &self.players[&id].fight.status;
         if let Some(ult) = st
             .ult

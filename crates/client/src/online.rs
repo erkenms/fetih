@@ -1200,10 +1200,6 @@ impl Game {
                 let at = self.world.cell_at(to);
                 return self.leave_shadow(Some(by), at, now);
             }
-            if skill == skill::SWALLOW_RETURN && aim != Aim::Hero && aim.target().is_none() {
-                let at = self.world.cell_at(to);
-                return self.flies_to(Some(by), at, now);
-            }
             let back = (o.peers.iter().find(|p| p.id == by))
                 .filter(|_| skill::stabs_back(skill))
                 .and_then(|p| {

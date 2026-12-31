@@ -11,7 +11,7 @@ about = "With a dagger in hand: throw it at an enemy up to {distance} paces away
 
 [swallow_return]
 name = "SwallowReturn"
-about = "With a dagger in hand: toss it up, to fall where you stand, and run {bonus}% faster, less and less for a second. Cast it again within {times} seconds to fly back to the dagger. Coming to a dagger of yours on the ground takes it back in hand: you turn once and cut all around you for {close}% damage."
+about = "With a dagger in hand: toss it up, to fall where you stand, and run {bonus}% faster, less and less for a second. It lies there for {times} seconds, then is back in your hand. Coming to a dagger of yours on the ground takes it back in hand: you turn once and cut all around you for {close}% damage."
 
 [pounce]
 name = "Pounce"

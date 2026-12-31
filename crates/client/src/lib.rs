@@ -2200,9 +2200,7 @@ impl Game {
                 return false;
             }
         }
-        if id == skill::SHADOW_STEP && self.step_back(now)
-            || id == skill::SWALLOW_RETURN && self.fly_back(now)
-        {
+        if id == skill::SHADOW_STEP && self.step_back(now) {
             return true;
         }
         let on = self
@@ -4214,12 +4212,8 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
-        if now >= self.next_cast {
-            match self.steps_back.take() {
-                Some(skill::SWALLOW_RETURN) => _ = self.fly_back(now),
-                Some(_) => _ = self.step_back(now),
-                None => {}
-            }
+        if now >= self.next_cast && self.steps_back.take().is_some() {
+            self.step_back(now);
         }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());

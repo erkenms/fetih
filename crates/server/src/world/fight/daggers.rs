@@ -408,26 +408,6 @@ impl World {
         self.lay_dagger(what, (at, Vec2::ZERO, dagger), ms, now);
     }
 
-    /// SwallowReturn again: hero `id` is back at its dagger. Whether one lay there.
-    pub(super) fn fly_back(&mut self, id: u32, level: usize, now: f64) -> bool {
-        let Some(i) = self.dagger(id, |p| p.skill == SWALLOW_RETURN) else {
-            return false;
-        };
-        let fight = &self.players[&id].fight;
-        if now + SLACK_MS < fight.next_cast.max(self.placed[i].since + STEP_BACK_MS) {
-            return true;
-        }
-        let at = self.placed[i].at;
-        let aim = Aim::Ground(at.to_array());
-        let p = self.player(id);
-        p.gesture = 0;
-        p.fight.chanted(now, STEP, CAST_MS);
-        self.tell_watchers(id, cast_told(id, SWALLOW_RETURN, level, aim));
-        self.carry(id, at);
-        self.leap_to(id, i, now);
-        true
-    }
-
     /// Hero `by` leaves a magic dagger in `on`, whom it drains each second of as much as this blow of `damage`.
     pub(super) fn bury(&mut self, by: u32, on: Target, level: usize, damage: u32, now: f64) {
         let Some(rank) = skill(BURIED_BLADE).and_then(|s| s.ranks.get(level)) else {

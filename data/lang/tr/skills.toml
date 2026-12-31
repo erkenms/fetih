@@ -10,7 +10,7 @@ about = "Elindeki hançeri {distance} adıma kadar uzaktaki bir düşmana fırla
 
 [swallow_return]
 name = "KırlangıçDönüşü"
-about = "Elindeki hançeri durduğun yere düşecek gibi havaya atar, bir saniyede giderek azalan %{bonus} hızla koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın. Yerdeki bir hançerine varınca onu yeniden eline alır, bir tur dönüp çevrendeki herkese %{close} hasar verirsin."
+about = "Elindeki hançeri durduğun yere düşecek gibi havaya atar, bir saniyede giderek azalan %{bonus} hızla koşarsın. Hançer {times} saniye orada kalır, sonra eline döner. Yerdeki bir hançerine varınca onu yeniden eline alır, bir tur dönüp çevrendeki herkese %{close} hasar verirsin."
 
 [pounce]
 name = "Pusu"
