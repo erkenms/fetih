@@ -2636,6 +2636,7 @@ impl Game {
                 self.status.fatal_strike_until = until;
                 (self.fatal_kills, self.fatal_fade) = (0, 0.0);
                 self.fatal_struck.clear();
+                self.status.tripled = 0;
                 Some(until)
             }
             (skill::FLY, _) => {
@@ -3752,11 +3753,21 @@ impl Game {
             })
             .filter(|_| self.status.triples());
         let beats = triple.map(skill::beats);
+        let spin = (self.hero.skills.iter())
+            .find(|s| self.ui.magics[&s.id].sort == skill::SPIN)
+            .map(|s| (s.id, s.level))
+            .filter(|(id, _)| self.ui.magics[id].held(self.hands()))
+            .filter(|_| self.status.triples());
         let (model, rng) = (&mut self.model, &mut self.rng);
         let (action, hit, free) = self
             .hero
             .attack(now, pos, gap, &self.db, model, rng, pistol, beats);
         self.send_swing(target, action);
+        if let Some(spin) = spin {
+            let aim = skill::wheel_aim(self.hero.cell, cell);
+            let me = self.online.id;
+            self.replay(me, spin, net::Aim::Ground(aim.to_array()), None, now);
+        }
         self.next_swing = now + gap;
         self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);

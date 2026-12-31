@@ -12,7 +12,7 @@ A scripted pirate and trojan were filmed on a practice target. No person has pla
 
 ## 2026-12-31: FatalSpin comes with every third blow
 
-FatalSpin's wheel leaves with every third plain blow while FatalStrike lasts, at each of its levels. Before, each blow had a 25-45% chance of it. The blows that flash the ninja to an enemy neither count nor send it. It leaves as her hand starts to move, not as the blow would land.
+FatalSpin's wheel leaves with every third plain blow while FatalStrike lasts, at each of its levels. Before, each blow had a 25-45% chance of it. The blows that flash the ninja to an enemy neither count nor send it. It leaves as her hand starts to move, however slow the connection.
 
 From the owner: no luck, every third attack; the flash is not quite a plain blow.
 

@@ -2718,8 +2718,7 @@ impl World {
     ) -> Option<Pending> {
         let cell = self.players[&id].cell();
         if s.sort == SPIN {
-            let way = if at == cell { IVec2::X } else { at - cell };
-            let aim = Aim::Ground((cell + way).as_vec2().to_array());
+            let aim = Aim::Ground(wheel_aim(cell, at).to_array());
             let mut spell = Spell::new(id, kind, level, aim, cell);
             spell.swing_scale = scale;
             return Some(Pending::Spell(Box::new(spell)));

@@ -819,6 +819,11 @@ const WHEEL_FROM: usize = 4;
 /// It fades from frame 21.
 const WHEEL_MS: f64 = 22.0 * BLADE_FRAME_MS;
 
+/// What a wheel thrown from `cell` at one on `at` is aimed at: some way if both are on one cell.
+pub fn wheel_aim(cell: IVec2, at: IVec2) -> Vec2 {
+    if at == cell { cell + IVec2::X } else { at }.as_vec2()
+}
+
 /// The blades of a skill of `sort` that goes `distance` cells and strikes `range` around.
 pub fn blades(sort: u32, distance: i32, range: i32) -> Option<Blades> {
     match sort {

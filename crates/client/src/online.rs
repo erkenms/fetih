@@ -30,6 +30,8 @@ const GROUND_SOUND: &str = "sound/sunder.wav";
 /// How far off a marked blow is heard, in cells.
 const HEARD: f32 = 18.0;
 const BOLT_SOUND: &str = "sound/thunder.wav";
+/// The server's word of the hero's own wheel comes within this of it: the next is later.
+const WHEEL_LAG_MS: f64 = 1500.0;
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
 const PING_MS: f64 = 2000.0;
@@ -1075,7 +1077,7 @@ impl Game {
 
     /// Shows the cast of the hero `by`, or one `leg` of it alone: from where, how much later, and
     /// the weapon and ammunition if an arrow flies it.
-    fn replay(
+    pub(crate) fn replay(
         &mut self,
         by: u32,
         (skill, level): (u32, usize),
@@ -1877,7 +1879,19 @@ impl Game {
                 if let Some(p) = o.peer_mut(by) {
                     p.hero.cylinder.hold(now, now);
                 }
-                self.replay(by, (skill, level), aim, None, now);
+                // The hero's own wheel left with its hand.
+                let left = by == o.id
+                    && self
+                        .ui
+                        .magics
+                        .get(&skill)
+                        .is_some_and(|m| m.sort == skill::SPIN)
+                    && (self.casts.iter()).any(|c| {
+                        c.id == skill && c.replay == Some(by) && now < c.start + WHEEL_LAG_MS
+                    });
+                if !left {
+                    self.replay(by, (skill, level), aim, None, now);
+                }
             }
             Down::Flight {
                 by,
