@@ -1195,6 +1195,7 @@ impl Game {
             if let Some(way) = way {
                 if skill == skill::SHADOW_STEP {
                     let pose = p.hero.pose(now, &mut p.model, &self.db);
+                    let pose = crate::over_cell(pose, from, &self.world);
                     self.puffs.push((crate::SMOKE, pose.feet, now));
                     let life = f64::from(rank.numbers.step_secs) * 1000.0;
                     self.combo_images

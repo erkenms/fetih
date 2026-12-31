@@ -2695,6 +2695,7 @@ impl Game {
         };
         if id == skill::SHADOW_STEP {
             let pose = self.hero.pose(now, &mut self.model, &self.db);
+            let pose = over_cell(pose, self.hero.cell, &self.world);
             self.puffs.push((SMOKE, pose.feet, now));
             self.combo_images
                 .push((self.online.id, pose, now, duration, Still::Shadow));
@@ -8329,6 +8330,17 @@ enum Still {
     Trail,
 }
 
+/// `pose`, if it is in the air, over the ground of `cell`, where its shadow comes down.
+fn over_cell(mut pose: Pose, cell: IVec2, world: &World) -> Pose {
+    if pose.lift > pose.ground {
+        if world.world_to_cell(pose.feet) != cell {
+            pose.feet = world.cell_to_world(cell);
+        }
+        pose.ground = pose.lift.min(world.stacked(cell) as f32);
+    }
+    pose
+}
+
 /// Leaves a still behind role `id` now and then while it is in a Shadow Step.
 fn trail(
     images: &mut Vec<(u32, Pose, f64, f64, Still)>,
@@ -8370,6 +8382,15 @@ fn draw_combo(
                 [1.0, 1.0, 1.0, 0.95 * there as f32]
             }
             Still::Trail => [1.0, 1.0, 1.0, 0.55 * left],
+        };
+        // A shadow left in the air drops to the ground.
+        let fallen = match still {
+            Still::Shadow => (age * age * 0.0015) as f32,
+            _ => 0.0,
+        };
+        let pose = &Pose {
+            lift: (pose.lift - fallen).max(pose.ground.min(pose.lift)),
+            ..*pose
         };
         let from = f.marks();
         draw_model_with(model, pose, gfx, f, tint, *still == Still::Shadow, false);
