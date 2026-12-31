@@ -542,7 +542,7 @@ forgets = true
 [artisan_wind]
 look = 24
 map = "market"
-at = [259, 227]
+at = [181, 190]
 dir = 0
 forges = true
 
