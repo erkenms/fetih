@@ -4394,6 +4394,9 @@ impl Game {
                 self.send_synced(net::Up::PickUp(target));
             }
         }
+        for line in std::mem::take(&mut self.ui.orders) {
+            self.order(&line, now);
+        }
         self.tell_server();
     }
 

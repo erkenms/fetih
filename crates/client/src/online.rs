@@ -695,6 +695,10 @@ impl Game {
         });
     }
 
+    pub(crate) fn moderate(&mut self, act: net::Moderation) {
+        self.send(Up::Moderate(act));
+    }
+
     /// A game master's order.
     pub(crate) fn send_command(&mut self, command: net::Command) {
         self.send(Up::Command(command));
@@ -2458,7 +2462,6 @@ impl Game {
         }));
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
-        out.extend(ui.moderations.drain(..).map(Up::Moderate));
         out.extend(ui.team_acts.drain(..).map(Up::Team));
         out.extend((ui.marry_acts.drain(..)).map(|(from, accept)| Up::MarryReply { from, accept }));
         out.extend(ui.subclass_acts.drain(..).map(Up::Subclass));

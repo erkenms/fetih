@@ -785,6 +785,8 @@ pub enum Aim {
     Ground(Point),
 }
 
+/// How long a player is muted when nobody says for how long.
+pub const MUTE_USUAL: u32 = 10;
 /// The longest a player is muted at once: a week.
 pub const MUTE_MINUTES: u32 = 7 * 24 * 60;
 
@@ -887,6 +889,8 @@ pub enum Command {
     SpeedPreview(bool),
     /// Whether others see that the hero is a game master's.
     ShowRole(bool),
+    /// Puts the hero beside the one of this name.
+    GoTo(String),
 }
 
 pub const MAX_STROKE: usize = 4096;

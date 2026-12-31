@@ -1020,10 +1020,7 @@ impl Game {
             Action::Smoothing(n) => self.gm.graphics.smoothing = n,
             Action::ResetGraphics => self.gm.graphics = Graphics::default(),
             Action::ResetMovement => self.hero.movement = Default::default(),
-            Action::ShowRole => {
-                self.online.shows_role ^= true;
-                self.send_command(net::Command::ShowRole(self.online.shows_role));
-            }
+            Action::ShowRole => self.show_role(!self.online.shows_role),
         }
         Ok(())
     }
@@ -1295,6 +1292,124 @@ impl Game {
         Ok(())
     }
 
+    fn show_role(&mut self, shows: bool) {
+        self.online.shows_role = shows;
+        self.send_command(net::Command::ShowRole(shows));
+    }
+
+    /// What `query` finds best in a picker's list.
+    fn best(&self, picker: Picker, query: &str) -> Result<Value> {
+        let query = fold(query);
+        let all = self.all_choices(picker).into_iter();
+        let found = all.filter_map(|c| {
+            let name = fold(&c.name);
+            Some(((name != query, rank(&c, &query)?, name.len()), c.value))
+        });
+        let best = found.min_by_key(|f| f.0).filter(|_| !query.is_empty());
+        Ok(best.context(data::text("order_nothing"))?.1)
+    }
+
+    /// Does what a line of the chat that begins with / says.
+    pub(crate) fn order(&mut self, line: &str, now: f64) {
+        match self.run_order(line, now) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.ui.notice("orders_moderator");
+                if self.online.role.commands() {
+                    self.ui.notice("orders_gm");
+                }
+            }
+            Err(e) => self.ui.refuse(net::Line::new(format!("{e:#}"))),
+        }
+    }
+
+    /// False for an order there is not, or one that lacks something.
+    fn run_order(&mut self, line: &str, now: f64) -> Result<bool> {
+        let (order, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let rest = rest.trim();
+        // A number may follow a name.
+        let (name, number) = match rest.rsplit_once(' ') {
+            Some((name, n)) if let Ok(n) = n.parse::<u32>() => (name.trim(), Some(n)),
+            _ => (rest, None),
+        };
+        let named = !name.is_empty();
+        let gm = self.online.role.commands();
+        match order {
+            "/mute" if named => self.moderate(net::Moderation::Mute {
+                name: name.into(),
+                minutes: number.unwrap_or(net::MUTE_USUAL),
+            }),
+            "/unmute" if named => self.moderate(net::Moderation::Mute {
+                name: rest.into(),
+                minutes: 0,
+            }),
+            "/kick" if named => {
+                self.moderate(net::Moderation::Kick { name: rest.into() });
+            }
+            "/gm" if gm => match rest {
+                "" => self.show_role(!self.online.shows_role),
+                "0" => self.show_role(false),
+                "1" => self.show_role(true),
+                _ => return Ok(false),
+            },
+            "/heal" if gm => self.send_command(net::Command::Refill),
+            "/level" if gm && let Ok(level) = rest.parse() => self.set_level(level)?,
+            "/goto" if gm && named => self.send_command(net::Command::GoTo(rest.into())),
+            "/go" if gm && named => {
+                let words: Vec<&str> = rest.split([' ', ',']).filter(|w| !w.is_empty()).collect();
+                let (map, cell) = match words[..] {
+                    [ref map @ .., x, y] if let (Ok(x), Ok(y)) = (x.parse(), y.parse()) => {
+                        (map.join(" "), Some(IVec2::new(x, y)))
+                    }
+                    _ => (words.join(" "), None),
+                };
+                let map = match map.as_str() {
+                    "" => self.world.id,
+                    map => match self.best(Picker::Map, map)? {
+                        Value::Map(map) => map,
+                        _ => return Ok(false),
+                    },
+                };
+                if map != self.world.id {
+                    self.change_map(map, cell, now)?;
+                }
+                if let Some(cell) = cell {
+                    let cell = self.world.nearest_walkable(cell);
+                    ensure!(self.world.walkable(cell), "No open cell near here");
+                    self.reposition(cell, now);
+                }
+                self.send_teleport();
+            }
+            "/item" if gm && named => {
+                if let Value::Item(id) = self.best(Picker::Item, name)? {
+                    self.give_item(id, number.unwrap_or(1))?;
+                }
+            }
+            "/monster" if gm && named => {
+                const MOST: usize = 20;
+                if let Value::Monster(key) = self.best(Picker::Monster, name)? {
+                    let here = self.hero.cell;
+                    let mut cells: Vec<IVec2> = (-4..=4)
+                        .flat_map(|x| (-4..=4).map(move |y| IVec2::new(x, y)))
+                        .filter(|by| by.abs().max_element() > 1)
+                        .map(|by| here + by)
+                        .filter(|&cell| self.world.walkable(cell))
+                        .collect();
+                    cells.sort_by_key(|&cell| (cell - here).length_squared());
+                    let count = (number.unwrap_or(1) as usize).min(MOST);
+                    for cell in cells.into_iter().take(count) {
+                        self.send_command(net::Command::SpawnMonster {
+                            monster: key.to_owned(),
+                            cell: cell.to_array(),
+                        });
+                    }
+                }
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
     /// Puts as many of the chosen item in the bag as asked.
     fn give(&mut self) -> Result<()> {
         let choice = self.gm.choices.get(self.gm.cursor);
@@ -1302,6 +1417,10 @@ impl Game {
             bail!("Choose an item");
         };
         let amount = self.gm.board.value(Field::Amount).parse().unwrap_or(0);
+        self.give_item(id, amount)
+    }
+
+    fn give_item(&mut self, id: u32, amount: u32) -> Result<()> {
         ensure!(amount > 0, "How many?");
         // Arrows come in one stack; anything else one to a slot.
         let (count, each) = if is_arrow(id) {

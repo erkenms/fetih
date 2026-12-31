@@ -2070,23 +2070,6 @@ fn draw_part(pen: &mut Pen, path: &str, at: Vec2, size: Vec2, part: (f32, f32)) 
     true
 }
 
-/// `/mute NAME MINUTES` or `/kick NAME`; a name may have spaces.
-fn moderation(line: &str) -> Option<net::Moderation> {
-    let (order, rest) = line.split_once(' ')?;
-    let rest = rest.trim();
-    match order {
-        "/mute" => {
-            let (name, minutes) = rest.rsplit_once(' ')?;
-            Some(net::Moderation::Mute {
-                name: name.trim().into(),
-                minutes: minutes.parse().ok()?,
-            })
-        }
-        "/kick" if !rest.is_empty() => Some(net::Moderation::Kick { name: rest.into() }),
-        _ => None,
-    }
-}
-
 struct ChatMessage {
     channel: Channel,
     sender: String,
@@ -2448,7 +2431,7 @@ pub struct Ui {
     pub me_role: net::Role,
     /// Whether a line that begins with / is an order.
     pub moderates: bool,
-    pub moderations: Vec<net::Moderation>,
+    pub orders: Vec<String>,
     me_body: u32,
     me_face: u16,
     npc_dialog: Option<NpcDialogUi>,
@@ -2788,7 +2771,7 @@ impl Ui {
             me: String::new(),
             me_role: net::Role::default(),
             moderates: false,
-            moderations: Vec::new(),
+            orders: Vec::new(),
             me_body: 3,
             me_face: 0,
             npc_dialog: None,
@@ -4829,16 +4812,25 @@ impl Ui {
         self.whispered.truncate(WHISPER_KEPT);
     }
 
+    /// Keeps what was typed, for the arrow keys to bring back.
+    fn remember_line(&mut self, line: String) {
+        self.chat_back = 0;
+        if self.chat_sent.last() != Some(&line) {
+            self.chat_sent.push(line);
+            let old = self.chat_sent.len().saturating_sub(CHAT_SENT_KEPT);
+            self.chat_sent.drain(..old);
+        }
+    }
+
     pub fn submit_chat(&mut self, sender: &str, now: f64) -> bool {
         let body = self.chat_input.text.trim();
         if body.is_empty() {
             return false;
         }
         if self.moderates && body.starts_with('/') {
-            match moderation(body) {
-                Some(act) => self.moderations.push(act),
-                None => self.refuse("moderate_how"),
-            }
+            let line = body.to_string();
+            self.orders.push(line.clone());
+            self.remember_line(line);
             self.chat_input.clear();
             return true;
         }
@@ -4870,12 +4862,7 @@ impl Ui {
             }
             None => (self.outgoing_channel(), String::new(), body.to_string(), 0),
         };
-        self.chat_back = 0;
-        if self.chat_sent.last() != Some(&line) {
-            self.chat_sent.push(line);
-            let old = self.chat_sent.len().saturating_sub(CHAT_SENT_KEPT);
-            self.chat_sent.drain(..old);
-        }
+        self.remember_line(line);
         if channel == Channel::Broadcast {
             self.prompt_broadcast_send(&body);
             self.chat_input.clear();

@@ -5106,6 +5106,20 @@ impl World {
                 let role = p.hero.shown_role();
                 self.tell_watchers(id, Down::Role(id, role));
             }
+            GoTo(name) => {
+                let Some(other) = self.named(&name, id) else {
+                    p.refuse(Line::new("whisper_offline").with(Arg::Name(name)));
+                    return;
+                };
+                let q = &self.players[&other];
+                if q.room().is_some() || Self::left_in_tower(q.hero.map).is_some() {
+                    p.refuse("goto_shut");
+                    return;
+                }
+                let (map, near) = (q.hero.map, q.cell());
+                let cell = self.open_cell(id, map, near, 3);
+                self.send_to(id, map, cell.to_array());
+            }
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);
