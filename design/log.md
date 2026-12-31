@@ -4,11 +4,12 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-31: A rider aims his pistol
 
-A pirate on a steed holds his pistol out at the foe as he shoots, as he does on foot. Before, he thrust his rapier while the pistol pointed aside.
+A pirate on a steed holds his pistol out at the foe as he shoots, as he does on foot, past the left side of the steed's neck. Before, he thrust his rapier while the pistol pointed aside.
 
-- Conquer has no such motion in the saddle: he sits as he stands, with the chest and arms of the shot on foot.
+- Conquer has no such motion in the saddle: he sits as he stands, with the chest and arms of the shot on foot, turned a little to the left.
+- From the owner: his hand and pistol went into the steed.
 
-A scripted pirate was filmed shooting a practice target from two sides. No person has played it.
+A scripted pirate was filmed shooting a practice target from four sides. No person has played it.
 
 ## 2026-12-31: A rider's blade comes down
 
