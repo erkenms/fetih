@@ -241,6 +241,8 @@ struct Fade {
     onto: f32,
     /// How many frames a ms the old one still goes on, slowing to none by the end.
     runs: f32,
+    /// How low the hero was as it began.
+    low: f32,
 }
 
 impl Fade {
@@ -398,8 +400,11 @@ fn gesture_loop(action: u32) -> Option<u32> {
 const LIE_DOWN: u32 = 270;
 /// How far through it the hero sits as in `SIT`.
 const SEAT: f32 = 0.42;
-/// It is up enough to walk.
-const NEARLY_UP: f32 = 0.12;
+const SIT_DOWN_MS: f32 = 850.0;
+const STAND_UP_MS: f32 = 700.0;
+/// How long it still shows as it was on the ground, already on its way.
+const OFF_THE_GROUND_MS: f32 = 260.0;
+const OFF_ITS_BACK_MS: f32 = 360.0;
 
 /// On its way down to the ground, or up from it, from 0 standing to 1 lying.
 #[derive(Clone, Copy)]
@@ -411,18 +416,12 @@ struct Lowering {
 }
 
 impl Lowering {
-    fn new(from: f32, to: f32, start: f64, hurried: bool) -> Self {
-        let far = (to - from).abs();
-        let ms = if hurried {
-            350.0 + 350.0 * far
-        } else {
-            600.0 + 700.0 * far
-        };
+    fn new(from: f32, to: f32, start: f64) -> Self {
         Self {
             from,
             to,
             start,
-            ms,
+            ms: 600.0 + 700.0 * (to - from).abs(),
         }
     }
 
@@ -661,6 +660,8 @@ pub struct Hero {
     /// The goal it stopped short of, and when it tries again.
     pause: Option<(IVec2, f64)>,
     lowering: Option<Lowering>,
+    /// How low it last showed.
+    was_low: f32,
     notice: Option<Notice>,
     /// How far its body is behind where it is, as it sets off and stops.
     lag: Vec2,
@@ -1283,7 +1284,7 @@ impl Hero {
             (true, SIT) => 130.0,
             (true, _) => 180.0,
             (false, _) if self.airborne() => 150.0,
-            (false, _) => match self.low(self.last_update) {
+            (false, _) => match self.shown_low(self.last_update) {
                 low if low < SEAT => 128.0 - 43.0 * low / SEAT,
                 low => 85.0 - 15.0 * (low - SEAT) / (1.0 - SEAT),
             },
@@ -1424,13 +1425,14 @@ impl Hero {
             return false;
         }
         let low = self.low(now);
+        let sat = matches!(self.act, Act::Gesture { action: SIT, .. });
         self.halt();
         self.queued_turn = None;
         self.lowering = match action {
             _ if self.mounted => None,
-            SIT => Some(Lowering::new(low, SEAT, now, false)),
+            SIT => (low > SEAT).then(|| Lowering::new(low, SEAT, now)),
             LIE_DOWN | 271 => None,
-            _ => (low > 0.0).then(|| Lowering::new(low, 0.0, now, false)),
+            _ => (low > 0.0 && !sat).then(|| Lowering::new(low, 0.0, now)),
         };
         model.drawn = self.in_battle(now);
         if !model.drawn && !self.mounted {
@@ -1441,6 +1443,7 @@ impl Hero {
             Some(up) if action != SIT => now + f64::from(up.ms),
             // Seated, it is on its way already.
             _ if action == LIE_DOWN => now - f64::from(low) * role::gesture_ms(frames),
+            _ if sat && !self.mounted => now + 0.7 * f64::from(STAND_UP_MS),
             _ => now,
         };
         self.act = Act::Gesture {
@@ -1548,6 +1551,25 @@ impl Hero {
         };
         let notice = self.notice.get_or_insert_with(|| Notice::new(me));
         let poise = notice.step(now, ease, me, (self.pos, self.facing), folk);
+        // It bends forward as it sits down or gets up, or it would fall over.
+        let bend = self.fade.map_or(0.0, |f| {
+            let sits = self.shown.is_some_and(|(action, _)| action == SIT);
+            let most = match f.action {
+                LIE_DOWN if matches!(self.act, Act::Move { .. }) => 0.8,
+                SIT if !sits => 0.45,
+                action if sits && !matches!(action, SIT | LIE_DOWN | 271) => 0.45,
+                _ => 0.0,
+            };
+            let w = f.weight(now);
+            4.0 * most * w * (1.0 - w)
+        });
+        let poise = if bend > 0.0 {
+            let mut poise = poise.unwrap_or_default();
+            poise.lean += bend;
+            Some(poise)
+        } else {
+            poise
+        };
         model.poise = poise.filter(|_| !self.mounted);
         if model.poise.is_some() {
             // Finds where the weapons it stands with hang.
@@ -1555,14 +1577,17 @@ impl Hero {
         }
     }
 
-    fn get_up(&mut self, now: f64, hurried: bool) {
-        let low = self.low(now);
-        self.lowering = (low > 0.0).then(|| Lowering::new(low, 0.0, now, hurried));
+    /// The same as it shows, one motion going over into the other.
+    fn shown_low(&self, now: f64) -> f32 {
+        let w = self.fade.map_or(0.0, |f| f.weight(now));
+        self.low(now) * (1.0 - w) + self.fade.map_or(0.0, |f| f.low) * w
     }
 
     pub fn stop_gesture(&mut self, now: f64) {
         if matches!(self.act, Act::Gesture { .. }) {
-            self.get_up(now, false);
+            let low = self.low(now);
+            let sat = matches!(self.act, Act::Gesture { action: SIT, .. });
+            self.lowering = (low > 0.0 && !sat).then(|| Lowering::new(low, 0.0, now));
             self.act = Act::Stand { since: now };
         }
     }
@@ -1939,11 +1964,30 @@ impl Hero {
         if let Some(was) = self.shown
             && let Some((from, frame)) = role::fade_from(was, shown, action)
         {
+            // Halfway into the seat or out of it, it goes on from there.
+            let half = self.fade.filter(|f| f.weight(now) > 0.0);
+            let half = half.filter(|f| !self.mounted && (f.action == SIT) != (from == SIT));
+            let half = half.map(|f| {
+                let (left, w) = ((f.action, f.frame(now)), f.weight(now));
+                let old = (left.0 == SIT) == (shown.0 != SIT);
+                if old { (left, w) } else { ((from, frame), 1.0 - w) }
+            });
+            let (from, frame) = half.map_or((from, frame), |(left, _)| left);
             // It ends the step it is on while it comes to stand.
             let stops = !self.mounted
                 && matches!(self.act, Act::Stand { .. })
                 && WALK.iter().chain(&RUN).any(|&step| step == from);
+            let sits = !self.mounted && shown.0 == SIT && !matches!(from, LIE_DOWN | 271);
+            let lay = !self.mounted && matches!(from, LIE_DOWN | 271);
+            let sat = !self.mounted && from == SIT;
+            let sets_off = matches!(self.act, Act::Move { .. });
             let ms = match self.act {
+                _ if sits => SIT_DOWN_MS,
+                _ if sets_off && lay => OFF_ITS_BACK_MS,
+                _ if sets_off && sat => OFF_THE_GROUND_MS,
+                Act::Stand { .. } | Act::Gesture { .. } if sat && shown.0 != LIE_DOWN => {
+                    STAND_UP_MS
+                }
                 // A swing takes over while it winds up.
                 Act::Attack { pace, .. } if pace.touch > 0.0 => pace.fade_ms(),
                 _ if action && shown.0 != SPIN => role::FADE_INTO_ACTION_MS,
@@ -1964,23 +2008,36 @@ impl Hero {
             };
             let (action, frame) = match self.fade {
                 // The one before it still shows more.
-                Some(f) if f.weight(now) > 0.5 => (f.action, f.frame(now)),
+                Some(f) if half.is_none() && f.weight(now) > 0.5 => (f.action, f.frame(now)),
+                // Off it goes, getting up as it does.
+                _ if sets_off && from == 271 && model.clip(&db.vfs, db, LIE_DOWN).is_some() => {
+                    let last = model.frames(&db.vfs, db, LIE_DOWN).saturating_sub(1);
+                    (LIE_DOWN, last as f32)
+                }
                 _ => (from, frame),
             };
             self.fade = Some(Fade {
                 action,
                 frame,
-                start: now,
+                start: now - half.map_or(0.0, |(_, w)| f64::from(ms * role::faded(w))),
                 ms,
                 onto: shown.1,
                 runs: if stops {
                     1.4 / self.step_frame_ms(now)
+                } else if sets_off && action == LIE_DOWN {
+                    -2.0 * frame / ms
                 } else {
                     0.0
+                },
+                low: match half {
+                    Some(_) if action == SIT => SEAT,
+                    Some(_) => 0.0,
+                    None => self.was_low,
                 },
             });
         }
         self.shown = Some(shown);
+        self.was_low = self.shown_low(now);
     }
 
     fn advance(
@@ -2264,13 +2321,6 @@ impl Hero {
                 }
             }
             self.step_off(world, now);
-        } else if self.low(now) > NEARLY_UP {
-            if !(self.lowering).is_some_and(|l| l.to == 0.0 && l.ms < 750.0) {
-                self.get_up(now, true);
-            }
-            if matches!(self.act, Act::Gesture { .. }) {
-                self.act = Act::Stand { since: now };
-            }
         } else {
             let pace = self.cells_per_ms(now, db, model);
             self.speed = if matches!(self.act, Act::Move { .. }) && self.speed > 0.0 {

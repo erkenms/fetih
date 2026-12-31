@@ -1397,15 +1397,13 @@ impl Model {
             carry_bones(&sm.joints, &mut fading.now, start, &fading.from, w);
             Some(fading)
         });
-        // On foot from one stance to another; a stride has its own steps.
         let steps = (fading.as_ref())
             .filter(|_| self.mount.is_empty() && cast.is_none())
             .zip(pose.fade.zip(pose.onto))
-            .filter(|(_, ((from, ..), _))| ![*from, pose.action].iter().any(|a| strides(*a)))
-            .and_then(|(fading, (_, onto))| {
+            .and_then(|(fading, ((from, ..), onto))| {
                 let (i, sm) = trunk?;
                 sample_whole(sm, motion(i), onto, others);
-                fading.steps(others)
+                fading.steps(others, Footing::of(from, pose.action)?)
             });
         // The body at the frames its clips have round this one, for its hands to go with it.
         let keys = |clip: Option<&Clip>, frame: f32| {
@@ -2572,8 +2570,8 @@ impl<'a> Between<'a> {
     }
 
     /// How the legs' bones turn for the feet to step over one after the other, not slide, if it
-    /// stands on both of them before and after; `onto` is where the new motion began.
-    fn steps(&self, onto: &[Mat4]) -> Option<Vec<(usize, Mat4)>> {
+    /// is on both of them before and after; `onto` is where the new motion began.
+    fn steps(&self, onto: &[Mat4], footing: Footing) -> Option<Vec<(usize, Mat4)>> {
         let rig = Rig::of(self.now.len())?;
         let hung = |bone| self.joints.iter().find(|j| j.bone == bone).map(|j| j.at);
         let mut legs = Vec::new();
@@ -2589,7 +2587,7 @@ impl<'a> Between<'a> {
                 let ankle = on(bones, FOOT).z;
                 ankle - on(bones, THIGH).z > 0.7 * long && ankle > -0.25 * long
             };
-            if !stands(&self.from) || !stands(onto) {
+            if footing == Footing::Stands && !(stands(&self.from) && stands(onto)) {
                 return None;
             }
             let (from, to) = (on(&self.from, FOOT), on(&self.to, FOOT));
@@ -2602,14 +2600,23 @@ impl<'a> Between<'a> {
             legs.push((leg.clone(), now, ahead, from, to, far));
         }
         let first = usize::from(legs[1].5 > legs[0].5);
+        let when = match footing {
+            Footing::Stands => [(0.0, 0.6), (0.4, 1.0)],
+            // The feet are in place before the hips are down, and stay until they are up.
+            Footing::SitsDown => [(0.0, 0.45), (0.25, 0.7)],
+            Footing::GetsUp => [(0.3, 0.75), (0.55, 1.0)],
+            Footing::SetsOff => [(0.0, 0.7); 2],
+        };
+        // Which way a knee goes only matters on the way.
+        let pull = 0.6 * self.w * (1.0 - self.w);
         let mut out = Vec::new();
         for (side, (leg, [hip, knee, ankle], ahead, from, to, far)) in legs.into_iter().enumerate()
         {
-            let t = 1.0 - self.w - if side == first { 0.0 } else { 0.4 };
-            let t = crate::air::smooth(0.0, 0.6, t);
+            let (start, end) = when[usize::from(side != first)];
+            let t = crate::air::smooth(start, end, 1.0 - self.w);
             let up = 4.0 * t * (1.0 - t) * (0.2 * far).min(7.0);
             let to = from.lerp(to, t) - Vec3::Z * up;
-            let [thigh, calf] = bent([hip, knee, ankle], to, ahead * 0.15);
+            let [thigh, calf] = bent([hip, knee, ankle], to, ahead * pull);
             let turn = |rot, was: Vec3, is: Vec3| {
                 Mat4::from_translation(is) * Mat4::from_quat(rot) * Mat4::from_translation(-was)
             };
@@ -3765,8 +3772,34 @@ pub fn fade_weight(ms: f32, span: f32) -> f32 {
     1.0 - t * t * (3.0 - 2.0 * t)
 }
 
-fn strides(action: u32) -> bool {
-    matches!(action, 110 | 111 | 120 | 121)
+/// How much of its time a fade has gone when `w` still shows: `fade_weight` the other way.
+pub fn faded(w: f32) -> f32 {
+    0.5 + ((1.0 - 2.0 * w).clamp(-1.0, 1.0).asin() / 3.0).sin()
+}
+
+/// What the feet do as one motion goes over into another.
+#[derive(Clone, Copy, PartialEq)]
+enum Footing {
+    Stands,
+    SitsDown,
+    GetsUp,
+    /// Off the ground straight into a walk.
+    SetsOff,
+}
+
+impl Footing {
+    /// None where the motions have steps of their own, or it lies.
+    fn of(from: u32, to: u32) -> Option<Self> {
+        const SIT: u32 = rules::hero::SIT;
+        let strides = |a| matches!(a, 110 | 111 | 120 | 121);
+        match (from, to) {
+            (SIT | 270, to) if strides(to) => Some(Self::SetsOff),
+            (270 | 271, _) | (_, 270 | 271) => None,
+            (SIT, _) => Some(Self::GetsUp),
+            (_, SIT) => Some(Self::SitsDown),
+            _ => (!strides(from) && !strides(to)).then_some(Self::Stands),
+        }
+    }
 }
 
 /// Whether clip `b` after `a` is only the next stride, on the other foot, which flows on.

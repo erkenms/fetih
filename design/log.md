@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Off the ground at once
+
+A hero who sits or lies and is told to walk goes at that moment, and gets up in its first stride. For a few hours it got up first, and one who sat and saw an enemy lost up to half a second. What a body does is for the eye and never holds up play.
+
+Sitting down is one motion now: the feet step into place, the hips go down and the chest bends forward to keep its balance, into the original's seat. It gets up the same way back. Before, it began to lie down and then swung forward into the seat. Broken off halfway, it goes on from where it is.
+
+From the owner: it must not get in the way of play, and sitting looked like half of lying down.
+
 ## 2026-12-31: Feet step, and stairs are felt
 
 On foot, going from one stance to another (an emote, a blow, a landing, and back to standing), the feet no longer slide: one stays where it is while the other lifts and steps over, then the other follows. The one with farther to go steps first. Strides have their own steps, and one who sits, lies or rides is left alone.
