@@ -46,6 +46,17 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Chat | A line a second, eight at once |
 | A jump | Lasts as long on the server as on the screen, against cheats |
 
+## Logging in and signing up
+
+For one address; one IPv6 network (/64) is one address, and a /48 gets five times as much. This machine itself has no limits on the website.
+
+| Rule | Number |
+|---|---|
+| Wrong passwords | 10 at once, then one more every 30 seconds. Right ones cost nothing |
+| New accounts | 10 at once, then one more every 6 minutes. An e-mail already taken costs one too |
+| Account forms, right or wrong | 60 at once, then one a second |
+| Connections to the game | 256, of them 16 not logged in yet |
+
 ## Tower, arena, thieves
 
 | Rule | Number |
