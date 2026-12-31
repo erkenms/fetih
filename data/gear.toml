@@ -3,6 +3,7 @@
 # `quality` percent. `attack` is the middle of a blow, `spread` percent either side of it (a kind's
 # own `spread` if it has one). `reach` is how many cells away a melee blow hits, 1 if left out: as
 # far as the weapon's longest swing is drawn, a cell being 64 pixels wide.
+# `speed` is how many percent faster it swings.
 # `edge` is what its blows do besides (`rules::edge`); such a kind has a tenth less attack.
 # Items of a kind here take no stats in `items.toml`.
 
@@ -62,6 +63,7 @@ spread = 50
 reach = 2
 attack = 24
 edge = "backstab"
+speed = 15
 spread = 10
 [kinds.ninja_weapon]
 reach = 2

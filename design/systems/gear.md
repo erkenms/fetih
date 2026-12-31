@@ -73,10 +73,11 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 | Bleeding | Hook, halbert | 30% of the blow again, over 3 seconds; what is left of the last one is added |
 | Sweep | Club, long hammer | Every fourth plain blow strikes all within 2 paces |
 | Pierce | Spear | A plain blow strikes those up to 3 paces behind too, for half |
-| Backstab | Dagger | 40% more from behind |
+| Backstab | Dagger | Always critical from behind, also against immunity |
 | Slow | Whip, hammer | The enemy walks slower for 1.5 seconds |
 | Deep wound | Scepter | The enemy heals 30% less for 5 seconds |
 
+- A dagger also swings 15% faster; two of them no more than one.
 - Two weapons bring both their effects, but two of one kind bring it once.
 - **Where one's back is**: opposite to where one last went or struck.
 - Four weapons keep a skill of their class instead, taken in the passive tree: TripleAttack of the prayer beads, Windstorm of the rapier, KineticSpark of the throwing knife, GapingWounds of the ninja.

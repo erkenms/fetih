@@ -7916,6 +7916,9 @@ impl Ui {
                 lines.push((says(key, &data::tenths(value)), WHITE, gain));
             }
         }
+        if item.speed > 0 {
+            lines.push((says("tip_swing", &data::percent(item.speed)), CYAN, 0));
+        }
         if let Some(edge) = item.edge {
             lines.push((rules::edge::says(edge), CYAN, 0));
         }

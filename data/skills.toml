@@ -155,7 +155,7 @@ target = 0
 weapon = 490
 represent = 1
 levels = 5
-distance = 8
+distance = 12
 percent = 100
 cooldown = { base = 14000, step = -1000 }
 

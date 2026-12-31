@@ -500,7 +500,7 @@ impl EffectDb {
             let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
             let toward = (90.0 - facing_deg).to_radians();
             let tip = |age| skill::whirl_tip(toward, age);
-            self.draw_whirl(gfx, f, tip, (cut, 1.0), pos, depth, age);
+            self.draw_whirl(gfx, f, tip, (cut, 1.0, false), pos, depth, age);
             return;
         }
         if name == TWIRL {
@@ -511,7 +511,7 @@ impl EffectDb {
                     let way = Vec2::from_angle(-turned.to_radians());
                     way * skill::TWIRL_REACH as f32 * skill::CELL
                 };
-                self.draw_whirl(gfx, f, tip, (skill::TWIRL_MS, size), pos, depth, age);
+                self.draw_whirl(gfx, f, tip, (skill::TWIRL_MS, size, true), pos, depth, age);
             }
             return;
         }
@@ -715,7 +715,7 @@ impl EffectDb {
         gfx: &mut Gfx,
         f: &mut Frame,
         tip: impl Fn(f64) -> Vec2,
-        (cut, size): (f64, f32),
+        (cut, size, twirl): (f64, f32, bool),
         origin: Vec2,
         depth: Option<f32>,
         age: f64,
@@ -729,6 +729,8 @@ impl EffectDb {
             return;
         }
         let tilt = Mat4::from_rotation_x(TILT_DEG.to_radians());
+        // The scythe's pink, or steel blue.
+        let hue = if twirl { 0.0 } else { 1.0 };
         for (id, [u0, v0, u1, v1], [inner, outer], trail, strength) in SCYTHE_LIGHT {
             let Some(part) = def.parts.iter().find(|part| part.effect == id) else {
                 continue;
@@ -753,12 +755,16 @@ impl EffectDb {
                 let (thin, lit) = (1.0 - 0.75 * t, crate::smoothstep(0.0, 0.1, t));
                 for (off, v) in [(-inner * thin, v0), (outer * thin, v1)] {
                     let at = tip + way * off * size * skill::CELL;
-                    let high = crate::role::WHIRL_HIGH * crate::role::ROLE_SCALE;
+                    let high = if twirl {
+                        HANDS_HIGH
+                    } else {
+                        crate::role::WHIRL_HIGH
+                    } * crate::role::ROLE_SCALE;
                     let q = tilt.transform_point3(Vec3::new(at.x, -at.y, -high));
                     self.scratch.verts.push(Vertex {
                         pos: [origin.x + q.x, origin.y + q.z, q.y],
                         uv: [u, v],
-                        color: [blends[0], blends[1], 1.0, strength * dim * lit],
+                        color: [blends[0], blends[1], hue, strength * dim * lit],
                     });
                 }
                 if k > 0 {
@@ -1334,6 +1340,8 @@ fn filter_vortex_ptcls(
 
 /// The light of the turn a trojan makes as he takes up a dagger.
 pub const TWIRL: &str = "twirl";
+/// How high he holds his daggers in it.
+const HANDS_HIGH: f32 = 100.0;
 /// How far out Dragon Whirl's light goes, in cells.
 pub const SPIN_LIGHT: f32 = 3.5;
 /// Its two widest rings, which float high above the rest.

@@ -1047,8 +1047,11 @@ impl World {
         self.blow_of(by, share, critical, target, now)
     }
 
-    /// A blow that is `critical` or not whatever its luck, as a pistol's plain shot is.
+    /// A blow that is `critical` or not whatever its luck, as a pistol's plain shot is; a dagger's
+    /// from behind always is.
     fn blow_of(&mut self, by: u32, share: u32, critical: bool, target: Target, now: f64) -> Roll {
+        let critical =
+            critical || self.players[&by].has(data::Edge::Backstab) && self.behind(by, target);
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
         let strength = st.strength(now).unwrap_or(100);
@@ -1061,9 +1064,6 @@ impl World {
             damage = damage * (150 + more) as u64 / 100;
         }
         damage = damage * u64::from(self.fury(by, target)) / 100;
-        if self.players[&by].has(data::Edge::Backstab) && self.behind(by, target) {
-            damage = damage * u64::from(100 + rules::edge::BACKSTAB) / 100;
-        }
         if self.lucky(by, now) {
             damage *= 2;
         }

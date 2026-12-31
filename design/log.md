@@ -16,6 +16,8 @@ With daggers a trojan now has four skills of his own: SkippingBlade, SwallowRetu
 
 - SwallowReturn is the owner's: Katarina's dagger at her feet and her speed (League of Legends), and the way back of the ninja's ShadowStep.
 - BuriedBlade is the other way from Katarina: one enemy, one dagger left in its back, and what it is worth depends on where you stand. The nearest to it is Kingsbane, the rogue's in World of Warcraft, which also builds up while it lasts.
+- From the owner: a blow from behind is a sure critical instead of 40% more, and daggers swing faster, as they should. The light of the turn is the scythe's, in steel blue, at the height of his hands.
+- From the owner: BuriedBlade is not good enough; another R waits for their choice.
 - From the owner: no spin with daggers flying about, and the true daggers, not their icons.
 
 Scripted trojans were filmed with all four skills on the practice bandit. No person has played it, and the numbers were not measured in a camp or a duel.

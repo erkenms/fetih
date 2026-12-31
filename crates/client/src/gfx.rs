@@ -5712,8 +5712,14 @@ fn raw_fit(y0: vec3<f32>, y1: vec3<f32>, y2: vec3<f32>, per_channel: bool) -> Ra
     return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep);
 }
 
-fn raw(i: Out, per_channel: bool) -> Raw {
+// At a blue of 0 its colours turn round: pink to blue.
+fn raw_texel(i: Out) -> vec4<f32> {
     let c = textureSampleBias(tex, smp, i.uv, -0.5);
+    return select(c, vec4<f32>(c.gbr, c.a), i.color.b < 0.5);
+}
+
+fn raw(i: Out, per_channel: bool) -> Raw {
+    let c = raw_texel(i);
     let asb = i32(round(i.color.r));
     let adb = i32(round(i.color.g));
     let s = to_srgb(c.rgb);
@@ -5724,7 +5730,7 @@ fn raw(i: Out, per_channel: bool) -> Raw {
 }
 
 fn raw_alpha(i: Out, per_channel: bool) -> Raw {
-    let c = textureSampleBias(tex, smp, i.uv, -0.5);
+    let c = raw_texel(i);
     let k = c.a * i.color.a;
     let inv_k = 1.0 - k;
     let sa = to_srgb(c.rgb) * k;
@@ -5735,7 +5741,7 @@ fn raw_alpha(i: Out, per_channel: bool) -> Raw {
 }
 
 fn raw_add(i: Out, per_channel: bool) -> Raw {
-    let c = textureSampleBias(tex, smp, i.uv, -0.5);
+    let c = raw_texel(i);
     let sa = to_srgb(c.rgb) * c.a;
     let fade = i.color.a;
     let y0 = to_linear_hi(vec3<f32>(RAW_GREY.x) + min(sa, vec3<f32>(1.0 - RAW_GREY.x)) * fade);

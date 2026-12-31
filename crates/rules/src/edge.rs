@@ -14,8 +14,6 @@ pub const SWEEP_CELLS: i32 = 2;
 /// Pierce: how far past its target it goes, and its percent of the blow.
 pub const PIERCE_CELLS: f32 = 3.0;
 pub const PIERCE: u32 = 50;
-/// Backstab: percent more from behind.
-pub const BACKSTAB: u32 = 40;
 /// Slow: for how long.
 pub const SLOW_MS: f64 = 1500.0;
 /// Wound: percent less healed, and for how long.
@@ -56,7 +54,7 @@ pub fn says(edge: Edge) -> String {
         Edge::Bleed => ("edge_bleed", [BLEED, 0]),
         Edge::Sweep => ("edge_sweep", [0, 0]),
         Edge::Pierce => ("edge_pierce", [PIERCE, 0]),
-        Edge::Backstab => ("edge_backstab", [BACKSTAB, 0]),
+        Edge::Backstab => ("edge_backstab", [0, 0]),
         Edge::Slow => ("edge_slow", [0, 0]),
         Edge::Wound => ("edge_wound", [WOUND, 0]),
     };

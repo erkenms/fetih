@@ -639,6 +639,8 @@ pub struct Item {
     pub magic_attack: f32,
     pub magic_defense: f32,
     pub edge: Option<Edge>,
+    /// Percent faster its hero swings.
+    pub speed: u32,
     pub attack_range: u32,
     /// The hair it puts on the hero while worn.
     pub hair: Option<u32>,
@@ -853,6 +855,8 @@ struct GearKind {
     /// Cells away a melee blow hits; shots have their range in `items.toml`.
     reach: Option<u32>,
     edge: Option<Edge>,
+    #[serde(default)]
+    speed: u32,
     /// Percent a blow strays either side of `attack`, if not `gear.toml`'s.
     spread: Option<u32>,
 }
@@ -999,6 +1003,7 @@ fn load_items(
                 magic_attack: whole(&r.magic_attack),
                 magic_defense: whole(&r.magic_defense),
                 edge: formula.and_then(|k| k.edge),
+                speed: formula.map_or(0, |k| k.speed),
                 attack_range: r.range.as_ref().map_or(1, |g| g.of(grade)),
                 hair: r.hair,
                 teleport,

@@ -242,13 +242,12 @@ impl Tree {
 
     /// What it gives a hero wearing `worn`.
     pub fn gifts<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Gifts {
-        if self.0.is_empty() {
-            return Gifts::default();
-        }
+        let mut speed = 0;
         let mut stack = [""; crate::gear::WORN_SLOTS];
         let mut len = 0;
         let mut extra = Vec::new();
         for item in worn {
+            speed = speed.max(item.speed);
             let kind = item.kind_key.as_str();
             if len < stack.len() {
                 stack[len] = kind;
@@ -276,6 +275,7 @@ impl Tree {
         }
         // Nodes give tenths, a hero has whole ones.
         gifts.0 = gifts.0.map(|tenths| tenths / 10);
+        gifts[Gift::AttackSpeed] += speed as i32;
         gifts
     }
 
