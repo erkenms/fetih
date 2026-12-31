@@ -866,8 +866,10 @@ struct Game {
     /// Where its Pounce lands, as the client foresaw.
     /// Where its leaps the server has not told of yet land.
     pounced: Vec<IVec2>,
-    /// Whom it strikes once as it lands from Pounce, and since when.
-    pounce_blow: Option<(Target, f64)>,
+    /// Which hero stabs whom at the end of its leap, by what skill, and when it leapt.
+    stabs: Vec<(u32, Target, u32, f64)>,
+    /// The spell waits for the hero's hands alone, and an order to go does not call it off.
+    spell_stays: bool,
     hunted: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
@@ -1248,7 +1250,8 @@ impl Game {
             next_cast: 0.0,
             steps_back: None,
             pounced: Vec::new(),
-            pounce_blow: None,
+            stabs: Vec::new(),
+            spell_stays: false,
             hunted: 0,
             kills: KillCount::new(),
             minimap,
@@ -1286,6 +1289,24 @@ impl Game {
             game.model.frames(&game.vfs, &game.db, action);
         }
         Ok(game)
+    }
+
+    /// Told to go elsewhere, it drops its spell, but for one that waits only for its hands: that
+    /// goes off first.
+    fn leave_far_spell(&mut self, now: f64) {
+        let Some((id, aim)) = self.spell else { return };
+        let near = self.spell_rank(id).is_some_and(|(_, magic, rank)| {
+            skill::directional(magic.sort)
+                || skill::placed(magic)
+                || self
+                    .aim_cell(aim)
+                    .is_some_and(|cell| rules::geo::near(cell, self.hero.cell, rank.distance))
+        });
+        self.spell_stays =
+            near && (now < self.next_cast.max(self.ready_at(id)) || self.hero.busy_in_place());
+        if !self.spell_stays {
+            self.spell = None;
+        }
     }
 
     /// Lets go of whom and what the hero is after.
@@ -2248,7 +2269,7 @@ impl Game {
                 .filter(|t| matches!(t, Target::Peer(_)))
                 .map(Aim::Role),
             skill::STATUS => foe().map(Aim::Role),
-            _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
+            _ if matches!(id, skill::DEATH_BLOW | skill::BURIED_BLADE) => foe().map(Aim::Role),
             _ if id == skill::POUNCE => (self.pounce_at(p, meant, now))
                 .filter(|aim| aim.target().is_none_or(|foe| reaches(&foe))),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
@@ -2262,7 +2283,6 @@ impl Game {
             | skill::CRIPPLING_PALM
             | skill::SHADE
             | skill::SKIP
-            | skill::STAB
             | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
         };
@@ -2276,6 +2296,7 @@ impl Game {
         self.pickup = None;
         self.keg_target = None;
         self.spell = Some((id, aim));
+        self.spell_stays = false;
         self.spell_guards = meant;
         true
     }
@@ -2712,11 +2733,16 @@ impl Game {
             self.wield_epic();
         }
 
-        let way = if id == skill::POUNCE {
+        let way = if skill::stabs_back(id) {
             let (hero, peers) = (&self.hero, &self.online.peers);
             let way = daggers::pounce_way(&self.world, hero, &self.monsters, peers, hero.cell, aim);
             self.pounced.extend(way.map(|way| way.0));
-            self.pounce_blow = aim.target().map(|foe| (foe, now));
+            if let Some(foe) = aim.target() {
+                let speed = self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
+                let (gap, _) = skill::swing_timing(speed, now < self.hero.haste_until);
+                self.next_swing = self.next_swing.max(now + skill::POUNCE_LANDS_MS + gap);
+                self.leaps_to_back(self.online.id, foe, id, now);
+            }
             way
         } else {
             let ground = |c| self.world.what(c);
@@ -3604,14 +3630,14 @@ impl Game {
                 self.sound.impact(&self.vfs, "sound/twoknife_hit.wav", now);
                 let mut hands = self.model.hands();
                 if let Some(p) = self.online.peer_mut(placed.by) {
-                    p.hero.twirl = Some(now);
                     hands = p.model.hands();
+                    p.hero.twirl = Some((now, hands));
                 }
                 for gear in hands.into_iter().flatten() {
                     self.know_dagger(gear);
                 }
                 if placed.by == self.online.id {
-                    self.hero.twirl = Some(now);
+                    self.hero.twirl = Some((now, hands));
                     self.cooldowns.remove(&skill::POUNCE);
                     self.ui.sync_cast(skill::POUNCE, now, now);
                 }
@@ -3785,11 +3811,7 @@ impl Game {
             self.foe = None;
             return;
         }
-        // An order to go elsewhere calls it off.
-        let goes = !self.hero.busy() && self.hero.is_moving();
-        (self.pounce_blow).take_if(|(_, since)| goes || now > *since + skill::POUNCED_MS);
-        let blow = self.pounce_blow.map(|(foe, _)| foe);
-        let Some(target) = blow.or_else(|| self.attack_target()) else {
+        let Some(target) = self.attack_target() else {
             return;
         };
         if let Some(reach) = self.fatal_strike(target, now)
@@ -3864,7 +3886,6 @@ impl Game {
             .hero
             .attack(now, pos, gap, &self.db, model, rng, pistol, beats);
         self.send_swing(target, action);
-        self.pounce_blow = None;
         if let Some(spin) = spin {
             let aim = skill::wheel_aim(self.hero.cell, cell);
             let me = self.online.id;
@@ -4260,6 +4281,11 @@ impl Game {
             let aimed = self.aim_cell(aim).filter(|_| self.aim_valid(aim));
             match aimed.zip(reach) {
                 None => self.spell = None,
+                Some((cell, reach))
+                    if self.spell_stays && !rules::geo::near(cell, source, reach) =>
+                {
+                    self.spell = None;
+                }
                 Some((cell, reach)) if !rules::geo::near(cell, source, reach) => {
                     chase = Some((cell, reach));
                 }
@@ -4478,6 +4504,7 @@ impl Game {
         {
             self.hero.travel_to(to, travel);
         }
+        self.stab_backs(now);
         self.spells_land(now);
         if let Some(ult) = self.status.ult.take_if(|ult| now >= ult.until) {
             match ult.id {
@@ -6275,7 +6302,6 @@ impl Game {
                         let dead = hero.dead();
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
-                        let hands = model.hands();
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
@@ -6322,7 +6348,7 @@ impl Game {
                                 daggers::draw_buried(&self.daggers, gfx, f, back, layer, now);
                             }
                         }
-                        if let Some(began) = hero.twirl {
+                        if let Some((began, hands)) = hero.twirl {
                             let lights = daggers::lights(&self.daggers, hands);
                             let (front, age) = (hero.facing(), now - began);
                             fx.draw_twirl(gfx, f, at, front, layer, age, lights);
@@ -7320,7 +7346,7 @@ impl Game {
             Hit::Walk(pos, travel) => {
                 self.end_trip();
                 self.leave_be();
-                self.spell = None;
+                self.leave_far_spell(now);
                 self.landing_action = None;
                 self.pending_jump_mark = None;
                 let travel = if self.tower_no_jump && travel == Travel::Leap {
@@ -7612,7 +7638,7 @@ impl Game {
             skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
-            skill::LEAP_KICK if !matches!(id, skill::DEATH_BLOW | skill::POUNCE) => {
+            skill::LEAP_KICK if id != skill::DEATH_BLOW && !skill::stabs_back(id) => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
             }
             _ => self.hostile_near(p, self.ctrl),
@@ -7901,7 +7927,7 @@ impl Game {
                 }
                 self.end_trip();
                 self.leave_be();
-                self.spell = None;
+                self.leave_far_spell(now);
                 self.landing_action = None;
                 self.held = Some(button);
                 let action = self.afoot(action, now);

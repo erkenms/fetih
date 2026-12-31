@@ -649,7 +649,7 @@ pub struct Hero {
     /// When it began Dragon Whirl.
     pub whirl: Option<f64>,
     /// When it began the one turn it makes as it takes up a dagger.
-    pub twirl: Option<f64>,
+    pub twirl: Option<(f64, [Option<u32>; 2])>,
     /// Which way the vortex has it face, in degrees.
     pub spin: Option<f32>,
     pub haste_until: f64,
@@ -838,7 +838,7 @@ impl Hero {
 
     /// How far it is through the turn with which it takes up a dagger.
     fn twirled(&self, now: f64) -> Option<f32> {
-        let age = now - self.twirl?;
+        let age = now - self.twirl?.0;
         ((0.0..rules::skill::TWIRL_MS).contains(&age)).then(|| rules::skill::twirled(age))
     }
 
@@ -2051,6 +2051,13 @@ impl Hero {
     pub fn shadow_dashes(&self, now: f64) -> bool {
         matches!(self.act, Act::Dash { action: SHADOW_DASH, start, .. }
             if now - start < rules::skill::LEAP_MS)
+    }
+
+    /// Its dash is over where it was to end.
+    pub fn end_dash(&mut self, world: &World) {
+        if let Act::Dash { to, .. } = self.act {
+            (self.cell, self.pos) = (to, world.cell_to_world(to));
+        }
     }
 
     /// Bends down to pick up an item on the hero's cell (action 280).

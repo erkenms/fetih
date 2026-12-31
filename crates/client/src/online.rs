@@ -1182,7 +1182,7 @@ impl Game {
                 return self.flies_to(Some(by), cell, now);
             }
             let back = (o.peers.iter().find(|p| p.id == by))
-                .filter(|_| skill == skill::POUNCE)
+                .filter(|_| skill::stabs_back(skill))
                 .and_then(|p| {
                     let (hero, monsters) = (&self.hero, &self.monsters);
                     let from = p.hero.cell;
@@ -1207,7 +1207,7 @@ impl Game {
                 false => art.action,
             };
             let left = (p.hero.pos, p.hero.lift());
-            let way = if skill == skill::POUNCE {
+            let way = if skill::stabs_back(skill) {
                 back
             } else {
                 let ground = |c| self.world.what(c);
@@ -1300,6 +1300,14 @@ impl Game {
             },
             ..crate::Cast::new(skill, level, aim, (from, lift), start)
         });
+        if let Some(foe) = aim
+            .target()
+            .or((aim == Aim::Hero).then_some(Target::Peer(self.online.id)))
+            && skill::stabs_back(skill)
+            && by != self.online.id
+        {
+            self.leaps_to_back(by, foe, skill, now);
+        }
     }
 
     fn apply(&mut self, msg: Down, now: f64) {
@@ -2482,7 +2490,6 @@ impl Game {
                     _ => {
                         m.hide();
                         self.target = self.target.filter(|&t| t != i);
-                        (self.pounce_blow).take_if(|(foe, _)| *foe == Target::Monster(i));
                     }
                 }
             }

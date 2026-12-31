@@ -500,7 +500,7 @@ impl EffectDb {
             let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
             let toward = (90.0 - facing_deg).to_radians();
             let tip = |age| skill::whirl_tip(toward, age);
-            self.draw_whirl(gfx, f, tip, (cut, 1.0, None), pos, depth, age);
+            self.draw_whirl(gfx, f, tip, (cut, 1.0, None, 1.0), pos, depth, age);
             return;
         }
         // Dragon Whirl's rings lie over each other and would hide the hero.
@@ -523,7 +523,8 @@ impl EffectDb {
         );
     }
 
-    /// The turn of a hero at `pos` with a dagger in each hand, each blade's light of its own.
+    /// The turn of a hero at `pos` with a dagger in each hand, each blade's light of its own; one
+    /// alone goes round further, with one long light.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_twirl(
         &mut self,
@@ -533,16 +534,19 @@ impl EffectDb {
         facing_deg: f32,
         depth: f32,
         age: f64,
-        lights: [[f32; 3]; 2],
+        lights: [Option<[f32; 3]>; 2],
     ) {
         let size = skill::TWIRL_REACH as f32 / skill::WHIRL_REACH as f32;
+        let alone = lights.iter().flatten().count() == 1;
+        let longer = if alone { 2.4 } else { 1.0 };
         for (side, light) in [0.0, 180.0].into_iter().zip(lights) {
+            let Some(light) = light else { continue };
             let tip = |age| {
                 let turned = facing_deg + side + skill::twirled(age) * 360.0;
                 let way = Vec2::from_angle(-turned.to_radians());
                 way * skill::TWIRL_REACH as f32 * skill::CELL
             };
-            let kind = (skill::TWIRL_MS, size, Some(light));
+            let kind = (skill::TWIRL_MS, size, Some(light), longer);
             self.draw_whirl(gfx, f, tip, kind, pos, Some(depth), age);
         }
     }
@@ -727,7 +731,7 @@ impl EffectDb {
         gfx: &mut Gfx,
         f: &mut Frame,
         tip: impl Fn(f64) -> Vec2,
-        (cut, size, light): (f64, f32, Option<[f32; 3]>),
+        (cut, size, light, longer): (f64, f32, Option<[f32; 3]>, f64),
         origin: Vec2,
         depth: Option<f32>,
         age: f64,
@@ -752,7 +756,7 @@ impl EffectDb {
             };
             gfx.texture_size(tex);
             let blends = [f32::from(part.asb), f32::from(part.adb)];
-            let (head, tail) = (age.min(cut), (age - trail).max(0.0));
+            let (head, tail) = (age.min(cut), (age - trail * longer).max(0.0));
             if tail >= head {
                 continue;
             }

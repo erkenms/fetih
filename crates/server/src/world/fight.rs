@@ -3214,7 +3214,7 @@ impl World {
 
         // Where the caster goes.
         let mounted = self.players[&id].fight.status.mounted && inv.crop().is_some();
-        let way = if skill_id == POUNCE {
+        let way = if stabs_back(skill_id) {
             self.pounce_way(cell, aim)
         } else {
             self.map(map).and_then(|m| {
@@ -3290,8 +3290,8 @@ impl World {
             spell.dest = Some(end);
             self.carry(id, end);
         }
-        if skill_id == POUNCE {
-            return self.pounced(id, aim, now);
+        if stabs_back(skill_id) {
+            return self.pounced(spell, share, now);
         }
         if s.sort == SKIP {
             return self.skip_blade(&spell, rank, now);
@@ -3676,7 +3676,7 @@ impl World {
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
             LEAP_KICK if s.kind == POUNCE => hostile().or_else(|| self.own_dagger(id, aim, now)),
-            LEAP_KICK if s.kind == DEATH_BLOW => hostile(),
+            LEAP_KICK if matches!(s.kind, DEATH_BLOW | BURIED_BLADE) => hostile(),
             LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
@@ -3684,8 +3684,9 @@ impl World {
             | DRAGON_WHIRL | SET => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
-            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE | SKIP
-            | STAB => hostile(),
+            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE | SKIP => {
+                hostile()
+            }
             _ => None,
         }
     }
@@ -4275,11 +4276,7 @@ impl World {
                     }
                     (_, _, Some(share), _) => {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
-                        if id == BURIED_BLADE {
-                            self.dagger_blow(by, share, target, now)
-                        } else {
-                            self.blow(by, share, target, now)
-                        }
+                        self.blow(by, share, target, now)
                     }
                     _ => {
                         let more = rank.on_monsters.filter(|_| !hero).unwrap_or(100);
@@ -4328,7 +4325,7 @@ impl World {
                 self.count_blow(by, now);
             }
             if let Target::Monster(m) = target {
-                let turns = share.is_some() || rank.trace.is_some();
+                let turns = share.is_some() || rank.trace.is_some() || id == POUNCE;
                 let from = turns.then_some(sp.stood());
                 self.hurt_monster(by, m, damage, from, Harm::Blow, false);
             }
@@ -4444,6 +4441,7 @@ impl World {
                 }
             }
             SERENITY if !dealt => {}
+            _ if stabs_back(id) => {}
             WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM | SERENITY => {
                 self.hurl(by, target, cell, (id, sp.level), s, now)
             }

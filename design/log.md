@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: BuriedBlade comes out of the shadow, and one dagger strikes as one
+
+BuriedBlade now dashes up to 12 paces to the enemy's back and stabs there; before, he had to stand within 3 paces. The blow after Pounce comes as he lands, and moving no longer calls it off. SkippingBlade and the turn are now as strong as the daggers in his hands, so it matters which he has back. A skill that only waits for the last one to end is no longer lost when the player moves; that is why BuriedBlade sometimes did nothing.
+
 ## 2026-12-31: The trojan's hands are empty once he throws
 
 SkippingBlade and SwallowReturn now throw the daggers out of his hands. With both on the ground he fights with his fists until he takes one up, or until it comes back by itself. BuriedBlade leaves a magic dagger of its own and needs none of his. SwallowReturn runs 50-90% faster at first (before, 30-50%), and each dagger in hand gives 10% attack speed (before, 8%).

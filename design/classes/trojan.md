@@ -46,19 +46,20 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 |---|---|---|---|
 | Q | SkippingBlade | Throw the dagger in hand at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 4 paces behind the last one and lies there for 6 seconds. | 11-7 s |
 | W | SwallowReturn | Toss the dagger in hand up and run 50-90% faster, less and less for a second. After 1 second it falls where you stood, and until 6 seconds after the cast you can cast again to fly back to it. | 16-12 s |
-| E | Pounce | Spring up to 12 paces to an enemy's back and strike once, or to where you point in the ring of a dagger of yours. | 14-10 s |
-| R | BuriedBlade | Leave a magic dagger in an enemy within 3 paces for 40-60% damage. For 8 seconds its life drains steadily, by as much each second, and it heals 50% less. | 80-60 s |
+| E | Pounce | Spring up to 12 paces to an enemy's back and strike once as you land, or to where you point in the ring of a dagger of yours. | 14-10 s |
+| R | BuriedBlade | Dash as a shadow up to 12 paces to an enemy's back and leave a magic dagger in it for 40-60% damage. For 8 seconds its life drains steadily, by as much each second, and it heals 50% less. | 80-60 s |
 
 - He takes up a dagger on the ground when he comes within 2 paces of it: on foot, by a jump, by Pounce or by SwallowReturn. One still in the air he cannot take, but he can leap so that he lands as it does.
 - SkippingBlade and SwallowReturn throw the true daggers. The right hand's goes first and the left one's comes over to it; with both out he has only his fists. The first one back goes to the right hand. What he wears does not change, and he cannot change weapons meanwhile.
-- With empty hands Pounce and BuriedBlade still work: Pounce is his way to his daggers, and BuriedBlade's is magic, none of his own. Skills are as strong as with both daggers in hand; only his plain blows and their speed suffer.
+- With empty hands Pounce and BuriedBlade still work: Pounce is his way to his daggers, and BuriedBlade's is magic, none of his own. That one is always as strong. All else has the strength of the daggers in his hands: SkippingBlade as he throws, the turn once the dagger is back.
+- Nothing he is told meanwhile calls off the blow after Pounce or the stab of BuriedBlade; he goes there after it.
 - One left on the ground is back in his hand when its time ends, so he never loses it.
 - As he takes one up he turns once and his blades cut whom they meet within 3 paces, along the way he runs too, for 60-100% damage, and Pounce is ready again.
 - So Q then E can still reach the enemy Q struck: land on the edge of the ring toward it. For Pounce the ring comes before an enemy that the mouse is only near.
 - The daggers stand upright, and a ring always shows from where they are taken: blue for his side, red for the others.
 - From behind, every blow of a dagger is critical, skills too; from behind, so is the whole bleeding of BuriedBlade (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
 - R is about one enemy and its back. No spin and no rain of daggers in it: the turn at a dagger is Katarina's already.
-- The daggers on the ground and in the air are the one from his hand, the magic one in a back is red, and the light of each blade in the turn has the colour of its dagger.
+- The daggers on the ground and in the air are the one from his hand, the magic one in a back is red, and the light of each blade in the turn has the colour of its dagger. One dagger alone draws one long light.
 - Only the stab of BuriedBlade shows a number. After it blood drips from the dagger as long as it is in.
 - The ninja goes *back* to where she was, the assassin *calls* his knives, and he goes to where his daggers lie.
 - Everybody sees the daggers. The answers: stand on the one on the ground, put your back to a wall, cleanse one in your back, and keep your face to him.

@@ -79,7 +79,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
         HEAL | STATUS if s.target & 2 != 0 => Around(radius),
         STATUS if s.kind == CHALLENGE => Around(reach),
         HEAL | STATUS | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM | BLACKBEARDS_RAGE
-        | SHADE | SPOOK_SORT | LEAP_KICK | SKIP | STAB => Target(reach),
+        | SHADE | SPOOK_SORT | LEAP_KICK | SKIP => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },

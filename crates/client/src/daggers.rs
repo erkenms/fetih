@@ -46,11 +46,10 @@ pub(crate) struct Dagger {
 /// The light of a blade of plain steel.
 const STEEL: [f32; 3] = [0.45, 0.7, 1.0];
 
-/// The light of the daggers in both hands, the one in hand alone lighting both.
-pub(crate) fn lights(models: &Models, hands: [Option<u32>; 2]) -> [[f32; 3]; 2] {
+/// The light of the dagger in each hand that holds one.
+pub(crate) fn lights(models: &Models, hands: [Option<u32>; 2]) -> [Option<[f32; 3]>; 2] {
     let light = |gear| models.get(&gear)?.as_ref().map(|dagger| dagger.light);
-    let [right, left] = hands.map(|gear| gear.and_then(light));
-    [right.or(left), left.or(right)].map(|light| light.unwrap_or(STEEL))
+    hands.map(|gear| gear.map(|gear| light(gear).unwrap_or(STEEL)))
 }
 
 /// The colour that stands out in `pictures`, as bright as it goes, or steel's if they are grey.
@@ -202,6 +201,55 @@ impl Game {
         if stuck {
             self.know_dagger(MAGIC);
             self.buried.push(Buried { by, on });
+        }
+    }
+
+    /// Hero `by` leaps to the back of `foe` by skill `id`, to strike as it lands.
+    pub(crate) fn leaps_to_back(&mut self, by: u32, foe: Target, id: u32, now: f64) {
+        self.stabs.push((by, foe, id, now));
+        self.shadow_puff(by, id, now);
+    }
+
+    /// BuriedBlade goes in smoke, and comes out of it.
+    fn shadow_puff(&mut self, by: u32, id: u32, now: f64) {
+        let at = (self.online).actor_pos(by, self.hero.pos);
+        if let Some(at) = at.filter(|_| id == skill::BURIED_BLADE) {
+            self.puffs.push((crate::SMOKE, at, now));
+        }
+    }
+
+    /// Those whose leap is over strike, and only then go where they were told to.
+    pub(crate) fn stab_backs(&mut self, now: f64) {
+        let due = |&mut (.., since): &mut (_, _, _, f64)| now >= since + skill::STAB_BEGINS_MS;
+        let due: Vec<_> = self.stabs.extract_if(.., due).collect();
+        for (by, foe, id, _) in due {
+            let at = match foe {
+                Target::Peer(foe) if foe == self.online.id => Some(self.hero.pos),
+                foe => self.target_point(foe).map(|(at, _)| at),
+            };
+            let actor = (self.online).actor_mut(by, &mut self.hero, &mut self.model);
+            let (Some(at), Some((hero, model))) = (at, actor) else {
+                continue;
+            };
+            if hero.dead() {
+                continue;
+            }
+            hero.end_dash(&self.world);
+            let onward = hero.onward();
+            hero.attack(
+                now,
+                at,
+                skill::STAB_GAP_MS,
+                &self.db,
+                model,
+                &mut self.rng,
+                false,
+                None,
+            );
+            if let Some((to, travel)) = onward {
+                hero.travel_to(to, travel);
+            }
+            self.shadow_puff(by, id, now);
         }
     }
 

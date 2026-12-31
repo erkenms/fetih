@@ -15,11 +15,11 @@ about = "With a dagger in hand: toss it up, to fall where you stand, and run {bo
 
 [pounce]
 name = "Pounce"
-about = "With a dagger: spring up to {distance} paces to an enemy's back and strike once, or to any spot near a dagger of yours on the ground. Taking up a dagger makes Pounce ready again."
+about = "With a dagger: spring up to {distance} paces to an enemy's back and strike at once, or to any spot near a dagger of yours on the ground. Taking up a dagger makes Pounce ready again."
 
 [buried_blade]
 name = "BuriedBlade"
-about = "With a dagger: leave a magic dagger in an enemy up to {distance} paces away for {share}% damage. For {secs} seconds the enemy steadily bleeds for {share}% damage a second and heals 50% less."
+about = "With a dagger: dash as a shadow up to {distance} paces to an enemy's back and leave a magic dagger in it for {share}% damage. For {secs} seconds the enemy steadily bleeds for {share}% damage a second and heals 50% less."
 
 [hercules]
 name = "Hercules"

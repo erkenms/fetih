@@ -104,9 +104,8 @@ pub const LEAP_KICK: u32 = 91;
 pub const SET: u32 = 92;
 pub const WALL: u32 = 93;
 pub const OWN: u32 = 94;
-/// Our own: a thrown dagger that skips from enemy to enemy, and a stab that leaves it in.
+/// Our own: a thrown dagger that skips from enemy to enemy.
 pub const SKIP: u32 = 95;
-pub const STAB: u32 = 96;
 pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
 /// Strikes harder the less life its target has left, and is ready again if that kills it.
@@ -158,6 +157,18 @@ pub const SKIP_PAST: i32 = 4;
 pub const DAGGER: u32 = 490;
 /// How long after Pounce or SwallowReturn begins its leap he stands and can take up a dagger.
 pub const POUNCE_LANDS_MS: f64 = 330.0;
+/// When the blow at the end of a leap to an enemy's back begins and lands, and how quick it is
+/// drawn, as the time between two blows.
+pub const STAB_BEGINS_MS: f64 = 240.0;
+pub const STAB_LANDS_MS: f64 = 380.0;
+pub const STAB_GAP_MS: f64 = 450.0;
+
+/// Whether skill `id` leaps to an enemy's back and strikes there at once, whatever its hero is
+/// told to do meanwhile.
+pub fn stabs_back(id: u32) -> bool {
+    matches!(id, POUNCE | BURIED_BLADE)
+}
+
 /// How near one of his daggers he must come to take it up, or aim Pounce to spring to it, in cells.
 pub const DAGGER_REACH: i32 = 2;
 /// How far the turn he makes as he takes one up cuts, in cells, how long it takes, and when its
@@ -243,7 +254,7 @@ pub fn walled(middle: Vec2, toward: Vec2, from: Vec2, to: Vec2) -> bool {
 
 /// Whether the server alone says whom it reaches.
 pub fn untold(sort: u32) -> bool {
-    matches!(sort, STEP | LEAP_KICK | SET | WALL | OWN | SKIP | STAB)
+    matches!(sort, STEP | LEAP_KICK | SET | WALL | OWN | SKIP)
 }
 
 pub fn dashes(sort: u32) -> bool {
@@ -431,6 +442,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (TWOFOLD, _) => TWOFOLD_BEAT_MS,
         (_, WHIRLWIND_KICK) => 4.0 * 33.0,
         (_, BLADE_TEMPEST) => 120.0,
+        _ if stabs_back(id) => STAB_LANDS_MS,
         (_, STEP | LEAP_KICK) => LEAP_MS,
         (_, CANNON_BARRAGE) => 300.0,
         (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,

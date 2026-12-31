@@ -91,6 +91,8 @@ impl World {
         {
             p.fight.lifted = Some((placed.at, now));
         }
+        // In the hand before it is off the ground, for the turn to have its light.
+        self.dagger_back(&placed);
         let seen = placed.seen.iter().copied();
         let seen = seen.filter(|id| self.players.contains_key(id));
         self.tell_heroes(
@@ -100,7 +102,6 @@ impl World {
                 spent,
             },
         );
-        self.dagger_back(&placed);
         placed
     }
 

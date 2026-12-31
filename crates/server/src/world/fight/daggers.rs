@@ -41,8 +41,8 @@ impl World {
         self.send_me(by);
     }
 
-    /// The dagger hero `by` throws next leaves its hand: the place it is worn in, and its look.
-    fn throw_dagger(&mut self, by: u32, now: f64) -> Option<(Gear, u32)> {
+    /// The dagger hero `by` throws next: the place it is worn in, and its look.
+    fn next_dagger(&self, by: u32) -> Option<(Gear, u32)> {
         let p = &self.players[&by];
         let (hand, place) = p.worn().next_dagger()?;
         let shown = match hand {
@@ -50,8 +50,13 @@ impl World {
             _ => p.look.right,
         };
         let gear = shown.or(p.worn().worn(place))?;
-        self.hand_keeps(by, place, now + FLIES_MS);
         Some((place, gear))
+    }
+
+    /// How long hero `id` waits from blow to blow, and how much harder each is for it.
+    fn swing_timing_of(&self, id: u32, now: f64) -> (f64, f64) {
+        let p = &self.players[&id];
+        swing_timing(p.gifts().swing_scale(), p.fight.status.hasted(now))
     }
 
     /// `dagger` out of a hand lies on the ground for `ms`, then is back in it.
@@ -75,7 +80,7 @@ impl World {
         }
     }
 
-    /// A blow of a dagger skill, as strong with his daggers out of his hands as in them.
+    /// A blow of the magic dagger, as strong with his own out of his hands as in them.
     pub(super) fn dagger_blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
         let p = self.player(by);
         let away = std::mem::take(&mut p.fight.status.away_until);
@@ -182,7 +187,7 @@ impl World {
             .map(|(on, ..)| on)
             .collect();
         for on in met {
-            let roll = self.dagger_blow(by, rank.close_share, on, now);
+            let roll = self.blow(by, rank.close_share, on, now);
             let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
             self.schedule_hit(now.max(twirl.since + TWIRL_CUT_MS), &sp, on, Some(roll));
             twirl.met.push(on);
@@ -195,7 +200,7 @@ impl World {
 
     /// Skill `skill_id` of hero `id` came to nothing: if its client leapt already, it is put back.
     pub(super) fn stays(&mut self, id: u32, skill_id: u32) {
-        if skill_id == POUNCE {
+        if stabs_back(skill_id) {
             self.players[&id].put_back();
             self.send_me(id);
         }
@@ -231,13 +236,28 @@ impl World {
         Some((to, (to != cell).then_some((cell, to))))
     }
 
-    /// Hero `id` landed from its Pounce.
-    pub(super) fn pounced(&mut self, id: u32, aim: Aim, now: f64) {
-        match aim {
-            Aim::Role(Target::Monster(m)) => {
-                let m = self.monster(m);
-                m.next_swing = m.next_swing.max(now + LEAP_MS + POUNCED_MS);
+    /// The leap of `sp`, Pounce or BuriedBlade, lands, and its blow is settled: a plain one, or
+    /// the stab of `share`.
+    pub(super) fn pounced(&mut self, sp: Spell, share: u32, now: f64) {
+        let id = sp.by;
+        match sp.aim {
+            Aim::Role(target) => {
+                if let Target::Monster(m) = target {
+                    let m = self.monster(m);
+                    m.next_swing = m.next_swing.max(now + LEAP_MS + POUNCED_MS);
+                }
+                let roll = if sp.id == BURIED_BLADE {
+                    self.dagger_blow(id, share, target, now)
+                } else {
+                    let (gap, scale) = self.swing_timing_of(id, now);
+                    let f = &mut self.player(id).fight;
+                    f.next_swing = f.next_swing.max(now + POUNCE_LANDS_MS + gap);
+                    let mut roll = self.blow(id, 100, target, now);
+                    roll.damage = scaled(roll.damage, scale);
+                    roll
+                };
                 self.player(id).fight.jumped_at = now + POUNCE_LANDS_MS;
+                self.schedule_hit(now + STAB_LANDS_MS, &sp, target, Some(roll));
             }
             Aim::Ground(at) => {
                 if let Some(i) = self.dagger(id, |p| geo::within(at.into(), p.at, DAGGER_REACH)) {
@@ -256,7 +276,7 @@ impl World {
     /// falls past the last.
     pub(super) fn skip_blade(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
         let Aim::Role(first) = sp.aim else { return };
-        let Some(dagger) = self.throw_dagger(sp.by, now) else {
+        let Some(dagger) = self.next_dagger(sp.by) else {
             return;
         };
         let share = rank.weapon_share().unwrap_or(100);
@@ -268,7 +288,7 @@ impl World {
             let gear = Some([dagger.1; 2]);
             self.tell_flight(sp, from, target, at - now, gear);
             at += ARROW_MS_PER_PIXEL * f64::from(geo::pixels(from, to));
-            let roll = self.dagger_blow(sp.by, share, target, now);
+            let roll = self.blow(sp.by, share, target, now);
             let leg = Spell::new(sp.by, sp.id, sp.level, sp.aim, from);
             self.schedule_hit(at, &leg, target, Some(roll));
             (came, from) = (from, to);
@@ -279,6 +299,7 @@ impl World {
                 next = near.into_iter().find(|t| !met.contains(t));
             }
         }
+        self.hand_keeps(sp.by, dagger.0, now + FLIES_MS);
         let map = self.players[&sp.by].hero.map;
         let end = self.walkable_line(map, from, (from - came).as_vec2(), SKIP_PAST);
         let mut falls = Spell::new(sp.by, sp.id, sp.level, sp.aim, from);
@@ -297,7 +318,7 @@ impl World {
 
     /// SwallowReturn: hero `sp.by` tosses up a dagger, which falls at its feet, and runs.
     pub(super) fn leave_dagger(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
-        let Some(dagger) = self.throw_dagger(sp.by, now) else {
+        let Some(dagger) = self.next_dagger(sp.by) else {
             return;
         };
         let p = self.player(sp.by);
