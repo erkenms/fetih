@@ -2474,7 +2474,7 @@ impl World {
         if p.dead()
             || p.fight.status.vortex(now)
             || p.fight.status.held(now)
-            || (target != Target::Hero(id) && !self.hostile(id, target, now))
+            || (keg.is_none() && !self.hostile(id, target, now))
             || (target == Target::Hero(id)
                 && (keg.is_none() || !rules::gear::shoots_pistol(p.look.stance, action)))
             || now + SLACK_MS < p.fight.next_swing

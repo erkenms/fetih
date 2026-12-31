@@ -437,6 +437,10 @@ impl World {
         }
     }
 
+    fn can_break_keg(&self, by: u32, keg: &Placed, now: f64) -> bool {
+        !keg.map.get().peaceful && self.pk_allows(by, keg.by, now)
+    }
+
     pub(in crate::world) fn attack_keg(&mut self, by: u32, id: u32, action: u32, from: net::Point) {
         let Some(keg) = self
             .placed
@@ -445,6 +449,9 @@ impl World {
         else {
             return;
         };
+        if keg.by != by && !self.can_break_keg(by, keg, self.now()) {
+            return;
+        }
         self.swing(
             by,
             Target::Hero(keg.by),
@@ -475,7 +482,7 @@ impl World {
         }
         if keg.by == by {
             self.light_kegs(by, keg.at, KEG_REACH, now);
-        } else if self.hostile(by, Target::Hero(keg.by), now) {
+        } else if self.can_break_keg(by, keg, now) {
             let hits = keg.hits - 1;
             self.tell_heroes(keg.seen.iter().copied(), Down::KegHit { id, hits });
             if hits == 0 {
