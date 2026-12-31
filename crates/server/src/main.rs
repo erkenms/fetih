@@ -40,7 +40,7 @@ const BURST: f64 = 240.0;
 const PER_ADDRESS: usize = 256;
 
 /// Connections not logged in yet, from all addresses, so idle ones can't pile up threads.
-const MAX_WAITING: usize = 128;
+const MAX_WAITING: usize = 1024;
 /// Those of them from one address, so that it can't keep everybody else out.
 const WAITING_PER_ADDRESS: usize = 16;
 

@@ -134,6 +134,8 @@ in
     serviceConfig.ExecStart = "${lib.getExe' server "server"} --db ${db}";
     serviceConfig.TimeoutStopSec = 120;
     serviceConfig.OOMScoreAdjust = -500;
+    # A connection waiting to log in takes 3, a player 4.
+    serviceConfig.LimitNOFILE = 65536;
   };
 
   systemd.services.fetih-web = lib.recursiveUpdate service {
