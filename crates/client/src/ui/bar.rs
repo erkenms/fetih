@@ -438,14 +438,10 @@ impl Ui {
                     Quick::SwapGear => {}
                 }
             }
-            self.bar_key(
-                pen,
-                &self.prefs.cap(crate::settings::Action::Item(k)),
-                at,
-                CELL,
-                CAP,
-                CAP_PX,
-            );
+            let item = crate::settings::Action::Item(k);
+            if !self.pad_cap(pen, item, at + Vec2::Y * CELL) {
+                self.bar_key(pen, &self.prefs.cap(item), at, CELL, CAP, CAP_PX);
+            }
             self.touch(format!("bar {k}"), at, size, false);
         }
         brass(pen, (bar, SIZE), &[STEP, 2.0 * STEP], &[STEP], kit::BRASS);

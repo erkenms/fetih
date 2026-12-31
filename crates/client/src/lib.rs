@@ -11,6 +11,7 @@ mod kit;
 mod login;
 mod monster;
 mod online;
+mod pad;
 mod panel;
 mod reach;
 mod role;
@@ -875,6 +876,7 @@ struct Game {
     /// Where an item the player is asked about was let go, and the hero's cell then.
     asked_drop: Option<(Vec2, IVec2)>,
     drag_mark: Option<(Vec2, f32, bool)>,
+    pad: pad::Pad,
     press_origin: Option<(Vec2, f64)>,
     drag_active: bool,
     /// A spell whose key is held to aim it (`Preferences::hold_aim`), and that key.
@@ -1234,6 +1236,7 @@ impl Game {
             pending_jump_mark: None,
             asked_drop: None,
             drag_mark: None,
+            pad: Default::default(),
             press_origin: None,
             drag_active: false,
             aiming: None,
@@ -1318,8 +1321,13 @@ impl Game {
     /// comes first, then the one whose feet are nearest. Hover, clicks and aimed spells all ask
     /// this.
     fn unit_at(&self, p: Vec2, fits: impl Fn(Unit) -> bool) -> Option<Unit> {
+        if let Some(u) = self.pad_unit().filter(|&u| fits(u)) {
+            return Some(u);
+        }
         let hero = std::iter::once((Unit::Hero, self.hero_hull.reach(p), self.hero.pos));
+        // A controller strikes no hero that it has not chosen.
         let peers = (self.online.peers.iter().enumerate())
+            .filter(|_| !self.ui.aims)
             .map(|(i, x)| (Unit::Peer(i), x.hull.reach(p), x.hero.pos));
         let npcs =
             (self.online.npcs.iter().enumerate()).map(|(i, x)| (Unit::Npc(i), x.reach(p), x.pos));
@@ -1470,8 +1478,9 @@ impl Game {
             self.ui.give_picked(peer.id, peer.hero.body);
             return true;
         }
+        // By a controller it is no blow instead when it can't be cast.
         if let Some(id) = self.armed.take()
-            && self.aim_spell(id, p, now)
+            && (self.aim_spell(id, p, now) || self.ui.aims)
         {
             return true;
         }
@@ -1877,7 +1886,9 @@ impl Game {
             Unit::Hero | Unit::Npc(_) => f32::INFINITY,
         };
         self.hostile_at(p, meant).or_else(|| {
-            let foes = self.hostile_units(meant).map(|(u, t)| (t, far(u)));
+            let foes = self.hostile_units(meant);
+            let foes = foes.filter(|(u, _)| !self.ui.aims || !matches!(u, Unit::Peer(_)));
+            let foes = foes.map(|(u, t)| (t, far(u)));
             let near = foes.filter(|&(_, far)| far < NEAR);
             near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(t, _)| t)
         })
@@ -6437,6 +6448,11 @@ impl Game {
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
         let hovered_ground = free.then(|| self.ground_at(world_mouse)).flatten();
+        let hovered_ground = if self.ui.aims {
+            self.pad_item()
+        } else {
+            hovered_ground
+        };
         // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
         if !hide_tags {
             let tag = |i: usize| {
@@ -6854,6 +6870,7 @@ impl Game {
         self.draw_editor(gfx, camera, screen, dpi);
         self.build_gm(gfx, screen, dpi, now);
         self.draw_settings(gfx, screen, dpi);
+        self.draw_pad(gfx, screen, dpi);
     }
 
     /// The pointer while a click picks a hero.
@@ -7186,17 +7203,22 @@ impl Game {
             }
             return false;
         };
+        self.walk_toward(rules::geo::screen(step.as_vec2() * KEY_LEAD), charge);
+        self.keys_walking = true;
+        true
+    }
+
+    /// Drops whatever the hero was at, and walks it on by `lead` world pixels.
+    fn walk_toward(&mut self, lead: Vec2, charge: bool) {
         self.leave_be();
         self.spell = None;
         self.landing_action = None;
-        let to = self.hero.pos + rules::geo::screen(step.as_vec2() * KEY_LEAD);
+        let to = self.hero.pos + lead;
         if charge && self.hero.mounted {
             self.hero.charge_to_point(to);
         } else {
             self.hero.walk_to_point(to);
         }
-        self.keys_walking = true;
-        true
     }
 
     fn is_skill(&self, action: Action) -> bool {
@@ -8446,6 +8468,7 @@ struct Front {
     keep: bool,
     /// The player set how loud the music is.
     turned: bool,
+    pad: pad::FrontPad,
     vfs: Arc<Vfs>,
 }
 
@@ -8476,6 +8499,7 @@ impl Front {
             saved,
             keep,
             turned: false,
+            pad: Default::default(),
             vfs,
         };
         front.show_music();
@@ -8508,6 +8532,7 @@ impl Front {
     /// The first screen again after play, saying `why`.
     fn back(&mut self, why: &str) -> Result<()> {
         let select = select::Select::new(self.vfs.clone(), &self.saved.email, "", 0.0)?;
+        self.pad = Default::default();
         self.select = Some(Box::new(select));
         self.show_music();
         if why == "lost_server" {
@@ -8936,6 +8961,21 @@ fn title(vfs: &Arc<Vfs>) -> std::thread::JoinHandle<Sound> {
     std::thread::spawn(move || Sound::title(&vfs))
 }
 
+/// Whether `event` shows the player's hands on the mouse, last at `mouse`, or on the keyboard: a
+/// mouse that a table's shaking moves is in no hand.
+fn takes_over(event: &WindowEvent, mouse: Vec2) -> bool {
+    match event {
+        WindowEvent::CursorMoved { position, .. } => {
+            let to = Vec2::new(position.x as f32, position.y as f32);
+            mouse.x >= 0.0 && to.distance(mouse) > 6.0
+        }
+        WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
+        WindowEvent::MouseWheel { .. } | WindowEvent::PinchGesture { .. } => true,
+        WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
+        _ => false,
+    }
+}
+
 struct Launcher {
     playing: Option<Box<App>>,
     vfs: Arc<Vfs>,
@@ -8963,6 +9003,7 @@ impl Launcher {
         let Some(app) = &mut self.playing else { return };
         let Some(why) = app.game.back else { return };
         self.state = app.state.take();
+        self.mouse = app.mouse.max(Vec2::ZERO);
         self.playing = None;
         if let Err(e) = self.front.back(why) {
             eprintln!("{e:#}");
@@ -8971,6 +9012,25 @@ impl Launcher {
         }
         self.title = Some(title(&self.vfs));
         self.start = Instant::now();
+    }
+
+    /// The controller's part of a frame.
+    fn pad(&mut self, now: f64) -> Result<()> {
+        let Some(s) = &mut self.state else {
+            return Ok(());
+        };
+        let input = s.pads.poll(!s.window.has_focus());
+        s.show_cursor(!input.on);
+        self.front.pad_frame(input, now)
+    }
+
+    /// The mouse or the keyboard is used again.
+    fn put_pad_down(&mut self, now: f64) {
+        if self.state.as_mut().is_some_and(|s| s.pads.rest())
+            && let Err(e) = self.pad(now)
+        {
+            eprintln!("{e:#}");
+        }
     }
 
     /// Where the pointer is on the stage.
@@ -9012,7 +9072,11 @@ impl Launcher {
                     let late = || self.title.take()?.join().ok();
                     curtain.title = self.sound.take().or_else(late);
                 }
-                Some(App::new(game, self.state.take()))
+                let mut app = App::new(game, self.state.take());
+                if app.state.as_ref().is_some_and(|s| s.pads.on()) {
+                    app.mouse = self.mouse;
+                }
+                Some(app)
             }
             Err(e) => {
                 eprintln!("{e:#}");
@@ -9028,7 +9092,7 @@ impl Launcher {
             self.sound = title.join().ok();
             self.hush(self.away());
         }
-        let step = self.front.update(now);
+        let step = self.pad(now).and_then(|()| self.front.update(now));
         if let Some(app) = self.step(step, el) {
             return Some(app);
         }
@@ -9039,6 +9103,8 @@ impl Launcher {
         let (camera, span) = create::Creation::view(size);
         self.front
             .draw(&mut s.gfx, &mut self.frame, span, camera.scale, now);
+        self.front
+            .draw_pad(&mut s.gfx, &mut self.frame, &self.cursors, camera.scale);
         let view = out.texture.create_view(&Default::default());
         let none = Frame::default();
         s.gfx
@@ -9049,6 +9115,15 @@ impl Launcher {
 
     fn front_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) -> Option<App> {
         let now = self.now();
+        if self.state.as_ref().is_some_and(|s| s.pads.on()) {
+            if !takes_over(&event, self.mouse) {
+                if matches!(event, WindowEvent::CursorMoved { .. }) {
+                    return None;
+                }
+            } else {
+                self.put_pad_down(now);
+            }
+        }
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => {
@@ -9190,11 +9265,14 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
     let (camera, span) = create::Creation::view(args.size);
     let dt = 1000.0 / 60.0;
     let (mut now, mut wait_until, mut index) = (0.0f64, 0.0, 0);
+    let cursors = cursor_art(&front.vfs);
+    let mut pads = pad::Pads::default();
     let shoot = |gfx: &mut Gfx, front: &mut Front, frame: &mut Frame, now, settle: bool| {
         let start = Instant::now();
         loop {
             gfx.receive();
             front.draw(gfx, frame, span, camera.scale, now);
+            front.draw_pad(gfx, frame, &cursors, camera.scale);
             if !settle || gfx.loading() == 0 || start.elapsed().as_secs() > 5 {
                 break;
             }
@@ -9205,6 +9283,7 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
         gfx.screenshot(args.size, &[(&camera, &none), (&camera, &*frame)])
     };
     loop {
+        front.pad_frame(pads.poll(false), now)?;
         let step = front.update(now)?;
         let waiting = front.entering.is_some();
         if now >= wait_until && step.is_none() && !waiting {
@@ -9218,6 +9297,7 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
             let (name, rest) = command.split_once(' ').unwrap_or((&command, ""));
             match name {
                 "wait" => wait_until = now + rest.parse::<u32>()? as f64,
+                "pad" => pads.script(rest)?,
                 "pointer" | "mouse" => front.mouse_move(pair(rest)?.as_vec2(), now),
                 "scroll" => front.scroll(rest.parse::<f32>()? * 40., now),
                 "esc" => front.key(KeyCode::Escape, None, now)?,
@@ -9409,6 +9489,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
     let mut index = 0;
     let mut show_cursor = false;
     let mut mouse = Vec2::ZERO;
+    let mut pads = pad::Pads::default();
     let started = std::time::Instant::now();
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
@@ -9426,7 +9507,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         // The player's own hands need not wait for the hero.
         let input_command = commands.last().is_some_and(|(name, _, _)| {
             let hands =
-                "fight mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
+                "fight mouse pointer aim click ctrl-click down up key hold devtext wait scroll pad";
             hands.split(' ').any(|hand| hand == name)
         });
         if now >= wait_until
@@ -9437,6 +9518,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
             let camera = game.camera(args.size);
             game.set_mouse(mouse, args.size);
             match name.as_str() {
+                "pad" => pads.script(&text)?,
                 "walk" | "run" => {
                     game.hero.run = name == "run";
                     game.hero.walk_to(&game.world, target);
@@ -9790,14 +9872,22 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 other => bail!("unknown script command {other}"),
             }
         }
+        let pointer = game.pad_frame(&pads.poll(false), args.size, now);
+        if let Some(pointer) = pointer {
+            mouse = pointer;
+            show_cursor = false;
+        }
         game.set_mouse(mouse, args.size);
-        game.steer(
-            ModifiersState::empty(),
-            game.game_mouse(&game.camera(args.size)),
-            now,
-        );
+        if pointer.is_none() {
+            let to = game.game_mouse(&game.camera(args.size));
+            game.steer(ModifiersState::empty(), to, now);
+        }
         game.update(now);
         gfx.receive();
+        if pointer.is_some() {
+            // It goes by what is drawn.
+            game.build_view(&mut gfx, &game.camera(args.size), args.size, now);
+        }
         game.lift_curtain(&gfx, now);
         game.gm.count_frame(now);
         if let Some(dir) = &args.frames {
@@ -9954,6 +10044,8 @@ fn open_window(
     WindowState {
         cursors,
         cursor: None,
+        hidden: false,
+        pads: pad::Pads::new(),
         window,
         surface,
         config,
@@ -9967,6 +10059,9 @@ struct WindowState {
     adapter: wgpu::Adapter,
     cursors: [Vec<CustomCursor>; POINTERS],
     cursor: Option<(usize, usize)>,
+    /// The system's pointer is out of sight while a controller moves the game's own.
+    hidden: bool,
+    pads: pad::Pads,
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
@@ -9982,6 +10077,11 @@ impl WindowState {
         self.config.width = size.width.clamp(1, max);
         self.config.height = size.height.clamp(1, max);
         self.surface.configure(&self.gfx.device, &self.config);
+    }
+
+    fn fill_screen(&self, full: bool) {
+        let whole = winit::window::Fullscreen::Borderless(None);
+        self.window.set_fullscreen(full.then_some(whole));
     }
 
     /// What to draw on, once the display is ready for it; `None` while it shows nothing, as when
@@ -10003,6 +10103,13 @@ impl WindowState {
             self.due += std::time::Duration::from_millis(33);
         }
         out
+    }
+
+    fn show_cursor(&mut self, shown: bool) {
+        if self.hidden == shown {
+            self.hidden = !shown;
+            self.window.set_cursor_visible(shown);
+        }
     }
 
     /// Asks for the next picture, or sleeps until it is due.
@@ -10055,6 +10162,24 @@ impl App {
         }
     }
 
+    /// The controller's part of a frame; where its pointer is while the player's hands are on it.
+    fn pad(&mut self, now: f64) -> Option<Vec2> {
+        let s = self.state.as_mut()?;
+        let input = s.pads.poll(self.occluded || !s.window.has_focus());
+        let size = (s.config.width, s.config.height);
+        let full = self.game.ui.prefs.fullscreen;
+        let pointer = self.game.pad_frame(&input, size, now);
+        s.show_cursor(pointer.is_none());
+        if self.game.ui.prefs.fullscreen != full {
+            s.fill_screen(!full);
+        }
+        let hard = std::mem::take(&mut self.game.pad.rumble);
+        if hard > 0.0 && pointer.is_some() && self.game.ui.prefs.rumble {
+            s.pads.rumble(hard);
+        }
+        pointer
+    }
+
     fn let_go(&mut self) {
         self.mouse = -Vec2::ONE;
         self.game.held = None;
@@ -10070,6 +10195,7 @@ impl App {
         self.game.settings.cancel();
         self.game.arrow_keys.clear();
         self.game.aiming = None;
+        self.game.pad_away();
         self.game.ui.show_big_map(false);
         self.game.gm_let_go();
     }
@@ -10088,14 +10214,23 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let shut = self.game.curtain.as_ref().is_some_and(|c| !c.open());
         // Keys let go behind the curtain still count, or the hero walks on after it lifts.
-        let input = match &event {
-            WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
-            WindowEvent::MouseWheel { .. } | WindowEvent::PinchGesture { .. } => true,
-            WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
-            _ => false,
-        };
-        if shut && input {
+        let moves = matches!(event, WindowEvent::CursorMoved { .. });
+        let takes_over = takes_over(&event, self.mouse);
+        if shut && takes_over && !moves {
             return;
+        }
+        if self.state.as_ref().is_some_and(|s| s.pads.on()) {
+            if takes_over && self.state.as_mut().is_some_and(|s| s.pads.rest()) {
+                self.pad(self.now());
+            } else if let WindowEvent::CursorMoved { position, .. } = event {
+                // Where it lies is known from now on.
+                if self.mouse.x < 0.0 {
+                    self.mouse = Vec2::new(position.x as f32, position.y as f32);
+                }
+                return;
+            } else if matches!(event, WindowEvent::CursorLeft { .. }) {
+                return;
+            }
         }
         match event {
             WindowEvent::CloseRequested => el.exit(),
@@ -10135,8 +10270,7 @@ impl ApplicationHandler for App {
                     if self.game.ui.prefs.fullscreen != full
                         && let Some(s) = &self.state
                     {
-                        let whole = winit::window::Fullscreen::Borderless(None);
-                        s.window.set_fullscreen((!full).then_some(whole));
+                        s.fill_screen(!full);
                     }
                 } else {
                     self.game.mouse_release(button, mouse, now);
@@ -10275,7 +10409,9 @@ impl ApplicationHandler for App {
         }
         if self.occluded {
             // Keep the simulation and connection live without acquiring a drawable.
-            self.game.update(self.now());
+            let now = self.now();
+            self.pad(now);
+            self.game.update(now);
             if self.game.quit {
                 el.exit();
             }
@@ -10302,17 +10438,22 @@ impl App {
         }
         // Waiting for the drawable first keeps `now` in step with the display.
         let Some(out) = s.canvas() else {
-            self.game.update(self.now());
+            let now = self.now();
+            self.pad(now);
+            self.game.update(now);
             return;
         };
         let now = self.now();
-        self.game.steer(self.mods, self.cursor_world(), now);
+        let pointer = self.pad(now);
+        if pointer.is_none() {
+            self.game.steer(self.mods, self.cursor_world(), now);
+        }
         self.game.update(now);
         let Some(s) = &mut self.state else { return };
         s.gfx.receive();
         self.game.lift_curtain(&s.gfx, now);
         let size = (s.config.width, s.config.height);
-        self.game.set_mouse(self.mouse, size);
+        self.game.set_mouse(pointer.unwrap_or(self.mouse), size);
         let camera = self.game.camera(size);
         let build = self
             .game

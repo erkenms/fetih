@@ -61,7 +61,7 @@ pub(super) struct TreeView {
     placed: bool,
     zoom: f32,
     /// What the search last went to.
-    found: Option<usize>,
+    pub(super) found: Option<usize>,
     pub(super) slot: Option<usize>,
     /// The mouse and `look` when the stars were caught to drag.
     grab: Option<(Vec2, Vec2)>,
@@ -335,6 +335,18 @@ impl Ui {
         let [left, top, right, bottom] = ROUND;
         let corner = Vec2::new(left, top);
         (at + corner, size - corner - Vec2::new(right, bottom))
+    }
+
+    /// The node under the pointer comes well into the tree's view.
+    pub(crate) fn follow_tree(&mut self, node: Vec2, passed: f32) {
+        if self.tree.is_none() || self.at("0-tree").is_none() {
+            return;
+        }
+        let (at, size) = self.tree_view_rect();
+        let Some(view) = &mut self.tree else { return };
+        let room = size * 0.22;
+        let within = node.clamp(at + room, at + size - room);
+        view.look += (node - within) / view.zoom * (1.0 - (-passed / 70.0).exp());
     }
 
     pub(super) fn tree_window(&mut self, pen: &mut Pen, hero: &Hero) {
@@ -1161,7 +1173,11 @@ impl Ui {
                 let magic = self.magics.get(id);
                 lines.push(match magic.and_then(|m| m.key) {
                     Some(k) => {
-                        let key = self.prefs.cap(crate::settings::Action::Skill(k));
+                        let skill = crate::settings::Action::Skill(k);
+                        let key = match self.pad {
+                            Some(family) => self.prefs.pad_key(skill).word(family).into(),
+                            None => self.prefs.cap(skill),
+                        };
                         format!("{} ({key})", n.name)
                     }
                     None => n.name.clone(),
@@ -1239,7 +1255,11 @@ impl Ui {
                 true => "tree_refund",
                 false => "tree_holds",
             };
-            lines.push(data::text(key).into());
+            let click = match self.pad {
+                Some(family) => crate::pad::Key::North.word(family),
+                None => data::text("key_right_click"),
+            };
+            lines.push(data::text(key).replace("%s", click));
         }
         if cost > 1 {
             lines.push(data::text("tree_cost").replace("%s", &cost.to_string()));

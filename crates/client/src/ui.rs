@@ -39,6 +39,7 @@ pub mod gifts;
 mod nobility;
 pub mod path;
 mod pistol;
+pub(crate) mod places;
 mod pm;
 pub mod profile;
 mod quest;
@@ -2189,6 +2190,11 @@ impl Question {
         }
     }
 
+    /// Where Yes and No are.
+    pub fn places(&self) -> [(Vec2, Vec2); 2] {
+        Self::answers(self.foot()).map(|(place, _)| place)
+    }
+
     fn foot(&self) -> Vec2 {
         self.at + Vec2::new(self.size.x / 2.0, self.size.y - self.bottom)
     }
@@ -2311,6 +2317,12 @@ pub struct Ui {
     menu_grip: Grip,
     pub screen: Vec2,
     pub mouse: Vec2,
+    /// A controller points at the world with it, whatever of the interface lies there.
+    pub aims: bool,
+    /// The controller in the player's hands, whose buttons the slots then show.
+    pub pad: Option<crate::pad::Family>,
+    /// It is at the screen's own buttons, so the chat's show too.
+    pub at_hud: bool,
     /// Pixels to a unit: see `crate::ui_scale`.
     pub scale: f32,
     minimap_open: bool,
@@ -2674,6 +2686,9 @@ impl Ui {
             menu_grip: Grip::new(),
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
+            aims: false,
+            pad: None,
+            at_hud: false,
             scale: 1.0,
             minimap_open: true,
             minimap_zoom: 0,
@@ -3145,6 +3160,11 @@ impl Ui {
         self.layer(pen, "chat", Self::chat);
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(pen, at);
+            if let Some(family) = self.pad {
+                let key = (crate::pad::Key::Select, family);
+                let cap = at + Vec2::new((Grip::STEP - 19.0) / 2.0, MENU_H - 20.0);
+                crate::pad::draw_key(pen, &self.title, key, cap, 19.0);
+            }
             self.touch("0-menu", at, Vec2::new(Grip::STEP, MENU_H), false);
         }
         for (key, mut art) in MENU {
@@ -3841,8 +3861,11 @@ impl Ui {
                 pen.fill(at, btn, bar::DEAD);
             }
             self.cast_look(pen, crate::skill::RIDING_ID, (at, btn), COOL_PX);
-            let key = self.prefs.cap(crate::settings::Action::Ride);
-            self.bar_key(pen, &key, at, btn.y, KEY_CAP, KEY_PX);
+            let ride = crate::settings::Action::Ride;
+            if !self.pad_cap(pen, ride, at + Vec2::Y * btn.y) {
+                let key = self.prefs.cap(ride);
+                self.bar_key(pen, &key, at, btn.y, KEY_CAP, KEY_PX);
+            }
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
             let (ratio, color) = self::vigor(hero);
@@ -4009,6 +4032,19 @@ impl Ui {
         }
     }
 
+    /// The controller's button for `action` in place of a key's cap, its foot at `foot`; false
+    /// while the player's hands are on the mouse.
+    fn pad_cap(&self, pen: &mut Pen, action: crate::settings::Action, foot: Vec2) -> bool {
+        const SIDE: f32 = 19.0;
+        let Some(family) = self.pad else {
+            return false;
+        };
+        let key = self.prefs.pad_key(action);
+        let at = foot + Vec2::new(-1.0, 1.0 - SIDE);
+        crate::pad::draw_key(pen, &self.title, (key, family), at, SIDE);
+        true
+    }
+
     /// A key's cap, `side` px a side.
     fn key_cap(&self, pen: &mut Pen, label: &str, at: Vec2, side: f32, px: f32) {
         let px = self.title.fit(label, SKILL_WELL.1.x - 2., px);
@@ -4054,8 +4090,10 @@ impl Ui {
                 }
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
-            let key = self.prefs.cap(crate::settings::Action::Skill(k));
-            self.key_cap(pen, &key, cap, KEY_CAP, KEY_PX);
+            let skill = crate::settings::Action::Skill(k);
+            if !self.pad_cap(pen, skill, cap + Vec2::Y * KEY_CAP) {
+                self.key_cap(pen, &self.prefs.cap(skill), cap, KEY_CAP, KEY_PX);
+            }
             let empty = self.quick[k].is_none();
             self.touch(format!("quick {k}"), at, kit::BUTTON, empty);
         }
@@ -4080,6 +4118,11 @@ impl Ui {
     /// Escape closes one thing, the most fleeting first; with nothing open it opens
     /// `CDlgExitGameConfirm`.
     pub fn escape(&mut self) {
+        self.close_one(true);
+    }
+
+    /// Escape; it says No to what the hero is asked if it `answers`.
+    pub(crate) fn close_one(&mut self, answers: bool) {
         if self.dragging() {
             return self.cancel_pointer();
         }
@@ -4088,7 +4131,7 @@ impl Ui {
             || self.bar.chooser.take().is_some()
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
-            || self.answer_no()
+            || answers && self.answer_no()
             || self.subclass_ask.take().is_some()
             || self.pm.removing.take().is_some()
             || self.booth_ask.take().is_some()
@@ -4127,7 +4170,7 @@ impl Ui {
     }
 
     /// What the hero is asked, and who or what it is about.
-    fn asking(&self) -> Option<(u8, u32)> {
+    pub(crate) fn asking(&self) -> Option<(u8, u32)> {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
@@ -4277,7 +4320,7 @@ impl Ui {
             return;
         };
         let focused = self.chat_focus == ChatFocus::Message;
-        let open = focused || self.chat_menu || self.action_panel.is_some();
+        let open = focused || self.at_hud || self.chat_menu || self.action_panel.is_some();
 
         let max_w = CHAT_W.min(self.screen.x - 12.0);
         if self
@@ -5086,7 +5129,7 @@ impl Ui {
         Some((cell, self.trade_fits(cell, id)))
     }
 
-    /// Offers the bag slot's stack where it first fits, for a script.
+    /// Offers the bag slot's stack where it first fits.
     pub fn offer_first(&mut self, slot: usize) {
         if let Some(&Some(stack)) = self.inv.bag.get(slot)
             && let Some(cell) = (0..net::TRADE_COLUMNS * net::TRADE_ROWS)
@@ -6516,7 +6559,7 @@ impl Ui {
         Self::draw_window(pen, at, size);
     }
 
-    fn draw_window(pen: &mut Pen, at: Vec2, size: Vec2) {
+    pub(crate) fn draw_window(pen: &mut Pen, at: Vec2, size: Vec2) {
         if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }
@@ -7757,10 +7800,17 @@ impl Ui {
     /// Whether the mouse is on a control just drawn there.
     fn over(&self, at: Vec2, size: Vec2) -> bool {
         let covered = self.under.is_some() && self.drawing != self.under;
-        !covered && kit::inside(self.mouse, at, size)
+        !covered && !self.aims && kit::inside(self.mouse, at, size)
     }
 
     fn control_index(&self, p: Vec2) -> Option<usize> {
+        if self.aims {
+            return None;
+        }
+        self.hot_at(p)
+    }
+
+    fn hot_at(&self, p: Vec2) -> Option<usize> {
         let over = |(_, at, size, _): &(String, Vec2, Vec2, bool)| kit::inside(p, *at, *size);
         self.hot.iter().rposition(over)
     }

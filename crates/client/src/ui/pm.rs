@@ -618,6 +618,18 @@ impl Ui {
         self.pm.detail_queries.push(name.into());
     }
 
+    /// Whether a window of theirs is open.
+    pub(super) fn writes(&self) -> bool {
+        self.pm.list_open || self.pm.sessions.iter().any(|s| s.open)
+    }
+
+    /// Goes on to write in the whisper window opened last.
+    pub fn write_whisper(&mut self) {
+        if let Some(i) = self.pm.sessions.iter().rposition(|s| s.open) {
+            self.chat_focus = ChatFocus::Whisper(i);
+        }
+    }
+
     /// Records an incoming whisper: creates/updates the session without auto-opening a closed
     /// window, and flashes its dock icon until clicked or replied to via `@name`.
     pub(super) fn receive_whisper(&mut self, sender: &str, body: &str, level: Option<u32>) {
@@ -739,6 +751,13 @@ impl Ui {
             }
         });
         self.whisper(i, line.body);
+    }
+
+    /// The icon of the first whisper not read yet.
+    pub(crate) fn unread_icon(&self) -> Option<String> {
+        let mut order = self.pm.dock_indices().into_iter();
+        let unread = order.find(|&i| self.pm.sessions[i].unread)?;
+        Some(format!("pm-dock {unread}"))
     }
 
     /// `CChatInfoMgr::AutoOpenUnReadWindow`: opens the first unread PM session.

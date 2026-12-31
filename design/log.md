@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: The game can be played with a controller
+
+Everything a player does, from the first screen to the arena, works with a controller: the left stick runs, the right one points, and in windows the pointer goes from place to place. A keyboard on the screen takes what is typed. The bars show the buttons of the controller in the hand, and a page of the settings changes them. All of it is in `systems/controller.md`.
+
+- From the owner. Path of Exile 2, Diablo 4 and Lost Ark run with the left stick, choose who stands ahead and point with the right stick. Final Fantasy XIV goes from place to place in its windows.
+
+Agents played it through scripts, and an outside review found what they had missed: a press for a trade could turn into a blow. No person has held a controller to it.
+
 ## 2026-12-31: A hero gets up as a body can
 
 Lying down goes through a squat and a seat. A hero now goes back up the same way, sits down by the first half of it, and lies down from a seat without standing up first. Told to walk, it gets up first, quicker. Before, it swung up on its heels like a plank, and out of a walk a foot rose forward into the seat. The name comes down and goes up with the head.

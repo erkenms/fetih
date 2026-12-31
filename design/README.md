@@ -54,6 +54,7 @@ Do not change a rule that works because another seems cleverer. An example of wh
 | PK, names, what the dead lose | `systems/pk.md` |
 | **Every small rule the game never tells.** Add yours, and say so to the owner | `systems/limits.md` |
 | Tower, arena, steeds, teams and marriage, sounds | `systems/tower.md`, `arena.md`, `steeds.md`, `friends.md`, `sounds.md` |
+| Every button of a controller | `systems/controller.md` |
 | Why the numbers are so | `systems/growth.md` |
 | Not built: two sides and their battle | `systems/sides.md` |
 | What waits; what changed | `next.md`, `log.md` |

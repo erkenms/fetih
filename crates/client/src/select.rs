@@ -565,6 +565,48 @@ impl Select {
         })
     }
 
+    /// Where a controller can go, the place to begin at first; the platforms alone with a hero
+    /// `held` over them.
+    pub fn places(&self, held: bool) -> Vec<(String, [f32; 4])> {
+        let rect = |(at, size): (Vec2, Vec2)| [at.x, at.y, size.x, size.y];
+        if let Some(question) = &self.question {
+            let [yes, no] = question.places().map(rect);
+            return vec![("No".into(), no), ("Yes".into(), yes)];
+        }
+        if let Some(at) = self.menu {
+            return vec![("Menu".into(), rect(self.menu_row(at)))];
+        }
+        let slot = |i: usize| {
+            let feet = FEET[i];
+            (
+                format!("Hero {i}"),
+                [feet.x - 60.0, feet.y - 130.0, 120.0, 130.0],
+            )
+        };
+        // The one last played first, then those with a hero.
+        let mut slots: Vec<usize> = (0..self.slots).collect();
+        slots.sort_by_key(|&i| (self.hero(i).is_none(), i != self.chosen));
+        let mut places: Vec<_> = slots.into_iter().map(slot).collect();
+        if !held {
+            places.extend(self.panel.pad_places(Self::low()));
+        }
+        places
+    }
+
+    /// Whether a hero is held off its platform.
+    pub fn holds(&self) -> bool {
+        self.held.is_some()
+    }
+
+    /// Whether the opening plays, or the bars are shut on a hero going in.
+    pub fn opens(&self, now: f64) -> bool {
+        self.opening(now) || self.going.is_some()
+    }
+
+    pub fn fonts(&self) -> (&Font, &Pill) {
+        (&self.font, &self.pill)
+    }
+
     /// The slot the mouse picks out, or whose menu or question is open.
     fn hovered(&self) -> Option<usize> {
         if self.menu.is_some() || self.question.is_some() {

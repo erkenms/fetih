@@ -81,6 +81,8 @@ pub(crate) const LANDSCAPE: &str = "art/hero_landscape.jpg";
 const LANDSCAPE_SIZE: Vec2 = Vec2::new(1866.0, 570.0);
 const MAKE_SCROLL: f32 = -86.0;
 const ROD: &str = "art/hero_rod.png";
+/// Where the name is typed.
+const FIELD: [f32; 4] = [780., 156., 195., 38.];
 /// A class's name and what the seals say, in linear light as all colours drawn.
 const NAME_INK: [f32; 4] = [0.024, 0.015, 0.009, 1.0];
 const SEAL_INK: [f32; 4] = [0.27, 0.04, 0.034, 1.0];
@@ -331,6 +333,26 @@ impl Creation {
                 (Button::Cancel, [549.0, 521.0, 100.0, 28.0]),
             ],
         }
+    }
+
+    /// Whether the player is choosing a class.
+    pub fn chooses(&self) -> bool {
+        self.page == Page::Choose
+    }
+
+    /// Where a controller can go, the place to begin at first.
+    pub fn places(&self, now: f64) -> Vec<(String, [f32; 4])> {
+        if self.closing.is_some() || self.chooses() && !self.settled(now) {
+            return Vec::new();
+        }
+        let buttons = self.buttons().iter();
+        let mut places: Vec<_> = buttons.map(|(b, r)| (format!("{b:?}"), *r)).collect();
+        if self.confirm.is_some() {
+            places.reverse();
+        } else if self.page == Page::Make {
+            places.insert(0, ("Name".into(), FIELD));
+        }
+        places
     }
 
     fn button_at(&self, p: Vec2) -> Option<Button> {
@@ -695,8 +717,7 @@ impl Creation {
             pen.glow(if self.big { big } else { small }, now, 1.0);
         }
         pen.seal(&self.font, data::text("create_pick_body"));
-        let field = [780., 156., 195., 38.];
-        pen.frame("art/hero_field.png", Vec2::new(160., 24.), 6., field, 1.);
+        pen.frame("art/hero_field.png", Vec2::new(160., 24.), 6., FIELD, 1.);
         let clip = pen.clip;
         let shown = |x: f32| ((clip - x) / 100.0).clamp(0.0, 1.0);
         let ink = [0., 0., 0., shown(680.)];
