@@ -804,8 +804,8 @@ impl Select {
     }
 
     fn ask(&mut self, ask: &str) {
-        let middle = Vec2::new(FEET[self.chosen].x, 219.);
-        self.question = Some(Question::new(&self.font, ask, middle, 24.));
+        let middle = Vec2::new(FEET[self.chosen].x, 236.);
+        self.question = Some(Question::scaled(&self.font, ask, middle, 16., 0.72));
         self.deleting = false;
     }
 

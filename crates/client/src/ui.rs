@@ -2201,6 +2201,7 @@ type ItemMeshes = HashMap<(u32, [u32; 4]), RoleMesh>;
 
 pub(crate) struct Question {
     bottom: f32,
+    scale: f32,
     rows: Vec<String>,
     at: Vec2,
     size: Vec2,
@@ -2211,54 +2212,83 @@ impl Question {
     const PX: f32 = 14.0;
 
     pub fn new(font: &Font, ask: &str, center: Vec2, bottom: f32) -> Self {
+        Self::scaled(font, ask, center, bottom, 1.0)
+    }
+
+    pub fn scaled(font: &Font, ask: &str, center: Vec2, bottom: f32, scale: f32) -> Self {
         const WIDTH: f32 = 300.0;
-        let rows = font.wrap(ask, WIDTH - 48.0, Self::PX);
-        let height = rows.len() as f32 * LINE;
-        let foot = arena::SMALL.y + bottom;
-        let size = Vec2::new(WIDTH, (Self::TOP + height + 12.0 + foot).max(122.0));
+        let width = (WIDTH * scale).round();
+        let px = Self::PX * scale;
+        let line = LINE * scale;
+        let top = Self::TOP * scale;
+        let bottom = bottom * scale;
+        let rows = font.wrap(ask, width - 48.0 * scale, px);
+        let height = rows.len() as f32 * line;
+        let foot = Self::button(scale).y + bottom;
+        let size = Vec2::new(
+            width,
+            (top + height + 12.0 * scale + foot)
+                .max(122.0 * scale)
+                .round(),
+        );
         Self {
             bottom,
+            scale,
             rows,
             at: (center - size / 2.0).round(),
             size,
         }
     }
 
+    fn button(scale: f32) -> Vec2 {
+        (arena::SMALL * scale).round()
+    }
+
     /// Where Yes and No are.
     pub fn places(&self) -> [(Vec2, Vec2); 2] {
-        Self::answers(self.foot()).map(|(place, _)| place)
+        self.answers().map(|(place, _)| place)
     }
 
     fn foot(&self) -> Vec2 {
         self.at + Vec2::new(self.size.x / 2.0, self.size.y - self.bottom)
     }
 
-    fn answers(foot: Vec2) -> [((Vec2, Vec2), &'static str); 2] {
-        let left = foot - arena::SMALL - Vec2::X * 6.;
-        let right = foot + Vec2::new(6., -arena::SMALL.y);
+    fn answers(&self) -> [((Vec2, Vec2), &'static str); 2] {
+        Self::answers_at(self.foot(), self.scale)
+    }
+
+    fn answers_at(foot: Vec2, scale: f32) -> [((Vec2, Vec2), &'static str); 2] {
+        let button = Self::button(scale);
+        let gap = (6.0 * scale).round();
+        let left = foot - button - Vec2::X * gap;
+        let right = foot + Vec2::new(gap, -button.y);
         [
-            ((left, arena::SMALL), data::text("confirm_yes")),
-            ((right, arena::SMALL), data::text("confirm_no")),
+            ((left, button), data::text("confirm_yes")),
+            ((right, button), data::text("confirm_no")),
         ]
     }
 
     pub fn answer_at(&self, mouse: Vec2) -> Option<bool> {
-        Self::answers(self.foot())
+        self.answers()
             .into_iter()
             .position(|((at, size), _)| kit::inside(mouse, at, size))
             .map(|i| i == 0)
     }
 
     fn draw(&self, pen: &mut Pen, font: &Font) {
-        Ui::draw_window(pen, self.at, self.size);
-        let height = self.rows.len() as f32 * LINE;
-        let y = (Self::TOP + self.size.y - self.bottom - arena::SMALL.y - height + LINE) / 2.0;
+        Ui::draw_window_scaled(pen, self.at, self.size, self.scale);
+        let px = Self::PX * self.scale;
+        let line = LINE * self.scale;
+        let top = Self::TOP * self.scale;
+        let button = Self::button(self.scale);
+        let height = self.rows.len() as f32 * line;
+        let y = (top + self.size.y - self.bottom - button.y - height + line) / 2.0;
         for (i, row) in self.rows.iter().enumerate() {
-            let middle = self.at + Vec2::new(self.size.x / 2.0, y + i as f32 * LINE);
+            let middle = self.at + Vec2::new(self.size.x / 2.0, y + i as f32 * line);
             let row_at = pen
                 .f
-                .snap_point(middle - font.ink_center(row, Self::PX, pen.dpi));
-            pen.text(font, row, row_at, Self::PX, MSG_BODY);
+                .snap_point(middle - font.ink_center(row, px, pen.dpi));
+            pen.text(font, row, row_at, px, MSG_BODY);
         }
     }
 
@@ -2271,7 +2301,7 @@ impl Question {
         pressed: Option<bool>,
     ) {
         self.draw(pen, font);
-        for (yes, (place, word)) in [true, false].into_iter().zip(Self::answers(self.foot())) {
+        for (yes, (place, word)) in [true, false].into_iter().zip(self.answers()) {
             let look = if pressed == Some(yes) {
                 Look::Held
             } else if kit::inside(mouse, place.0, place.1) {
@@ -5379,7 +5409,7 @@ impl Ui {
 
     /// Yes and No, side by side with their feet's middle at `at`.
     fn yes_or_no(&mut self, pen: &mut Pen, at: Vec2, keys: [&str; 2]) {
-        for (key, (place, word)) in keys.into_iter().zip(Question::answers(at)) {
+        for (key, (place, word)) in keys.into_iter().zip(Question::answers_at(at, 1.0)) {
             self.word_button(pen, key, place, word, Look::Up);
         }
     }
@@ -6661,6 +6691,10 @@ impl Ui {
     }
 
     pub(crate) fn draw_window(pen: &mut Pen, at: Vec2, size: Vec2) {
+        Self::draw_window_scaled(pen, at, size, 1.0);
+    }
+
+    pub(crate) fn draw_window_scaled(pen: &mut Pen, at: Vec2, size: Vec2, scale: f32) {
         if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }
@@ -6669,26 +6703,33 @@ impl Ui {
             pen.f
                 .quad(PANEL, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
         };
-        let [left, top, right, bottom] = PANEL_CORNER;
+        let [src_l, src_t, src_r, src_b] = PANEL_CORNER;
+        let [left, top, right, bottom] = PANEL_CORNER.map(|v| v * scale);
+        let edge = PANEL_EDGE * scale;
         let far = size - Vec2::new(right, bottom);
-        let from_far = PANEL_SIZE - Vec2::new(right, bottom);
+        let from_far = PANEL_SIZE - Vec2::new(src_r, src_b);
         let near = Vec2::new(left, top);
+        let from_near = Vec2::new(src_l, src_t);
         let middle = far - near;
-        let ground = size - 2.0 * PANEL_EDGE;
-        quad(Vec2::splat(PANEL_EDGE), ground, near, from_far - near);
-        for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
-            for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
-                let size = Vec2::new(w, h);
-                quad(Vec2::new(x, y), size, Vec2::new(u, v), size);
+        let ground = size - 2.0 * edge;
+        quad(Vec2::splat(edge), ground, from_near, from_far - from_near);
+        for (y, v, h, sh) in [(0.0, 0.0, top, src_t), (far.y, from_far.y, bottom, src_b)] {
+            for (x, u, w, sw) in [(0.0, 0.0, left, src_l), (far.x, from_far.x, right, src_r)] {
+                quad(
+                    Vec2::new(x, y),
+                    Vec2::new(w, h),
+                    Vec2::new(u, v),
+                    Vec2::new(sw, sh),
+                );
             }
         }
         // Whole turns, each a little longer or shorter so they fill the edge.
-        let turns = (middle / PANEL_TURN).round().max(Vec2::ONE);
+        let turns = (middle / (PANEL_TURN * scale)).round().max(Vec2::ONE);
         let turn = middle / turns;
         for i in 0..turns.x as u32 {
             let x = left + i as f32 * turn.x;
-            for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
-                let (from, span) = (Vec2::new(PANEL_FROM.x, v), Vec2::new(PANEL_TURN.x, h));
+            for (y, v, h, sh) in [(0.0, 0.0, top, src_t), (far.y, from_far.y, bottom, src_b)] {
+                let (from, span) = (Vec2::new(PANEL_FROM.x, v), Vec2::new(PANEL_TURN.x, sh));
                 quad(Vec2::new(x, y), Vec2::new(turn.x, h), from, span);
             }
         }
@@ -6696,8 +6737,8 @@ impl Ui {
         while done < turns.y {
             let n = PANEL_TURNS.min(turns.y - done);
             let y = top + done * turn.y;
-            for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
-                let (from, span) = (Vec2::new(u, PANEL_FROM.y), Vec2::new(w, n * PANEL_TURN.y));
+            for (x, u, w, sw) in [(0.0, 0.0, left, src_l), (far.x, from_far.x, right, src_r)] {
+                let (from, span) = (Vec2::new(u, PANEL_FROM.y), Vec2::new(sw, n * PANEL_TURN.y));
                 quad(Vec2::new(x, y), Vec2::new(w, n * turn.y), from, span);
             }
             done += n;
