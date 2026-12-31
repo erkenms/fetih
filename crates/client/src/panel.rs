@@ -177,6 +177,11 @@ impl<A: Copy + PartialEq> Board<A> {
         self.control_at(p).is_some()
     }
 
+    /// Every control and where it is.
+    pub fn places(&self) -> impl Iterator<Item = (A, Vec2, Vec2)> {
+        self.controls.iter().map(|c| (c.action, c.at, c.size))
+    }
+
     /// The control under `p`, on the front window there.
     pub fn control_at(&self, p: Vec2) -> Option<A> {
         let window = self
@@ -288,6 +293,12 @@ impl<A: Copy + PartialEq> Board<A> {
 /// A slider's track up to its knob: the lit buttons' glass.
 pub(crate) const TRACK: [f32; 4] = kit::rgb(0x2c, 0xb4, 0xc4);
 const KNOB: f32 = 15.0;
+
+/// Where the knob is on a slider at `percent`.
+pub(crate) fn knob(at: Vec2, size: Vec2, percent: u8) -> (Vec2, Vec2) {
+    let along = (size.x - KNOB) * f32::from(percent) / 100.0;
+    (at + Vec2::X * along, Vec2::new(KNOB, size.y))
+}
 
 pub(crate) struct Panel<'a, 'b, A = Action> {
     pub ui: &'a Ui,

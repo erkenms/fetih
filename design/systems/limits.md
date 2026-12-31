@@ -18,6 +18,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Cooldowns, from the tree | At most 60% shorter |
 | Wealth, from the tree | Whole at 1,500,000 silver carried |
 | Potions | Over 5 seconds, the next after 20 |
+| A controller's quick presses, just after a window came or went | Count for nothing, so that nobody buys or jumps by mistake |
 
 ## Hunting and loot
 

@@ -5,7 +5,9 @@ use winit::event::MouseButton;
 use winit::keyboard::{KeyCode, ModifiersState};
 
 use crate::kit::{BRASS, BRASS_DARK, CREAM, Pen};
+use crate::pad::{self, Key};
 use crate::panel::{Board, Panel};
+use crate::ui::places::{Place, SETTINGS};
 use crate::{Game, Gfx, support_dir, text::PX};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -13,6 +15,9 @@ use crate::{Game, Gfx, support_dir, text::PX};
 pub(crate) enum Button {
     Key(KeyCode),
     Mouse(MouseButton),
+    /// Kept apart, in `Preferences::pads`.
+    #[serde(skip)]
+    Pad(Key),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,6 +81,13 @@ impl Binding {
         Self { button, modifier }
     }
 
+    pub fn pad(key: Key) -> Self {
+        Self {
+            button: Button::Pad(key),
+            modifier: Modifier::Plain,
+        }
+    }
+
     pub fn plain(self) -> Self {
         Self {
             modifier: Modifier::Plain,
@@ -95,6 +107,7 @@ impl Binding {
     fn allowed(self) -> bool {
         match self.button {
             Button::Mouse(_) => true,
+            Button::Pad(_) => false,
             Button::Key(key) => KEYS.iter().any(|&(k, _)| k == key),
         }
     }
@@ -125,6 +138,7 @@ impl Binding {
                 }
                 text(name)
             }
+            Button::Pad(_) => "",
             Button::Key(Space) if !short => text("key_space"),
             Button::Key(key) => KEYS.iter().find(|&&(k, _)| k == key).unwrap().1,
         };
@@ -213,9 +227,51 @@ const CONTROLS: &[(Action, &str, Binding)] = {
     ]
 };
 
+/// What a controller's buttons do in the world.
+const PADS: &[(Action, Key)] = {
+    use Action::*;
+    &[
+        (Move, Key::South),
+        (Jump, Key::East),
+        (Charge, Key::L3),
+        (Ride, Key::R3),
+        (PickUp, Key::Unbound),
+        (Sit, Key::Unbound),
+        (Skill(0), Key::West),
+        (Skill(1), Key::North),
+        (Skill(2), Key::R1),
+        (Skill(3), Key::R2),
+        (Skill(4), Key::L1),
+        (Skill(5), Key::L2),
+        (Item(0), Key::Left),
+        (Item(1), Key::Right),
+        (Item(2), Key::Up),
+        (Item(3), Key::Down),
+        (Item(4), Key::Unbound),
+        (Item(5), Key::Unbound),
+    ]
+};
+
+/// What they do on the interface, which stays so.
+const PAD_FIXED: [(&str, [Key; 2]); 6] = [
+    ("pad_lift", [Key::West, Key::Unbound]),
+    ("pad_other", [Key::North, Key::Unbound]),
+    ("pad_next_window", [Key::L1, Key::R1]),
+    ("pad_scroll", [Key::L2, Key::R2]),
+    ("pad_windows", [Key::Select, Key::Unbound]),
+    ("pad_menu", [Key::Start, Key::Unbound]),
+];
+
 /// Where `action` stands in `CONTROLS`.
 fn control(action: Action) -> usize {
     CONTROLS.iter().position(|c| c.0 == action).unwrap()
+}
+
+fn pad_name(i: usize) -> String {
+    match PADS[i].0 {
+        Action::Move => text("pad_act").into(),
+        action => action_name(control(action)),
+    }
 }
 
 fn action_name(i: usize) -> String {
@@ -251,6 +307,8 @@ pub(crate) struct Preferences {
     /// How near the camera is.
     pub zoom: f32,
     pub shake: bool,
+    /// Whether a controller shakes when the hero is hurt.
+    pub rumble: bool,
     pub players: bool,
     pub monsters: bool,
     pub status: bool,
@@ -258,6 +316,7 @@ pub(crate) struct Preferences {
     /// Every skill's key casts it when let go, and shows where it lands while held.
     pub hold_aim: bool,
     keys: std::collections::BTreeMap<String, Binding>,
+    pads: std::collections::BTreeMap<String, Key>,
 }
 
 impl Default for Preferences {
@@ -270,12 +329,14 @@ impl Default for Preferences {
             interface: 100,
             zoom: USUAL,
             shake: true,
+            rumble: true,
             players: true,
             monsters: true,
             status: true,
             kills: true,
             hold_aim: false,
             keys: Default::default(),
+            pads: Default::default(),
         }
     }
 }
@@ -297,6 +358,14 @@ impl Preferences {
             .any(|i| !prefs.binding(i).allowed() || prefs.find(prefs.binding(i)) != Some(i))
         {
             prefs.keys.clear();
+        }
+        let twice = |i: usize| {
+            let key = prefs.pad(i);
+            matches!(key, Key::Start | Key::Select)
+                || key != Key::Unbound && prefs.find_pad(key) != Some(i)
+        };
+        if (0..PADS.len()).any(twice) {
+            prefs.pads.clear();
         }
         prefs
     }
@@ -323,15 +392,45 @@ impl Preferences {
         (0..CONTROLS.len()).find(|&i| self.binding(i) == b)
     }
 
+    fn pad(&self, i: usize) -> Key {
+        let (action, default) = PADS[i];
+        let name = CONTROLS[control(action)].1;
+        self.pads.get(name).copied().unwrap_or(default)
+    }
+
+    fn find_pad(&self, key: Key) -> Option<usize> {
+        (0..PADS.len()).find(|&i| self.pad(i) == key)
+    }
+
+    fn assign_pad(&mut self, i: usize, key: Key) {
+        let name = |i: usize| CONTROLS[control(PADS[i].0)].1.to_owned();
+        if let Some(other) = self.find_pad(key) {
+            self.pads.insert(name(other), self.pad(i));
+        }
+        self.pads.insert(name(i), key);
+    }
+
+    /// The controller's button for `action`.
+    pub fn pad_key(&self, action: Action) -> Key {
+        let i = PADS.iter().position(|pad| pad.0 == action);
+        i.map_or(Key::Unbound, |i| self.pad(i))
+    }
+
     pub fn cap(&self, action: Action) -> String {
         self.binding(control(action)).label(true)
     }
 
     pub fn action(&self, b: Binding) -> Option<Action> {
+        if let Button::Pad(key) = b.button {
+            return self.find_pad(key).map(|i| PADS[i].0);
+        }
         self.find(b).map(|i| CONTROLS[i].0)
     }
 
     pub fn uses(&self, action: Action, button: Button) -> bool {
+        if let Button::Pad(key) = button {
+            return self.pad_key(action) == key;
+        }
         let does = |i: usize| CONTROLS[i].0 == action && self.binding(i).button == button;
         (0..CONTROLS.len()).any(does)
     }
@@ -344,18 +443,28 @@ impl Preferences {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Default)]
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
 enum Tab {
     #[default]
     General,
     Controls,
     Bars,
+    Pad,
 }
 
+const TABS: [(Tab, &str); 4] = [
+    (Tab::General, "settings_general"),
+    (Tab::Controls, "settings_controls"),
+    (Tab::Bars, "settings_bars"),
+    (Tab::Pad, "settings_pad"),
+];
+
+/// Where a slider begins, after its label.
+const SLIDER: f32 = 126.;
 /// From one shortcut's row to the next.
 const ROW_STEP: f32 = 29.;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum Control {
     Drag,
     Close,
@@ -370,6 +479,7 @@ enum Control {
     Status,
     Kills,
     HoldAim,
+    Rumble,
     Interface(u8),
     Language(data::Lang),
     Bind(usize),
@@ -378,6 +488,7 @@ enum Control {
     Cancel,
 }
 
+/// What waits for an answer, its shortcuts by their places on the page that is open.
 #[derive(Clone, Copy)]
 enum Pending {
     Listen(usize),
@@ -408,11 +519,22 @@ impl Window {
                 145. + ROW_STEP * rows as f32
             }
             Tab::Bars => 362.,
+            Tab::Pad => 174. + ROW_STEP * 13.,
         };
         let size = Vec2::new(506., height);
         let at = self.at.unwrap_or((screen - size) / 2.);
         let far = (screen - size).max(Vec2::ZERO);
         Some((at.clamp(Vec2::ZERO, far), size))
+    }
+
+    /// The place of the open page's name.
+    pub fn page(&self) -> String {
+        format!("{:?}", Control::Tab(self.tab))
+    }
+
+    /// Whether it waits for a yes or a no.
+    pub fn asks(&self) -> bool {
+        matches!(self.pending, Some(Pending::Reset | Pending::Swap(..)))
     }
 
     pub fn over(&self, p: Vec2) -> bool {
@@ -484,6 +606,9 @@ impl Game {
     pub(crate) fn toggle_settings(&mut self) {
         self.settings_release();
         self.settings.toggle();
+        if self.ui.pad.is_some() {
+            self.settings.tab = Tab::Pad;
+        }
         self.sound.click(&self.vfs);
     }
 
@@ -491,8 +616,22 @@ impl Game {
         let Some(Pending::Listen(i)) = self.settings.pending else {
             return false;
         };
+        let pads = self.settings.tab == Tab::Pad;
         if b.button == Button::Key(KeyCode::Escape) {
             self.settings.pending = None;
+        } else if pads || matches!(b.button, Button::Pad(_)) {
+            self.settings.pending = None;
+            // A key pressed for a controller's button, or the other way round, is neither.
+            if let (true, Button::Pad(key)) = (pads, b.button) {
+                match self.ui.prefs.find_pad(key).filter(|&j| j != i) {
+                    Some(other) => self.settings.pending = Some(Pending::Swap(i, other)),
+                    None => {
+                        self.ui.prefs.assign_pad(i, key);
+                        self.bindings_changed();
+                    }
+                }
+                self.sound.click(&self.vfs);
+            }
         } else if b.allowed() {
             if let Some(other) = self.ui.prefs.find(b).filter(|&j| j != i) {
                 self.settings.pending = Some(Pending::Swap(i, other));
@@ -562,7 +701,10 @@ impl Game {
             Reset => w.pending = Some(Pending::Reset),
             Cancel => w.pending = None,
             Confirm => {
+                let pads = w.tab == self::Tab::Pad;
                 match w.pending.take() {
+                    Some(Pending::Swap(i, j)) if pads => prefs.assign_pad(i, prefs.pad(j)),
+                    Some(Pending::Reset) if pads => prefs.pads.clear(),
                     Some(Pending::Swap(i, j)) => prefs.assign(i, prefs.binding(j)),
                     Some(Pending::Reset) => prefs.keys.clear(),
                     _ => {}
@@ -579,6 +721,7 @@ impl Game {
                     Status => &mut prefs.status,
                     Kills => &mut prefs.kills,
                     HoldAim => &mut prefs.hold_aim,
+                    Rumble => &mut prefs.rumble,
                     _ => unreachable!(),
                 };
                 *check = !*check;
@@ -623,6 +766,73 @@ impl Game {
         true
     }
 
+    /// Where a controller can go in the settings: a question's answers alone while it is asked.
+    pub(crate) fn settings_places(&self) -> Vec<Place> {
+        let asks = self.settings.asks();
+        let places = self.settings.board.places();
+        let places = places.filter(|&(c, ..)| match c {
+            Control::Drag => false,
+            Control::Confirm | Control::Cancel => true,
+            _ => !asks,
+        });
+        let prefs = &self.ui.prefs;
+        places
+            .map(|(c, at, size)| {
+                // Its label is as much of a slider's row.
+                let label = match c {
+                    Control::Music | Control::Effects => Vec2::X * SLIDER,
+                    _ => Vec2::ZERO,
+                };
+                let (from, room) = match c {
+                    Control::Music => crate::panel::knob(at, size, prefs.music),
+                    Control::Effects => crate::panel::knob(at, size, prefs.effects),
+                    _ => (at, size),
+                };
+                Place {
+                    window: SETTINGS,
+                    key: format!("{c:?}"),
+                    at: at - label,
+                    size: size + label,
+                    on: from + room / 2.0,
+                }
+            })
+            .collect()
+    }
+
+    /// Moves the slider at `p` a notch; false if there is none.
+    pub(crate) fn settings_nudge(&mut self, p: Vec2, by: f32) -> bool {
+        let on = self
+            .settings
+            .open
+            .then(|| self.settings.board.control_at(p));
+        let Some(c @ (Control::Music | Control::Effects)) = on.flatten() else {
+            return false;
+        };
+        let prefs = &mut self.ui.prefs;
+        let level = match c {
+            Control::Music => &mut prefs.music,
+            _ => &mut prefs.effects,
+        };
+        *level = level.saturating_add_signed(by as i8 * 5).min(100);
+        self.sound.levels(&self.ui.prefs);
+        self.save_settings();
+        if c == Control::Effects {
+            self.sound.click(&self.vfs);
+        }
+        true
+    }
+
+    /// The settings' next page, or the one before; the place of its name.
+    pub(crate) fn settings_turn(&mut self, on: bool) -> String {
+        let w = &mut self.settings;
+        let at = TABS.iter().position(|tab| tab.0 == w.tab).unwrap_or(0);
+        let step = if on { 1 } else { TABS.len() - 1 };
+        w.tab = TABS[(at + step) % TABS.len()].0;
+        w.cancel();
+        self.sound.click(&self.vfs);
+        self.settings.page()
+    }
+
     /// The settings window, shown once its pictures are in.
     pub(crate) fn draw_settings(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32) {
         let window = gfx.begin_window(&self.hud_frame, "settings");
@@ -646,14 +856,9 @@ impl Game {
         let x = ((size.x - p.ui.title.width(title, PX + 2.)) / 2.).round();
         (p.pen).text(&p.ui.title, title, at + Vec2::new(x, 11.), PX + 2., BRASS);
         p.close(Control::Close, at + Vec2::new(size.x - 30., 12.));
-        let tabs = [
-            (Tab::General, "settings_general"),
-            (Tab::Controls, "settings_controls"),
-            (Tab::Bars, "settings_bars"),
-        ];
-        for (i, (tab, label)) in tabs.into_iter().enumerate() {
-            let at = at + Vec2::new(19. + 158. * i as f32, 38.);
-            p.pill(text(label), Control::Tab(tab), at, 152., w.tab == tab);
+        for (i, (tab, label)) in TABS.into_iter().enumerate() {
+            let at = at + Vec2::new(19. + 118. * i as f32, 38.);
+            p.pill(text(label), Control::Tab(tab), at, 114., w.tab == tab);
         }
 
         let prefs = &self.ui.prefs;
@@ -666,7 +871,7 @@ impl Game {
             ] {
                 let row = content + Vec2::Y * y;
                 p.text(text(label), row + Vec2::Y * 5., PX, CREAM);
-                p.slider(c, row + Vec2::X * 126., 280., v as f32 / 100.);
+                p.slider(c, row + Vec2::X * SLIDER, 280., v as f32 / 100.);
                 let value = data::percent(v);
                 let at = row + Vec2::new(458. - p.width(&value), 5.);
                 p.text(&value, at, PX, CREAM);
@@ -709,7 +914,15 @@ impl Game {
         }
 
         let (skills, items) = (control(Action::Skill(0)), control(Action::Item(0)));
-        let groups = if w.tab == Tab::Controls {
+        let pads = w.tab == Tab::Pad;
+        let family = self.ui.pad.unwrap_or_default();
+        let groups = if pads {
+            let skills = PADS.len() - (CONTROLS.len() - skills);
+            [
+                ("settings_actions_pad", 0..skills),
+                ("settings_bars", skills..PADS.len()),
+            ]
+        } else if w.tab == Tab::Controls {
             let actions = control(Action::Attack);
             [
                 ("settings_movement", 0..actions),
@@ -730,11 +943,13 @@ impl Game {
                 let swap = matches!(w.pending, Some(Pending::Swap(a, b)) if i == a || i == b);
                 let lit = active || swap;
                 let ink = if lit { BRASS } else { CREAM };
-                let name = action_name(i);
+                let name = if pads { pad_name(i) } else { action_name(i) };
                 let px = p.ui.font.fit(&name, 98., PX);
                 p.text(&name, row + Vec2::Y * 4., px, ink);
                 let key = if active {
                     text("bind_listen").to_owned()
+                } else if pads {
+                    String::new()
                 } else {
                     prefs.binding(i).label(false)
                 };
@@ -747,6 +962,10 @@ impl Game {
                     let x = ((114. - p.width(&key)) / 2.).round();
                     p.text(&key, place + Vec2::new(x, 4.), PX, CREAM);
                 }
+                if pads && !active {
+                    let shown = (prefs.pad(i), family);
+                    pad::draw_key(p.pen, &p.ui.title, shown, place + Vec2::new(47., 1.), 20.);
+                }
             }
         }
         if w.tab == Tab::Bars {
@@ -755,12 +974,32 @@ impl Game {
             let label = text("settings_hold_aim");
             p.check(label, Control::HoldAim, row, prefs.hold_aim);
         }
+        if pads {
+            let place = content + Vec2::Y * (33. + 6. * ROW_STEP);
+            heading(&mut p, "settings_windows_pad", place, 216.);
+            for (r, (name, keys)) in PAD_FIXED.into_iter().enumerate() {
+                let row = place + Vec2::Y * (23. + r as f32 * ROW_STEP);
+                p.text(text(name), row + Vec2::Y * 4., PX, CREAM);
+                let left = if keys[1] == Key::Unbound { 149. } else { 137. };
+                for (x, key) in [left, 161.].into_iter().zip(keys) {
+                    let at = row + Vec2::new(x, 1.);
+                    pad::draw_key(p.pen, &p.ui.title, (key, family), at, 20.);
+                }
+            }
+            // A Mac shakes none.
+            if !cfg!(target_os = "macos") {
+                let row = content + Vec2::Y * (33. + 13. * ROW_STEP);
+                let label = text("settings_rumble");
+                p.check(label, Control::Rumble, row, prefs.rumble);
+            }
+        }
         let bottom = at + Vec2::new(24., size.y - 43.);
         let question = match w.pending {
             Some(Pending::Reset) => Some((text("bind_reset_question").into(), "bind_reset_yes")),
             Some(Pending::Swap(i, j)) => {
-                let ask = text("bind_swap").replacen("%s", &action_name(i), 1);
-                let ask = ask.replacen("%s", &action_name(j), 1);
+                let name = |i| if pads { pad_name(i) } else { action_name(i) };
+                let ask = text("bind_swap").replacen("%s", &name(i), 1);
+                let ask = ask.replacen("%s", &name(j), 1);
                 Some((ask, "bind_swap_yes"))
             }
             _ => None,

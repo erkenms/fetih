@@ -200,6 +200,39 @@ impl Panel {
         places
     }
 
+    /// The places by name for a controller, on the screen's stage; what is missing first.
+    pub fn pad_places(&self, low: Low) -> Vec<(String, [f32; 4])> {
+        let mut places = self.places();
+        let first = match (self.email.text.is_empty(), self.password.text.is_empty()) {
+            (true, _) => Hit::Email,
+            (_, true) => Hit::Password,
+            _ => Hit::Sign,
+        };
+        places.sort_by_key(|&(hit, _)| hit != first);
+        let named = |(hit, r): (Hit, [f32; 4])| {
+            let r = match hit {
+                Hit::Music => {
+                    let along = MUSIC * f32::from(self.music) / 100.0;
+                    [r[0] + along, r[1], KNOB.x, r[3]]
+                }
+                _ => r,
+            };
+            (format!("{hit:?}"), low.rect(r))
+        };
+        places.into_iter().map(named).collect()
+    }
+
+    /// Whether a password is still to be typed.
+    pub fn wants(&self) -> bool {
+        !self.signed_in && self.password.text.is_empty()
+    }
+
+    /// Moves the music's slider a notch; its level then.
+    pub fn nudge(&mut self, by: f32) -> u8 {
+        self.music = self.music.saturating_add_signed(by as i8 * 5).min(100);
+        self.music
+    }
+
     fn hit(&self, p: Vec2) -> Option<Hit> {
         let mut places = self.places().into_iter();
         places.find(|(_, r)| inside(p, *r)).map(|(h, _)| h)

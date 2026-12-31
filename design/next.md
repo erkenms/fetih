@@ -10,6 +10,7 @@
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
 - Look at the new people and their goods with the real art: ArtisanWind (market, 259 227), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
 - Play a new hero through its first errands and first day's jar, to about level 16. Are the keepers' words right? Then fill a jar at 40 and at 100: are 300 of one monster too many?
+- Have a friend with a real controller hunt, trade and type for half an hour. Do the sticks feel right, and are the pictures those of their controller?
 - Read `systems/limits.md`, every small rule that the game never tells. Strike out what you don't want.
 - Take some points in the tree, undo, confirm, and have the WisdomSage (market, 195 180) make you forget them. Is a Dragon Ball the right price?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).

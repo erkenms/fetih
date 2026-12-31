@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: The game can be played with a controller
+
+Everything a player does, from the first screen to the arena, works with a controller: the left stick runs, the right one points, and in windows the pointer goes from place to place. A keyboard on the screen takes what is typed. The bars show the buttons of the controller in the hand, and a page of the settings changes them. All of it is in `systems/controller.md`.
+
+- From the owner. Path of Exile 2, Diablo 4 and Lost Ark run with the left stick, choose who stands ahead and point with the right stick. Final Fantasy XIV goes from place to place in its windows.
+
+Agents played it through scripts in three rounds. No person has held a controller to it.
+
 ## 2026-12-31: A skill goes where the mouse is
 
 MortalDrag, ShadowStep, FlameStep and the other steps no longer jump to an enemy near the mouse, neither in the drawn reach nor in the cast. From the owner: a skill never takes the aim out of the player's hand. ShadowStep no longer comes out three paces behind an enemy by itself: aim past it. Skills that take one enemy still take the one under the mouse, or the nearest right beside it.
