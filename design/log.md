@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: All heroes go equally fast
+
+On foot everyone runs 8 cells a second and walks 5, and a ghost walks as fast. Riders go as before: there every class was equal already. Before, the speed hung on how many frames the original's clip has for the weapon and the body: with a rapier one ran 8 cells a second, with a ninja's katana 8.9, and with most weapons 10. Walks went from 3.2 to 6.7. A step now takes the same time and covers the same ground for all, so the feet do not slide.
+
+From the owner: the same speed for every class and weapon.
+
 ## 2026-12-31: No leg jumps from one pose to the next
 
 A hero goes on from exactly how it was last drawn, with the way its limbs were going, whatever is ordered in the middle of a motion: out of a run into the seat, a skill, or the leap to a horse. Before, legs could flip or jump for a moment, because each motion began from a pose of its own.

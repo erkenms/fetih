@@ -1872,8 +1872,8 @@ impl Game {
                 let speed = h.cells_per_ms(now, &self.db, &mut self.model) * 1000.0;
                 let frame_ms = h.step_frame_ms(now);
                 let action = h.step_actions(&self.db, &mut self.model)[0];
-                let frames = self.model.frames(&self.vfs, &self.db, action);
-                let stride = speed * frame_ms * frames as f32 / 1000.0;
+                let frames = h.step_frames(action, &self.db, &mut self.model);
+                let stride = speed * frame_ms * frames / 1000.0;
                 vec![
                     Row::Line("Speed", format!("{speed:.2} cells/s")),
                     Row::Line("Stride", format!("{stride:.2} cells")),

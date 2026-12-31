@@ -2454,11 +2454,13 @@ impl Hero {
                 }
                 let feet = self.step_actions(db, model);
                 let step_ms = self.step_frame_ms(now);
+                let whole = self.step_frames(feet[0], db, model);
                 let next = match &mut self.act {
                     Act::Move { frame, action } if feet.contains(action) => {
                         let frames = model.frames(&db.vfs, db, *action) as f32;
                         // Its legs keep time with how fast it goes as the pace eases.
-                        *frame += dt / step_ms * (self.speed / pace).clamp(0.5, 2.0);
+                        *frame +=
+                            dt / step_ms * (self.speed / pace).clamp(0.5, 2.0) * frames / whole;
                         (*frame >= frames).then_some((None, *frame % frames))
                     }
                     _ => match resume_move.filter(|(a, _)| feet.contains(a)) {
@@ -2778,10 +2780,21 @@ impl Hero {
             (true, false) => m.ride_walk,
             (true, true) => m.ride_run,
         };
-        // Even a ride or charge uses the base run clip as its distance clock.
-        let base = if run { RUN[0] } else { WALK[0] };
+        // Even a charge keeps time with the run.
+        let frames = self.step_frames(if run { RUN[0] } else { WALK[0] }, db, model);
         let pace = if charging { m.charge } else { 1.0 };
-        stride * pace * self.speed_mult(now) / (model.frames(&db.vfs, db, base) as f32 * m.frame_ms)
+        stride * pace * self.speed_mult(now) / (frames * m.frame_ms)
+    }
+
+    /// How many frames long a step counts as. The original's clips of a run have 8 to 10 by the
+    /// weapon and the body, and those of a walk 15 to 31, but no hero is to be faster for it.
+    pub(crate) fn step_frames(&self, action: u32, db: &RoleDb, model: &mut Model) -> f32 {
+        match action {
+            CHARGE => model.frames(&db.vfs, db, action) as f32,
+            _ if RUN.contains(&action) => 10.0,
+            _ if self.mounted => 15.0,
+            _ => 20.0,
+        }
     }
 
     pub(crate) fn step_frame_ms(&self, now: f64) -> f32 {
