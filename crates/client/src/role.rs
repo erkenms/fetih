@@ -355,6 +355,8 @@ pub struct Dangle {
 pub struct Poise {
     /// The head comes round to the viewer.
     pub look: f32,
+    /// The head comes level and straight ahead.
+    pub meet: f32,
     /// The head turns after something to the screen's right, or left below 0.
     pub aside: f32,
     /// The head leans to one side.
@@ -3481,10 +3483,11 @@ fn poise_pose(
         }
     }
     let face = head.transform_vector3(Vec3::NEG_Y);
-    let pitch = VIEWER - (-face.z).atan2(face.x.hypot(face.y));
+    let up = (-face.z).atan2(face.x.hypot(face.y));
     let yaw = -face.x.atan2(-face.y);
-    let yaw = yaw.clamp(-0.6, 0.6) * p.look + 0.6 * p.aside;
-    let pitch = pitch.clamp(0.0, 0.6) * p.look - 0.3 * p.nod;
+    let yaw = yaw.clamp(-0.6, 0.6) * (p.look + p.meet) + 0.6 * p.aside;
+    let pitch =
+        (VIEWER - up).clamp(0.0, 0.6) * p.look + (-up).clamp(-0.2, 0.5) * p.meet - 0.3 * p.nod;
 
     // Who stoops has more to straighten.
     let spine = between - pelvis;

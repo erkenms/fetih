@@ -10,6 +10,7 @@ mod hero;
 mod kit;
 mod login;
 mod monster;
+mod notice;
 mod online;
 mod pad;
 mod panel;
@@ -52,6 +53,7 @@ use gfx::{Camera, Frame};
 use hero::{Hero, Travel};
 use monster::{Kind, Monster, Poison, Rng};
 use net::Displacement;
+use notice::{Seen, Who};
 use role::{Look, Model, Pose, RoleDb};
 use settings::{Action, Binding, Button};
 use sound::Sound;
@@ -4342,6 +4344,7 @@ impl Game {
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
+        self.notice(now);
         for m in &mut self.monsters {
             if m.poison.is_some() {
                 m.poisoned(now);
@@ -4392,6 +4395,43 @@ impl Game {
             }
         }
         self.tell_server();
+    }
+
+    /// Heroes with nothing to do look at who is near.
+    fn notice(&mut self, now: f64) {
+        /// Beyond the screen, in cells.
+        const FAR: f32 = 30.0;
+        let me = self.online.id;
+        let here = self.hero.pos;
+        let near = |pos: Vec2| world::cells_between(here, pos) < FAR;
+        let spoke = |bubble: &Option<(String, f64)>| bubble.as_ref().map(|&(_, at)| at);
+        let mut folk = Vec::new();
+        if now >= self.status.invisible_until {
+            folk.push(Seen {
+                who: Who::Hero(me),
+                pos: here,
+                spoke: spoke(&self.ui.chat_bubble),
+            });
+        }
+        let peers = (self.online.peers.iter())
+            .filter(|p| near(p.hero.pos) && !p.hero.dead() && !p.hero.effects.invisible)
+            .map(|p| Seen {
+                who: Who::Hero(p.id),
+                pos: p.hero.pos,
+                spoke: spoke(&p.bubble),
+            });
+        let monsters = (self.monsters.iter())
+            .filter(|m| near(m.pos) && m.alive())
+            .map(|m| Seen {
+                who: Who::Monster(m.id),
+                pos: m.pos,
+                spoke: spoke(&m.bubble),
+            });
+        folk.extend(peers.chain(monsters));
+        self.hero.notice(now, me, &folk, &self.db, &mut self.model);
+        for p in self.online.peers.iter_mut().filter(|p| near(p.hero.pos)) {
+            p.hero.notice(now, p.id, &folk, &self.db, &mut p.model);
+        }
     }
 
     /// The roles the hero walks round, in cells: living monsters, heroes on the ground, and

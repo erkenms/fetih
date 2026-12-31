@@ -16,6 +16,7 @@ use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
 use crate::kit::{self, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
+use crate::notice::Spring;
 use crate::role::{
     GESTURE_FRAME_MS, INTO_GESTURE_MS, Model, OUT_OF_GESTURE_MS, Poise, Pose, ROLE_SCALE, RoleDb,
     gesture_ms,
@@ -218,29 +219,6 @@ impl Held {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Spring {
-    at: f32,
-    speed: f32,
-}
-
-impl Spring {
-    /// `dt` ms on toward `to`, about there after `ms`; with a `damp` under 1 it goes a little
-    /// past first.
-    fn step(&mut self, to: f32, ms: f32, damp: f32, dt: f32) {
-        let rate = 4.5 / ms;
-        let steps = (dt / 4.0).ceil().max(1.0);
-        let dt = dt / steps;
-        for _ in 0..steps as u32 {
-            self.speed += ((to - self.at) * rate - 2.0 * damp * self.speed) * rate * dt;
-            self.at += self.speed * dt;
-        }
-        if (self.at - to).abs() < 0.001 && self.speed.abs() < 0.00001 {
-            (self.at, self.speed) = (to, 0.0);
-        }
-    }
-}
-
 /// How a hero answers the mouse as a person would a look: the eyes meet it first, then the
 /// weight, the breath, the shoulders and the hands follow, each a moment later, and settle.
 #[derive(Clone, Copy, Default)]
@@ -311,6 +289,7 @@ impl Gaze {
             weight: self.weight.at,
             grip: self.grip.at,
             nod: self.nod.at,
+            ..Poise::default()
         };
         (poise != Poise::default()).then_some(poise)
     }

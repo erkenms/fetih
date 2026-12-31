@@ -38,6 +38,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 
 | Rule | Number |
 |---|---|
+| Heroes look at | Who comes within 6 cells, or speaks within 10; never at who is invisible |
 | Walking off from the ground | Gets up first: about 0.3 seconds from sitting, 0.55 from lying; a jump, a blow or a spell does not wait |
 | Risen | 5 seconds unhurt |
 | Out of the game in a fight | The hero stays 10 seconds |

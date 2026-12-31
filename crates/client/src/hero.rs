@@ -5,6 +5,7 @@ use data::Item;
 use glam::{IVec2, Vec2};
 
 use crate::monster::Rng;
+use crate::notice::{Ease, Notice, Seen};
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
 use crate::skill::Skill;
 use crate::world::{self, Body, GAP, JUMP_RANGE, Pass, World, cells_between};
@@ -638,6 +639,7 @@ pub struct Hero {
     /// The goal it stopped short of, and when it tries again.
     pause: Option<(IVec2, f64)>,
     lowering: Option<Lowering>,
+    notice: Option<Notice>,
     /// Passing through heroes and NPCs, with no way round them.
     phasing: bool,
     /// When it next looks whether someone has come into its way.
@@ -1488,6 +1490,25 @@ impl Hero {
             } => ((now - since) / role::gesture_ms(frames)).clamp(0.0, 1.0) as f32,
             Act::Gesture { action: 271, .. } => 1.0,
             _ => 0.0,
+        }
+    }
+
+    /// Looks at who is near, and moves a little by itself, if it has nothing to do.
+    pub fn notice(&mut self, now: f64, me: u32, folk: &[Seen], db: &RoleDb, model: &mut Model) {
+        let grounded = !self.mounted && self.fly_height == 0.0 && !self.dead();
+        let settled = self.lowering.is_none_or(|l| l.at(now).is_none());
+        let ease = match self.act {
+            _ if !grounded || !settled || self.spinning(now) || self.in_battle(now) => Ease::Busy,
+            Act::Stand { .. } => Ease::Stands,
+            Act::Gesture { action: SIT, .. } => Ease::Sits,
+            _ => Ease::Busy,
+        };
+        let notice = self.notice.get_or_insert_with(|| Notice::new(me));
+        let poise = notice.step(now, ease, me, (self.pos, self.facing), folk);
+        model.poise = poise.filter(|_| !self.mounted);
+        if model.poise.is_some() {
+            // Finds where the weapons it stands with hang.
+            model.put_away(&db.vfs, db, STAND);
         }
     }
 

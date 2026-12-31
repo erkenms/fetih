@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Heroes notice each other
+
+A hero who stands or sits with nothing to do turns the head, and the chest a little, to a hero or monster who comes near and to whoever speaks. In a crowd not everyone gets a look. Now and then it looks about, moves its weight to one leg or takes a deep breath, each hero at its own time. Fighting, walking and riding heroes do none of this, and nobody looks at a hero who is invisible. Each player's game makes it up for itself: the server knows nothing of it.
+
+From the owner: heroes should feel alive when nobody presses a button.
+
 ## 2026-12-31: The game can be played with a controller
 
 Everything a player does, from the first screen to the arena, works with a controller: the left stick runs, the right one points, and in windows the pointer goes from place to place. A keyboard on the screen takes what is typed. The bars show the buttons of the controller in the hand, and a page of the settings changes them. All of it is in `systems/controller.md`.
