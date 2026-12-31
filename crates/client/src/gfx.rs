@@ -111,7 +111,7 @@ enum Kind {
     /// The hovered role's outline, red for a foe, blue for a friend, drawn just under it.
     OutlineFoe,
     OutlineFriend,
-    /// Counts in the stencil where the hovered role is see-through: its outline stays off it.
+    /// Counts in the stencil where the hovered role is: its outline stays off it.
     OutlineHole,
     /// A role as a soft, dark shade of itself: many faint copies, a little apart.
     Shade,
@@ -751,8 +751,8 @@ impl Frame {
     }
 
     /// Outlines the role drawn from draw `from` on, as League of Legends marks what the mouse
-    /// is on: its copies, shifted round it in one colour, go after its shadow and before it, so
-    /// it covers them but for a rim. Where it is see-through they are cut out instead.
+    /// is on: its copies, shifted round it in one colour, go after its shadow and before it, with
+    /// its own shape cut out of them, so only a rim shows even where another role hides it.
     pub fn outline(&mut self, from: usize, foe: bool) {
         let kind = if foe {
             Kind::OutlineFoe
@@ -760,15 +760,12 @@ impl Frame {
             Kind::OutlineFriend
         };
         let role = &self.draws[from..];
-        let holes = role.iter().filter(|d| d.kind == Kind::Alpha).map(|d| Draw {
-            kind: Kind::OutlineHole,
-            ..*d
-        });
-        let shells = role
-            .iter()
-            .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
-            .map(|d| Draw { kind, ..*d });
-        let shells: Vec<Draw> = holes.chain(shells).collect();
+        let copies = |kind| {
+            role.iter()
+                .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
+                .map(move |d| Draw { kind, ..*d })
+        };
+        let shells: Vec<Draw> = copies(Kind::OutlineHole).chain(copies(kind)).collect();
         let at = from
             + role
                 .iter()
@@ -1391,8 +1388,8 @@ impl Pipelines {
                 Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                 Always,
             ),
-            (Kind::OutlineFoe, "fs_outline_foe", over, Always),
-            (Kind::OutlineFriend, "fs_outline_friend", over, Always),
+            (Kind::OutlineFoe, "fs_outline_foe", over, LessEqual),
+            (Kind::OutlineFriend, "fs_outline_friend", over, LessEqual),
             (Kind::OutlineHole, "fs_alpha_depth", None, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
             (Kind::Shade, "fs_shade", over, LessEqual),
