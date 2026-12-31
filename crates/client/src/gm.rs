@@ -266,6 +266,7 @@ pub(crate) enum Action {
     Preset(Preset),
     Become,
     SetLevel,
+    GiveSilver,
     Refill,
     Give,
     ClearBag,
@@ -760,6 +761,7 @@ impl Game {
             Some(KeyCode::Enter | KeyCode::NumpadEnter) => match field {
                 Field::Search => self.gm_action(Action::Choose(self.gm.cursor), now),
                 Field::Amount => self.gm_action(Action::Give, now),
+                Field::Silver => self.gm_action(Action::GiveSilver, now),
                 _ => self.leave_field(now),
             },
             _ => {
@@ -787,7 +789,7 @@ impl Game {
         };
         let picked = self.gm.editor.picked;
         match (field, picked) {
-            (Field::Search | Field::Outline | Field::Amount, _) => {}
+            (Field::Search | Field::Outline | Field::Amount | Field::Silver, _) => {}
             (Field::Level, _) => {
                 let level = number()?;
                 if level != self.hero.level {
@@ -1005,6 +1007,11 @@ impl Game {
             Action::Preset(preset) => self.gm.preset = preset,
             Action::Become => self.become_class(self.gm.class, self.gm.preset),
             Action::SetLevel => return self.commit(Field::Level, now),
+            Action::GiveSilver => {
+                let amount = self.gm.board.value(Field::Silver).parse();
+                self.send_command(net::Command::Silver(amount.context("How much?")?));
+                self.gm.board.set(Field::Silver, "");
+            }
             // The server's word comes back in Vitals and Status.
             Action::Refill => self.send_command(net::Command::Refill),
             Action::Give => return self.give(),
@@ -1297,16 +1304,19 @@ impl Game {
         self.send_command(net::Command::ShowRole(shows));
     }
 
-    /// What `query` finds best in a picker's list.
-    fn best(&self, picker: Picker, query: &str) -> Result<Value> {
+    /// The map that `query` finds best.
+    fn map_called(&self, query: &str) -> Result<net::MapId> {
         let query = fold(query);
-        let all = self.all_choices(picker).into_iter();
-        let found = all.filter_map(|c| {
+        let maps = self.all_choices(Picker::Map).into_iter();
+        let found = maps.filter_map(|c| {
             let name = fold(&c.name);
-            Some(((name != query, rank(&c, &query)?, name.len()), c.value))
+            match c.value {
+                Value::Map(map) => Some(((name != query, rank(&c, &query)?, name.len()), map)),
+                _ => None,
+            }
         });
-        let best = found.min_by_key(|f| f.0).filter(|_| !query.is_empty());
-        Ok(best.context(data::text("order_nothing"))?.1)
+        let best = found.min_by_key(|f| f.0);
+        Ok(best.context(data::text("order_no_map"))?.1)
     }
 
     /// Does what a line of the chat that begins with / says.
@@ -1353,8 +1363,12 @@ impl Game {
                 _ => return Ok(false),
             },
             "/heal" if gm => self.send_command(net::Command::Refill),
-            "/level" if gm && let Ok(level) = rest.parse() => self.set_level(level)?,
+            "/ban" | "/unban" if gm && named => self.moderate(net::Moderation::Ban {
+                name: rest.into(),
+                banned: order == "/ban",
+            }),
             "/goto" if gm && named => self.send_command(net::Command::GoTo(rest.into())),
+            "/bring" if gm && named => self.send_command(net::Command::Bring(rest.into())),
             "/go" if gm && named => {
                 let words: Vec<&str> = rest.split([' ', ',']).filter(|w| !w.is_empty()).collect();
                 let (map, cell) = match words[..] {
@@ -1365,10 +1379,7 @@ impl Game {
                 };
                 let map = match map.as_str() {
                     "" => self.world.id,
-                    map => match self.best(Picker::Map, map)? {
-                        Value::Map(map) => map,
-                        _ => return Ok(false),
-                    },
+                    map => self.map_called(map)?,
                 };
                 if map != self.world.id {
                     self.change_map(map, cell, now)?;
@@ -1379,31 +1390,6 @@ impl Game {
                     self.reposition(cell, now);
                 }
                 self.send_teleport();
-            }
-            "/item" if gm && named => {
-                if let Value::Item(id) = self.best(Picker::Item, name)? {
-                    self.give_item(id, number.unwrap_or(1))?;
-                }
-            }
-            "/monster" if gm && named => {
-                const MOST: usize = 20;
-                if let Value::Monster(key) = self.best(Picker::Monster, name)? {
-                    let here = self.hero.cell;
-                    let mut cells: Vec<IVec2> = (-4..=4)
-                        .flat_map(|x| (-4..=4).map(move |y| IVec2::new(x, y)))
-                        .filter(|by| by.abs().max_element() > 1)
-                        .map(|by| here + by)
-                        .filter(|&cell| self.world.walkable(cell))
-                        .collect();
-                    cells.sort_by_key(|&cell| (cell - here).length_squared());
-                    let count = (number.unwrap_or(1) as usize).min(MOST);
-                    for cell in cells.into_iter().take(count) {
-                        self.send_command(net::Command::SpawnMonster {
-                            monster: key.to_owned(),
-                            cell: cell.to_array(),
-                        });
-                    }
-                }
             }
             _ => return Ok(false),
         }
@@ -1417,10 +1403,6 @@ impl Game {
             bail!("Choose an item");
         };
         let amount = self.gm.board.value(Field::Amount).parse().unwrap_or(0);
-        self.give_item(id, amount)
-    }
-
-    fn give_item(&mut self, id: u32, amount: u32) -> Result<()> {
         ensure!(amount > 0, "How many?");
         // Arrows come in one stack; anything else one to a slot.
         let (count, each) = if is_arrow(id) {
@@ -1866,6 +1848,7 @@ impl Game {
                     Row::Buttons(vec![("Become", Action::Become)]),
                     Row::Heading("Change"),
                     Row::Input("Level", Field::Level, Some(("Set", Action::SetLevel))),
+                    Row::Input("Silver", Field::Silver, Some(("Give", Action::GiveSilver))),
                     Row::Buttons(vec![("Fill life & mana", Action::Refill)]),
                 ]
             }

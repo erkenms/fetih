@@ -790,7 +790,7 @@ pub const MUTE_USUAL: u32 = 10;
 /// The longest a player is muted at once: a week.
 pub const MUTE_MINUTES: u32 = 7 * 24 * 60;
 
-/// What a moderator does to the player of a hero.
+/// What a moderator does to the player of a hero; only a game master bans.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Moderation {
     /// Its account says nothing for so many minutes; 0 lets it speak again.
@@ -800,6 +800,11 @@ pub enum Moderation {
     },
     Kick {
         name: String,
+    },
+    /// Its account may not log in, or may again.
+    Ban {
+        name: String,
+        banned: bool,
     },
 }
 
@@ -891,6 +896,10 @@ pub enum Command {
     ShowRole(bool),
     /// Puts the hero beside the one of this name.
     GoTo(String),
+    /// Puts the hero of this name beside this one.
+    Bring(String),
+    /// Gives the hero silver.
+    Silver(u32),
 }
 
 pub const MAX_STROKE: usize = 4096;

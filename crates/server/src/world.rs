@@ -5029,11 +5029,14 @@ impl World {
     fn moderate(&mut self, id: u32, act: net::Moderation) {
         let p = &self.players[&id];
         let role = p.hero.role;
-        if !role.moderates() {
-            eprintln!("{} may not {act:?} (not a moderator)", p.hero.name);
+        let bans = matches!(act, net::Moderation::Ban { .. });
+        if !role.moderates() || bans && !role.commands() {
+            eprintln!("{} may not {act:?}", p.hero.name);
             return;
         }
-        let (net::Moderation::Mute { name, .. } | net::Moderation::Kick { name }) = &act;
+        let (net::Moderation::Mute { name, .. }
+        | net::Moderation::Kick { name }
+        | net::Moderation::Ban { name, .. }) = &act;
         let known = (self.db.account_of(name)).and_then(|a| Ok((a, self.db.role(a)?)));
         let Ok((account, other)) = known else {
             p.refuse(Line::new("whisper_unknown").with(Arg::Name(name.clone())));
@@ -5077,6 +5080,24 @@ impl World {
                 let told = Line::new("kick_done").with(Arg::Name(name));
                 self.players[&id].tell(Down::Notice(told));
             }
+            net::Moderation::Ban { name, banned } => {
+                // Else a moderator would become a player.
+                if !banned && other != net::Role::Banned {
+                    p.refuse(Line::new("not_banned").with(Arg::Name(name)));
+                    return;
+                }
+                let role = match banned {
+                    true => net::Role::Banned,
+                    false => net::Role::Player,
+                };
+                if let Err(e) = self.db.set_role(account, role) {
+                    eprintln!("banning {name}: {e:#}");
+                    return;
+                }
+                self.tick_roles();
+                let key = if banned { "ban_done" } else { "unban_done" };
+                self.players[&id].tell(Down::Notice(Line::new(key).with(Arg::Name(name))));
+            }
         }
     }
 
@@ -5106,19 +5127,33 @@ impl World {
                 let role = p.hero.shown_role();
                 self.tell_watchers(id, Down::Role(id, role));
             }
-            GoTo(name) => {
-                let Some(other) = self.named(&name, id) else {
-                    p.refuse(Line::new("whisper_offline").with(Arg::Name(name)));
+            GoTo(ref name) | Bring(ref name) => {
+                let Some(other) = self.named(name, id) else {
+                    p.refuse(Line::new("whisper_offline").with(Arg::Name(name.clone())));
                     return;
                 };
-                let q = &self.players[&other];
+                let (goes, to) = match command {
+                    Bring(_) => (other, id),
+                    _ => (id, other),
+                };
+                let q = &self.players[&to];
                 if q.room().is_some() || Self::left_in_tower(q.hero.map).is_some() {
                     p.refuse("goto_shut");
                     return;
                 }
                 let (map, near) = (q.hero.map, q.cell());
-                let cell = self.open_cell(id, map, near, 3);
-                self.send_to(id, map, cell.to_array());
+                let cell = self.open_cell(goes, map, near, 3);
+                self.send_to(goes, map, cell.to_array());
+            }
+            Silver(amount) => {
+                let Some(silver) = p.hero.silver.checked_add(amount) else {
+                    p.refuse("silver_full");
+                    return;
+                };
+                self.edit_items(id, |hero| {
+                    hero.silver = silver;
+                    true
+                });
             }
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {

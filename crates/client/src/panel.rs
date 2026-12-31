@@ -36,8 +36,9 @@ pub(crate) enum Field {
     Landing,
     Level,
     Amount,
+    Silver,
 }
-const FIELDS: usize = Field::Amount as usize + 1;
+const FIELDS: usize = Field::Silver as usize + 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum List {

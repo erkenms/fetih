@@ -244,6 +244,12 @@ impl Db {
         Ok(net::Role::from_number(role).unwrap_or_default())
     }
 
+    pub fn set_role(&self, account: i64, role: net::Role) -> Result<()> {
+        let sql = "UPDATE account SET role = ? WHERE id = ?";
+        self.0.execute(sql, params![role.number(), account])?;
+        Ok(())
+    }
+
     /// Until when an account may say nothing, in Unix milliseconds.
     pub fn muted_until(&self, account: i64) -> Result<f64> {
         let sql = "SELECT muted_until FROM account WHERE id = ?";
