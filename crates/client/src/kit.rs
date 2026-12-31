@@ -95,15 +95,15 @@ impl<'a> Pen<'a> {
     pub fn shadow(&mut self, at: Vec2, size: Vec2) {
         const KEY: &str = "box shadow";
         /// Texels to a unit.
-        const FINE: f32 = 2.0;
-        const REACH: f32 = 13.0;
+        const FINE: f32 = 4.0;
+        const REACH: f32 = 5.0;
         const SIDE: u32 = (4.0 * REACH * FINE) as u32;
         if !self.gfx.has(KEY) {
             let pixels = (0..SIDE * SIDE).flat_map(|i| {
                 let at = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) + 0.5;
                 let off = (at / FINE - 2.0 * REACH).abs() - REACH;
                 let far = (off.max(Vec2::ZERO).length() / REACH).min(1.0);
-                [0, 0, 0, (245.0 * (1.0 - far).powf(1.5)).round() as u8]
+                [0, 0, 0, (150.0 * (1.0 - far).powf(1.6)).round() as u8]
             });
             let pixels = pixels.collect();
             let (width, height) = (SIDE, SIDE);
@@ -114,7 +114,7 @@ impl<'a> Pen<'a> {
             };
             self.gfx.upload(KEY, &shadow);
         }
-        let at = at + Vec2::new(1.5, 2.5) - REACH;
+        let at = at + Vec2::new(0.5, 1.0) - REACH;
         let size = size + 2.0 * REACH;
         let cap = (2.0 * REACH).min(size.min_element() / 2.0);
         let share = Vec2::splat(cap / (4.0 * REACH));
