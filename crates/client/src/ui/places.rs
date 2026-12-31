@@ -21,6 +21,15 @@ impl Place {
     pub(crate) fn closes(&self) -> bool {
         self.key.to_lowercase().ends_with("close")
     }
+
+    /// Whether it is the answer to a question that changes nothing.
+    pub(crate) fn declines(&self) -> bool {
+        let key = self.key.as_str();
+        // Those with something to type begin there.
+        let types = ["booth-price-cancel", "booth-hawk-cancel"].contains(&key);
+        ["456-1664", "454-1671", "Cancel"].contains(&key)
+            || !types && (key.ends_with("-cancel") || key.ends_with("-no"))
+    }
 }
 
 /// All that lies on the screen whether or not a window is open counts as one.
@@ -29,7 +38,7 @@ pub(crate) const HUD: &str = "hud";
 pub(crate) const SETTINGS: &str = "settings";
 
 /// These take the mouse over all else while they are open.
-const OVER_ALL: [&str; 3] = ["exit", "chooser", "bar chooser"];
+pub(crate) const OVER_ALL: [&str; 3] = ["exit", "chooser", "bar chooser"];
 
 /// Places for items, which light up no pointer; fields to type in, and the like.
 const PLACES: [&str; 15] = [
@@ -95,10 +104,14 @@ impl Ui {
         layer.is_some_and(|l| !l.hot.is_empty())
     }
 
-    /// Whether the player's own hand brought about what the team's window shows or asks, not
-    /// another hero's.
+    /// Whether the player's own hand brought about what the hero is asked, not another hero's.
+    pub(crate) fn asks_itself(&self) -> bool {
+        self.losing.is_some() || self.dyeing.is_some() || self.buying.is_some()
+    }
+
+    /// Whether what the team's window shows is of the player's own doing.
     pub(crate) fn asks_back(&self) -> bool {
-        self.team_open || self.losing.is_some() || self.dyeing.is_some() || self.buying.is_some()
+        self.team_open || self.asks_itself()
     }
 
     /// How far left a window is.
@@ -233,11 +246,11 @@ impl Ui {
         }
     }
 
-    /// Escape for a controller: closes one thing, but never asks whether to leave the game.
-    /// Whether there was anything.
-    pub(crate) fn step_back(&mut self) -> bool {
+    /// Escape for a controller in the window `on`: closes one thing, but never asks whether to
+    /// leave the game, nor says No to another hero from elsewhere. Whether there was anything.
+    pub(crate) fn step_back(&mut self, on: &str) -> bool {
         let exit = self.exit;
-        self.escape();
+        self.close_one(on == "0-141" || self.asks_itself());
         let asks = !exit && std::mem::take(&mut self.exit);
         !asks
     }

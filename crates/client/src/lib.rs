@@ -1477,8 +1477,9 @@ impl Game {
             self.ui.give_picked(peer.id, peer.hero.body);
             return true;
         }
+        // By a controller it is no blow instead when it can't be cast.
         if let Some(id) = self.armed.take()
-            && self.aim_spell(id, p, now)
+            && (self.aim_spell(id, p, now) || self.ui.aims)
         {
             return true;
         }

@@ -167,6 +167,11 @@ impl<A: Copy + PartialEq> Board<A> {
         self.before = std::mem::take(&mut self.windows);
     }
 
+    /// Its controls are gone until it is drawn again.
+    pub fn forget(&mut self) {
+        self.controls.clear();
+    }
+
     pub fn over(&self, p: Vec2) -> bool {
         self.windows
             .iter()

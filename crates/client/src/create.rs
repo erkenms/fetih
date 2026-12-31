@@ -347,7 +347,9 @@ impl Creation {
         }
         let buttons = self.buttons().iter();
         let mut places: Vec<_> = buttons.map(|(b, r)| (format!("{b:?}"), *r)).collect();
-        if self.page == Page::Make && self.confirm.is_none() {
+        if self.confirm.is_some() {
+            places.reverse();
+        } else if self.page == Page::Make {
             places.insert(0, ("Name".into(), FIELD));
         }
         places

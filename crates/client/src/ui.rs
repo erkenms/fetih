@@ -4087,6 +4087,11 @@ impl Ui {
     /// Escape closes one thing, the most fleeting first; with nothing open it opens
     /// `CDlgExitGameConfirm`.
     pub fn escape(&mut self) {
+        self.close_one(true);
+    }
+
+    /// Escape; it says No to what the hero is asked if it `answers`.
+    pub(crate) fn close_one(&mut self, answers: bool) {
         if self.dragging() {
             return self.cancel_pointer();
         }
@@ -4095,7 +4100,7 @@ impl Ui {
             || self.bar.chooser.take().is_some()
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
-            || self.answer_no()
+            || answers && self.answer_no()
             || self.subclass_ask.take().is_some()
             || self.pm.removing.take().is_some()
             || self.booth_ask.take().is_some()
@@ -4134,7 +4139,7 @@ impl Ui {
     }
 
     /// What the hero is asked, and who or what it is about.
-    fn asking(&self) -> Option<(u8, u32)> {
+    pub(crate) fn asking(&self) -> Option<(u8, u32)> {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))

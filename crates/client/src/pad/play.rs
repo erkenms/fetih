@@ -12,14 +12,14 @@ use winit::event::MouseButton;
 use winit::keyboard::{KeyCode, ModifiersState};
 
 use super::typing::{Keyboard, Typed};
-use super::{CLEAR, Family, Input, Key, Repeat, draw_pointer, next_place};
+use super::{CLEAR, Family, Input, Key, QUICK_MS, Repeat, draw_pointer, next_place};
 use crate::gfx::Gfx;
 use crate::kit::{self, Pen};
 use crate::online::Npc;
 use crate::settings::{Action, Binding, Button};
 use crate::ui::Hit;
-use crate::ui::places::{HUD, Place, SETTINGS, keeps_items};
-use crate::{Game, Unit};
+use crate::ui::places::{HUD, OVER_ALL, Place, SETTINGS, keeps_items};
+use crate::{Game, Target, Unit};
 
 /// World pixels ahead of the hero that a stick walks it toward.
 const LEAD: f32 = 110.0;
@@ -40,8 +40,6 @@ const LEFT_BEHIND: f32 = 22.0;
 /// A row of presses that goes on after a window came or went is meant for what was there before:
 /// its next press for this long, and all its quick ones.
 const CALM_MS: f64 = 350.0;
-/// Presses of one button at most this far apart are quick.
-const QUICK_MS: f64 = 250.0;
 
 /// Whom or what the next press deals with.
 #[derive(Clone, Copy, PartialEq)]
@@ -76,6 +74,13 @@ pub(crate) struct Pad {
     pick: Option<Pick>,
     /// The right stick chose them, this many cells off, and they stay chosen.
     by_hand: Option<f32>,
+    /// The hero that a press of its own went for: the attack goes on at that one alone.
+    struck: Option<u32>,
+    /// Another hero that a press was just for, though no blow: chosen anew only once the right stick
+    /// was let go.
+    spared: Option<u32>,
+    /// The other hero chosen, and whether a blow at them was allowed a frame ago.
+    fair: Option<(u32, bool)>,
     /// How far the right stick leaned a moment ago, to tell that it springs back.
     leaned: f32,
     /// What the hero was told while the stick pushed that way: it does that first, and since when.
@@ -106,6 +111,15 @@ pub(crate) struct Pad {
     mashes: bool,
     /// What waited for a hero to be shown a frame ago.
     asked: [bool; 4],
+    /// The question that the window it is in asks: how to say No to it, and what the hero is
+    /// asked.
+    question: Option<(String, Option<(u8, u32)>)>,
+    /// The hero was asked something of the player's own doing a frame ago.
+    itself: bool,
+    /// The last press went to the keyboard on the screen.
+    typed: bool,
+    /// An answer was given to who is talked to.
+    answered: bool,
     /// How hard the controller is to shake, 0 to 1.
     pub rumble: f32,
     hp: u32,
@@ -126,6 +140,7 @@ impl Game {
         let pushed = pad.left != Vec2::ZERO || pad.right != Vec2::ZERO;
         pad.waits &= pad.focus.is_some() && pushed;
         pad.lifts &= self.ui.dragging();
+        pad.spared = pad.spared.filter(|_| input.right != Vec2::ZERO);
         if pad.waits {
             (pad.left, pad.right) = (Vec2::ZERO, Vec2::ZERO);
         }
@@ -163,10 +178,17 @@ impl Game {
                 (0.15 + 2.0 * lost).min(0.8)
             };
         }
+        if self.attack_target().is_none() {
+            // Who may not be struck any more is not struck by itself once they may be again.
+            self.foe = None;
+        }
         self.pad_windows(now);
         let typing = self.ui.chat_focused();
         if typing != self.pad.keyboard.is_some() {
             self.pad.keyboard = typing.then(Keyboard::new);
+            self.aiming
+                .take_if(|(_, key)| matches!(key, Button::Pad(_)));
+            self.pad.changed = now;
         }
         if self.pad.focus.is_some() || typing {
             self.pad_point(passed, now);
@@ -213,26 +235,28 @@ impl Game {
     }
 
     fn pad_press(&mut self, key: Key, size: (u32, u32), now: f64) {
-        if let Some(keyboard) = &mut self.pad.keyboard {
-            let typed = keyboard.press(key, now);
-            self.pad_types(typed, now);
-            return;
-        }
         let last = self.pad.last.replace((key, now));
         let last = last.filter(|&(same, _)| same == key).map(|(_, at)| at);
         let pad = &mut self.pad;
         let spans = last.is_some_and(|at| at <= pad.changed) && now - pad.changed < CALM_MS;
-        pad.mashes = last.is_some_and(|at| now - at < QUICK_MS) && (pad.mashes || spans);
+        let quick = last.is_some_and(|at| now - at < QUICK_MS);
+        pad.mashes = quick && (pad.mashes || spans);
         pad.late = pad.mashes || spans;
+        let typed = std::mem::replace(&mut pad.typed, pad.keyboard.is_some());
+        if let Some(keyboard) = &mut pad.keyboard {
+            if key != Key::South || !pad.mashes {
+                let typed = keyboard.press(key, now);
+                self.pad_types(typed, now);
+            }
+            return;
+        }
+        if typed && quick && key == Key::Start {
+            return;
+        }
         let mouse = self.pad_mouse(size);
         // The settings wait for the button that is to do something.
         if !matches!(key, Key::Start | Key::Select) && self.capture_binding(Binding::pad(key)) {
             self.pad.down.retain(|&k| k != key);
-            if self.settings.asks()
-                && let Some(focus) = &mut self.pad.focus
-            {
-                focus.key.clear();
-            }
             return;
         }
         if let Some((_, true)) = self.pad.view {
@@ -267,11 +291,21 @@ impl Game {
             } else {
                 self.pad_goes_in(now);
             }
+            if self.pad.focus.is_none() {
+                self.ui.aims = true;
+                self.pad_aims(size, now);
+            }
         }
         if key == Key::South && std::mem::take(&mut self.pad.presses) {
             self.mouse_release(MouseButton::Left, mouse, now);
         }
+        let aims = self
+            .aiming
+            .is_some_and(|(_, held)| held == Button::Pad(key));
         self.cast_aimed(Button::Pad(key), mouse, now);
+        if aims {
+            self.pad_told(now);
+        }
         self.release_button(Button::Pad(key));
     }
 
@@ -315,21 +349,20 @@ impl Game {
             return;
         }
         let (at, aimed, mouse) = self.pad_aims(size, now);
-        // Held, the attack goes on to the next one, and over to whoever is pointed at.
+        // Held, the attack goes on to the next one, and over to whoever is pointed at. What waits
+        // for someone to be shown wants a press of its own, as does a blow at another hero.
+        let waits = self.pad_asks_whom() || self.armed.is_some();
+        let next = self.pad_next();
         let goes_on = match self.attack_target() {
             None => (self.pad.left == Vec2::ZERO || self.pad.told.is_some()) && !self.hero.busy(),
-            Some(target) => {
-                let foe = self.pad_unit().and_then(|unit| self.hostile(unit, false));
-                self.pad.by_hand.is_some() && foe.is_some_and(|foe| foe != target)
-            }
+            Some(target) => self.pad.by_hand.is_some() && next.is_some_and(|foe| foe != target),
         };
         if goes_on
+            && !waits
             && self
                 .attack_key
                 .is_some_and(|key| matches!(key, Button::Pad(_)))
-            && self
-                .pad_unit()
-                .is_some_and(|unit| self.hostile(unit, false).is_some())
+            && next.is_some()
         {
             self.click_world(at, now);
         }
@@ -407,10 +440,15 @@ impl Game {
             let same = way.dot(push.normalize()) > 0.6;
             let begun = self.next_swing > since && self.next_swing - since < 5000.0;
             let foe = self.attack_target().is_some();
-            let waits = self.spell.is_some() || !begun && (foe || self.pickup.is_some());
-            let next = |unit| self.hostile(unit, false).is_some();
-            let strikes = self.attack_key.is_some() && (foe || self.pad_unit().is_some_and(next));
-            if same && (strikes || waits && now - since < 700.0) {
+            // A spell goes when its target is in reach, or is dropped.
+            let casts = self.spell.is_some() || self.landing_action.is_some();
+            let waits = !begun && (foe || self.pickup.is_some()) && now - since < 700.0;
+            let strikes = self.attack_key.is_some() && (foe || self.pad_next().is_some());
+            if same && (strikes || casts || waits) {
+                if self.hero.airborne() {
+                    // What it was told begins once it lands.
+                    self.pad.told = Some((way, now));
+                }
                 self.pad.walks = false;
                 return;
             }
@@ -447,6 +485,18 @@ impl Game {
             Pick::Npc(id) => Unit::Npc(self.online.npcs.iter().position(|n| n.id == id)?),
             Pick::Item(_) => return None,
         })
+    }
+
+    /// Whom a held attack goes on to: another hero only in a match, or once struck by a press of
+    /// its own.
+    fn pad_next(&self) -> Option<Target> {
+        let foe = self.hostile(self.pad_unit()?, false)?;
+        match foe {
+            Target::Peer(id) => {
+                (self.ui.arena.foe(id) == Some(true) || self.pad.struck == Some(id)).then_some(foe)
+            }
+            Target::Monster(_) => Some(foe),
+        }
     }
 
     /// The thing on the ground chosen.
@@ -488,7 +538,8 @@ impl Game {
         for (i, p) in self.online.peers.iter().enumerate() {
             if seen(p.hero.pos) {
                 let foe = self.hostile(Unit::Peer(i), false).is_some();
-                if pointed || whom || foe && self.ui.arena.foe(p.id) == Some(true) {
+                let spared = self.pad.spared == Some(p.id) && !whom && self.armed.is_none();
+                if pointed && !spared || whom || foe && self.ui.arena.foe(p.id) == Some(true) {
                     found.push((Pick::Peer(p.id), p.hero.pos, foe));
                 }
             }
@@ -507,6 +558,20 @@ impl Game {
     }
 
     fn pad_chooses(&mut self, aimed: Option<Vec2>, back: bool, view: (Vec2, Vec2), now: f64) {
+        // Who was chosen while no blow was allowed is no foe once one is.
+        let fair = match self.pad.pick {
+            Some(Pick::Peer(id)) => self
+                .pad_unit()
+                .map(|unit| (id, self.hostile(unit, false).is_some())),
+            _ => None,
+        };
+        let was = std::mem::replace(&mut self.pad.fair, fair);
+        if let (Some((id, true)), Some((same, false))) = (fair, was)
+            && id == same
+            && self.ui.arena.foe(id).is_none()
+        {
+            self.pad_spares();
+        }
         let hero = self.world.cell_at(self.hero.pos);
         let away = |game: &Self, at: Vec2| game.world.cell_at(at).distance(hero);
         if self
@@ -626,13 +691,21 @@ impl Game {
 
     /// A button pressed in the world.
     fn pad_acts(&mut self, key: Key, mouse: Option<Vec2>, now: f64) {
+        if self.ui.shortcuts_blocked() {
+            // Taken up while a question lies over all.
+            self.pad_goes_in(now);
+            return;
+        }
         if self.aiming.is_some() && key == Key::East {
             self.aiming = None;
             return;
         }
         if key == Key::East && (self.pad_asks_whom() || self.armed.is_some()) {
             self.armed = None;
-            self.ui.step_back();
+            let ui = &mut self.ui;
+            (ui.picking_view, ui.picking_trader) = (false, false);
+            (ui.picking_team, ui.gifts.picking) = (None, None);
+            self.pad_spares();
             return;
         }
         let binding = Binding::pad(key);
@@ -665,8 +738,21 @@ impl Game {
                 self.attack_key = strikes;
             }
         }
+        self.pad_told(now);
+    }
+
+    /// The hero was told something: it does that before it runs on.
+    fn pad_told(&mut self, now: f64) {
         if self.pad.left != Vec2::ZERO {
             self.pad.told = Some((self.pad.left.normalize(), now));
+        }
+    }
+
+    /// The next press is no blow at the hero chosen, if there is one.
+    fn pad_spares(&mut self) {
+        if let Some(Pick::Peer(id)) = self.pad.pick {
+            self.pad.spared = Some(id);
+            (self.pad.pick, self.pad.by_hand) = (None, None);
         }
     }
 
@@ -713,9 +799,22 @@ impl Game {
             return;
         }
         self.end_trip();
-        let foe = self.hostile(unit, false).is_some();
+        self.pad.answered = false;
+        // A trade, a look or a spell is meant for them, and no blow after it, not by the next
+        // press either.
+        let asks = self.pad_asks_whom() || self.armed.is_some();
+        let foe = self.hostile(unit, false);
         self.click_world(at, now);
-        if foe {
+        if asks {
+            if matches!(unit, Unit::Peer(_)) {
+                self.pad_spares();
+                self.pad.changed = now;
+            }
+        } else if let Some(foe) = foe {
+            self.pad.struck = match foe {
+                Target::Peer(id) => Some(id),
+                Target::Monster(_) => None,
+            };
             self.attack_key = Some(button);
         }
     }
@@ -731,15 +830,14 @@ impl Game {
     fn pad_windows(&mut self, now: f64) {
         let open = self.pad_windows_open();
         let new = |name: &&&str| !self.pad.windows.contains(name);
-        // What others bring up waits to be gone to.
-        let called = |name: &&&str| match **name {
-            "0-141" => self.ui.asks_back(),
-            "0-heart" | "arena call" | "arena result" | "arena score" => false,
-            _ => true,
-        };
         // A shop opens the bag beside it.
-        let opened = open.iter().filter(new).filter(called);
+        let opened = open.iter().filter(new).filter(|name| self.pad_called(name));
         let opened = opened.max_by_key(|&&name| name != "0-153").copied();
+        // A question may join another hero's in the window that is open already.
+        let itself = self.ui.asks_itself();
+        let asks = itself && !self.pad.itself;
+        let answered = std::mem::replace(&mut self.pad.itself, itself) && !itself;
+        let opened = opened.or((asks && open.contains(&"0-141")).then_some("0-141"));
         self.pad.windows = open;
         // The hero asked for is in the world.
         let asks = self.pad_asks();
@@ -752,6 +850,10 @@ impl Game {
             ui.picking_team.take_if(|_| asked[2]);
             ui.gifts.picking.take_if(|_| asked[3]);
             self.pad.asked = self.pad_asks();
+            self.pad.changed = now;
+            if !matches!(self.pad.pick, Some(Pick::Peer(_))) {
+                (self.pad.pick, self.pad.by_hand) = (None, None);
+            }
             if self.pad.focus.is_some() {
                 self.pad_leaves();
                 return;
@@ -767,16 +869,28 @@ impl Game {
         }
         let Some(focus) = &self.pad.focus else { return };
         let window = focus.window;
-        if window == HUD || self.pad.map || self.pad.windows.contains(&window) {
+        // Another hero's question may be left where one's own was.
+        let left = answered && window == "0-141" && !self.ui.asks_back();
+        if window == HUD || self.pad.map || self.pad.windows.contains(&window) && !left {
             return;
         }
         // The one next under it, but the player turned to nothing on the bare screen.
         self.pad.changed = now;
-        match self.pad.windows.last() {
+        let mut under = self.pad.windows.iter().rev();
+        match under.find(|name| self.pad_called(name)) {
             // Back to the slot that was filled.
             _ if window.ends_with("chooser") => self.pad_enters(HUD, now),
             Some(&next) => self.pad_enters(next, now),
             None => self.pad_leaves(),
+        }
+    }
+
+    /// Whether a window is of the player's own doing: what others bring up waits to be gone to.
+    fn pad_called(&self, window: &str) -> bool {
+        match window {
+            "0-141" => self.ui.asks_back(),
+            "0-heart" | "arena call" | "arena result" | "arena score" => false,
+            _ => true,
         }
     }
 
@@ -790,6 +904,7 @@ impl Game {
             self.ui.show_big_map(false);
         }
         self.ui.bring_up(window);
+        self.pad.question = None;
         self.pad.focus = Some(Focus {
             window,
             key: self.pad.left_at.get(window).cloned().unwrap_or_default(),
@@ -859,15 +974,13 @@ impl Game {
     /// The place in a window to begin at: what it is about, not what closes it.
     fn pad_first(&self, places: &[Place], window: &str) -> Option<usize> {
         let of = || (places.iter().enumerate()).filter(|(_, place)| place.window == window);
-        // A question begins at the answer that changes nothing.
-        let no = [
-            "456-1664",
-            "454-1671",
-            "130-1007",
-            "booth-start-cancel",
-            "Cancel",
-        ];
-        let safe = of().find(|(_, place)| no.contains(&place.key.as_str()));
+        // A question begins at the answer that changes nothing. Who is talked to asks one with a
+        // single choice, and with what follows an answer.
+        let options = || of().filter(|(_, place)| place.key.starts_with("npc option "));
+        let leaves = options().find(|(_, place)| place.key == "npc option 255");
+        let safe = of()
+            .find(|(_, place)| place.declines() || place.key == "130-1007")
+            .or(leaves.filter(|_| self.pad.answered || options().count() == 2));
         let first = |least: f32| {
             of().filter(move |(_, place)| !place.closes() && place.size.min_element() >= least)
                 .min_by(|(_, a), (_, b)| {
@@ -939,6 +1052,22 @@ impl Game {
         }
         focus.free |= self.pad.right != Vec2::ZERO;
         self.pad_slides(self.pad.right, passed);
+        let no = |place: &&Place| place.window == focus.window && place.declines();
+        let no = places.iter().find(no).map(|place| place.key.clone());
+        let asked = self.ui.asking().filter(|_| focus.window == "0-141");
+        let question = no.map(|no| (no, asked));
+        if question != self.pad.question {
+            // To the answer that changes nothing, and once answered back to where it was.
+            let key = match &question {
+                Some((no, _)) => Some(no),
+                None => self.pad.left_at.get(focus.window),
+            };
+            if let Some(key) = key {
+                (focus.key, focus.free) = (key.clone(), false);
+            }
+            self.pad.question = question;
+            self.pad.changed = now;
+        }
         let point = self.pad.point;
         let mut at = if focus.free {
             places
@@ -966,6 +1095,10 @@ impl Game {
                     let far = |place: &Place| place.on.distance_squared(point);
                     far(a).total_cmp(&far(b))
                 });
+                if known {
+                    // Another place under the same press.
+                    self.pad.changed = now;
+                }
                 near.map(|(i, _)| i)
                     .or_else(|| self.pad_first(&places, focus.window))
             })
@@ -1012,11 +1145,14 @@ impl Game {
             if !focus.free {
                 self.pad.point = place.on;
             }
+            if focus.window != place.window {
+                self.pad.question = None;
+            }
             focus.window = place.window;
             focus.key.clone_from(&place.key);
-            // An answer is not begun at again.
-            let asks = ["456-", "454-", "npc option "];
-            if !asks.iter().any(|ask| focus.key.starts_with(ask)) {
+            // An answer is not begun at again, nor what makes, leaves or joins a team by turns.
+            let turns = ["141-164", "npc option "];
+            if self.pad.question.is_none() && !turns.iter().any(|key| focus.key.starts_with(key)) {
                 self.pad.left_at.insert(focus.window, focus.key.clone());
             }
             if place.key.starts_with("tree-node ") && !focus.free {
@@ -1091,6 +1227,7 @@ impl Game {
                 self.mouse_release(MouseButton::Right, mouse, now);
             }
             Key::South => {
+                self.pad.answered = on.starts_with("npc option ");
                 self.pad.presses = true;
                 self.mouse_press(MouseButton::Left, none, mouse, now);
             }
@@ -1113,6 +1250,8 @@ impl Game {
                 self.mouse_press(MouseButton::Right, none, mouse, now);
                 self.mouse_release(MouseButton::Right, mouse, now);
             }
+            // Nor is the next question answered by closing one window too many.
+            Key::East if self.pad.mashes && self.pad.question.is_some() => {}
             Key::East => self.pad_goes_back(now),
             Key::L1 | Key::R1 => self.pad_turns_to(key == Key::R1, now),
             _ => {}
@@ -1132,7 +1271,8 @@ impl Game {
         if self.pad_to_confirm() {
             return;
         }
-        if self.settings.escape() || self.ui.step_back() {
+        let on = self.pad.focus.as_ref().map_or(HUD, |focus| focus.window);
+        if self.settings.escape() || self.ui.step_back(on) {
             return;
         }
         self.pad.changed = now;
@@ -1165,6 +1305,9 @@ impl Game {
             return;
         }
         let Some(focus) = &self.pad.focus else { return };
+        if OVER_ALL.contains(&focus.window) {
+            return;
+        }
         let mut windows = self.pad.windows.clone();
         windows.sort_by(|a, b| self.ui.left_of(a).total_cmp(&self.ui.left_of(b)));
         windows.push(HUD);

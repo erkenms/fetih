@@ -8,7 +8,7 @@ Everything a player does, from the first screen to the arena, works with a contr
 
 - From the owner. Path of Exile 2, Diablo 4 and Lost Ark run with the left stick, choose who stands ahead and point with the right stick. Final Fantasy XIV goes from place to place in its windows.
 
-Agents played it through scripts in three rounds. No person has held a controller to it.
+Agents played it through scripts, and an outside review found what they had missed: a press for a trade could turn into a blow. No person has held a controller to it.
 
 ## 2026-12-31: A skill goes where the mouse is
 

@@ -7,7 +7,7 @@ use tq::cursor::CursorArt;
 use winit::keyboard::KeyCode;
 
 use super::typing::{Keyboard, Typed};
-use super::{CLEAR, Input, Key, Repeat, draw_pointer, next_place};
+use super::{CLEAR, Input, Key, QUICK_MS, Repeat, draw_pointer, next_place};
 use crate::Front;
 use crate::create::inside;
 use crate::gfx::{Frame, Gfx};
@@ -24,6 +24,13 @@ pub(crate) struct FrontPad {
     keyboard: Option<Keyboard>,
     /// It holds a hero off its platform.
     lifts: bool,
+    last: Option<(Key, f64)>,
+    /// The keyboard came with the last press.
+    fresh: bool,
+    /// The last press went to the keyboard.
+    typed: bool,
+    /// A question or a menu is up.
+    asks: bool,
     then: f64,
 }
 
@@ -104,6 +111,12 @@ impl Front {
             pad.point = (pad.point + push * 0.7 * passed).clamp(Vec2::ZERO, crate::create::STAGE);
             pad.place = None;
         }
+        let asks = (places.first())
+            .is_some_and(|place| ["Cancel", "No", "Menu"].contains(&place.0.as_str()));
+        if asks && !std::mem::replace(&mut pad.asks, asks) {
+            pad.place = Some(String::new());
+        }
+        pad.asks = asks;
         let at = match &pad.place {
             Some(name) => places.iter().position(|place| place.0 == *name),
             None => places.iter().position(|place| inside(pad.point, place.1)),
@@ -143,11 +156,26 @@ impl Front {
     }
 
     fn pad_press(&mut self, key: Key, now: f64) -> Result<()> {
+        let last = self.pad.last.replace((key, now));
+        let quick = last.is_some_and(|(same, at)| same == key && now - at < QUICK_MS);
+        self.pad.fresh &= quick;
+        let typed = std::mem::replace(&mut self.pad.typed, self.pad.keyboard.is_some());
+        let types = self.pad.keyboard.is_some() && !self.pad.fresh;
+        let shut = typed && !types && key == Key::East;
+        if quick && (shut || !types && matches!(key, Key::South | Key::Start)) {
+            // Meant for the screen before, if this is another.
+            self.pad.typed = shut;
+            return Ok(());
+        }
         if let Some(keyboard) = &mut self.pad.keyboard {
             let typed = keyboard.press(key, now);
             return self.pad_typed(typed, now);
         }
-        let on = self.pad.place.clone().unwrap_or_default();
+        let on = self.pad.place.clone().unwrap_or_else(|| {
+            let mut places = self.pad_places(now).into_iter();
+            let on = places.find(|place| inside(self.pad.point, place.1));
+            on.map_or(String::new(), |place| place.0)
+        });
         if self.create.as_ref().is_some_and(|create| create.chooses()) {
             match key {
                 Key::South | Key::Start => return self.key(KeyCode::Enter, None, now),
@@ -163,6 +191,7 @@ impl Front {
             Key::South | Key::Start => {
                 if matches!(on.as_str(), "Email" | "Password" | "Name") {
                     self.pad.keyboard = Some(Keyboard::new());
+                    self.pad.fresh = true;
                 }
                 self.mouse_down(now);
                 self.mouse_up(now)?;
@@ -211,6 +240,7 @@ impl Front {
                 let wants = self.select.as_ref().is_some_and(|s| s.panel.wants());
                 if wants {
                     self.pad.keyboard = Some(Keyboard::new());
+                    self.pad.fresh = true;
                     self.pad.place = Some("Password".into());
                 } else {
                     self.pad.keyboard = None;

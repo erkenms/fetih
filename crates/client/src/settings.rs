@@ -549,6 +549,13 @@ impl Window {
         self.cancel();
     }
 
+    fn turn_to(&mut self, tab: Tab) {
+        self.tab = tab;
+        self.cancel();
+        // The old page's controls are pressed no more, though the new one's are not drawn yet.
+        self.board.forget();
+    }
+
     pub fn cancel(&mut self) {
         self.pending = None;
         self.board.pressed = None;
@@ -687,10 +694,7 @@ impl Game {
                 return true;
             }
             Close => w.toggle(),
-            Tab(tab) => {
-                w.tab = tab;
-                w.pending = None;
-            }
+            Tab(tab) => w.turn_to(tab),
             Interface(percent) => {
                 prefs.interface = percent;
                 w.at = None;
@@ -772,7 +776,7 @@ impl Game {
         let places = self.settings.board.places();
         let places = places.filter(|&(c, ..)| match c {
             Control::Drag => false,
-            Control::Confirm | Control::Cancel => true,
+            Control::Confirm | Control::Cancel => asks,
             _ => !asks,
         });
         let prefs = &self.ui.prefs;
@@ -827,8 +831,7 @@ impl Game {
         let w = &mut self.settings;
         let at = TABS.iter().position(|tab| tab.0 == w.tab).unwrap_or(0);
         let step = if on { 1 } else { TABS.len() - 1 };
-        w.tab = TABS[(at + step) % TABS.len()].0;
-        w.cancel();
+        w.turn_to(TABS[(at + step) % TABS.len()].0);
         self.sound.click(&self.vfs);
         self.settings.page()
     }

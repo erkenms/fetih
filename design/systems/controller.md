@@ -22,7 +22,7 @@ How the game is played with a controller. Mouse and keyboard stay as they were; 
 
 All but Start and View can be changed under Settings, Controller. Pick up nearest, Sit and the last two slots have no button until they get one there.
 
-**Whom A means.** With the right stick at rest, the game chooses: the enemy at hand, first the one the hero looks at; without one, who or what stands nearest. The name shows who it is, as under the mouse. The right stick chooses another, who stays chosen until the hero leaves them behind. **Another hero is only ever chosen by the right stick**, outside an arena match. A skill without a target goes the way the hero looks, and in free PK it hits whoever stands there.
+**Whom A means.** With the right stick at rest, the game chooses: the enemy at hand, first the one the hero looks at; without one, who or what stands nearest. The name shows who it is, as under the mouse. The right stick chooses another, who stays chosen until the hero leaves them behind. **Another hero is only ever chosen by the right stick**, outside an arena match. A held attack never goes over to them, and after a trade, an invitation or a look at them they have to be chosen anew before a press strikes. A skill without a target goes the way the hero looks, and in free PK it hits whoever stands there.
 
 **In windows.** The pointer goes from place to place with the cross or the left stick, and freely with the right one.
 
@@ -35,7 +35,7 @@ All but Start and View can be changed under Settings, Controller. Pick up neares
 | LT, RT | The mouse wheel |
 | B | Back |
 
-A question begins at the answer that changes nothing. What another player asks for never takes the pointer: View goes there.
+A question begins at the answer that changes nothing. So does who is talked to, when there is one thing to say yes to or an answer was given already: a second press never pays. What another player asks for never takes the pointer: View goes there.
 
 **Typing.** A field that is chosen brings up a keyboard on the screen: X deletes, Y is the space, LT the capitals, RT the signs, LB and RB move in the text, Start is done, B closes it.
 

@@ -145,6 +145,8 @@ pub(crate) struct Pads {
     down: Vec<Key>,
     /// A stick leans far: only as it begins to is it taken up.
     leans: bool,
+    /// The last call gave a press.
+    pressed: bool,
     now: Input,
 }
 
@@ -175,7 +177,9 @@ impl Pads {
         }
     }
 
-    /// What happened since the last call; nothing while the window is `away` behind another.
+    /// What happened since the last call, up to the first press: what it opens or turns to is
+    /// drawn, and gone to, before the next one counts, two frames later. Nothing while the window is
+    /// `away` behind another.
     pub fn poll(&mut self, away: bool) -> Input {
         let on = self.now.on;
         #[cfg(not(target_arch = "wasm32"))]
@@ -184,7 +188,7 @@ impl Pads {
             self.let_go();
             self.now.on &= on;
         }
-        let now = Input {
+        let mut now = Input {
             keys: std::mem::take(&mut self.now.keys),
             ..self.now
         };
@@ -194,6 +198,13 @@ impl Pads {
                 keys: now.keys.into_iter().filter(|key| !key.1).collect(),
                 ..now
             };
+        }
+        let pressed = std::mem::take(&mut self.pressed);
+        if now.on
+            && let Some(first) = now.keys.iter().position(|key| key.1)
+        {
+            self.pressed = !pressed;
+            self.now.keys = now.keys.split_off(first + usize::from(self.pressed));
         }
         now
     }
@@ -578,6 +589,9 @@ pub(crate) fn draw_pointer(
     pen.f
         .quad(&name, at - Vec2::new(x, y), size, kit::WHOLE, [1.0; 4]);
 }
+
+/// Presses of one button at most this far apart are quick.
+const QUICK_MS: f64 = 280.0;
 
 /// How far ahead a place lies at least for each step aside, to be straight enough that way.
 const CLEAR: f32 = 0.4;
