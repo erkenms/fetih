@@ -1215,7 +1215,7 @@ impl Model {
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
-        if let Some(bare) = self.bare(action) {
+        if let Some(bare) = self.bare(action, self.drawn) {
             return bare.frames;
         }
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
@@ -1257,8 +1257,8 @@ impl Model {
     }
 
     /// The empty-handed motion it does `action` with, if its weapons stay put away through it.
-    fn bare(&self, action: u32) -> Option<&Clip> {
-        let away = self.sheaths.is_some() && !self.drawn && self.mount.is_empty();
+    fn bare(&self, action: u32, drawn: bool) -> Option<&Clip> {
+        let away = self.sheaths.is_some() && !drawn && self.mount.is_empty();
         away.then(|| self.have(BARE | action)).flatten()
     }
 
@@ -1402,7 +1402,9 @@ impl Model {
         let (mut kept, mut seen) = (self.left.take(), std::mem::take(&mut self.seen));
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
-        let clip = self.bare(pose.action).or(self.have(pose.action));
+        let clip = self
+            .bare(pose.action, pose.drawn)
+            .or(self.have(pose.action));
         let stand = self.have(STAND);
         let shows = |&(_, _, w): &(u32, f32, f32)| w.max(pose.late) > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
@@ -1418,7 +1420,7 @@ impl Model {
         let plain = (drop.is_none() || gathers) && self.dangle.is_none() && pose.upper.is_none();
         let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
             (Some(from), _) if plain && shows(&from) => {
-                (self.bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
+                (self.bare(from.0, pose.drawn).or(self.have(from.0))).map(|c| (c, from.1, from.2))
             }
             (_, Some(from)) if shows(&from) => self
                 .have(ON_FOOT | from.0)
@@ -1617,7 +1619,7 @@ impl Model {
                 Some(pose.action),
                 pose.fade.filter(|_| fade.is_some()).map(|f| f.0),
             ]
-            .map(|action| action.is_some_and(|action| self.bare(action).is_some()));
+            .map(|action| action.is_some_and(|action| self.bare(action, pose.drawn).is_some()));
             let at = if let Some(bone) = sheath
                 && bare != [false; 2]
                 && let Some((t, body)) = trunk
@@ -1706,7 +1708,7 @@ impl Model {
         {
             sample_skin(sm, motion(i), frame, bones);
             dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
-        } else if let Some(poise) = self.poise
+        } else if let Some(poise) = pose.poise
             && let Some((i, sm)) = trunk
         {
             let bones = match &fading {
@@ -4240,6 +4242,9 @@ pub struct Pose {
     pub turned: [f32; 2],
     /// The frame it was on itself as that fade began.
     pub onto: Option<f32>,
+    /// `Model::poise` and `Model::drawn` at the time: an image it left keeps its own.
+    pub poise: Option<Poise>,
+    pub drawn: bool,
 }
 
 impl Default for Pose {
@@ -4264,6 +4269,8 @@ impl Default for Pose {
             slid: [Vec2::ZERO; 2],
             turned: [0.0; 2],
             onto: None,
+            poise: None,
+            drawn: false,
         }
     }
 }

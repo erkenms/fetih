@@ -3278,6 +3278,8 @@ impl Hero {
             late: self.fade.map_or(0.0, |f| late(&f)),
             turned: [self.turned, off_by(self.facing + self.veer, self.aim)],
             onto: fade.and(self.fade).map(|f| f.onto),
+            poise: model.poise,
+            drawn: model.drawn,
             fade,
         }
     }

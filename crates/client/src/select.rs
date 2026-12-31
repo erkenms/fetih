@@ -1284,7 +1284,6 @@ impl Select {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
-                model.poise = self.gazes[i].poise();
                 let (action, frame, facing_deg, fade) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing, None)
@@ -1303,6 +1302,7 @@ impl Select {
                     ground: 0.0,
                     scale: HERO_SCALE,
                     fade,
+                    poise: self.gazes[i].poise(),
                     ..Pose::default()
                 };
                 let alpha = if leaves { shown * 0.45 } else { shown };
