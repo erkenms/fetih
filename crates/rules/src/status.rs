@@ -3,7 +3,7 @@
 //! keeper's milliseconds; `shifted` moves them to another clock.
 
 use crate::edge::Broken;
-use glam::IVec2;
+use glam::Vec2;
 use serde::{Deserialize, Serialize};
 
 use crate::skill::*;
@@ -134,7 +134,7 @@ pub struct Status {
     /// What `skill::buffs` left on it: the skill, its share in percent, until when.
     pub buffs: Vec<(u32, u32, f64)>,
     /// Where Shadow Step left its shadow, there while its buff is on.
-    pub shadow: Option<[i32; 2]>,
+    pub shadow: Option<[f32; 2]>,
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
@@ -339,10 +339,10 @@ impl Status {
         on.next().map(|b| b.1)
     }
 
-    /// The cell of the shadow it can step back to.
-    pub fn shadow(&self, now: f64) -> Option<IVec2> {
+    /// Where the shadow is that it can step back to, in cells.
+    pub fn shadow(&self, now: f64) -> Option<Vec2> {
         self.buff(SHADOW_STEP, now)?;
-        self.shadow.map(IVec2::from_array)
+        self.shadow.map(Vec2::from_array)
     }
 
     pub fn drop_buff(&mut self, id: u32) {

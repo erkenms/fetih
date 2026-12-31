@@ -1,7 +1,7 @@
 //! What skills leave on the ground: walls, traps, kegs, water, and thrown knives that lie where they fell.
 
 use super::*;
-use crate::world::{VIEW, far};
+use crate::world::VIEW;
 
 /// How many traps of a hero may lie at once.
 const MOST_SNARES: usize = 2;
@@ -124,7 +124,7 @@ impl World {
                 id: placed.id,
                 by: placed.by,
                 skill: placed.skill,
-                cell: placed.cell().to_array(),
+                at: placed.at.to_array(),
                 toward: placed.toward.to_array(),
                 gear: placed.gear,
                 age: (now - placed.since) as u32,
@@ -189,7 +189,7 @@ impl World {
     /// What `placed` does where it lies.
     fn spell_of(placed: &Placed) -> Spell {
         let aim = Aim::Ground(placed.at.to_array());
-        Spell::new(placed.by, placed.skill, placed.level, aim, placed.cell())
+        Spell::new(placed.by, placed.skill, placed.level, aim, placed.at)
     }
 
     /// `sp` sets down its trap or keg, or raises its wall.
@@ -223,8 +223,8 @@ impl World {
         let (Some(land), Some(p)) = (sp.dest, self.players.get(&sp.by)) else {
             return;
         };
-        let (map, way) = (p.hero.map, land.as_vec2() - sp.from);
-        let end = self.walkable_line(map, land, way, TIDE_PUSH).as_vec2();
+        let (map, way) = (p.hero.map, land - sp.from);
+        let end = self.walkable_line(map, land, way, TIDE_PUSH as f32);
         let ms = f64::from(rank.times) * 1000.0;
         let what = (sp.by, TIDE, sp.level);
         self.place(what, (sp.from, end - sp.from, 0), ms, Some(1), now);
@@ -266,7 +266,7 @@ impl World {
                 if ours
                     && !p.dead()
                     && (p.hero.map, p.room()) == (rain.map, rain.room)
-                    && geo::within(p.cell().as_vec2(), rain.at, rank.range)
+                    && geo::within(p.at, rain.at, rank.range)
                 {
                     healed.push((rain.by, id, heal));
                 }
@@ -279,7 +279,7 @@ impl World {
 
     /// Whether `target` stands in water of hero `by` or its team.
     fn wet(&self, by: u32, target: Target, now: f64) -> bool {
-        let (Some(p), Some(cell)) = (self.players.get(&by), self.target_cell(target)) else {
+        let (Some(p), Some(at)) = (self.players.get(&by), self.target_spot(target)) else {
             return false;
         };
         !self.flies(target, now)
@@ -289,10 +289,10 @@ impl World {
                     && (water.by == by || team.is_some() && team == p.team)
                     && (water.map, water.room) == (p.hero.map, p.room())
                     && skill(water.skill).is_some_and(|s| {
-                        let (cell, way) = (cell.as_vec2(), water.toward);
-                        let along = (cell - water.at).dot(way) / way.length_squared().max(1.0);
-                        let at = water.at + way * along.clamp(0.0, 1.0);
-                        geo::within(cell, at, s.ranks[water.level].range)
+                        let way = water.toward;
+                        let along = (at - water.at).dot(way) / way.length_squared().max(1.0);
+                        let near = water.at + way * along.clamp(0.0, 1.0);
+                        geo::within(at, near, s.ranks[water.level].range)
                     })
             })
     }
@@ -301,19 +301,12 @@ impl World {
     /// heroes with `on_hero`.
     pub(super) fn conduct(&mut self, by: u32, target: Target, damage: u32, on_hero: u32, now: f64) {
         let Some(at) = self
-            .target_cell(target)
+            .target_spot(target)
             .filter(|_| self.wet(by, target, now))
         else {
             return;
         };
-        let near = self.around(
-            by,
-            at.as_vec2(),
-            CONDUCT_CELLS,
-            geo::MOST,
-            Some(target),
-            now,
-        );
+        let near = self.around(by, at, CONDUCT_CELLS, geo::MOST, Some(target), now);
         let [damage, on_hero] = [damage, on_hero].map(|d| flames::share_of(d, CONDUCT_SHARE));
         for next in near {
             let damage = match next {
@@ -327,10 +320,10 @@ impl World {
     }
 
     /// Whether a wall stops what comes to hero `id` from `by` at `from`; if so it is told.
-    pub(super) fn walled(&self, by: Target, from: IVec2, id: u32) -> bool {
+    pub(super) fn walled(&self, by: Target, from: Vec2, id: u32) -> bool {
         let p = &self.players[&id];
-        let to = p.cell();
-        if self.placed.is_empty() || far(from, to) <= WALL_PAST {
+        let to = p.at;
+        if self.placed.is_empty() || (from - to).abs().max_element() <= WALL_PAST as f32 {
             return false;
         }
         let stopped = self.placed.iter().any(|wall| {
@@ -344,7 +337,7 @@ impl World {
             wall.skill == SHIELD_WALL
                 && !friend
                 && (wall.map, wall.room) == (p.hero.map, p.room())
-                && walled(wall.at, wall.toward, from.as_vec2(), to.as_vec2())
+                && walled(wall.at, wall.toward, from, to)
         });
         if stopped {
             self.tell_near(id, Down::Blocked { id });
@@ -352,8 +345,8 @@ impl World {
         stopped
     }
 
-    /// The knife hero `by` threw falls at `cell`, for one who can call it back.
-    pub(super) fn drop_knife(&mut self, by: u32, cell: IVec2, now: f64) {
+    /// The knife hero `by` threw falls at `at`, for one who can call it back.
+    pub(super) fn drop_knife(&mut self, by: u32, at: Vec2, now: f64) {
         let Some(p) = self.players.get(&by) else {
             return;
         };
@@ -361,7 +354,7 @@ impl World {
             && let Some(knife) = p.worn().knife()
         {
             let (ms, most) = (f64::from(rank.step_secs) * 1000.0, rank.times as usize);
-            let what = (cell.as_vec2(), Vec2::ZERO, knife);
+            let what = (at, Vec2::ZERO, knife);
             self.place((by, RECALL, level), what, ms, Some(most), now);
         }
     }
@@ -373,8 +366,8 @@ impl World {
     /// Hero `by`'s knives fly back to it, cutting whom they meet.
     pub(super) fn call_knives(&mut self, sp: &Spell, now: f64) {
         let by = sp.by;
-        let to = self.players[&by].cell();
-        let mut again = Spell::new(by, sp.id, sp.level, sp.aim, sp.stood());
+        let to = self.players[&by].at;
+        let mut again = Spell::new(by, sp.id, sp.level, sp.aim, sp.from);
         again.swing_scale = CUT_AGAIN;
         let mut cut = Vec::new();
         let mut i = 0;
@@ -384,11 +377,11 @@ impl World {
                 continue;
             }
             let knife = self.lift(i, true);
-            let from = knife.cell();
+            let from = knife.at;
             self.tell_flight(sp, from, Target::Hero(by), 0.0, Some([knife.gear; 2]));
-            let long = knife.at.distance(to.as_vec2());
+            let long = knife.at.distance(to);
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(from, to));
-            for (target, along) in self.in_line(by, knife.at, to.as_vec2(), long, STEP_REACH, now) {
+            for (target, along) in self.in_line(by, knife.at, to, long, STEP_REACH, now) {
                 let part = f64::from(along / long).min(1.0);
                 let first = !cut.contains(&target);
                 if first {
@@ -464,13 +457,7 @@ impl World {
         if keg.by != by && !self.can_break_keg(by, keg, self.now()) {
             return;
         }
-        self.swing(
-            by,
-            Target::Hero(keg.by),
-            action,
-            from,
-            Some((id, keg.cell())),
-        );
+        self.swing(by, Target::Hero(keg.by), action, from, Some((id, keg.at)));
     }
 
     pub(super) fn hit_keg(&mut self, by: u32, id: u32, reach: i32, now: f64) {
@@ -488,7 +475,7 @@ impl World {
         if p.dead()
             || p.hero.map != keg.map
             || p.room() != keg.room
-            || !geo::near(keg.cell(), p.cell(), reach)
+            || !geo::within(keg.at, p.at, reach)
         {
             return;
         }
@@ -505,13 +492,12 @@ impl World {
         }
     }
 
-    /// Hero `by`'s keg nearest to `cell`, if Gale Bomb throws an enemy there towards it.
-    pub(super) fn keg_near(&self, by: u32, cell: IVec2) -> Option<IVec2> {
+    /// Hero `by`'s keg nearest to `at`, if Gale Bomb throws an enemy there towards it.
+    pub(super) fn keg_near(&self, by: u32, at: Vec2) -> Option<Vec2> {
         let kegs = (self.placed.iter()).filter(|p| p.by == by && p.skill == POWDER_KEG);
-        let cells = kegs.map(|p| p.at.round().as_ivec2());
-        cells
-            .filter(|&at| paces(at, cell) <= KEG_PULL)
-            .min_by_key(|at| at.distance_squared(cell))
+        kegs.map(|p| p.at)
+            .filter(|&keg| geo::within(keg, at, KEG_PULL))
+            .min_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)))
     }
 
     /// Whether one of hero `by`'s kegs stands where it aims.

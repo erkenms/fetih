@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 
-use glam::{IVec2, Vec2, Vec3};
-use rules::geo::within;
+use glam::{Vec2, Vec3};
+use rules::geo::{self, within};
 
 use crate::gfx::{self, Frame, Gfx};
 use crate::hero::Hero;
 use crate::monster::Monster;
+use crate::online::SAME;
 use crate::role::ItemMesh;
 use crate::skill;
 use crate::world::World;
@@ -81,19 +82,15 @@ pub(crate) fn pounce_way(
     hero: &Hero,
     monsters: &[Monster],
     peers: &[online::Peer],
-    from: IVec2,
+    from: Vec2,
     aim: Aim,
-) -> Option<(IVec2, Option<(IVec2, IVec2)>)> {
+) -> Option<(Vec2, Option<(Vec2, Vec2)>)> {
     let (at, front) = match aim {
-        Aim::Ground(at) => {
-            let to = at.round().as_ivec2();
-            return Some((to, (to != from).then_some((from, to))));
-        }
-        Aim::Hero => (hero.cell, hero.facing()),
-        Aim::Role(Target::Monster(i)) => monsters.get(i).map(|m| (m.cell, m.facing()))?,
-        Aim::Role(Target::Peer(id)) => {
-            (peers.iter().find(|p| p.id == id)).map(|p| (p.hero.cell, p.hero.facing()))?
-        }
+        Aim::Ground(to) => return Some((to, (to != from).then_some((from, to)))),
+        Aim::Hero => (world.cell_at(hero.pos), hero.facing()),
+        Aim::Role(Target::Monster(i)) => monsters.get(i).map(|m| (m.cell.as_vec2(), m.facing()))?,
+        Aim::Role(Target::Peer(id)) => (peers.iter().find(|p| p.id == id))
+            .map(|p| (world.cell_at(p.hero.pos), p.hero.facing()))?,
     };
     let to = rules::skill::back_of(at, front, |c| world.walkable(c))?;
     Some((to, (to != from).then_some((from, to))))
@@ -108,11 +105,10 @@ impl Game {
             let dagger = self.placed.iter().find(|placed| {
                 skill::leaves_dagger(placed.skill)
                     && placed.by == self.online.id
-                    && within(placed.cell.as_vec2(), at, skill::DAGGER_REACH)
+                    && within(placed.at, at, skill::DAGGER_REACH)
                     && now >= placed.since + skill::awaits_ms(placed.skill)
             })?;
-            let to = skill::by_dagger(dagger.cell, at, |c| self.world.walkable(c));
-            Some(to.as_vec2())
+            Some(skill::by_dagger(dagger.at, at, |c| self.world.walkable(c)))
         })
     }
 
@@ -148,7 +144,7 @@ impl Game {
 
     /// Swallow's Return again: the hero flies back to its dagger. Whether one lies there.
     pub(crate) fn fly_back(&mut self, now: f64) -> bool {
-        let Some((cell, since)) = self.return_dagger().map(|p| (p.cell, p.since)) else {
+        let Some((at, since)) = self.return_dagger().map(|p| (p.at, p.since)) else {
             return false;
         };
         if now < since + skill::STEP_BACK_MS || self.status.held(now) || self.hero.dead() {
@@ -159,15 +155,15 @@ impl Game {
             return true;
         }
         self.spell = None;
-        let aim = net::Aim::Ground(cell.as_vec2().to_array());
+        let aim = net::Aim::Ground(at.to_array());
         self.send_cast(skill::SWALLOW_RETURN, aim);
-        self.flies_to(None, cell, now);
+        self.flies_to(None, at, now);
         self.chanted(now, skill::STEP, skill::CAST_MS);
         true
     }
 
-    /// The hero or a `peer` flies back to its dagger at `cell`.
-    pub(crate) fn flies_to(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
+    /// The hero or a `peer` flies back to its dagger at `to`.
+    pub(crate) fn flies_to(&mut self, peer: Option<u32>, to: Vec2, now: f64) {
         let (hero, model) = match peer {
             Some(id) => match self.online.peer_mut(id) {
                 Some(p) => (&mut p.hero, &mut p.model),
@@ -175,8 +171,9 @@ impl Game {
             },
             None => (&mut self.hero, &mut self.model),
         };
-        let way = (cell, (hero.cell != cell).then_some((hero.cell, cell)));
-        let ahead = self.world.cell_to_world(cell);
+        let from = self.world.cell_at(hero.pos);
+        let way = (to, (from != to).then_some((from, to)));
+        let ahead = self.world.point_at(to);
         hero.dash(now, ahead, way, 403, &self.db, model);
         self.sound
             .spell(&self.vfs, "sound/jump.wav", now, peer.is_some());
@@ -254,8 +251,8 @@ impl Game {
     }
 
     /// The server says where the hero's Pounce lands.
-    pub(crate) fn pounce_lands(&mut self, cell: IVec2, now: f64) {
-        if let Some(i) = self.pounced.iter().position(|&to| to == cell) {
+    pub(crate) fn pounce_lands(&mut self, at: Vec2, now: f64) {
+        if let Some(i) = self.pounced.iter().position(|to| to.distance(at) <= SAME) {
             self.pounced.drain(..=i);
             return;
         }
@@ -266,10 +263,10 @@ impl Game {
             // It is on its next leap already.
             return;
         }
-        if !self.hero.lands_on(cell) && self.hero.cell != cell {
-            self.hero.blink(&self.world, cell, now);
+        if !self.hero.lands_on(at) && self.world.cell_at(self.hero.pos).distance(at) > SAME {
+            self.hero.blink(&self.world, at, now);
         }
-        self.online.stands(cell);
+        self.online.stands(at);
     }
 }
 
@@ -332,10 +329,8 @@ pub(crate) fn draw_fallen(
     placed: &Placed,
     now: f64,
 ) {
-    let lies = world.cell_to_world(placed.cell);
     let left = 1.0 - ((now - placed.since) / skill::falls_ms(placed.skill)).clamp(0.0, 1.0) as f32;
-    let ground = world.point_at(placed.cell.as_vec2() + placed.toward * left);
-    let ground = if left > 0.0 { ground } else { lies };
+    let ground = world.point_at(placed.at + placed.toward * left);
     let (high, turns) = if placed.skill == skill::SWALLOW_RETURN {
         (
             60.0 * left + 4.0 * TOSS_HIGH * left * (1.0 - left),
@@ -346,7 +341,7 @@ pub(crate) fn draw_fallen(
     } else {
         (0.0, 0.0)
     };
-    let at = ground - Vec2::Y * (high + world.stacked(placed.cell) as f32);
+    let at = ground - Vec2::Y * (high + world.stacked(geo::cell(placed.at)) as f32);
     let up = Vec2::from_angle(left * turns * std::f32::consts::TAU).rotate(Vec2::NEG_Y);
     let sunk = if high > 0.0 { 0.0 } else { SUNK };
     let depth = gfx::ground_depth(ground, 0.0);

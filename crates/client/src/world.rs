@@ -619,7 +619,7 @@ impl World {
     pub fn passes(
         &self,
         vfs: &Vfs,
-        (from, to): (Vec2, IVec2),
+        (from, to): (Vec2, Vec2),
         [start, end, top]: [f32; 3],
         mounted: bool,
         rise: bool,
@@ -631,7 +631,7 @@ impl World {
             (20.0, 100.0)
         };
         let first = self.world_to_cell(from);
-        let land = self.cell_to_world(to);
+        let (land, to) = (self.point_at(to), rules::geo::cell(to));
         let feet: Vec<Vec2> = (0..=STEPS)
             .map(|i| from.lerp(land, i as f32 / STEPS as f32))
             .collect();
@@ -783,21 +783,11 @@ impl World {
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
-    /// Where a dash of at most `distance` from `cell`, standing at `from`, toward `aim` lands,
-    /// and the cells it leaps from and onto.
-    pub fn dash(
-        &self,
-        cell: IVec2,
-        from: Vec2,
-        aim: Vec2,
-        distance: i32,
-    ) -> (IVec2, Option<(IVec2, IVec2)>) {
-        rules::geo::dash(
-            cell,
-            aim - from,
-            rules::skill::dash_paces(from, aim, distance),
-            |c| self.what(c),
-        )
+    /// Where a dash of at most `distance` cells from `from` toward `aim` lands, and where it
+    /// leaps from and onto.
+    pub fn dash(&self, from: Vec2, aim: Vec2, distance: i32) -> (Vec2, Option<(Vec2, Vec2)>) {
+        let reach = rules::skill::dash_reach(from, aim, distance);
+        rules::geo::dash(from, aim - from, reach, |c| self.what(c))
     }
 
     /// `CHero::ProcessChgMap` checks the 3×3 square around the hero for a DMap portal.
@@ -817,7 +807,7 @@ impl World {
     }
 
     /// A jump may climb at most 200 over the highest ground it crosses, up to 16 cells.
-    pub(crate) fn can_jump(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+    pub(crate) fn can_jump(&self, fly: bool, from: Vec2, to: Vec2) -> bool {
         let altitude = |c| match fly.then(|| self.flight(c)).flatten() {
             Some(height) => height,
             None => self.altitude(c),
@@ -825,32 +815,17 @@ impl World {
         rules::geo::can_jump(from, to, |c| self.enterable(fly, c), altitude)
     }
 
-    /// Where a jump toward `target` lands: the target itself, or the farthest cell that can
-    /// be reached in its direction, or a neighbour of a blocked cell on the way.
-    pub fn jump_target(&self, fly: bool, from: IVec2, target: IVec2) -> Option<IVec2> {
-        if self.can_jump(fly, from, target) {
+    /// Where a jump toward `target` lands: there, or the farthest place on the way, or a little
+    /// beside it, that can be reached.
+    pub fn jump_target(&self, fly: bool, from: Vec2, target: Vec2) -> Option<Vec2> {
+        let can = |to: &Vec2| self.can_jump(fly, from, *to);
+        if can(&target) {
             return Some(target);
         }
-        let d = (target - from).as_vec2();
-        let end = if d.length() > JUMP_RANGE {
-            from + (d * JUMP_RANGE / d.length()).round().as_ivec2()
-        } else {
-            target
-        };
-        for c in rules::geo::line(from, end).rev() {
-            if self.can_jump(fly, from, c) {
-                return Some(c);
-            }
-            let side = [IVec2::X, IVec2::NEG_X, IVec2::Y, IVec2::NEG_Y]
-                .map(|o| c + o)
-                .into_iter()
-                .filter(|&n| self.can_jump(fly, from, n))
-                .min_by_key(|&n| (n - target).length_squared());
-            if side.is_some() {
-                return side;
-            }
-        }
-        None
+        let way = (target - from).clamp_length_max(JUMP_RANGE);
+        let steps = (way.length() * 2.0).ceil().max(1.0);
+        let mut stops = (1..=steps as i32).rev();
+        stops.find_map(|k| round(from + way * k as f32 / steps, 0.5, 1.0).find(can))
     }
 
     pub fn nearest_walkable(&self, c: IVec2) -> IVec2 {
@@ -1552,6 +1527,17 @@ pub fn advance(
     dir
 }
 
+/// `at`, and the points round it, nearest first, every `step` cells as far as `most`.
+pub fn round(at: Vec2, step: f32, most: f32) -> impl Iterator<Item = Vec2> {
+    let rings = 1..=(most / step).ceil() as i32;
+    let ring = move |r| {
+        (0..16).map(move |k| {
+            at + Vec2::from_angle(k as f32 * std::f32::consts::FRAC_PI_8) * (r as f32 * step)
+        })
+    };
+    std::iter::once(at).chain(rings.flat_map(ring))
+}
+
 /// Total ground cells along `points`, starting from `from`.
 pub fn path_cells(mut from: Vec2, points: impl IntoIterator<Item = Vec2>) -> f32 {
     let mut total = 0.0;
@@ -2078,7 +2064,9 @@ pub(crate) mod tests {
     }
 
     fn dash(world: &World, from: IVec2, aim: IVec2) -> (IVec2, Option<(IVec2, IVec2)>) {
-        world.dash(from, from.as_vec2(), aim.as_vec2(), 14)
+        use rules::geo::cell;
+        let (to, leap) = world.dash(from.as_vec2(), aim.as_vec2(), 14);
+        (cell(to), leap.map(|(a, b)| (cell(a), cell(b))))
     }
 
     #[test]
@@ -2519,13 +2507,13 @@ pub(crate) mod tests {
         // A jump onto a monster lands beside it.
         let mut hero = Hero::new(&world, IVec2::new(2, 2), Profession(10), 1);
         hero.bodies = vec![body(9.0, 9.0, false)];
-        hero.jump_to(IVec2::splat(9));
+        hero.jump_to(Vec2::splat(9.0));
         for _ in 0..120 {
             now += 16.0;
             hero.update(now, &world, None, &db, &mut model);
         }
-        assert_ne!(hero.cell, IVec2::splat(9));
-        assert_eq!((hero.cell - IVec2::splat(9)).abs().max_element(), 1);
+        let off = world.cell_at(hero.pos).distance(Vec2::splat(9.0));
+        assert!((GAP..1.5).contains(&off), "{off}");
     }
 
     #[test]

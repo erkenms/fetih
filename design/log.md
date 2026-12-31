@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: Heroes and skills go exactly where the mouse is
+
+A jump lands in the middle of its ring, and dashes, traps, kegs, walls and daggers go to the very point aimed at. Before, all of these were moved to the middle of the nearest cell, up to half a cell away. Blows, areas and reach are now measured from the hero's exact place too, for all classes. Cells stay for the ground, monsters, NPCs, portals and things that lie there.
+
+From the owner: fights and movement must be as free as in a MOBA. Seen with scripted heroes of all seven classes, two at a time.
+
 ## 2026-12-31: BuriedBlade comes out of the shadow, and one dagger strikes as one
 
 BuriedBlade now dashes up to 12 paces to the enemy's back and stabs there; before, he had to stand within 3 paces. The blow after Pounce comes as he lands, and moving no longer calls it off. SkippingBlade and the turn are now as strong as the daggers in his hands, so it matters which he has back. A skill that only waits for the last one to end is no longer lost when the player moves; that is why BuriedBlade sometimes did nothing.

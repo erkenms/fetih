@@ -90,12 +90,14 @@ pub const LEAP_MS: f64 = 250.0;
 pub const TEMPEST_REACH: f32 = 3.0;
 pub const TEMPEST_WIDTH: f32 = 1.8;
 
-/// How many paces Blade Tempest and Dragon Whirl dash from `from` toward `aim`: all the way,
-/// but at most their `distance`.
-pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
-    (aim.distance(from).round() as i32).min(distance)
+/// How far Blade Tempest and Dragon Whirl dash from `from` toward `aim`: all the way, but at most
+/// their `distance`.
+pub fn dash_reach(from: Vec2, aim: Vec2, distance: i32) -> f32 {
+    aim.distance(from).min(distance as f32)
 }
-/// Our own: a dash toward the cell aimed at, whose skill says what it does on the way; and a leap
+/// A dash shorter than this is none, in cells.
+pub const LEAST_DASH: f32 = 1.0;
+/// Our own: a dash toward the point aimed at, whose skill says what it does on the way; and a leap
 /// beside the one aimed at, foe or friend.
 pub const STEP: u32 = 90;
 pub const LEAP_KICK: u32 = 91;
@@ -202,24 +204,20 @@ pub fn awaits_ms(id: u32) -> f64 {
     (falls_ms(id) - POUNCE_LANDS_MS).max(0.0)
 }
 
-/// Where Pounce at `aim` lands by `dagger`: as near it as is `open` and he can still take it up.
-pub fn by_dagger(dagger: IVec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> IVec2 {
-    let off = |c: IVec2| c.as_vec2().distance_squared(aim);
-    let r = DAGGER_REACH;
-    (-r..=r)
-        .flat_map(|y| (-r..=r).map(move |x| dagger + IVec2::new(x, y)))
-        .filter(|&c| geo::near(c, dagger, r) && open(c))
-        .min_by(|&a, &b| off(a).total_cmp(&off(b)))
-        .unwrap_or(dagger)
+/// Where Pounce at `aim`, in the ring of `dagger`, lands: there, or as near it as there is open ground.
+pub fn by_dagger(dagger: Vec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> Vec2 {
+    set_at(dagger, aim, open)
 }
 
-/// Where Pounce lands: beside `target`, which faces `facing`, as near its back as is `open`.
-pub fn back_of(target: IVec2, facing: f32, open: impl Fn(IVec2) -> bool) -> Option<IVec2> {
-    let off = |c| (geo::facing(target, c) - facing).rem_euclid(360.0) - 180.0;
-    (-1..=1)
-        .flat_map(|y| (-1..=1).map(move |x| target + IVec2::new(x, y)))
-        .filter(|&c| c != target && open(c))
-        .min_by(|&a, &b| off(a).abs().total_cmp(&off(b).abs()))
+/// Where Pounce lands: a cell behind `target`, which faces `facing`, or as near its back as is `open`.
+pub fn back_of(target: Vec2, facing: f32, open: impl Fn(IVec2) -> bool) -> Option<Vec2> {
+    let back = -geo::ahead(facing);
+    let behind = target + back;
+    if open(geo::cell(behind)) {
+        return Some(behind);
+    }
+    let off = |at: Vec2| (at - target).normalize_or_zero().dot(back);
+    geo::beside(target, open).max_by(|&a, &b| off(a).total_cmp(&off(b)))
 }
 
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.
@@ -261,25 +259,24 @@ pub fn dashes(sort: u32) -> bool {
     matches!(sort, BLADE_TEMPEST | DRAGON_WHIRL | STEP)
 }
 
-/// Where a cast from `from` at `aim`, by one on `cell`, takes its caster, and the cells it leaps
-/// from and onto; none if it stays.
+/// Where a cast from `from` at `aim` takes its caster, and where it leaps from and onto; none if it
+/// stays.
 pub fn way(
     (sort, distance): (u32, i32),
-    cell: IVec2,
     (from, aim): (Vec2, Vec2),
     mounted: bool,
     ground: impl Fn(IVec2) -> Ground,
-) -> Option<(IVec2, Option<(IVec2, IVec2)>)> {
+) -> Option<(Vec2, Option<(Vec2, Vec2)>)> {
     match sort {
         _ if dashes(sort) => {
-            let steps = dash_paces(from, aim, distance);
-            Some(geo::dash(cell, aim - from, steps, ground))
+            let reach = dash_reach(from, aim, distance);
+            Some(geo::dash(from, aim - from, reach, ground))
         }
-        STAR_ARROW if !mounted => Some(geo::dash(cell, from - aim, STAR_ARROW_HOP, ground)),
+        STAR_ARROW if !mounted => Some(geo::dash(from, from - aim, STAR_ARROW_HOP as f32, ground)),
         LEAP_KICK => {
             let open = |c| matches!(ground(c), Ground::Open { .. });
-            let to = geo::strike_landing(cell, aim.round().as_ivec2(), open)?;
-            Some((to, (to != cell).then_some((cell, to))))
+            let to = geo::strike_landing(from, aim, open)?;
+            Some((to, (to != from).then_some((from, to))))
         }
         _ => None,
     }
@@ -609,10 +606,9 @@ pub fn place(from: Vec2, aim: Vec2, distance: i32) -> Vec2 {
 /// Where a trap or a keg aimed at `aim` from `from` is set: there, or as near it on the way back as
 /// there is open ground.
 pub fn set_at(from: Vec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> Vec2 {
-    let steps = from.distance(aim).ceil() as i32;
-    let back = (0..=steps).map(|k| aim.lerp(from, k as f32 / steps.max(1) as f32).round());
-    let mut back = back.filter(|at| open(at.as_ivec2()));
-    back.next().unwrap_or(from.round())
+    let steps = (from.distance(aim) * 4.0).ceil().max(1.0) as i32;
+    let mut back = (0..=steps).map(|k| aim.lerp(from, k as f32 / steps as f32));
+    back.find(|&at| open(geo::cell(at))).unwrap_or(from)
 }
 
 /// Skills that can be cast while moving or charging without stopping the caster.
@@ -902,9 +898,9 @@ const WHEEL_FROM: usize = 4;
 /// It fades from frame 21.
 const WHEEL_MS: f64 = 22.0 * BLADE_FRAME_MS;
 
-/// What a wheel thrown from `cell` at one on `at` is aimed at: some way if both are on one cell.
-pub fn wheel_aim(cell: IVec2, at: IVec2) -> Vec2 {
-    if at == cell { cell + IVec2::X } else { at }.as_vec2()
+/// What a wheel thrown from `from` at one on `at` is aimed at: some way if both are on one point.
+pub fn wheel_aim(from: Vec2, at: Vec2) -> Vec2 {
+    if at == from { from + Vec2::X } else { at }
 }
 
 /// The blades of a skill of `sort` that goes `distance` cells and strikes `range` around.
@@ -1185,8 +1181,8 @@ pub fn eagle_reach(hands: impl IntoIterator<Item = u32>, pistol_reach: i32) -> i
 /// Whether EagleEye thrusts with a rapier instead of shooting a pistol.
 pub fn eagle_thrust(
     hands: impl IntoIterator<Item = u32>,
-    origin: IVec2,
-    target: IVec2,
+    origin: Vec2,
+    target: Vec2,
     keg: bool,
     flying: bool,
 ) -> bool {
@@ -1195,7 +1191,8 @@ pub fn eagle_thrust(
         rapier |= id / 1000 == crate::gear::RAPIER;
         pistol |= id / 1000 == crate::gear::PISTOL;
     }
-    rapier && (!pistol || (!keg && !flying && crate::geo::near(target, origin, EAGLE_THRUST_PACES)))
+    rapier
+        && (!pistol || (!keg && !flying && crate::geo::within(target, origin, EAGLE_THRUST_PACES)))
 }
 
 /// How long what a skill throws flies `distance` world pixels: `trace` is its speed and

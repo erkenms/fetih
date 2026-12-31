@@ -703,7 +703,7 @@ pub enum SkillImpact {
         chance: u32,
     },
     Displace {
-        cell: Cell,
+        at: Point,
         motion: Displacement,
     },
     Heal(u32),
@@ -1066,9 +1066,9 @@ pub enum Up {
         name: String,
         leaves: bool,
     },
-    /// The hero set off for `cell`: a step, or a jump's landing.
+    /// The hero is at `at`: a step on, or where it stopped; or its jump lands there.
     Move {
-        cell: Cell,
+        at: Point,
         step: Step,
     },
     /// Its hero is where its own `Down::FatalStrike` put it: what it sent before was from elsewhere.
@@ -1094,8 +1094,8 @@ pub enum Up {
         action: u32,
         from: Point,
     },
-    /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
-    CutJump(Cell),
+    /// Breaks off the jump under way over this point, for the dash cast next to start from there.
+    CutJump(Point),
     /// Casts skill `skill` (a magic type) at `aim`, standing at `from`; `guards` as for `Swing`.
     Cast {
         skill: u32,
@@ -1378,7 +1378,7 @@ pub enum Down {
     /// shows by an arrival.
     Place {
         map: MapId,
-        cell: Cell,
+        at: Point,
         scroll: bool,
     },
     /// From now on what's said of roles is of `map`'s.
@@ -1396,7 +1396,7 @@ pub enum Down {
         look: Look,
         face: u16,
         spouse: Option<String>,
-        cell: Cell,
+        at: Point,
         gesture: u32,
         dead: bool,
         effects: Effects,
@@ -1413,13 +1413,13 @@ pub enum Down {
     },
     Moved {
         id: u32,
-        cell: Cell,
+        at: Point,
         step: Step,
     },
-    /// Hero `id` broke off its jump over `cell`.
+    /// Hero `id` broke off its jump over `at`.
     JumpCut {
         id: u32,
-        cell: Cell,
+        at: Point,
     },
     Looked {
         id: u32,
@@ -1528,7 +1528,7 @@ pub enum Down {
     },
     FatalStrike {
         id: u32,
-        cell: Cell,
+        at: Point,
         facing: f32,
     },
     /// The blow of hero `by` that follows on `target` is a critical strike.
@@ -1679,7 +1679,7 @@ pub enum Down {
         by: u32,
         skill: u32,
         level: usize,
-        from: Cell,
+        from: Point,
         target: Target,
         delay: f64,
         gear: Option<[u32; 2]>,
@@ -1690,7 +1690,7 @@ pub enum Down {
         id: u32,
         by: u32,
         skill: u32,
-        cell: Cell,
+        at: Point,
         toward: Point,
         gear: u32,
         age: u32,
@@ -2012,7 +2012,7 @@ mod wire_tests {
                 build: build(),
             },
             Up::Move {
-                cell: [-3, 70_000],
+                at: [-3.5, 70_000.25],
                 step: Step::Jump,
             },
             Up::Ping,

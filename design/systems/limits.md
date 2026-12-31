@@ -7,6 +7,9 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Rule | Number |
 |---|---|
 | Dodge | At most 60%, and only plain blows; a skill, a marked blow and a guard never miss |
+| A hero's place | Any point, for steps, jumps, dashes, traps and blows alike; monsters stand on whole cells, also when thrown |
+| A click nearer than a quarter of a cell | Turns the hero, but takes no step |
+| A dash that would end within 1 cell | Is not made, and costs nothing |
 | Lucky Time | 5% chance to double a blow, 5% to take one away |
 | Thunder | A monster it kills gives back 10% of the mana |
 | ShieldBlock | Its first half second stops a blow whole and makes the next Dash stun |

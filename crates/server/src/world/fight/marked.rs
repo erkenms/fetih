@@ -369,8 +369,8 @@ impl World {
                 self.cancel_pending(id);
             }
             Ailment::Push(cells) | Ailment::Pull(cells) => {
-                let cell = self.players[&id].cell();
-                let off = cell.as_vec2() - m.at;
+                let at = self.players[&id].at;
+                let off = at - m.at;
                 let (way, steps, motion) = if matches!(does, Ailment::Push(_)) {
                     (off.normalize_or(m.toward), cells, Displacement::Blast)
                 } else {
@@ -380,10 +380,18 @@ impl World {
                 if steps <= 0 {
                     return;
                 }
-                let to = self.walkable_line(m.map, cell, way, steps);
-                let to = self.landing(m.map, Target::Hero(id), cell, to).to_array();
+                let to = self.walkable_line(m.map, at, way, steps as f32);
+                let to = self.landing(m.map, Target::Hero(id), at, to);
                 self.throw_hero(id, to, motion, now);
-                self.tell_impact(id, 0, None, SkillImpact::Displace { cell: to, motion });
+                self.tell_impact(
+                    id,
+                    0,
+                    None,
+                    SkillImpact::Displace {
+                        at: to.to_array(),
+                        motion,
+                    },
+                );
                 self.refresh(id);
             }
         }

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use data::Job;
-use glam::IVec2;
+use glam::{IVec2, Vec2};
 use net::{Arg, Down, Line, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use rules::gear::Gear;
 use rules::geo::{Ground, paces as far};
@@ -242,7 +242,7 @@ impl Map {
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
-    fn can_jump(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+    fn can_jump(&self, fly: bool, from: Vec2, to: Vec2) -> bool {
         let altitude = |c| match fly.then(|| self.landing(c)).flatten() {
             Some(on) => self.altitude(on),
             None => self.altitude(c),
@@ -646,8 +646,10 @@ struct Player {
     move_savings: f64,
     /// The walk it is on, to charge a step only for the ground it covers.
     walk: rules::geo::Walk,
+    /// Where on its cell and between cells it stands, or lands.
+    at: Vec2,
     /// Its last jump: from where, to where, how long it takes and until when it's in the air.
-    jump: Option<(IVec2, IVec2, f64, f64)>,
+    jump: Option<(Vec2, Vec2, f64, f64)>,
     speed_preview: bool,
     editing: bool,
     no_cooldowns: bool,
@@ -737,7 +739,7 @@ impl Player {
     fn put_back(&self) {
         self.tell(Down::Place {
             map: self.hero.map,
-            cell: self.hero.cell,
+            at: self.at.to_array(),
             scroll: false,
         });
     }
@@ -1234,10 +1236,12 @@ impl World {
         self.map(map).is_some_and(|m| m.can_step(from, to))
     }
 
-    fn can_move(&mut self, map: MapId, fly: bool, from: IVec2, to: IVec2, step: net::Step) -> bool {
+    fn can_move(&mut self, map: MapId, fly: bool, from: Vec2, to: Vec2, step: net::Step) -> bool {
         self.map(map).is_some_and(|m| match step {
             net::Step::Jump => m.can_jump(fly, from, to),
-            net::Step::Walk | net::Step::Run | net::Step::Charge => m.can_walk(fly, from, to),
+            net::Step::Walk | net::Step::Run | net::Step::Charge => {
+                m.can_walk(fly, rules::geo::cell(from), rules::geo::cell(to))
+            }
         })
     }
 
@@ -1391,7 +1395,7 @@ impl World {
             look: p.look,
             face: p.hero.face,
             spouse: p.hero.spouse.clone(),
-            cell: p.hero.cell,
+            at: p.at.to_array(),
             gesture: p.gesture,
             dead: p.dead(),
             effects: p.effects(self.now()),
@@ -1591,6 +1595,7 @@ impl World {
             hero.name, hero.map, hero.cell
         );
         let map = hero.map;
+        let at = IVec2::from_array(hero.cell).as_vec2();
         let mut player = Player {
             thief_comes: 0.0,
             account,
@@ -1611,6 +1616,7 @@ impl World {
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
             walk: rules::geo::Walk::default(),
+            at,
             jump: None,
             speed_preview: false,
             editing: false,
@@ -2212,7 +2218,7 @@ impl World {
                 let mut wait = |(lo, hi): (u32, u32)| f64::from(lo + self.below(hi - lo));
                 let (startle, look) = if knows(q) {
                     (0.0, 0.0)
-                } else if sense::behind(facing, cell, at) {
+                } else if sense::behind(facing, cell.as_vec2(), at.as_vec2()) {
                     (wait(sense::STARTLE_MS), wait(bent.look_ms))
                 } else {
                     (0.0, wait(bent.look_ms))
@@ -3434,13 +3440,14 @@ impl World {
     fn send_to(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.players[&id].tell(Down::Place {
             map,
-            cell,
+            at: IVec2::from_array(cell).as_vec2().to_array(),
             scroll: false,
         });
         self.relocate(id, map, cell);
     }
 
-    fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
+    fn place_player(&mut self, id: u32, map: MapId, at: Vec2) -> &mut Player {
+        let cell = rules::geo::cell(at);
         let p = self.players.get_mut(&id).unwrap();
         if p.hero.map != map {
             p.fight
@@ -3449,8 +3456,9 @@ impl World {
                 .retain(|b| b.0 != rules::skill::SHADOW_STEP);
         }
         self.player_blocks
-            .move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
-        (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+            .move_role(id, (p.hero.map, p.cell()), (map, cell));
+        (p.hero.map, p.hero.cell, p.at) = (map, cell.to_array(), at);
+        (p.gesture, p.dirty) = (0, true);
         p.walk = rules::geo::Walk::default();
         p.jump = None;
         p
@@ -3483,7 +3491,7 @@ impl World {
             self.leave_team(id, false);
         }
         self.tell_watchers(id, Down::Gone(id));
-        let p = self.place_player(id, map, cell);
+        let p = self.place_player(id, map, IVec2::from_array(cell).as_vec2());
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.unseen.clear();
         p.monsters.clear();
@@ -4035,15 +4043,19 @@ impl World {
             | Up::SwapPlatforms(..)
             | Up::Leave { .. } => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
-            Up::Move { cell, step } => {
+            Up::Move { at, step } => {
                 let now = self.now();
                 let p = &self.players[&conn];
                 if now < p.displaced_until || p.flashes > 0 {
                     return;
                 }
-                let (map, from) = (p.hero.map, p.cell());
-                let to = IVec2::from_array(cell);
-                let d = far(from, to);
+                let to = Vec2::from_array(at);
+                if !to.is_finite() {
+                    return;
+                }
+                let (map, from) = (p.hero.map, p.at);
+                let (left, cell) = (p.cell(), rules::geo::cell(to));
+                let d = far(left, cell);
                 let st = &p.fight.status;
                 let haste = if st.hasted(now) {
                     f64::from(st.haste_scale.max(1.0))
@@ -4079,7 +4091,9 @@ impl World {
                 let (cost, walk) = match step {
                     _ if p.speed_preview && !p.dead() => (0.0, rules::geo::Walk::default()),
                     net::Step::Jump if !p.dead() => (air, rules::geo::Walk::default()),
-                    _ => p.walk.step(from, to, cell_ms),
+                    // It stopped on the cell it is on.
+                    _ if d == 0 => (0.0, p.walk),
+                    _ => p.walk.step(left, cell, cell_ms),
                 };
                 let (stunned, fly) = (st.stunned(now), st.flying(now));
                 // The client learns its steed is winded a round trip late: charge on for a second.
@@ -4101,9 +4115,9 @@ impl World {
                     p.put_back();
                     return;
                 }
-                let p = self.place_player(conn, map, cell);
+                let p = self.place_player(conn, map, to);
                 p.walk = walk;
-                p.fight.front = rules::geo::facing(from, to);
+                p.fight.front = rules::geo::heading(to - from);
                 p.jump = (step == net::Step::Jump).then(|| {
                     p.fight.jumped_at = now + air;
                     p.fight.status.cylinder.pause(now, now + air);
@@ -4115,7 +4129,7 @@ impl World {
                     p.fight
                         .spend_vigor(d as u32 * rules::gear::CHARGE_VIGOR, now);
                 }
-                self.cancel_trade_if_far(conn, to);
+                self.cancel_trade_if_far(conn, cell);
                 self.close_booth(conn);
                 if let Some(owner) = self.players[&conn].viewing_booth {
                     let too_far = self
@@ -4123,34 +4137,27 @@ impl World {
                         .get(&owner)
                         .and_then(|o| o.booth.as_ref())
                         .and_then(|b| self.npcs.get(&b.npc))
-                        .is_none_or(|n| far(to, n.cell) > VIEW);
+                        .is_none_or(|n| far(cell, n.cell) > VIEW);
                     if too_far {
                         self.close_booth_view(conn);
                     }
                 }
-                self.tell_watchers(
-                    conn,
-                    Down::Moved {
-                        id: conn,
-                        cell,
-                        step,
-                    },
-                );
+                self.tell_watchers(conn, Down::Moved { id: conn, at, step });
                 self.refresh(conn);
                 if step == net::Step::Jump {
                     self.jump_to_daggers(conn);
                 }
                 self.take_up(now);
             }
-            Up::CutJump(cell) => {
+            Up::CutJump(at) => {
                 let now = self.now();
                 let p = &self.players[&conn];
-                let (map, at) = (p.hero.map, IVec2::from_array(cell));
+                let (map, at) = (p.hero.map, Vec2::from_array(at));
                 // The rest of its time in the air is given back.
                 let rest = p.jump.and_then(|(from, to, air, lands)| {
-                    let (way, off) = ((to - from).as_vec2(), (at - from).as_vec2());
+                    let (way, off) = (to - from, at - from);
                     let along = (off.dot(way) / way.length_squared()).clamp(0.0, 1.0);
-                    let over = p.cell() == to && now < lands && off.distance(way * along) <= 1.0;
+                    let over = p.at == to && now < lands && off.distance(way * along) <= 1.5;
                     let flown = rules::geo::pixels(from, at) / rules::geo::pixels(from, to);
                     over.then_some(air * f64::from((1.0 - flown).max(0.0)))
                 });
@@ -4158,13 +4165,19 @@ impl World {
                 if p.dead()
                     || now < p.displaced_until
                     || p.fight.status.stunned(now)
-                    || !self.walkable(map, at)
+                    || !self.walkable(map, rules::geo::cell(at))
                 {
                     return;
                 }
-                self.place_player(conn, map, cell).move_savings += rest;
+                self.place_player(conn, map, at).move_savings += rest;
                 self.leave_daggers(conn);
-                self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
+                self.tell_watchers(
+                    conn,
+                    Down::JumpCut {
+                        id: conn,
+                        at: at.to_array(),
+                    },
+                );
                 self.refresh(conn);
             }
             Up::Flashed => {
@@ -4858,7 +4871,7 @@ impl World {
             p.apply_inv(&inv);
             p.tell(Down::Place {
                 map,
-                cell: at,
+                at: IVec2::from_array(at).as_vec2().to_array(),
                 scroll: true,
             });
             self.relocate(id, map, at);

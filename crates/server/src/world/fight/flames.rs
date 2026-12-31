@@ -124,7 +124,7 @@ impl World {
 
     /// The flames of one who died go to the nearest enemy.
     fn spread(&mut self, flames: Vec<Flame>, by: u32, dead: Target, now: f64) {
-        let Some(from) = self.target_cell(dead).map(|c| c.as_vec2()) else {
+        let Some(from) = self.target_spot(dead) else {
             return;
         };
         if !self.alive(Target::Hero(by)) {

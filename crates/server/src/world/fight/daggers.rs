@@ -31,21 +31,18 @@ pub(in crate::world) struct Twirl {
 
 /// Where `hero` is, on its way too when it jumps or pounces.
 fn spot(hero: &Player, now: f64) -> Vec2 {
-    let cell = hero.cell();
     if let Some((from, to, since)) = hero.fight.leap
-        && to == cell
+        && to == hero.at
         && now < since + LEAP_MS
     {
-        return from
-            .as_vec2()
-            .lerp(to.as_vec2(), ((now - since) / LEAP_MS) as f32);
+        return from.lerp(to, ((now - since) / LEAP_MS) as f32);
     }
-    match hero.jump.filter(|&(_, to, ..)| to == cell) {
+    match hero.jump.filter(|&(_, to, ..)| to == hero.at) {
         Some((from, to, air, until)) => {
             let left = ((until - crate::world::AIR_SLACK_MS - now) / air).clamp(0.0, 1.0) as f32;
-            to.as_vec2().lerp(from.as_vec2(), left)
+            to.lerp(from, left)
         }
-        None => cell.as_vec2(),
+        None => hero.at,
     }
 }
 
@@ -145,8 +142,8 @@ impl World {
             }
         };
         let map = self.maps.get(&p.hero.map)?.as_ref()?;
-        let to = by_dagger(dagger.round().as_ivec2(), at.into(), |c| map.walkable(c));
-        Some(Aim::Ground(to.as_vec2().to_array()))
+        let to = by_dagger(dagger, at.into(), |c| map.walkable(c));
+        Some(Aim::Ground(to.to_array()))
     }
 
     /// Each hero takes up the daggers of its own that it came to: it can pounce again, and turns
@@ -159,7 +156,7 @@ impl World {
                 None => {
                     now >= p.since + falls_ms(p.skill)
                         && now >= hero.fight.jumped_at
-                        && geo::within(hero.cell().as_vec2(), p.at, DAGGER_REACH)
+                        && geo::within(hero.at, p.at, DAGGER_REACH)
                 }
             };
             leaves_dagger(p.skill)
@@ -202,7 +199,7 @@ impl World {
         let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
             return;
         };
-        let (cell, is) = (hero.cell(), spot(hero, now));
+        let (at, is) = (hero.at, spot(hero, now));
         let was = twirl.was;
         let meets = |at: Vec2| geo::way(was, is).any(|hero| geo::within(at, hero, TWIRL_REACH));
         let met: Vec<Target> = self
@@ -212,7 +209,7 @@ impl World {
             .collect();
         for on in met {
             let roll = self.blow(by, rank.close_share, on, now);
-            let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
+            let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), at);
             self.schedule_hit(now.max(twirl.since + TWIRL_CUT_MS), &sp, on, Some(roll));
             twirl.met.push(on);
         }
@@ -234,7 +231,7 @@ impl World {
     /// at once.
     pub(in crate::world) fn jump_to_daggers(&mut self, by: u32) {
         let hero = &self.players[&by];
-        let (lands, at) = (hero.fight.jumped_at, hero.cell().as_vec2());
+        let (lands, at) = (hero.fight.jumped_at, hero.at);
         let mut any = false;
         for p in &mut self.placed {
             if p.by == by
@@ -272,8 +269,8 @@ impl World {
         let Some(to) = sp.dest.filter(|_| sp.id == POUNCE) else {
             return Vec::new();
         };
-        self.player(sp.by).fight.leap = Some((sp.stood(), to, now));
-        let (from, way) = (sp.stood().as_vec2(), (to - sp.stood()).as_vec2());
+        self.player(sp.by).fight.leap = Some((sp.from, to, now));
+        let (from, way) = (sp.from, to - sp.from);
         let (mut caught, mut dues) = (Vec::new(), Vec::new());
         for p in &mut self.placed {
             if p.by != sp.by || !leaves_dagger(p.skill) || p.takes.is_some() {
@@ -296,15 +293,11 @@ impl World {
         caught
     }
 
-    /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or by the dagger.
-    pub(super) fn pounce_way(
-        &self,
-        cell: IVec2,
-        aim: Aim,
-    ) -> Option<(IVec2, Option<(IVec2, IVec2)>)> {
+    /// Where Pounce from `from` lands: at the back of the one it is aimed at, or by the dagger.
+    pub(super) fn pounce_way(&self, from: Vec2, aim: Aim) -> Option<(Vec2, Option<(Vec2, Vec2)>)> {
         let to = match aim {
             Aim::Role(target) => {
-                let at = self.target_cell(target)?;
+                let at = self.target_spot(target)?;
                 let (front, map) = match target {
                     Target::Hero(q) => (self.players[&q].fight.front, self.players[&q].hero.map),
                     Target::Monster(m) => (self.monsters[&m].duty.facing, self.monsters[&m].map),
@@ -312,10 +305,10 @@ impl World {
                 let map = self.maps.get(&map)?.as_ref()?;
                 back_of(at, front, |c| map.walkable(c))?
             }
-            Aim::Ground(at) => Vec2::from_array(at).round().as_ivec2(),
+            Aim::Ground(at) => at.into(),
             Aim::Me => return None,
         };
-        Some((to, (to != cell).then_some((cell, to))))
+        Some((to, (to != from).then_some((from, to))))
     }
 
     /// The leap of `sp`, Pounce or BuriedBlade, lands, and its blow is settled: a plain one, or
@@ -352,9 +345,9 @@ impl World {
             _ => {}
         }
         // Its client foresaw where, by which way the enemy seemed to face.
-        let cell = self.players[&id].hero.cell;
+        let at = self.players[&id].at.to_array();
         let step = net::Step::Jump;
-        self.players[&id].tell(Down::Moved { id, cell, step });
+        self.players[&id].tell(Down::Moved { id, at, step });
     }
 
     /// The dagger `sp` throws skips from the one aimed at to the nearest it hasn't struck, and
@@ -365,10 +358,10 @@ impl World {
             return;
         };
         let share = rank.weapon_share().unwrap_or(100);
-        let (mut at, mut from, mut came) = (now + THROW_MS, sp.stood(), sp.stood());
+        let (mut at, mut from, mut came) = (now + THROW_MS, sp.from, sp.from);
         let (mut met, mut next) = (Vec::new(), Some(first));
         while let Some(target) = next
-            && let Some(to) = self.target_cell(target)
+            && let Some(to) = self.target_spot(target)
         {
             let gear = Some([dagger.1; 2]);
             self.tell_flight(sp, from, target, at - now, gear);
@@ -380,13 +373,13 @@ impl World {
             met.push(target);
             next = None;
             if met.len() <= rank.times as usize {
-                let near = self.around(sp.by, to.as_vec2(), rank.range, geo::MOST, None, now);
+                let near = self.around(sp.by, to, rank.range, geo::MOST, None, now);
                 next = near.into_iter().find(|t| !met.contains(t));
             }
         }
         self.hand_keeps(sp.by, dagger.0, now + FLIES_MS);
         let map = self.players[&sp.by].hero.map;
-        let end = self.walkable_line(map, from, (from - came).as_vec2(), SKIP_PAST);
+        let end = self.walkable_line(map, from, from - came, SKIP_PAST as f32);
         let mut falls = Spell::new(sp.by, sp.id, sp.level, sp.aim, from);
         (falls.dest, falls.dagger) = (Some(end), Some(dagger));
         self.schedule(at, Pending::Spell(Box::new(falls)));
@@ -396,7 +389,7 @@ impl World {
     pub(super) fn dagger_falls(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
         if let (Some(end), Some(dagger)) = (sp.dest, sp.dagger) {
             let ms = f64::from(rank.step_secs) * 1000.0;
-            let (at, what) = (end.as_vec2(), (sp.by, sp.id, sp.level));
+            let (at, what) = (end, (sp.by, sp.id, sp.level));
             self.lay_dagger(what, (at, sp.from - at, dagger), ms, now);
         }
     }
@@ -407,7 +400,7 @@ impl World {
             return;
         };
         let p = self.player(sp.by);
-        let at = p.cell().as_vec2();
+        let at = p.at;
         let share = rank.weapon_share().unwrap_or(100);
         p.fight.status.give_buff(sp.id, share, now + SWIFT_MS);
         let ms = f64::from(rank.times) * 1000.0;
@@ -424,13 +417,13 @@ impl World {
         if now + SLACK_MS < fight.next_cast.max(self.placed[i].since + STEP_BACK_MS) {
             return true;
         }
-        let cell = self.placed[i].cell();
-        let aim = Aim::Ground(cell.as_vec2().to_array());
+        let at = self.placed[i].at;
+        let aim = Aim::Ground(at.to_array());
         let p = self.player(id);
         p.gesture = 0;
         p.fight.chanted(now, STEP, CAST_MS);
         self.tell_watchers(id, cast_told(id, SWALLOW_RETURN, level, aim));
-        self.carry(id, cell);
+        self.carry(id, at);
         self.leap_to(id, i, now);
         true
     }

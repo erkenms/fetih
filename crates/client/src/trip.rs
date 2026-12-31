@@ -45,7 +45,7 @@ impl Game {
         self.leave_be();
         self.spell = None;
         self.landing_action = None;
-        self.pending_jump_mark = None;
+        self.pending_jump_mark = false;
         self.pending_booth = None;
         self.hero.halt();
         self.trip = Some(Trip {

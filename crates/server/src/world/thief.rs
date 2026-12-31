@@ -280,8 +280,8 @@ impl World {
                     if long >= least as f32
                         && map.region_at(to) == map.region_at(cell)
                         && geo::can_leap(
-                            cell,
-                            to,
+                            cell.as_vec2(),
+                            to.as_vec2(),
                             most as f32,
                             |c| map.walkable(c),
                             |c| map.altitude(c),
@@ -335,7 +335,7 @@ impl World {
         }
         let to = ranked[self.below(good) as usize].1;
         if leaps {
-            let ms = leap_ms(cell, to);
+            let ms = leap_ms(cell.as_vec2(), to.as_vec2());
             let rest = self.between(LEAP_EVERY_MS);
             let t = self.thief(id);
             (t.leaps_at, t.strides) = (now + ms + rest, ms);

@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
 use net::{ArenaState, Down, Harm, SkillImpact, Step, Up};
+use rules::geo;
 
 use crate::hero::{GHOST_MS, Hero, Profession};
 use crate::monster::Monster;
@@ -16,12 +17,16 @@ use crate::role::{self, Model, RoleDb};
 use crate::skill::{self, Skill};
 use crate::ui::path::{Goal, Spot};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
-use crate::world::World;
+use crate::world::{World, cells_between};
 use crate::zoomnum::{self, ZoomNum};
 use crate::{Game, GroundItem, Target};
 
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
+/// Two places this near are the same one, in cells.
+pub(crate) const SAME: f32 = 0.05;
+/// Another's dash that ends this near where the server says it does is put right on its way.
+const DASH_OFF: f32 = 2.0;
 /// The messengers' spells in `MagicEffect.ini`.
 const BOLT_CAST: &str = "Intone-1";
 const BOLT: &str = "Thunder-2";
@@ -81,7 +86,8 @@ impl Drop for Online {
 #[derive(Default)]
 struct Sent {
     speed_preview: bool,
-    cell: IVec2,
+    /// Where the server knows the hero to be, in cells.
+    at: Vec2,
     gesture: u32,
 }
 
@@ -529,7 +535,7 @@ impl Online {
             }
         });
         let sent = Sent {
-            cell: IVec2::from_array(hero.cell),
+            at: IVec2::from_array(hero.cell).as_vec2(),
             ..Sent::default()
         };
         Self {
@@ -561,9 +567,9 @@ impl Online {
         let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
     }
 
-    /// A skill put the hero on `cell`, as the server knows.
-    pub(crate) fn stands(&mut self, cell: IVec2) {
-        self.sent.cell = cell;
+    /// A skill put the hero on `at`, as the server knows.
+    pub(crate) fn stands(&mut self, at: Vec2) {
+        self.sent.at = at;
     }
 
     fn sync_move(&mut self, h: &mut Hero, world: &World) {
@@ -576,26 +582,38 @@ impl Online {
         }
         // The server dashes the hero itself, over cells a walk can't enter.
         if let Some(to) = h.dash_dest() {
-            self.sent.cell = to;
+            self.sent.at = to;
             return;
         }
-        let (to, step) = match h.jump_dest() {
-            Some(to) => (to, Step::Jump),
-            None if h.charging() => (h.cell, Step::Charge),
-            None if !h.dead() && h.run => (h.cell, Step::Run),
-            None => (h.cell, Step::Walk),
-        };
-        // The server turns back a step onto a cell no one stands on; wait for the next.
-        if to != self.sent.cell && world.enterable(h.aloft, to) {
-            if step == Step::Charge {
-                h.spend_vigor((to - self.sent.cell).abs().max_element() as u32);
-            }
-            self.sent.cell = to;
-            self.send(Up::Move {
-                cell: to.to_array(),
-                step,
-            });
+        let jump = h.jump_dest();
+        if jump == Some(self.sent.at) {
+            return;
         }
+        let at = world.cell_at(h.pos);
+        let left = geo::cell(self.sent.at);
+        let rests = jump.is_some() || h.rests();
+        let gone = h.cell != left || rests && at.distance(self.sent.at) > SAME;
+        // The server turns back a step onto a cell no one stands on; wait for the next.
+        if gone && world.enterable(h.aloft, geo::cell(at)) {
+            let step = if h.charging() {
+                h.spend_vigor((h.cell - left).abs().max_element() as u32);
+                Step::Charge
+            } else if !h.dead() && h.run {
+                Step::Run
+            } else {
+                Step::Walk
+            };
+            self.step(at, step);
+        }
+        if let Some(to) = jump {
+            self.step(to, Step::Jump);
+        }
+    }
+
+    fn step(&mut self, to: Vec2, step: Step) {
+        self.sent.at = to;
+        let at = to.to_array();
+        self.send(Up::Move { at, step });
     }
 
     pub fn peer_mut(&mut self, id: u32) -> Option<&mut Peer> {
@@ -671,7 +689,7 @@ impl Game {
         self.ui.close_shop();
         self.ui.close_face();
         self.ui.booth_ask = None;
-        o.sent.cell = self.hero.cell;
+        o.sent.at = self.world.cell_at(self.hero.pos);
     }
 
     pub(crate) fn send(&mut self, msg: Up) {
@@ -687,7 +705,7 @@ impl Game {
     /// Tells the server the hero went through a portal.
     pub(crate) fn send_portal(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        self.online.sent.cell = cell;
+        self.online.stands(cell.as_vec2());
         self.send(Up::Portal {
             map,
             cell: cell.to_array(),
@@ -697,7 +715,7 @@ impl Game {
     /// Asks the server to put the hero where the developer panel did.
     pub(crate) fn send_teleport(&mut self) {
         let (map, cell) = (self.world.id, self.hero.cell);
-        self.online.sent.cell = cell;
+        self.online.stands(cell.as_vec2());
         self.send_command(net::Command::Teleport {
             map,
             cell: cell.to_array(),
@@ -730,14 +748,14 @@ impl Game {
         (h.profession.0, h.level, h.exp, h.hp, h.mp)
     }
 
-    pub(crate) fn fatal_attack(&mut self, id: u32, cell: IVec2, facing: f32, now: f64) {
+    pub(crate) fn fatal_attack(&mut self, id: u32, at: Vec2, facing: f32, now: f64) {
         if id == self.online.id {
-            self.online.sent.cell = cell;
+            self.online.stands(at);
         }
         let Some((hero, model)) = self.online.actor_mut(id, &mut self.hero, &mut self.model) else {
             return;
         };
-        hero.blink(&self.world, cell, now);
+        hero.blink(&self.world, at, now);
         hero.fatal_attack(now, facing);
         // `CRole::CtrlAction` leaves a still of a random frame of 915–917 where the hero lands,
         // three at most (`CPlayer::AddImage`).
@@ -789,16 +807,21 @@ impl Game {
         }
     }
 
-    /// The hero breaks off its jump over `cell`.
-    pub(crate) fn send_cut_jump(&mut self, cell: IVec2) {
-        self.send_synced(Up::CutJump(cell.to_array()));
-        self.online.sent.cell = cell;
+    /// The hero breaks off its jump over `at`.
+    pub(crate) fn send_cut_jump(&mut self, at: Vec2) {
+        self.send_synced(Up::CutJump(at.to_array()));
+        self.online.stands(at);
     }
 
     /// The hero casts `skill` at `aim`: what comes of it the server says.
     pub(crate) fn send_cast(&mut self, skill: u32, aim: net::Aim) {
+        self.send_cast_from(skill, aim, self.world.cell_at(self.hero.pos));
+    }
+
+    /// The same, `from` where it comes down out of a jump.
+    pub(crate) fn send_cast_from(&mut self, skill: u32, aim: net::Aim, from: Vec2) {
         let guards = self.spell_guards;
-        let from = self.world.cell_at(self.hero.pos).to_array();
+        let from = from.to_array();
         self.send_synced(Up::Cast {
             skill,
             aim,
@@ -1025,24 +1048,24 @@ impl Game {
         }
         self.hook((by, spell), self.online.role(id), now);
         // What else it does to the hero the server sends as its numbers and status.
-        let Displace { cell, motion } = impact else {
+        let Displace { at, motion } = impact else {
             return;
         };
-        let cell = IVec2::from_array(cell);
+        let at = Vec2::from_array(at);
         if mine {
-            self.online.sent.cell = cell;
+            self.online.stands(at);
             if self.hero.dead() && motion != net::Displacement::Landing {
                 return;
             }
             if self.hero.hp == 0 && !self.hero.dead() {
-                self.hero.teleport(&self.world, cell, now);
+                self.hero.teleport(&self.world, at, now);
                 return;
             }
         }
         let from = self.online.actor_pos(by, self.hero.pos);
         let actor = (self.online).actor_mut(id, &mut self.hero, &mut self.model);
         if let Some((hero, model)) = actor {
-            hero.displace(cell, motion, from, now, &self.world, &self.db, model);
+            hero.displace(at, motion, from, now, &self.world, &self.db, model);
         }
     }
 
@@ -1082,7 +1105,7 @@ impl Game {
         by: u32,
         (skill, level): (u32, usize),
         aim: net::Aim,
-        leg: Option<(net::Cell, f64, Option<[u32; 2]>)>,
+        leg: Option<(net::Point, f64, Option<[u32; 2]>)>,
         now: f64,
     ) {
         use crate::Aim;
@@ -1132,9 +1155,9 @@ impl Game {
         let mut arrows = Vec::new();
         let mut start = now;
         let mut thrust = false;
-        let (from, lift, facing) = if let Some((cell, delay, gear)) = leg {
+        let (from, lift, facing) = if let Some((at, delay, gear)) = leg {
             start += delay;
-            let from = self.world.cell_to_world(IVec2::from_array(cell));
+            let from = self.world.point_at(Vec2::from_array(at));
             if let Some([weapon, ammo]) = gear {
                 let target = aim.target().unwrap_or(Target::Peer(o.id));
                 let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
@@ -1174,34 +1197,28 @@ impl Game {
                 i.0 == by && matches!(i.4, crate::Still::Shadow(_))
             };
             if skill == skill::SHADOW_STEP && self.combo_images.iter().any(shadow) {
-                let cell = self.world.world_to_cell(to);
-                return self.leave_shadow(Some(by), cell, now);
+                let at = self.world.cell_at(to);
+                return self.leave_shadow(Some(by), at, now);
             }
             if skill == skill::SWALLOW_RETURN && aim != Aim::Hero && aim.target().is_none() {
-                let cell = self.world.world_to_cell(to);
-                return self.flies_to(Some(by), cell, now);
+                let at = self.world.cell_at(to);
+                return self.flies_to(Some(by), at, now);
             }
             let back = (o.peers.iter().find(|p| p.id == by))
                 .filter(|_| skill::stabs_back(skill))
                 .and_then(|p| {
                     let (hero, monsters) = (&self.hero, &self.monsters);
-                    let from = p.hero.cell;
+                    let from = self.world.cell_at(p.hero.pos);
                     crate::daggers::pounce_way(&self.world, hero, monsters, &o.peers, from, aim)
                 });
             let Some(p) = o.peer_mut(by) else { return };
             let facing = p.hero.facing_to(to);
-            let (from, aim_at) = (p.hero.cell, self.world.cell_at(to));
+            let (from, aim_at) = (self.world.cell_at(p.hero.pos), self.world.cell_at(to));
             let hands = [p.model.right_id(), p.model.left_id()]
                 .into_iter()
                 .flatten();
             thrust = skill == skill::EAGLE_EYE
-                && skill::eagle_thrust(
-                    hands,
-                    from,
-                    aim_at.round().as_ivec2(),
-                    matches!(aim, Aim::Ground(_)),
-                    flying,
-                );
+                && skill::eagle_thrust(hands, from, aim_at, matches!(aim, Aim::Ground(_)), flying);
             let action = match thrust {
                 true => rules::gear::thrust(p.model.stance()),
                 false => art.action,
@@ -1212,13 +1229,13 @@ impl Game {
             } else {
                 let ground = |c| self.world.what(c);
                 let mounted = p.hero.mounted;
-                let to = (from.as_vec2(), aim_at);
-                skill::way((magic.sort, rank.distance), from, to, mounted, ground)
+                let to = (from, aim_at);
+                skill::way((magic.sort, rank.distance), to, mounted, ground)
             };
             if let Some(way) = way {
                 if skill == skill::SHADOW_STEP {
                     let pose = p.hero.pose(now, &mut p.model, &self.db);
-                    let pose = crate::over_cell(pose, from, &self.world);
+                    let pose = crate::over_cell(pose, geo::cell(from), &self.world);
                     let still = crate::Still::Shadow(p.hero.leap(now));
                     self.puffs.push((crate::SMOKE, crate::raised(&pose), now));
                     let life = f64::from(rank.numbers.step_secs) * 1000.0;
@@ -1311,22 +1328,24 @@ impl Game {
     }
 
     fn apply(&mut self, msg: Down, now: f64) {
-        if let Down::Place { map, cell, scroll } = msg {
-            let cell = IVec2::from_array(cell);
+        if let Down::Place { map, at, scroll } = msg {
+            let at = Vec2::from_array(at);
             if map != self.world.id {
-                if let Err(e) = self.change_map(map, Some(cell), now) {
+                if let Err(e) = self.change_map(map, Some(geo::cell(at)), now) {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
+                } else {
+                    self.hero.blink(&self.world, at, now);
                 }
             } else {
                 self.hero.halt();
-                self.hero.teleport(&self.world, cell, now);
+                self.hero.teleport(&self.world, at, now);
                 self.pounced.clear();
             }
             // Only a scroll's flight is shown; portals, guides and revivals just put the hero there.
             if scroll {
                 self.arrive(now);
             }
-            self.online.sent.cell = self.hero.cell;
+            self.online.sent.at = self.world.cell_at(self.hero.pos);
             return;
         }
         let o = &mut self.online;
@@ -1755,11 +1774,11 @@ impl Game {
                     self.refresh_model();
                 }
             }
-            Down::FatalStrike { id, cell, facing } => {
+            Down::FatalStrike { id, at, facing } => {
                 if id == o.id {
                     o.send(Up::Flashed);
                 }
-                self.fatal_attack(id, IVec2::from_array(cell), facing, now)
+                self.fatal_attack(id, Vec2::from_array(at), facing, now)
             }
             Down::Critical { by, target } => self.critical = Some((by, target, now)),
             Down::Dodged { id, .. } | Down::Blocked { id } => {
@@ -1992,18 +2011,11 @@ impl Game {
                         });
                     }
                     SkillImpact::Displace {
-                        cell,
+                        at,
                         motion: net::Displacement::Knockup,
-                    } => self.knock_up(i, IVec2::from_array(cell), from, now),
-                    SkillImpact::Displace { cell, motion } if m.alive() || m.just_died(now) => {
-                        m.displace(
-                            now,
-                            IVec2::from_array(cell),
-                            motion,
-                            from,
-                            &self.vfs,
-                            &self.db,
-                        );
+                    } => self.knock_up(i, geo::cell(at.into()), from, now),
+                    SkillImpact::Displace { at, motion } if m.alive() || m.just_died(now) => {
+                        m.displace(now, geo::cell(at.into()), motion, from, &self.vfs, &self.db);
                     }
                     _ => {}
                 }
@@ -2061,7 +2073,7 @@ impl Game {
                 id,
                 by,
                 skill,
-                cell,
+                at,
                 toward,
                 gear,
                 age,
@@ -2072,7 +2084,7 @@ impl Game {
                     id,
                     by,
                     skill,
-                    cell: IVec2::from_array(cell),
+                    at: Vec2::from_array(at),
                     toward: Vec2::from_array(toward),
                     gear,
                     hits,
@@ -2087,7 +2099,7 @@ impl Game {
                     } else {
                         crate::keg::Break::Chip
                     };
-                    self.splinters.push((keg.cell, now, kind));
+                    self.splinters.push((keg.at, now, kind));
                 }
             }
             Down::Unplaced { id, spent } => {
@@ -2127,7 +2139,7 @@ impl Game {
                 look,
                 face,
                 spouse,
-                cell,
+                at,
                 gesture,
                 dead,
                 effects,
@@ -2137,12 +2149,8 @@ impl Game {
                 let Some(mut model) = model(&self.db, look) else {
                     return;
                 };
-                let mut hero = Hero::new(
-                    &self.world,
-                    IVec2::from_array(cell),
-                    Profession(profession),
-                    level,
-                );
+                let mut hero = Hero::unplaced(Profession(profession), level);
+                hero.blink(&self.world, Vec2::from_array(at), 0.0);
                 hero.remote = true;
                 hero.body = look.body;
                 hero.effects = effects;
@@ -2287,35 +2295,34 @@ impl Game {
                     p.hero.revive(now);
                 }
             }
-            Down::Moved { id, cell, .. } if id == o.id => {
-                let cell = IVec2::from_array(cell);
-                self.pounce_lands(cell, now);
+            Down::Moved { id, at, .. } if id == o.id => {
+                self.pounce_lands(Vec2::from_array(at), now);
             }
-            Down::Moved { id, cell, step } => {
+            Down::Moved { id, at, step } => {
                 let Some(p) = o.peer_mut(id) else { return };
-                let cell = IVec2::from_array(cell);
-                if (cell - p.hero.cell).abs().max_element() > LOST {
-                    p.hero.teleport(&self.world, cell, now);
-                } else if p.hero.dash_dest() == Some(cell)
-                    || (step == Step::Jump
-                        && (p.hero.jump_dest() == Some(cell)
-                            || (!p.hero.is_moving() && p.hero.cell == cell)))
-                {
-                    // Its dash or jump already lands there.
+                let at = Vec2::from_array(at);
+                let to = self.world.point_at(at);
+                let stands = || !p.hero.is_moving() && cells_between(p.hero.pos, to) <= SAME;
+                if (geo::cell(at) - p.hero.cell).abs().max_element() > LOST {
+                    p.hero.teleport(&self.world, at, now);
+                } else if (p.hero.dash_dest()).is_some_and(|end| end.distance(at) < DASH_OFF) {
+                    p.hero.lands_on(at);
+                } else if step == Step::Jump && (p.hero.jump_dest() == Some(at) || stands()) {
+                    // Its jump already lands there.
                 } else if step == Step::Jump {
-                    p.hero.jump_to(cell);
+                    p.hero.jump_to(at);
                 } else if step == Step::Charge {
                     p.hero.stop_gesture(now);
-                    p.hero.charge_to_point(self.world.cell_to_world(cell));
+                    p.hero.charge_to_point(to);
                 } else {
                     p.hero.stop_gesture(now);
                     p.hero.run = step == Step::Run;
-                    p.hero.walk_to_point(self.world.cell_to_world(cell));
+                    p.hero.walk_to_point(to);
                 }
             }
-            Down::JumpCut { id, cell } => {
+            Down::JumpCut { id, at } => {
                 if let Some(p) = o.peer_mut(id) {
-                    p.hero.cut_jump(IVec2::from_array(cell), now);
+                    p.hero.cut_jump(Vec2::from_array(at), now);
                 }
             }
             Down::Looked { id, look } => {
@@ -2642,26 +2649,26 @@ mod tests {
         let Some(mut g) = crate::test_game() else {
             return;
         };
-        let place = |map, cell, scroll| net::Down::Place { map, cell, scroll };
+        let place = |map, at, scroll| net::Down::Place { map, at, scroll };
         let twin = net::MapId::by_key("twin_city").unwrap();
         let desert = net::MapId::by_key("desert_city").unwrap();
         let center = net::MapId::by_key("job_center").unwrap();
-        g.apply(place(center, [51, 71], true), 0.);
+        g.apply(place(center, [51.0, 71.0], true), 0.);
         assert!(g.front.is_none());
         // Through a portal or a guide, no gust.
-        g.apply(place(desert, [900, 640], false), 0.);
+        g.apply(place(desert, [900.0, 640.0], false), 0.);
         assert!(g.front.is_none());
-        g.apply(place(twin, [310, 277], false), 0.);
-        g.apply(place(desert, [900, 640], true), 0.);
+        g.apply(place(twin, [310.0, 277.0], false), 0.);
+        g.apply(place(desert, [900.0, 640.0], true), 0.);
         assert!(g.front.take().is_some());
-        g.apply(place(desert, [902, 640], false), 0.);
+        g.apply(place(desert, [902.0, 640.0], false), 0.);
         assert!(g.front.is_none());
-        g.apply(place(desert, [499, 650], true), 0.);
+        g.apply(place(desert, [499.0, 650.0], true), 0.);
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
-        g.apply(place(twin, [310, 277], true), 0.);
+        g.apply(place(twin, [310.0, 277.0], true), 0.);
         assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Dragon);
-        g.apply(place(center, [51, 71], true), 0.);
+        g.apply(place(center, [51.0, 71.0], true), 0.);
         assert!(g.front.is_none());
     }
 
@@ -2737,7 +2744,7 @@ mod tests {
                 look: game.hero_look(),
                 face: 0,
                 spouse: None,
-                cell: cell.to_array(),
+                at: cell.as_vec2().to_array(),
                 gesture: 0,
                 dead: false,
                 effects: Default::default(),

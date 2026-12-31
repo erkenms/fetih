@@ -2,7 +2,7 @@
 //! jumping all round, and how soon it goes for one by its temper.
 
 use data::Temper;
-use glam::IVec2;
+use glam::{IVec2, Vec2};
 use rules::geo;
 
 /// Ahead is within 90° of where it faces, its sides to 120°, behind the rest; it sees this share
@@ -71,8 +71,8 @@ pub(super) fn range(sight: i32, facing: f32, from: IVec2, to: IVec2, noisy: Opti
 }
 
 /// Whether one at `to` is behind one at `from` facing `facing`.
-pub(super) fn behind(facing: f32, from: IVec2, to: IVec2) -> bool {
-    from != to && off(facing, geo::facing(from, to)).abs() > AHEAD_DEG
+pub(super) fn behind(facing: f32, from: Vec2, to: Vec2) -> bool {
+    from != to && off(facing, geo::heading(to - from)).abs() > AHEAD_DEG
 }
 
 /// Degrees from `from` round to `to`, either way.
@@ -96,8 +96,8 @@ mod tests {
         assert!(front > side && side > back, "{front} {side} {back}");
         assert!(back <= 7.0);
         assert_eq!(seen(IVec2::NEG_X * 5, Some(2.0)), 14.0);
-        assert!(behind(ahead, at, at + IVec2::NEG_X));
-        assert!(!behind(ahead, at, at + IVec2::new(1, 1)));
+        assert!(behind(ahead, Vec2::ZERO, Vec2::NEG_X));
+        assert!(!behind(ahead, Vec2::ZERO, Vec2::ONE));
     }
 
     #[test]

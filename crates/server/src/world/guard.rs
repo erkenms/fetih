@@ -606,7 +606,7 @@ impl World {
             return false;
         };
         let haste = if self.hasty(id) { HASTE } else { 1.0 };
-        let flight = |to: IVec2| leap_ms(cell, to) / haste;
+        let flight = |to: IVec2| leap_ms(cell.as_vec2(), to.as_vec2()) / haste;
         let ahead = if m.duty.steady {
             at + (pace * flight(at) as f32).round().as_ivec2()
         } else {
@@ -633,8 +633,8 @@ impl World {
                     && c != cell
                     && paces(c, home) <= CHASE
                     && geo::can_leap(
-                        cell,
-                        c,
+                        cell.as_vec2(),
+                        c.as_vec2(),
                         LEAP_RANGE,
                         |c| map.walkable(c),
                         |c| map.altitude(c),
@@ -937,7 +937,7 @@ impl World {
 }
 
 /// How long a jump from `from` to `to` takes, a guard's as a hero's.
-pub(super) fn leap_ms(from: IVec2, to: IVec2) -> f64 {
+pub(super) fn leap_ms(from: Vec2, to: Vec2) -> f64 {
     let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
     f64::from(geo::JUMP_FRAMES * frame)
 }
@@ -1062,22 +1062,22 @@ mod tests {
 
     #[test]
     fn a_guard_at_ease_leaps_no_quicker_than_a_hero_jumps() {
-        let from = IVec2::new(100, 100);
+        let from = Vec2::new(100.0, 100.0);
         for to in [
-            IVec2::new(104, 100),
-            IVec2::new(115, 100),
-            IVec2::new(111, 111),
+            Vec2::new(104.0, 100.0),
+            Vec2::new(115.0, 100.0),
+            Vec2::new(111.0, 111.0),
         ] {
             let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
             let hero = f64::from(geo::JUMP_FRAMES * frame);
             assert!(leap_ms(from, to) >= hero, "{to}");
         }
-        assert!(leap_ms(from, IVec2::new(115, 100)) > leap_ms(from, IVec2::new(104, 100)));
+        assert!(leap_ms(from, Vec2::new(115.0, 100.0)) > leap_ms(from, Vec2::new(104.0, 100.0)));
     }
 
     #[test]
     fn a_hasty_guard_outleaps_a_jumping_hero_and_outruns_a_running_one() {
-        let (from, to) = (IVec2::new(100, 100), IVec2::new(115, 100));
+        let (from, to) = (Vec2::new(100.0, 100.0), Vec2::new(115.0, 100.0));
         let hero = leap_ms(from, to) + 16.0;
         let guard = leap_ms(from, to) / HASTE + f64::from(HASTY_REST_MS.1);
         // Cells a ms: the hero jumps 16, the guard leaps 15.

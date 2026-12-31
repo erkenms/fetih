@@ -188,30 +188,33 @@ pub fn in_fan<T: Copy>(
     nearest(hits, MOST)
 }
 
-/// The last cell `steps` cells from `from` along `dir` before blocked ground.
-pub fn walkable_line(
-    from: IVec2,
-    dir: Vec2,
-    steps: i32,
-    walkable: impl Fn(IVec2) -> bool,
-) -> IVec2 {
-    let len = dir.length();
-    if len < 1e-3 || steps <= 0 {
-        return from;
-    }
-    let unit = dir / len;
-    let mut last = from;
-    for step in 1..=steps {
-        let cell = from + (unit * step as f32).round().as_ivec2();
-        if cell == last {
-            continue;
-        }
-        if !walkable(cell) {
-            break;
-        }
-        last = cell;
-    }
-    last
+/// The cell a point is on.
+pub fn cell(at: Vec2) -> IVec2 {
+    at.round().as_ivec2()
+}
+
+/// How finely ground is felt along a way, in cells.
+const FEEL: f32 = 0.25;
+
+/// The points along `dir` from `from`, each so far on, up to `reach` cells.
+fn along(from: Vec2, dir: Vec2, reach: f32) -> impl Iterator<Item = (f32, Vec2)> {
+    let unit = dir.normalize_or_zero();
+    let n = if unit == Vec2::ZERO {
+        0
+    } else {
+        (reach / FEEL).ceil().max(0.0) as i32
+    };
+    (1..=n).map(move |k| {
+        let far = (k as f32 * FEEL).min(reach);
+        (far, from + unit * far)
+    })
+}
+
+/// The last point up to `reach` cells from `from` along `dir` before blocked ground.
+pub fn walkable_line(from: Vec2, dir: Vec2, reach: f32, walkable: impl Fn(IVec2) -> bool) -> Vec2 {
+    let open =
+        along(from, dir, reach).take_while(|&(_, at)| cell(at) == cell(from) || walkable(cell(at)));
+    open.last().map_or(from, |(_, at)| at)
 }
 
 /// The most height a walker climbs or drops in one step (`CMapSeeker::FindPath`).
@@ -264,8 +267,8 @@ pub fn can_step(
 /// Whether a jump from `from` to `to` is within range, lands on walkable ground, and crosses no
 /// ground more than `JUMP_CLIMB` above `from`.
 pub fn can_jump(
-    from: IVec2,
-    to: IVec2,
+    from: Vec2,
+    to: Vec2,
     walkable: impl Fn(IVec2) -> bool,
     altitude: impl Fn(IVec2) -> i32,
 ) -> bool {
@@ -279,17 +282,18 @@ pub fn jump_frame_ms(base: f32, pixels: f32) -> f32 {
 
 pub const JUMP_FRAMES: f32 = 20.0;
 
-/// Whether one that leaps `range` cells can so jump from `from` to `to`.
+/// Whether one that leaps `range` cells, and half of one, can so jump from `from` to `to`.
 pub fn can_leap(
-    from: IVec2,
-    to: IVec2,
+    from: Vec2,
+    to: Vec2,
     range: f32,
     walkable: impl Fn(IVec2) -> bool,
     altitude: impl Fn(IVec2) -> i32,
 ) -> bool {
-    if to == from || (to - from).as_vec2().length().round() > range || !walkable(to) {
+    if to == from || from.distance(to).round() > range || !walkable(cell(to)) {
         return false;
     }
+    let (from, to) = (cell(from), cell(to));
     let base = altitude(from);
     line(from, to).all(|c| altitude(c) - base <= JUMP_CLIMB)
 }
@@ -516,76 +520,83 @@ pub fn regions(width: i32, height: i32, open: impl Fn(IVec2) -> Option<i32>) -> 
     region
 }
 
-/// Where a dash of `steps` cells along `dir` lands, and the cells it leaps from and onto.
+/// Where a dash of `reach` cells along `dir` lands, and where it leaps from and onto.
 /// It lands on walkable ground at most `DASH_CLIMB` above its current standing height, and leaps
 /// up to `LEAP` cells of anything else but water.
 pub fn dash(
-    from: IVec2,
+    from: Vec2,
     dir: Vec2,
-    steps: i32,
+    reach: f32,
     ground: impl Fn(IVec2) -> Ground,
-) -> (IVec2, Option<(IVec2, IVec2)>) {
-    let Ground::Open { height: mut stand } = ground(from) else {
+) -> (Vec2, Option<(Vec2, Vec2)>) {
+    let Ground::Open { height: mut stand } = ground(cell(from)) else {
         return (from, None);
     };
-    let len = dir.length();
-    if len < 1e-3 || steps <= 0 {
-        return (from, None);
-    }
-    let unit = dir / len;
-    let (mut last, mut seen) = (from, from);
-    let (mut over, mut leap) = (0, None);
-    for step in 1..=steps {
-        let cell = from + (unit * step as f32).round().as_ivec2();
-        if cell == seen {
-            continue;
-        }
-        seen = cell;
-        match ground(cell) {
+    let (mut last, mut stood) = (from, 0.0);
+    let mut leap = None;
+    for (far, at) in along(from, dir, reach) {
+        match ground(cell(at)) {
             Ground::Open { height } if height - stand <= DASH_CLIMB => {
-                if over > 0 {
+                // Less is a corner it brushes.
+                if far - stood > 3.0 * FEEL {
                     let start = leap.map_or(last, |(start, _)| start);
-                    leap = Some((start, cell));
+                    leap = Some((start, at));
                 }
-                (last, stand, over) = (cell, height, 0);
+                (last, stand, stood) = (at, height, far);
             }
             Ground::Water => break,
-            _ if over < LEAP => over += 1,
-            _ => break,
+            _ if far - stood > LEAP as f32 + 1.0 => break,
+            _ => {}
         }
     }
     (last, leap)
 }
 
-/// World pixels between two cells' middles: a cell is 64 across and 32 down.
-pub fn pixels(a: IVec2, b: IVec2) -> f32 {
-    offset(a, b).length()
+/// World pixels between two points: a cell is 64 across and 32 down.
+pub fn pixels(a: Vec2, b: Vec2) -> f32 {
+    screen(b - a).length()
 }
 
 /// The way a role at `from` faces to look at `to`, in the client's degrees.
 pub fn facing(from: IVec2, to: IVec2) -> f32 {
-    let delta = offset(from, to);
+    heading((to - from).as_vec2())
+}
+
+/// The way one faces to look along `way`, in cells.
+pub fn heading(way: Vec2) -> f32 {
+    let delta = screen(way);
     -(2.0 * delta.y).atan2(delta.x).to_degrees() - 270.0
 }
 
-/// Where a Fatal Strike from `from` lands: beside `target` on walkable ground, nearest `from`.
-pub fn strike_landing(
-    from: IVec2,
-    target: IVec2,
-    walkable: impl Fn(IVec2) -> bool,
-) -> Option<IVec2> {
-    if (target - from).abs().max_element() <= 1 {
-        return Some(from);
-    }
-    (-1..=1)
-        .flat_map(|y| (-1..=1).map(move |x| target + IVec2::new(x, y)))
-        .filter(|&c| c != target && walkable(c))
-        .min_by_key(|&c| (c - from).length_squared())
+/// The unit way, in cells, of one who faces `facing`: `heading` the other way.
+pub fn ahead(facing: f32) -> Vec2 {
+    let (y, x) = (-facing - 270.0).to_radians().sin_cos();
+    Vec2::new(x + y, y - x).normalize()
 }
 
-/// Where `to` is from `from` in world pixels, a cell being 64×32.
-pub fn offset(from: IVec2, to: IVec2) -> Vec2 {
-    screen((to - from).as_vec2())
+/// Where one who comes from `from` at `target` stops: a cell before it, or else on the walkable cell
+/// beside it nearest `from`.
+pub fn strike_landing(from: Vec2, target: Vec2, walkable: impl Fn(IVec2) -> bool) -> Option<Vec2> {
+    if target.distance(from) <= edge(1) {
+        return Some(from);
+    }
+    let before = target + (from - target).normalize();
+    if walkable(cell(before)) {
+        return Some(before);
+    }
+    beside(target, &walkable).min_by(|a, b| {
+        a.distance_squared(from)
+            .total_cmp(&b.distance_squared(from))
+    })
+}
+
+/// The middles of the walkable cells beside `target`'s.
+pub fn beside(target: Vec2, walkable: impl Fn(IVec2) -> bool) -> impl Iterator<Item = Vec2> {
+    let on = cell(target);
+    (-1..=1)
+        .flat_map(move |y| (-1..=1).map(move |x| on + IVec2::new(x, y)))
+        .filter(move |&c| c != on && walkable(c))
+        .map(|c| c.as_vec2())
 }
 
 /// A way in cells as world pixels.
@@ -682,8 +693,8 @@ mod tests {
     }
 
     fn dash_row(cells: &'static str) -> (i32, Option<(i32, i32)>) {
-        let (end, leap) = dash(IVec2::ZERO, Vec2::X, 10, row(cells));
-        (end.x, leap.map(|(a, b)| (a.x, b.x)))
+        let (end, leap) = dash(Vec2::ZERO, Vec2::X, 10.0, row(cells));
+        (cell(end).x, leap.map(|(a, b)| (cell(a).x, cell(b).x)))
     }
 
     #[test]
@@ -822,11 +833,11 @@ mod tests {
                     },
                 }
             };
-            let from = IVec2::new(rng.range(0, w - 1), rng.range(0, h - 1));
+            let from = IVec2::new(rng.range(0, w - 1), rng.range(0, h - 1)).as_vec2();
             let dir = Vec2::new(rng.range(-5, 5) as f32, rng.range(-5, 5) as f32);
             let steps = rng.range(-2, 18);
-            let (end, leap) = dash(from, dir, steps, ground);
-            let Ground::Open { .. } = ground(from) else {
+            let (end, leap) = dash(from, dir, steps as f32, ground);
+            let Ground::Open { .. } = ground(cell(from)) else {
                 assert_eq!((end, leap), (from, None));
                 continue;
             };
@@ -834,52 +845,47 @@ mod tests {
                 assert_eq!((end, leap), (from, None));
                 continue;
             }
-            assert!(matches!(ground(end), Ground::Open { .. }));
+            assert!(matches!(ground(cell(end)), Ground::Open { .. }));
             if let Some((start, land)) = leap {
                 assert_ne!(start, land);
-                assert!(matches!(ground(start), Ground::Open { .. }));
-                assert!(matches!(ground(land), Ground::Open { .. }));
+                assert!(matches!(ground(cell(start)), Ground::Open { .. }));
+                assert!(matches!(ground(cell(land)), Ground::Open { .. }));
             }
         }
     }
 
     #[test]
-    fn strike_landing_is_nearest_walkable_neighbor() {
-        let mut rng = crate::Rng::new(0x1004);
-        for _ in 0..500 {
-            let target = IVec2::new(rng.range(-20, 20), rng.range(-20, 20));
-            let from = IVec2::new(rng.range(-20, 20), rng.range(-20, 20));
-            let mask = rng.next_u64() as u16;
-            let walkable = |c: IVec2| {
-                let d = c - target;
-                if d.x.abs() <= 1 && d.y.abs() <= 1 {
-                    let bit = ((d.y + 1) * 3 + (d.x + 1)) as u32;
-                    (mask & (1 << bit)) != 0
-                } else {
-                    true
-                }
-            };
-            let got = strike_landing(from, target, walkable);
-            if paces(from, target) <= 1 {
-                assert_eq!(got, Some(from));
-                continue;
-            }
-            let best_dist = (-1..=1)
-                .flat_map(|dy| (-1..=1).map(move |dx| IVec2::new(dx, dy)))
-                .filter(|&d| d != IVec2::ZERO && walkable(target + d))
-                .map(|d| (target + d - from).length_squared())
-                .min();
-            match (got, best_dist) {
-                (None, None) => {}
-                (Some(c), Some(best)) => {
-                    assert_eq!(paces(c, target), 1);
-                    assert_ne!(c, target);
-                    assert!(walkable(c));
-                    assert_eq!((c - from).length_squared(), best);
-                }
-                _ => panic!("mismatch: got {got:?}, best_dist {best_dist:?}"),
-            }
+    fn strike_landing_is_a_cell_before_its_target_or_beside_it() {
+        let (from, target) = (Vec2::new(0.3, -0.2), Vec2::new(8.4, 5.1));
+        let at = strike_landing(from, target, |_| true).unwrap();
+        assert!((at.distance(target) - 1.0).abs() < 1e-3);
+        assert!((at.distance(from) + 1.0 - from.distance(target)).abs() < 1e-3);
+        assert_eq!(
+            strike_landing(target + 0.5, target, |_| true),
+            Some(target + 0.5)
+        );
+        assert_eq!(strike_landing(from, target, |_| false), None);
+        let shut = cell(at);
+        let beside = strike_landing(from, target, |c| c != shut).unwrap();
+        assert_ne!(cell(beside), shut);
+        assert_eq!(paces(cell(beside), cell(target)), 1);
+    }
+
+    #[test]
+    fn ahead_is_heading_the_other_way() {
+        for turn in 0..16 {
+            let way = Vec2::from_angle(turn as f32 * 0.4);
+            assert!(ahead(heading(way)).distance(way) < 1e-3, "{way}");
         }
+    }
+
+    #[test]
+    fn a_dash_and_a_line_end_exactly_where_they_are_aimed() {
+        let (from, aim) = (Vec2::new(3.37, 4.81), Vec2::new(9.13, 7.29));
+        let far = from.distance(aim);
+        let (end, leap) = dash(from, aim - from, far, |_| Ground::Open { height: 0 });
+        assert!(end.distance(aim) < 1e-3 && leap.is_none());
+        assert!(walkable_line(from, aim - from, far, |_| true).distance(aim) < 1e-3);
     }
 
     #[test]
@@ -893,7 +899,7 @@ mod tests {
             let from = IVec2::new(rng.range(0, 15), rng.range(0, 15));
             let dir = Vec2::new(rng.range(-4, 4) as f32, rng.range(-4, 4) as f32);
             let steps = rng.range(0, 15);
-            let end = walkable_line(from, dir, steps, walkable);
+            let end = cell(walkable_line(from.as_vec2(), dir, steps as f32, walkable));
             assert!(end == from || walkable(end));
         }
     }
@@ -998,12 +1004,12 @@ mod tests {
             (6, -500, true),
         ] {
             let ground = |c: IVec2| if c.x == x { height } else { 0 };
-            let jumps = can_jump(IVec2::ZERO, IVec2::new(6, 0), open, ground);
+            let jumps = can_jump(Vec2::ZERO, Vec2::new(6.0, 0.0), open, ground);
             assert_eq!(jumps, may, "{height} at {x}");
         }
         // Jump range: <= 16 cells.
-        assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
-        assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));
+        assert!(can_jump(Vec2::ZERO, Vec2::new(16.0, 0.0), open, |_| 0));
+        assert!(!can_jump(Vec2::ZERO, Vec2::new(17.0, 0.0), open, |_| 0));
     }
 
     #[test]

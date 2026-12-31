@@ -137,8 +137,8 @@ impl World {
     }
 
     fn moves(&mut self, by: u32, to: IVec2, step: Step) {
-        let cell = to.to_array();
-        self.handle(by, Up::Move { cell, step });
+        let at = to.as_vec2().to_array();
+        self.handle(by, Up::Move { at, step });
     }
 
     fn replies(&mut self, by: u32, option: u8) {
@@ -498,8 +498,9 @@ fn a_thrown_role_lands_short_of_one_in_the_way() {
     else {
         return;
     };
-    world.place_player(2, map, to.to_array());
-    let landed = world.landing(map, Target::Hero(1), from, to);
+    world.place_player(2, map, to.as_vec2());
+    let landed = world.landing(map, Target::Hero(1), from.as_vec2(), to.as_vec2());
+    let landed = rules::geo::cell(landed);
     assert_ne!(landed, to);
     assert!(world.walkable(map, landed));
     assert!(far(landed, from) < far(to, from));
@@ -1474,7 +1475,7 @@ fn guards_catch_a_hero_that_runs() {
         // Two cells each 200 ms, as a hero on foot.
         let to = world.players[&1].cell() + IVec2::X * 2;
         if tick % 2 == 0 && !world.players[&1].dead() && world.walkable(desert, to) {
-            world.place_player(1, desert, to.to_array());
+            world.place_player(1, desert, to.as_vec2());
             world.refresh(1);
         }
     });
@@ -2082,7 +2083,7 @@ fn city_scrolls_follow_live_revive_points() {
         assert!(shop.contains(&scroll), "{key}");
         assert_eq!(read(&mut world, scroll, 1), (0, dest), "{key}");
         assert!(inbox.hears(
-            |m| matches!(m, Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))
+            |m| matches!(m, Down::Place { map, at, .. } if (map, at) == (dest.map, dest.at.map(|n| n as f32)))
         ));
     }
     let (city, scroll) = (map("ape_city"), data::get().items["ape_city_gate"]);
@@ -2296,7 +2297,7 @@ fn only_a_previewing_gm_can_move_without_time_saved() {
         let p = world.player(id);
         (p.moved_at, p.move_savings) = (now, 0.0);
         let step = |step| Up::Move {
-            cell: to.to_array(),
+            at: to.as_vec2().to_array(),
             step,
         };
         world.handle(id, step(Step::Charge));
@@ -2558,7 +2559,7 @@ fn npc_dialog_visibility_branching_input_and_range() {
             .flat_map(|dx| wide.clone().map(move |dy| at + IVec2::new(dx, dy)))
             .find(|&c| apart.contains(&far(c, at)) && world.walkable(map, c))
             .unwrap();
-        world.place_player(1, map, cell.to_array());
+        world.place_player(1, map, cell.as_vec2());
         world.refresh(1);
         assert_eq!(inbox.hears(|m| matches!(m, Down::NpcDialogClose)), !talks);
         assert_eq!(world.players[&1].talking_npc, talks.then_some(9001));
@@ -2718,7 +2719,7 @@ fn teleporter_npcs_charge_fare_and_relocate() {
             assert_eq!(world.players[&1].hero.market_from, Some(desert));
         }
         let silver = world.hero(1).silver;
-        world.place_player(1, market, [215, 218]);
+        world.place_player(1, market, Vec2::new(215.0, 218.0));
         world.refresh(1);
         inbox.forget();
         talk(&mut world, "market_controller");
@@ -2726,7 +2727,7 @@ fn teleporter_npcs_charge_fare_and_relocate() {
         world.replies(1, 1);
         let home = world.map_revives[&from].unwrap();
         assert!(inbox.hears(
-            |m| matches!(m, Down::Place { map, cell, .. } if (map, cell) == (home.map, home.at))
+            |m| matches!(m, Down::Place { map, at, .. } if (map, at) == (home.map, home.at.map(|n| n as f32)))
         ));
         let hero = world.hero(1);
         assert_eq!(
@@ -2761,7 +2762,7 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     h.bank.tabs[0].slots[0] = Some(armor);
     w.player(2).hero.silver = 5000;
     stand_by(&mut w, "market_booth_44");
-    let near = w.npcs[&b1].cell.to_array();
+    let near = w.npcs[&b1].cell.as_vec2();
     w.place_player(2, map("market"), near);
     w.refresh(1);
     w.refresh(2);
@@ -2803,6 +2804,7 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     assert_eq!(list(&mut w, 2, Tab(0, 0), armor, 2500), 2);
     assert_eq!(list(&mut w, 3, Bag(0), meteor, 500), 2, "it is taken");
     // What is for sale stays where it is.
+    let near = near.as_ivec2().to_array();
     w.handle(1, Up::Drop { slot: 0, near });
     assert_eq!(w.hero(1).bag[0], Some(meteor));
     let (from, to) = (Tab(0, 0), Tab(0, 50));
@@ -3635,7 +3637,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     let (&prey, m) = monsters
         .find(|(_, m)| m.map == map && m.hp > 0 && !m.kind.guard)
         .unwrap();
-    world.place_player(1, map, (m.cell + IVec2::X).to_array());
+    world.place_player(1, map, (m.cell + IVec2::X).as_vec2());
     world.refresh(1);
     world.player(1).fight.rest();
     assert!(world.status(1).mounted);
@@ -3673,7 +3675,7 @@ fn a_steed_comes_anywhere_for_mana_and_goes_for_nothing() {
     world.commands(1, Command::Give([300000, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     for cell in [at, at + IVec2::X * 10, at] {
-        world.place_player(1, map, cell.to_array());
+        world.place_player(1, map, cell.as_vec2());
         for (mana, left, comes) in [(99, 99, false), (100, 0, true)] {
             world.player(1).hero.mp = mana;
             world.casts(1, rules::skill::RIDING_ID, Aim::Me);
@@ -3850,7 +3852,11 @@ fn elevation_limits_for_walk_jump_and_monsters() {
         (0, 0, 16, true),
         (0, 0, 17, false),
     ] {
-        let jumped = map.can_jump(false, IVec2::new(from, y), IVec2::new(to, y));
+        let jumped = map.can_jump(
+            false,
+            IVec2::new(from, y).as_vec2(),
+            IVec2::new(to, y).as_vec2(),
+        );
         assert_eq!(jumped, jumps, "{from} to {to} at {y}");
     }
     // Nor does a monster step up a cliff.
@@ -4091,14 +4097,14 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
     world.put(2, map, from);
     let way = (to - from) / 6;
     let cut = |world: &mut World, cell: IVec2| {
-        world.handle(1, Up::CutJump(cell.to_array()));
+        world.handle(1, Up::CutJump(cell.as_vec2().to_array()));
         world.players[&1].cell()
     };
     assert_eq!(cut(&mut world, from + way), from, "it isn't jumping");
     world.player(1).move_savings = MOVE_SAVINGS_MS;
-    let cell = to.to_array();
+    let at = to.as_vec2().to_array();
     let step = Step::Jump;
-    world.handle(1, Up::Move { cell, step });
+    world.handle(1, Up::Move { at, step });
     assert_eq!(world.players[&1].cell(), to);
     assert_eq!(cut(&mut world, to + way * 2), to, "past its landing");
     assert_eq!(cut(&mut world, from + way * 3), from + way * 3);
@@ -4107,7 +4113,7 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
     // Long landed.
     world.put(1, map, from);
     world.player(1).move_savings = MOVE_SAVINGS_MS;
-    world.handle(1, Up::Move { cell, step });
+    world.handle(1, Up::Move { at, step });
     world.player(1).jump.as_mut().unwrap().3 = 0.0;
     assert_eq!(cut(&mut world, from + way * 3), to);
 }

@@ -1550,7 +1550,7 @@ impl Game {
     }
 
     fn reposition(&mut self, cell: IVec2, now: f64) {
-        self.hero.teleport(&self.world, cell, now);
+        self.hero.teleport(&self.world, cell.as_vec2(), now);
         self.target = None;
         self.pickup = None;
         self.landing_action = None;

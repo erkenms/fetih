@@ -129,7 +129,6 @@ pub struct View {
     /// Those of them nothing moves.
     pub rooted: Vec<Vec2>,
     pub hero: Vec2,
-    pub cell: IVec2,
     pub aim: Option<Vec2>,
     /// The role it would take, for one that picks its target.
     pub target: Option<Vec2>,
@@ -980,17 +979,7 @@ impl View {
             foes.truncate(blades.most());
             Some(foes)
         };
-        let landing = |reach| {
-            let (cell, _) = pen.world.dash(self.cell, hero, aim, reach);
-            // Follow the pointer continuously until terrain cuts the dash short.
-            let steps = dash_paces(hero, aim, reach);
-            let shown = if cell == self.cell + (dir * steps as f32).round().as_ivec2() {
-                hero + dir * hero.distance(aim).min(reach as f32)
-            } else {
-                cell.as_vec2()
-            };
-            (cell.as_vec2(), shown)
-        };
+        let landing = |reach| pen.world.dash(hero, aim, reach).0;
         let mut hits = Vec::new();
         match self.shape {
             Shape::Target(reach) => {
@@ -1001,16 +990,13 @@ impl View {
                     pen.feet(target, if near { FEET } else { LAND });
                     if self.sort == STAR_ARROW
                         && near
-                        && let Some((end, _)) = skill::way(
-                            (STAR_ARROW, reach),
-                            self.cell,
-                            (hero, target),
-                            self.mounted,
-                            |c| pen.world.what(c),
-                        )
+                        && let Some((end, _)) =
+                            skill::way((STAR_ARROW, reach), (hero, target), self.mounted, |c| {
+                                pen.world.what(c)
+                            })
                     {
-                        pen.way(hero, end.as_vec2(), GOLD);
-                        pen.feet(end.as_vec2(), LAND);
+                        pen.way(hero, end, GOLD);
+                        pen.feet(end, LAND);
                     }
                 }
             }
@@ -1020,9 +1006,9 @@ impl View {
                 if !hits.iter().any(|at| self.rooted.contains(at)) {
                     let world = pen.world;
                     let end =
-                        geo::walkable_line(self.cell, -dir, DRAG_PACES, |c| world.walkable(c));
-                    pen.way(hero, end.as_vec2(), GOLD);
-                    pen.feet(end.as_vec2(), LAND);
+                        geo::walkable_line(hero, -dir, DRAG_PACES as f32, |c| world.walkable(c));
+                    pen.way(hero, end, GOLD);
+                    pen.feet(end, LAND);
                 }
             }
             Shape::Around(radius) => {
@@ -1054,8 +1040,8 @@ impl View {
                 hits = burnt.into_iter().map(|(at, _)| at).collect();
             }
             Shape::Leap { reach, radius } => {
-                let (actual, end) = landing(reach);
-                hits = around(actual, radius);
+                let end = landing(reach);
+                hits = around(end, radius);
                 pen.reach(hero, far);
                 pen.blast(end, edge(radius));
                 pen.way(hero, end, GOLD);
@@ -1068,7 +1054,7 @@ impl View {
             }
             Shape::Wall => pen.wall(hero + dir * WALL_AHEAD, dir, ICE, 1.0),
             Shape::Burn { reach, radius } => {
-                let (_, end) = landing(reach);
+                let end = landing(reach);
                 hits = around(hero, radius);
                 pen.reach(hero, far);
                 pen.blast(hero, edge(radius));
@@ -1076,12 +1062,12 @@ impl View {
                 pen.feet(end, LAND);
             }
             Shape::Dash(reach) => {
-                let (actual, end) = landing(reach);
+                let end = landing(reach);
                 let (past, width) = match self.sort {
                     STEP => (STEP_REACH, STEP_WIDTH),
                     _ => (TEMPEST_REACH, TEMPEST_WIDTH),
                 };
-                hits = line(actual.distance(hero) + past, width);
+                hits = line(end.distance(hero) + past, width);
                 pen.reach(hero, far);
                 pen.lane(hero, dir, end.distance(hero) + past, width);
                 pen.way(hero, end, GOLD);

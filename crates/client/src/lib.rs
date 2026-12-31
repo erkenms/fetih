@@ -167,7 +167,8 @@ struct Placed {
     id: u32,
     by: u32,
     skill: u32,
-    cell: IVec2,
+    /// Where it is, in cells.
+    at: Vec2,
     toward: Vec2,
     gear: u32,
     hits: u8,
@@ -175,10 +176,14 @@ struct Placed {
 }
 
 impl Placed {
+    fn cell(&self) -> IVec2 {
+        rules::geo::cell(self.at)
+    }
+
     /// Where the shields of a wall stand.
     fn shields(&self, world: &World) -> [Vec2; 3] {
         [-1.0, 0.0, 1.0].map(|side| {
-            let at = self.cell.as_vec2() + self.toward.perp() * side * (skill::WALL_HALF - 0.7);
+            let at = self.at + self.toward.perp() * side * (skill::WALL_HALF - 0.7);
             world.point_at(at)
         })
     }
@@ -312,7 +317,7 @@ struct Cast {
     /// When the current pulse began (used to replay Shuriken Vortex's terrain burst each pulse).
     pulse_at: f64,
     /// Optional forced destination cell (Mortal Drag landing cell behind hero, Blade Tempest dash end).
-    dest: Option<IVec2>,
+    dest: Option<Vec2>,
     /// Mortal Drag swings its target, or its scythe alone, back from here, off its hero.
     drawn: Option<Vec2>,
 }
@@ -497,7 +502,8 @@ struct ClickMark {
     pos: Vec2,
     ground: f32,
     start: f64,
-    jump_cell: Option<IVec2>,
+    /// Where the jump it marks lands, in cells.
+    jump: Option<Vec2>,
     landed_at: Option<f64>,
 }
 
@@ -582,7 +588,7 @@ fn draw_click_marks(
     for m in marks {
         let center = m.pos - Vec2::new(0.0, m.ground);
         let age = (now - m.start).max(0.0);
-        if m.jump_cell.is_some() {
+        if m.jump.is_some() {
             if let Some(landed) = m.landed_at {
                 let u = ((now - landed) / CLICK_LAND_MS).clamp(0.0, 1.0) as f32;
                 let inv = 1.0 - u;
@@ -851,7 +857,7 @@ struct Game {
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
-    splinters: Vec<(IVec2, f64, keg::Break)>,
+    splinters: Vec<(Vec2, f64, keg::Break)>,
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
     marks: Vec<reach::Mark>,
@@ -865,7 +871,7 @@ struct Game {
     steps_back: Option<u32>,
     /// Where its Pounce lands, as the client foresaw.
     /// Where its leaps the server has not told of yet land.
-    pounced: Vec<IVec2>,
+    pounced: Vec<Vec2>,
     /// Which hero stabs whom at the end of its leap, by what skill, and when it leapt.
     stabs: Vec<(u32, Target, u32, f64)>,
     /// The spell waits for the hero's hands alone, and an order to go does not call it off.
@@ -905,7 +911,7 @@ struct Game {
     dust: Vec<DustPuff>,
     /// Golden brass floor circle for clicks, drags, and jump landings.
     click_marks: Vec<ClickMark>,
-    pending_jump_mark: Option<Vec2>,
+    pending_jump_mark: bool,
     /// Where an item the player is asked about was let go, and the hero's cell then.
     asked_drop: Option<(Vec2, IVec2)>,
     drag_mark: Option<(Vec2, f32, bool)>,
@@ -1272,7 +1278,7 @@ impl Game {
             dust: Vec::new(),
             ride_due: None,
             click_marks: Vec::new(),
-            pending_jump_mark: None,
+            pending_jump_mark: false,
             asked_drop: None,
             drag_mark: None,
             pad: Default::default(),
@@ -1298,9 +1304,7 @@ impl Game {
         let near = self.spell_rank(id).is_some_and(|(_, magic, rank)| {
             skill::directional(magic.sort)
                 || skill::placed(magic)
-                || self
-                    .aim_cell(aim)
-                    .is_some_and(|cell| rules::geo::near(cell, self.hero.cell, rank.distance))
+                || (self.aim_spot(aim)).is_some_and(|at| self.in_reach(at, rank.distance))
         });
         self.spell_stays =
             near && (now < self.next_cast.max(self.ready_at(id)) || self.hero.busy_in_place());
@@ -1334,7 +1338,7 @@ impl Game {
         self.marks.clear();
         self.flames.clear();
         self.buried.clear();
-        self.pending_jump_mark = None;
+        self.pending_jump_mark = false;
         self.drag_mark = None;
         self.press_origin = None;
         self.drag_active = false;
@@ -1889,14 +1893,25 @@ impl Game {
         }
     }
 
-    fn target_cell(&self, target: Target) -> Option<IVec2> {
+    /// Where the server has `target`, in cells.
+    fn target_spot(&self, target: Target) -> Option<Vec2> {
         match target {
-            Target::Monster(i) => Some(self.monsters[i].cell),
+            Target::Monster(i) => Some(self.monsters[i].cell.as_vec2()),
             Target::Peer(id) => self.peer(id).map(|p| {
                 let landing = p.hero.jump_dest().filter(|_| p.hero.displaced());
-                landing.unwrap_or(p.hero.cell)
+                landing.unwrap_or_else(|| p.hero.footing(&self.world))
             }),
         }
+    }
+
+    /// Whether `at` is within `reach` cells of the hero. The way to a foe ends in the middle of
+    /// a cell that has it in reach, so there it is, wherever in its own cell the foe stands.
+    fn in_reach(&self, at: Vec2, reach: i32) -> bool {
+        let here = self.hero.footing(&self.world);
+        let middle = here.round();
+        rules::geo::within(at, here, reach)
+            || here.distance(middle) <= online::SAME
+                && rules::geo::within(at.round(), middle, reach)
     }
 
     /// `u` as a foe the hero may attack now, a guard if `meant`.
@@ -1994,9 +2009,9 @@ impl Game {
         rules::geo::around(self.spans(), centre, reach, limit, except)
     }
 
-    /// Walks cell-by-cell from `from` along `dir` up to `steps` cells, stopping before blocked ground.
-    fn walkable_line(&self, from: IVec2, dir: Vec2, steps: i32) -> IVec2 {
-        rules::geo::walkable_line(from, dir, steps, |cell| self.world.walkable(cell))
+    /// The farthest `from` can go along `dir`, up to `reach` cells, before blocked ground.
+    fn walkable_line(&self, from: Vec2, dir: Vec2, reach: f32) -> Vec2 {
+        rules::geo::walkable_line(from, dir, reach, |cell| self.world.walkable(cell))
     }
 
     /// Those in the line `reach` cells long from `from` toward `at`, as they are drawn,
@@ -2251,13 +2266,13 @@ impl Game {
             | skill::OWN => Some(Aim::Hero),
             skill::WARCRY_SORT => self
                 .hostiles(meant)
-                .any(|(foe, cell, _)| {
-                    self.rides(foe) && rules::geo::near(cell, self.hero.cell, rank.range)
+                .any(|(foe, _, pos)| {
+                    self.rides(foe) && self.in_reach(self.world.cell_at(pos), rank.range)
                 })
                 .then_some(Aim::Hero),
-            skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p, true).is_some() => self
-                .keg_at(p, true)
-                .map(|keg| Aim::Ground(keg.cell.as_vec2())),
+            skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p, true).is_some() => {
+                self.keg_at(p, true).map(|keg| Aim::Ground(keg.at))
+            }
             skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             _ if id == skill::CHALLENGE => Some(
@@ -2336,17 +2351,14 @@ impl Game {
         }
         self.spell = None;
         self.status.drop_shadow();
-        self.send_cast(
-            skill::SHADOW_STEP,
-            net::Aim::Ground(shadow.as_vec2().to_array()),
-        );
+        self.send_cast(skill::SHADOW_STEP, net::Aim::Ground(shadow.to_array()));
         self.leave_shadow(None, shadow, now);
         self.cast_done(skill::SHADOW_STEP, skill::CAST_MS, cooldown, now);
         true
     }
 
-    /// Shadow Step's ninja, the hero or a `peer`, is back at `cell`, in a puff of smoke.
-    fn leave_shadow(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
+    /// Shadow Step's ninja, the hero or a `peer`, is back at `at`, in a puff of smoke.
+    fn leave_shadow(&mut self, peer: Option<u32>, at: Vec2, now: f64) {
         let id = peer.unwrap_or(self.online.id);
         self.combo_images
             .retain(|image| image.0 != id || !matches!(image.4, Still::Shadow(_)));
@@ -2356,10 +2368,10 @@ impl Game {
         };
         let Some(hero) = hero else { return };
         self.puffs.push((SMOKE, hero.pos, now));
-        hero.blink(&self.world, cell, now);
+        hero.blink(&self.world, at, now);
         self.puffs.push((SMOKE, hero.pos, now));
         if peer.is_none() {
-            self.online.stands(cell);
+            self.online.stands(at);
         }
         self.sound
             .spell(&self.vfs, skill::STEP_BACK_SOUND, now, peer.is_some());
@@ -2379,7 +2391,7 @@ impl Game {
         let (hero, pos) = (target.id, target.hero.pos);
         let why = if self.hero.mp < mana {
             Some("need_mana")
-        } else if !rules::geo::near(target.hero.cell, self.hero.cell, rank.distance) {
+        } else if !self.in_reach(target.hero.footing(&self.world), rank.distance) {
             Some("need_nearer")
         } else if self.ui.arena.fighting() || target.hero.effects.shackled {
             Some("soul_held")
@@ -2484,11 +2496,12 @@ impl Game {
         Some((skill, magic, magic.ranks.get(skill.level)?))
     }
 
-    fn aim_cell(&self, aim: Aim) -> Option<IVec2> {
+    /// Where the server has an aim, in cells.
+    fn aim_spot(&self, aim: Aim) -> Option<Vec2> {
         match aim {
-            Aim::Role(target) => self.target_cell(target),
-            Aim::Ground(at) => Some(at.round().as_ivec2()),
-            Aim::Hero => Some(self.hero.cell),
+            Aim::Role(target) => self.target_spot(target),
+            Aim::Ground(at) => Some(at),
+            Aim::Hero => Some(self.hero.footing(&self.world)),
         }
     }
 
@@ -2518,7 +2531,7 @@ impl Game {
             return;
         };
         let id = skill::form(id, self.status.epic);
-        let origin = self.world.cell_at(self.hero.pos);
+        let mut origin = self.world.cell_at(self.hero.pos);
         let (Some(spot), Some((skill, magic, rank))) = (self.aim_point(aim), self.spell_rank(id))
         else {
             self.spell = None;
@@ -2537,7 +2550,7 @@ impl Game {
             }
             aim = Aim::Ground(spot);
         }
-        let (Some(cell), Some(spot)) = (self.aim_cell(aim), self.aim_point(aim)) else {
+        let (Some(aimed), Some(spot)) = (self.aim_spot(aim), self.aim_point(aim)) else {
             self.spell = None;
             return;
         };
@@ -2554,8 +2567,8 @@ impl Game {
         let thrust = id == skill::EAGLE_EYE
             && skill::eagle_thrust(
                 self.hands(),
-                self.hero.cell,
-                cell,
+                origin,
+                aimed,
                 matches!(aim, Aim::Ground(_)),
                 flying,
             );
@@ -2594,10 +2607,13 @@ impl Game {
             && !self.hero.mounted)
             .then(|| self.hero.below(&self.world))
             .flatten();
-        let origin_cell = if airborne_throw {
-            self.hero.visual_cell(&self.world)
+        if let Some(at) = airborne_dash {
+            origin = at;
+        }
+        let near = if airborne_throw {
+            rules::geo::within(aimed, origin, reach)
         } else {
-            self.hero.cell
+            self.in_reach(aimed, reach)
         };
         let moving_cast = skill::casts_while_moving(id);
         let busy = if moving_cast {
@@ -2605,7 +2621,7 @@ impl Game {
         } else {
             self.hero.busy()
         };
-        if (!any_way && !rules::geo::near(cell, origin_cell, reach))
+        if (!any_way && !near)
             || (busy && !airborne_throw && !airborne_fly && airborne_dash.is_none())
             || now < self.next_cast
             || self.cast_held(magic, now).is_some()
@@ -2615,7 +2631,7 @@ impl Game {
         }
         // A step that would leave the hero in place isn't spent.
         if matches!(sort, skill::BLADE_TEMPEST | skill::STEP)
-            && self.world.dash(origin_cell, origin, spot, reach).0 == origin_cell
+            && self.world.dash(origin, spot, reach).0.distance(origin) < skill::LEAST_DASH
         {
             self.spell = None;
             self.ui.refuse("no_way");
@@ -2680,12 +2696,12 @@ impl Game {
             self.ui.inv.spend_arrow();
         }
         let net_aim = self.net_aim(aim);
-        if let Some(cell) = airborne_dash {
-            self.send_cut_jump(cell);
-            self.hero.cut_jump(cell, now);
+        if let Some(at) = airborne_dash {
+            self.send_cut_jump(at);
+            self.hero.cut_jump(at, now);
         }
         if let Some(net_aim) = net_aim {
-            self.send_cast(id, net_aim);
+            self.send_cast_from(id, net_aim, origin);
         }
         self.hero.mp -= mana;
         // As `fight.rs` has it.
@@ -2736,7 +2752,7 @@ impl Game {
 
         let way = if skill::stabs_back(id) {
             let (hero, peers) = (&self.hero, &self.online.peers);
-            let way = daggers::pounce_way(&self.world, hero, &self.monsters, peers, hero.cell, aim);
+            let way = daggers::pounce_way(&self.world, hero, &self.monsters, peers, origin, aim);
             self.pounced.extend(way.map(|way| way.0));
             if let Some(foe) = aim.target() {
                 let speed = self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
@@ -2748,13 +2764,7 @@ impl Game {
         } else {
             let ground = |c| self.world.what(c);
             let mounted = self.hero.mounted;
-            skill::way(
-                (sort, reach),
-                self.hero.cell,
-                (origin, spot),
-                mounted,
-                ground,
-            )
+            skill::way((sort, reach), (origin, spot), mounted, ground)
         };
         if id == skill::SHADOW_STEP {
             let pose = self.hero.pose(now, &mut self.model, &self.db);
@@ -2764,7 +2774,7 @@ impl Game {
             self.combo_images
                 .push((self.online.id, pose, now, duration, still));
             cooldown = skill::STEP_BACK_MS;
-            self.status.shadow = Some(self.hero.cell.to_array());
+            self.status.shadow = Some(origin.to_array());
             self.status.give_buff(id, 0, until);
         }
 
@@ -2797,7 +2807,8 @@ impl Game {
         // it is the last cast's direction and the effect plays the wrong way.
         let cast_facing = look.unwrap_or_else(|| self.hero.facing());
         if sort == skill::MORTAL_DRAG {
-            dest = Some(self.walkable_line(self.hero.cell, origin - spot, skill::DRAG_PACES));
+            let far = skill::DRAG_PACES as f32;
+            dest = Some(self.walkable_line(origin, origin - spot, far));
         }
 
         self.cast_done(id, root, cooldown, now);
@@ -3242,6 +3253,7 @@ impl Game {
                         self.casts[c].drawn = Some(from);
                         if let (Some(Target::Monster(i)), Some(to)) = (pull, dest) {
                             let (drag, vfs, db) = (Displacement::Drag, &self.vfs, &self.db);
+                            let to = rules::geo::cell(to);
                             self.monsters[i].displace(now, to, drag, Some(at), vfs, db);
                         }
                         let end = skill::DRAG_PULL_MS + skill::DRAG_SWING_MS;
@@ -3463,7 +3475,7 @@ impl Game {
                     (skill::GALE_BOMB, Some(centre)) => self.around(centre, reach, 3, None),
                     (skill::BLADE_TEMPEST, Some(aim_c)) => {
                         let start = self.world.cell_at(from);
-                        let dashed = dest.map_or(0.0, |end| (end.as_vec2() - start).length());
+                        let dashed = dest.map_or(0.0, |end| end.distance(start));
                         line(aim_c, dashed + skill::TEMPEST_REACH, skill::TEMPEST_WIDTH)
                     }
                     (skill::FOG, Some(centre)) => {
@@ -3483,7 +3495,7 @@ impl Game {
                         let mates = self.online.peers.iter().filter(|p| {
                             self.ui.teammate(p.id)
                                 && !p.hero.dead()
-                                && rules::geo::within(p.hero.cell.as_vec2(), centre, reach)
+                                && rules::geo::within(self.world.cell_at(p.hero.pos), centre, reach)
                         });
                         let mates = mates.map(|p| Some(Target::Peer(p.id)));
                         std::iter::once(None).chain(mates).collect()
@@ -3599,7 +3611,8 @@ impl Game {
             if k.skill != skill::POWDER_KEG || (own_only && k.by != self.online.id) {
                 return false;
             }
-            let at = self.world.cell_to_world(k.cell) - Vec2::Y * self.world.stacked(k.cell) as f32;
+            let at = self.world.point_at(k.at);
+            let at = at - Vec2::Y * self.world.stacked(k.cell()) as f32;
             let d = (p - at) * Vec2::new(1.0, 2.0);
             Vec2::new(d.x, d.y - d.y.clamp(-78.0, 0.0)).length() <= 25.0
         })
@@ -3644,7 +3657,7 @@ impl Game {
                 }
             }
             skill::POWDER_KEG if spent => {
-                self.splinters.push((placed.cell, now, keg::Break::Blast));
+                self.splinters.push((placed.at, now, keg::Break::Blast));
                 self.sound
                     .impact(&self.vfs, "sound/ShockGrenadeHit.wav", now);
                 if placed.by == self.online.id {
@@ -3656,34 +3669,32 @@ impl Game {
     }
 
     fn apply_post_hit(&mut self, monster: usize, sort: u32, (from, aim): (Vec2, Aim), now: f64) {
-        let cell = self.monsters[monster].cell;
+        use rules::geo::cell;
+        let at = self.monsters[monster].cell.as_vec2();
         match sort {
-            skill::WHIRLWIND_KICK | skill::DANCE => self.knock_up(monster, cell, Some(from), now),
+            skill::WHIRLWIND_KICK | skill::DANCE => {
+                self.knock_up(monster, cell(at), Some(from), now)
+            }
             skill::GALE_BOMB | skill::DASH_HIT => {
-                let (origin, steps, motion, face) = if sort == skill::GALE_BOMB {
-                    let aimed = self.aim_cell(aim);
-                    let origin = aimed.unwrap_or_else(|| self.world.world_to_cell(from));
-                    let centre = self.world.cell_to_world(origin);
-                    (origin, 6, Displacement::Blast, centre)
+                let here = self.hero.footing(&self.world);
+                let (origin, reach, motion, face) = if sort == skill::GALE_BOMB {
+                    let origin = (self.aim_spot(aim)).unwrap_or_else(|| self.world.cell_at(from));
+                    let centre = self.world.point_at(origin);
+                    (origin, 6.0, Displacement::Blast, centre)
                 } else {
-                    (self.hero.cell, 2, Displacement::Knockback, from)
+                    (here, 2.0, Displacement::Knockback, from)
                 };
-                let away = if cell == origin {
-                    cell - self.hero.cell
-                } else {
-                    cell - origin
-                };
-                let kegs = (self.placed.iter())
+                let on_it = sort == skill::GALE_BOMB && at.distance(origin) < rules::geo::BODY;
+                let away = if on_it { at - here } else { at - origin };
+                let keg = (self.placed.iter())
                     .filter(|p| p.skill == skill::POWDER_KEG && p.by == self.online.id)
-                    .map(|p| p.cell);
-                let keg = kegs
-                    .filter(|&at| {
-                        sort == skill::GALE_BOMB && rules::geo::paces(at, cell) <= skill::KEG_PULL
+                    .map(|p| p.at)
+                    .filter(|keg| {
+                        sort == skill::GALE_BOMB && rules::geo::within(*keg, at, skill::KEG_PULL)
                     })
-                    .min_by_key(|at| at.distance_squared(cell));
-                let (away, steps) =
-                    keg.map_or((away, steps), |at| (at - cell, rules::geo::paces(at, cell)));
-                let to = self.walkable_line(cell, away.as_vec2(), steps);
+                    .min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+                let (way, reach) = keg.map_or((away, reach), |keg| (keg - at, keg.distance(at)));
+                let to = cell(self.walkable_line(at, way, reach));
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
             }
             skill::BLADE_TEMPEST => self.ready_eagle_eye(now),
@@ -3721,11 +3732,11 @@ impl Game {
 
     /// Whether a swing still reaches its foe.
     fn lands(&self, strike: &PendingStrike) -> bool {
-        let from = self.world.world_to_cell(strike.from);
+        let from = self.world.cell_at(strike.from);
         self.target_alive(strike.target)
             && self
-                .target_cell(strike.target)
-                .is_some_and(|to| rules::geo::near(to, from, strike.range))
+                .target_spot(strike.target)
+                .is_some_and(|to| rules::geo::within(to, from, strike.range))
     }
 
     /// Whether it holds a rapier and a pistol: it cuts who is near and shoots the others.
@@ -3733,14 +3744,13 @@ impl Game {
         self.model.stance() == rules::gear::PISTOL_STANCE
     }
 
-    /// Whether it shoots `target` on `cell`: not one its blade reaches, or would a step on.
-    fn shoots(&self, target: Target, cell: IVec2, blade: i32, now: f64) -> bool {
-        let from = self.hero.cell;
-        let step = from + (cell - from).signum();
-        let near = |from| rules::geo::near(cell, from, blade);
-        self.pistol()
-            && (self.flies(target, now)
-                || !near(from) && !(near(step) && self.world.walkable(step)))
+    /// Whether it shoots `target` at `at`: not one its blade reaches, or would a step on.
+    fn shoots(&self, target: Target, at: Vec2, blade: i32, now: f64) -> bool {
+        let from = self.hero.footing(&self.world);
+        let step = from + (at - from).clamp_length_max(1.0);
+        let steps =
+            rules::geo::within(at, step, blade) && self.world.walkable(rules::geo::cell(step));
+        self.pistol() && (self.flies(target, now) || !self.in_reach(at, blade) && !steps)
     }
 
     fn fly_others_arrows(&mut self, now: f64) {
@@ -3816,8 +3826,8 @@ impl Game {
             return;
         };
         if let Some(reach) = self.fatal_strike(target, now)
-            && let Some(cell) = self.target_cell(target)
-            && rules::geo::near(cell, self.hero.cell, reach)
+            && let Some(at) = self.target_spot(target)
+            && self.in_reach(at, reach)
         {
             if self.hero.airborne()
                 || self.status.held(now)
@@ -3826,8 +3836,8 @@ impl Game {
             {
                 return;
             }
-            let landing =
-                rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c));
+            let from = self.hero.footing(&self.world);
+            let landing = rules::geo::strike_landing(from, at, |c| self.world.walkable(c));
             if landing.is_none() {
                 return;
             }
@@ -3838,13 +3848,13 @@ impl Game {
             self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
             return;
         }
-        let (Some(cell), Some((pos, _))) = (self.target_cell(target), self.target_point(target))
+        let (Some(at), Some((pos, _))) = (self.target_spot(target), self.target_point(target))
         else {
             return;
         };
         let speed = self.hero.tree.gifts(self.ui.worn_items());
         let blade = self.attack_range(None, None, speed.reach());
-        let pistol = self.shoots(target, cell, blade, now);
+        let pistol = self.shoots(target, at, blade, now);
         let range = match self.pistol() && !pistol {
             true => blade,
             false => range,
@@ -3853,7 +3863,7 @@ impl Game {
             return;
         }
         if !self.target_alive(target)
-            || !rules::geo::near(cell, self.hero.cell, range)
+            || !self.in_reach(at, range)
             || self.hero.busy()
             || self.status.held(now)
             || now < self.next_swing
@@ -3888,7 +3898,7 @@ impl Game {
             .attack(now, pos, gap, &self.db, model, rng, pistol, beats);
         self.send_swing(target, action);
         if let Some(spin) = spin {
-            let aim = skill::wheel_aim(self.hero.cell, cell);
+            let aim = skill::wheel_aim(self.hero.footing(&self.world), at);
             let me = self.online.id;
             self.replay(me, spin, net::Aim::Ground(aim.to_array()), None, now);
         }
@@ -4045,7 +4055,7 @@ impl Game {
         lines
     }
 
-    fn hit_keg(&mut self, now: f64, id: u32, cell: IVec2, bow: Option<(u32, Stack)>) {
+    fn hit_keg(&mut self, now: f64, id: u32, to: Vec2, bow: Option<(u32, Stack)>) {
         let pistol = self.pistol();
         if self.hero.busy()
             || self.status.held(now)
@@ -4059,7 +4069,7 @@ impl Game {
         }
         let gifts = self.hero.tree.gifts(self.ui.worn_items());
         let (gap, _) = skill::swing_timing(gifts.swing_scale(), now < self.hero.haste_until);
-        let at = self.world.cell_to_world(cell);
+        let at = self.world.point_at(to);
         let (action, hit, free) = self.hero.attack(
             now,
             at,
@@ -4104,7 +4114,7 @@ impl Game {
         let origin = self.projectile_origin(release, knife, action);
         self.others_arrows.push(Arrow {
             dagger: None,
-            aim: Aim::Ground(cell.as_vec2()),
+            aim: Aim::Ground(to),
             art,
             from: self.hero.pos,
             origin,
@@ -4164,7 +4174,7 @@ impl Game {
             }
             None => world.entry_cell().context("Map has no walkable cells")?,
         };
-        self.hero.teleport(&world, cell, now);
+        self.hero.teleport(&world, cell.as_vec2(), now);
         self.glide = None;
         let place = |id: data::MapId| id.get().titles.first().map(|t| &t.place);
         // From floor to floor of the tower.
@@ -4262,10 +4272,12 @@ impl Game {
         let mut chase = None;
         let mut onward = None;
         if let Some((id, aim)) = self.spell {
-            let source = if id == skill::MORTAL_WOUND && self.hero.airborne() {
-                self.hero.visual_cell(&self.world)
-            } else {
-                self.hero.cell
+            let near = |at, reach| {
+                if id == skill::MORTAL_WOUND && self.hero.airborne() {
+                    rules::geo::within(at, self.world.cell_at(self.hero.pos), reach)
+                } else {
+                    self.in_reach(at, reach)
+                }
             };
             let ready = self.spell_rank(id).filter(|&(skill, magic, rank)| {
                 self.can_cast(skill, magic) && self.hero.mp >= rank.mana && now >= self.ready_at(id)
@@ -4279,16 +4291,14 @@ impl Game {
                     rank.distance
                 }
             });
-            let aimed = self.aim_cell(aim).filter(|_| self.aim_valid(aim));
+            let aimed = self.aim_spot(aim).filter(|_| self.aim_valid(aim));
             match aimed.zip(reach) {
                 None => self.spell = None,
-                Some((cell, reach))
-                    if self.spell_stays && !rules::geo::near(cell, source, reach) =>
-                {
+                Some((at, reach)) if self.spell_stays && !near(at, reach) => {
                     self.spell = None;
                 }
-                Some((cell, reach)) if !rules::geo::near(cell, source, reach) => {
-                    chase = Some((cell, reach));
+                Some((at, reach)) if !near(at, reach) => {
+                    chase = Some((at, reach));
                 }
                 Some(_) => {
                     let wait_mounted_jump = self.hero.mounted
@@ -4311,12 +4321,12 @@ impl Game {
                 && !self.hero.vortex(now)
                 && (bow.is_none() || ammo.is_some())
             {
-                let cell = k.cell;
-                if rules::geo::near(cell, self.hero.cell, range) {
+                let at = k.at;
+                if self.in_reach(at, range) {
                     self.hero.halt();
-                    self.hit_keg(now, id, cell, bow.zip(ammo));
+                    self.hit_keg(now, id, at, bow.zip(ammo));
                 } else {
-                    chase = Some((cell, range));
+                    chase = Some((at, range));
                 }
             } else {
                 self.keg_target = None;
@@ -4329,12 +4339,10 @@ impl Game {
             self.attack_nearest(now);
         } else if !self.hero.vortex(now)
             && let Some(target) = self.attack_target()
-            && let Some(cell) = self.target_cell(target)
+            && let Some(at) = self.target_spot(target)
         {
-            let from = self.hero.cell;
-            let near = |range| rules::geo::near(cell, from, range);
             let blade = self.attack_range(None, None, gifts.reach());
-            if self.pistol() && !self.shoots(target, cell, blade, now) {
+            if self.pistol() && !self.shoots(target, at, blade, now) {
                 range = blade;
             }
             if !self.target_alive(target)
@@ -4343,10 +4351,10 @@ impl Game {
                 self.hero.halt();
                 self.target = None;
                 self.foe = None;
-            } else if near(self.fatal_strike(target, now).unwrap_or(range)) {
+            } else if self.in_reach(at, self.fatal_strike(target, now).unwrap_or(range)) {
                 self.hero.halt();
             } else if bow.is_none() || ammo.is_some() {
-                chase = Some((cell, range));
+                chase = Some((at, range));
             }
         }
         let prev = self.hero.cell;
@@ -4378,35 +4386,27 @@ impl Game {
         );
         let jump_dest = self.hero.jump_dest();
         for m in &mut self.click_marks {
-            if let Some(cell) = m.jump_cell
-                && m.landed_at.is_none()
-                && jump_dest != Some(cell)
-            {
+            if m.jump.is_some() && m.landed_at.is_none() && jump_dest != m.jump {
                 m.landed_at = Some(now);
             }
         }
-        if let Some(aim) = self.pending_jump_mark {
+        if self.pending_jump_mark {
             if jumped == Some(hero::JUMP)
                 && let Some(dest) = jump_dest
             {
-                self.pending_jump_mark = None;
-                let marked = |m: &ClickMark| m.jump_cell == Some(dest) && m.landed_at.is_none();
+                self.pending_jump_mark = false;
+                let marked = |m: &ClickMark| m.jump == Some(dest) && m.landed_at.is_none();
                 if !self.click_marks.iter().any(marked) {
-                    let pos = if self.world.world_to_cell(aim) == dest {
-                        aim
-                    } else {
-                        self.world.cell_to_world(dest)
-                    };
                     self.click_marks.push(ClickMark {
-                        pos,
-                        ground: self.world.stacked(dest) as f32,
+                        pos: self.world.point_at(dest),
+                        ground: self.world.stacked(rules::geo::cell(dest)) as f32,
                         start: now,
-                        jump_cell: Some(dest),
+                        jump: Some(dest),
                         landed_at: None,
                     });
                 }
             } else if !self.hero.busy() || self.hero.dead() {
-                self.pending_jump_mark = None;
+                self.pending_jump_mark = false;
             }
         }
         if let Some((pos, _, false)) = self.drag_mark {
@@ -4421,7 +4421,7 @@ impl Game {
             self.press_origin = None;
         }
         self.click_marks.retain(|m| {
-            if m.jump_cell.is_some() {
+            if m.jump.is_some() {
                 m.landed_at.is_none_or(|t| now - t < CLICK_LAND_MS)
             } else {
                 now - m.start < CLICK_WALK_MS
@@ -4454,9 +4454,9 @@ impl Game {
                 }
             }
         }
-        if let Some((cell, range)) = chase
+        if let Some((at, range)) = chase
             && !self.hero.busy()
-            && !rules::geo::near(cell, self.hero.cell, range)
+            && !self.in_reach(at, range)
         {
             self.hero.halt();
             self.target = None;
@@ -4723,7 +4723,7 @@ impl Game {
             pos,
             ground,
             start: now,
-            jump_cell: None,
+            jump: None,
             landed_at: None,
         });
         self.press_origin = Some((pos, now));
@@ -4806,8 +4806,8 @@ impl Game {
         f: &mut Frame,
         placed: &Placed,
     ) {
-        let at = world.cell_to_world(placed.cell);
-        let at = at - Vec2::new(0.0, world.stacked(placed.cell) as f32);
+        let at = world.point_at(placed.at);
+        let at = at - Vec2::new(0.0, world.stacked(placed.cell()) as f32);
         let section = Self::ground_item_section(map_icons, placed.gear);
         let (path, wide, up) = match placed.skill {
             skill::SNARE => (Some("data/mapitemicon/724390.dds"), 76.0, 0.0),
@@ -5510,8 +5510,9 @@ impl Game {
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
-        for &(cell, since, burst) in &self.splinters {
-            let at = w.cell_to_world(cell) - Vec2::Y * w.stacked(cell) as f32;
+        for &(at, since, burst) in &self.splinters {
+            let cell = rules::geo::cell(at);
+            let at = w.point_at(at) - Vec2::Y * w.stacked(cell) as f32;
             wraps.push((bases.len(), cell, WRAP_CELLS));
             extras.push(DrawExtra::Wood(at, (now - since) as f32, burst));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
@@ -5538,14 +5539,15 @@ impl Game {
             } else if placed.skill == skill::FIRE_WALL {
                 let count = placed.toward.length().round().max(1.0) as u32;
                 for i in 0..=count {
-                    let at = placed.cell.as_vec2() + placed.toward * i as f32 / count as f32;
+                    let at = placed.at + placed.toward * i as f32 / count as f32;
                     let cell = at.round().as_ivec2();
                     extras.push(DrawExtra::Flame(w.point_at(at), i, now - placed.since));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
             } else if !skill::wets(placed.skill) {
                 extras.push(DrawExtra::Placed(placed));
-                bases.push(world::Base::new(placed.cell.x, placed.cell.y, (1, 1)));
+                let cell = placed.cell();
+                bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
             }
         }
         for cast in &self.casts {
@@ -6210,8 +6212,8 @@ impl Game {
                         );
                     }
                     DrawExtra::Placed(p) if p.skill == skill::POWDER_KEG => {
-                        let ground = w.cell_to_world(p.cell);
-                        let at = ground - Vec2::Y * w.stacked(p.cell) as f32;
+                        let ground = w.point_at(p.at);
+                        let at = ground - Vec2::Y * w.stacked(p.cell()) as f32;
                         let first = f.marks().0;
                         keg::draw(gfx, f, at, ground, (now - p.since) as f32);
                         reflect_role(f, first, at);
@@ -6762,10 +6764,10 @@ impl Game {
         // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
         if !hide_tags {
             for keg in self.placed.iter().filter(|k| k.skill == skill::POWDER_KEG) {
-                let at = self.world.cell_to_world(keg.cell);
+                let at = self.world.point_at(keg.at);
                 let rise = keg::lift((now - keg.since) as f32);
                 let head =
-                    to_screen(at - Vec2::Y * (self.world.stacked(keg.cell) as f32 + 69.0 + rise));
+                    to_screen(at - Vec2::Y * (self.world.stacked(keg.cell()) as f32 + 69.0 + rise));
                 if !on_screen(head) {
                     continue;
                 }
@@ -7259,7 +7261,7 @@ impl Game {
         } else if let Some((id, _)) = self.aiming {
             if !self.reach_shape(id).is_some_and(reach::Shape::picks) {
                 Pointer::Normal
-            } else if self.in_reach(id, world_mouse, now) {
+            } else if self.picks_near(id, world_mouse, now) {
                 Pointer::Locked
             } else {
                 Pointer::Sight
@@ -7349,7 +7351,7 @@ impl Game {
                 self.leave_be();
                 self.leave_far_spell(now);
                 self.landing_action = None;
-                self.pending_jump_mark = None;
+                self.pending_jump_mark = false;
                 let travel = if self.tower_no_jump && travel == Travel::Leap {
                     Travel::Run
                 } else {
@@ -7647,7 +7649,7 @@ impl Game {
     }
 
     /// Whether spell `id` takes someone at `p` from where the hero stands.
-    fn in_reach(&self, id: u32, p: Vec2, now: f64) -> bool {
+    fn picks_near(&self, id: u32, p: Vec2, now: f64) -> bool {
         let hero = self.world.cell_at(self.hero.pos);
         let rank = self.spell_rank(id).map(|(_, _, rank)| {
             if id == skill::EAGLE_EYE {
@@ -7666,7 +7668,7 @@ impl Game {
         let keg = (id == skill::EAGLE_EYE)
             .then(|| self.keg_at(p, true))
             .flatten();
-        keg.map(|keg| keg.cell.as_vec2()).or_else(|| {
+        keg.map(|keg| keg.at).or_else(|| {
             let aim = match id {
                 skill::POUNCE => self.pounce_at(p, self.ctrl, now),
                 _ => self.picked(id, p).map(Aim::Role),
@@ -7681,7 +7683,7 @@ impl Game {
             let own = placed.by == self.online.id;
             if skill::leaves_dagger(placed.skill) {
                 return Some(reach::Standing {
-                    at: placed.cell.as_vec2(),
+                    at: placed.at,
                     radius: Some(skill::DAGGER_REACH),
                     toward: Vec2::ZERO,
                     ours: own || self.ui.teammate(placed.by),
@@ -7704,7 +7706,7 @@ impl Game {
             };
             let gone = (now - placed.since) / (f64::from(secs.max(1)) * 1000.0);
             Some(reach::Standing {
-                at: placed.cell.as_vec2(),
+                at: placed.at,
                 radius,
                 toward: placed.toward,
                 ours: own || self.ui.teammate(placed.by),
@@ -7749,7 +7751,6 @@ impl Game {
         Some(reach::View {
             shape,
             hero: self.world.cell_at(self.hero.pos),
-            cell: self.hero.visual_cell(&self.world),
             aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
             target,
             ready: mouse.is_none()
@@ -7816,9 +7817,9 @@ impl Game {
     }
 
     fn steer_to(&mut self, action: Action, pos: Vec2) {
-        self.pending_jump_mark = (action == Action::Jump).then_some(pos);
+        self.pending_jump_mark = action == Action::Jump;
         match action {
-            Action::Jump => self.hero.jump_to(self.world.world_to_cell(pos)),
+            Action::Jump => self.hero.jump_to(self.world.cell_at(pos)),
             Action::Turn => self.hero.turn_to(pos),
             Action::Charge if self.hero.mounted => self.hero.charge_to_point(pos),
             _ => self.hero.walk_to_point(pos),
@@ -8245,7 +8246,7 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
         let left = f64::from(rank.times) - age;
         let strength = (age / 0.4).min(left / 0.8).clamp(0.0, 1.0) as f32;
         let drift = Vec2::new(0.03, 0.017) * (now / 1000.0) as f32;
-        let middle = it.cell.as_vec2() + it.toward / 2.0;
+        let middle = it.at + it.toward / 2.0;
         let vertex = |at: Vec2, alpha: f32| {
             let pos = world.point_at(at);
             gfx::Vertex {
@@ -9906,7 +9907,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     game.hero.run = name == "run";
                     game.hero.walk_to(&game.world, target);
                 }
-                "jump" => game.hero.jump_to(target),
+                "jump" => game.hero.jump_to(target.as_vec2()),
                 "charge" => game.hero.charge_to_point(game.world.cell_to_world(target)),
                 "leap" => (game.hero).travel_to(game.world.cell_to_world(target), Travel::Leap),
                 "far-charge" => {
@@ -10143,7 +10144,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                             if game.tower_no_jump {
                                 game.hero.walk_to(&game.world, to);
                             } else {
-                                game.hero.jump_to(to);
+                                game.hero.jump_to(to.as_vec2());
                             }
                         }
                     } else if game.target.is_none()
@@ -10297,8 +10298,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 std::io::Write::write_fmt(&mut file, format_args!("{path}\n"))?;
             }
         }
-        let (out, map, at) = (out.display(), game.world.id, game.hero.cell);
-        println!("{out} on map {map} at cell {},{}", at.x, at.y);
+        let (out, map) = (out.display(), game.world.id);
+        let at = game.world.cell_at(game.hero.pos);
+        println!("{out} on map {map} at cell {:.2},{:.2}", at.x, at.y);
     }
     commands.reverse();
     let left = (commands.iter()).map(|(name, rest, _)| format!("{name} {rest}"));
@@ -11106,7 +11108,7 @@ fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
             g.world.walkable(c) && g.world.clear_walk(false, p, p + Vec2::X * 400.0)
         })
         .unwrap();
-    g.hero.blink(&g.world, open, 0.0);
+    g.hero.blink(&g.world, open.as_vec2(), 0.0);
     let from = g.hero.pos;
     g.arrow_keys.insert(KeyCode::ArrowRight);
     let mut t = 0.0;
@@ -11183,7 +11185,7 @@ fn a_held_charge_covers_twice_a_gallop() {
     let mut gone = |charge: bool| {
         let g = &mut game;
         let start = g.hero.cell;
-        g.hero.blink(&g.world, start, 0.0);
+        g.hero.blink(&g.world, start.as_vec2(), 0.0);
         g.hero.mounted = true;
         let from = g.hero.pos;
         for t in (0..=400).step_by(16) {
@@ -11191,7 +11193,7 @@ fn a_held_charge_covers_twice_a_gallop() {
             stride(g, f64::from(t));
         }
         let d = g.hero.pos.distance(from);
-        g.hero.blink(&g.world, start, 0.0);
+        g.hero.blink(&g.world, start.as_vec2(), 0.0);
         d
     };
     let (gallop, charge) = (gone(false), gone(true));
@@ -11215,18 +11217,17 @@ fn a_held_charge_covers_twice_a_gallop() {
 fn a_steed_jumps_at_its_riders_pace_however_winded() {
     let Some(mut game) = test_game() else { return };
     let start = game.hero.cell;
-    let Some(to) = (2..6)
-        .map(|x| start + IVec2::new(x, 0))
-        .rfind(|&c| game.world.jump_target(false, start, c) == Some(c))
-    else {
+    let Some(to) = (2..6).map(|x| start + IVec2::new(x, 0)).rfind(|&c| {
+        game.world.jump_target(false, start.as_vec2(), c.as_vec2()) == Some(c.as_vec2())
+    }) else {
         return;
     };
     let mut jump_ms = |mounted: bool, vigor: u32| {
         let g = &mut game;
-        g.hero.blink(&g.world, start, 0.0);
+        g.hero.blink(&g.world, start.as_vec2(), 0.0);
         (g.hero.mounted, g.hero.run) = (mounted, true);
         (g.hero.vigor, g.hero.winded) = (vigor, vigor == 0);
-        g.hero.jump_to(to);
+        g.hero.jump_to(to.as_vec2());
         (0..200).map(|t| f64::from(t * 16)).find(|&t| {
             stride(g, t);
             g.hero.cell == to
@@ -11257,7 +11258,7 @@ fn one_key_gets_on_and_off_the_steed() {
     wear(&mut game, Gear::Steed, 300172);
     game.hero.mp = 1000;
     let start = IVec2::new(300, 290);
-    game.hero.blink(&game.world, start, 0.0);
+    game.hero.blink(&game.world, start.as_vec2(), 0.0);
     let press = |game: &mut Game, mods, now| {
         game.press_binding(Binding::new(Button::Key(KeyCode::KeyG), mods), None, now);
     };
@@ -11273,7 +11274,7 @@ fn one_key_gets_on_and_off_the_steed() {
     // Wherever it got off, the hero is on it at once and stays where it is.
     for (away, mods) in [(2, plain), (10, ModifiersState::SHIFT)] {
         let cell = start + IVec2::new(away, 0);
-        game.hero.blink(&game.world, cell, 200.0);
+        game.hero.blink(&game.world, cell.as_vec2(), 200.0);
         press(&mut game, mods, 250.0);
         assert!(game.hero.mounted && game.hero.mounting());
         assert_eq!(game.hero.cell, cell);
@@ -11334,7 +11335,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     game.hero.mp = 1000;
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
-    game.hero.blink(&game.world, start, 0.0);
+    game.hero.blink(&game.world, start.as_vec2(), 0.0);
     let dir = rules::geo::screen(Vec2::new(16.0, 0.0));
     let mods = ModifiersState::CONTROL;
 
@@ -11342,7 +11343,8 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     game.mouse_press(MouseButton::Left, mods, Some(game.hero.pos + dir), 0.0);
     game.update(0.0);
     assert!(game.hero.airborne());
-    assert_eq!(game.hero.jump_dest(), Some(start + IVec2::new(16, 0)));
+    let end = game.hero.jump_dest().map(rules::geo::cell);
+    assert_eq!(end, Some(start + IVec2::new(16, 0)));
 
     game.press_binding(Binding::new(Button::Key(KeyCode::KeyG), mods), None, 200.0);
     game.release_button(Button::Key(KeyCode::KeyG));
@@ -11365,7 +11367,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     });
     let (from, to) = second.expect("should immediately chain next jump");
     assert_eq!(from, start + IVec2::new(16, 0));
-    assert!((to - from).as_vec2().length() >= 12.0);
+    assert!(to.distance(from.as_vec2()) >= 12.0);
 }
 
 #[test]
@@ -11376,7 +11378,7 @@ fn floor_click_marks_walk_and_jump_landings() {
     let plain = ModifiersState::empty();
     game.mouse_press(MouseButton::Left, plain, Some(walk_to), 0.0);
     assert_eq!(game.click_marks.len(), 1);
-    assert_eq!(game.click_marks[0].jump_cell, None);
+    assert_eq!(game.click_marks[0].jump, None);
     assert_eq!(game.click_marks[0].pos, walk_to);
 
     // Holding still briefly does not activate the drag ring (no pop-in on slow clicks).
@@ -11420,8 +11422,8 @@ fn floor_click_marks_walk_and_jump_landings() {
     game.update(t0);
     let dest = game.hero.jump_dest().expect("hero should be jumping");
     assert_eq!(game.click_marks.len(), 1);
-    assert_eq!(game.click_marks[0].jump_cell, Some(dest));
-    assert_eq!(game.click_marks[0].pos, game.world.cell_to_world(dest));
+    assert_eq!(game.click_marks[0].jump, Some(dest));
+    assert_eq!(game.click_marks[0].pos, game.world.point_at(dest));
     assert_eq!(game.click_marks[0].landed_at, None);
 
     let mut steps = (1..=200).map(|k| t0 + f64::from(k) * 16.0);
@@ -11449,10 +11451,11 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     let origin = game.hero.cell;
     let landing = origin + IVec2::new(7, 0);
     assert_eq!(
-        game.world.jump_target(false, origin, landing),
-        Some(landing)
+        game.world
+            .jump_target(false, origin.as_vec2(), landing.as_vec2()),
+        Some(landing.as_vec2())
     );
-    game.hero.jump_to(landing);
+    game.hero.jump_to(landing.as_vec2());
     game.update(0.0);
     assert!(game.hero.airborne());
 
@@ -11471,7 +11474,7 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
 
     // Jump again and queue dismount once: dismounts right at touchdown.
     let next = landing + IVec2::new(7, 0);
-    game.hero.jump_to(next);
+    game.hero.jump_to(next.as_vec2());
     game.update(2000.0);
     assert!(game.hero.airborne());
     assert!(!game.shortcut(KeyCode::KeyG, None, 2100.0));
@@ -11522,10 +11525,11 @@ fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions(
     let origin = game.hero.cell;
     let landing = origin + IVec2::new(7, 0);
     assert_eq!(
-        game.world.jump_target(false, origin, landing),
-        Some(landing)
+        game.world
+            .jump_target(false, origin.as_vec2(), landing.as_vec2()),
+        Some(landing.as_vec2())
     );
-    game.hero.jump_to(landing);
+    game.hero.jump_to(landing.as_vec2());
     game.update(0.0);
     assert!(game.hero.airborne());
     assert_eq!(game.hero.cell, origin);
@@ -11550,7 +11554,7 @@ fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions(
 fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
     let Some(mut game) = test_game() else { return };
     let landing = game.hero.cell + IVec2::new(7, 0);
-    game.hero.jump_to(landing);
+    game.hero.jump_to(landing.as_vec2());
     game.update(0.0);
     assert!(game.hero.airborne());
     assert!(game.shortcut(KeyCode::KeyA, None, 1.0));
@@ -11882,7 +11886,7 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     draw_second(&mut game);
     place(&mut game, &[(-6, 0)]);
     let landing = game.hero.cell + IVec2::new(7, 0);
-    game.hero.jump_to(landing);
+    game.hero.jump_to(landing.as_vec2());
     game.update(0.0);
     game.spell = Some((skill::MORTAL_WOUND, Aim::Role(Target::Monster(0))));
     game.update(200.0);
@@ -12202,7 +12206,14 @@ fn blocked_blade_tempest_still_faces_cursor() {
     let west = off(&game, -6, 0);
     let [facing_east, facing_west] = [(0.0, east), (500.0, west)].map(|(now, aim)| {
         let (hero, db) = (&mut game.hero, &game.db);
-        hero.dash(now, aim, (hero.cell, None), 928, db, &mut game.model);
+        hero.dash(
+            now,
+            aim,
+            (hero.cell.as_vec2(), None),
+            928,
+            db,
+            &mut game.model,
+        );
         hero.facing()
     });
     let expected_west = role::facing(west - game.hero.pos);
@@ -12237,7 +12248,7 @@ fn cyclone_quickens_jumps_too() {
     let Some(mut game) = skilled(0) else { return };
     let home = game.hero.cell;
     let jump = |game: &mut Game, to: IVec2, start: f64| {
-        game.hero.jump_to(to);
+        game.hero.jump_to(to.as_vec2());
         let mut now = start;
         game.update(now);
         assert!(game.hero.airborne());
@@ -12300,15 +12311,14 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     let from = game.hero.cell;
     let to = game
         .world
-        .jump_target(false, from, from + IVec2::X * 5)
+        .jump_target(false, from.as_vec2(), (from + IVec2::X * 5).as_vec2())
         .unwrap();
     game.hero.jump_to(to);
     game.update(ghost + 16.0);
     assert_eq!(game.hero.jump_dest(), None);
     assert_eq!(game.hero.cell, from);
     assert_eq!(game.hero.revive_ms(game.world.id, ghost), Some(20_000));
-    game.hero
-        .travel_to(game.world.cell_to_world(to), Travel::Leap);
+    game.hero.travel_to(game.world.point_at(to), Travel::Leap);
     for i in 1..=15 {
         game.update(ghost + 16.0 + i as f64 * 16.0);
         assert_eq!(game.hero.jump_dest(), None);
@@ -12353,7 +12363,7 @@ fn a_jump_in_the_vortex_walks() {
     let off = game.world.cell_to_world(start + IVec2::new(4, 0));
     game.hero.vortex_until = 1000.0;
     game.mouse_press(MouseButton::Left, mods, Some(to), 0.0);
-    assert!(game.pending_jump_mark.is_none() && game.click_marks.len() == 1);
+    assert!(!game.pending_jump_mark && game.click_marks.len() == 1);
     for k in 1..60 {
         let now = f64::from(k) * 16.0;
         game.steer(mods, Some(to), now);
@@ -12383,7 +12393,7 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     // It neither swings nor jumps meanwhile, but walks on as it throws.
     assert!(!game.attack_nearest(1000.0));
     let from = game.hero.cell;
-    game.hero.jump_to(from + IVec2::new(4, 0));
+    game.hero.jump_to((from + IVec2::new(4, 0)).as_vec2());
     game.update(1100.0);
     assert!(!game.hero.airborne() && game.hero.cell == from);
     let to = from + IVec2::new(2, 0);
@@ -12426,8 +12436,9 @@ fn fatal_strike_flashes_to_each_foe_once_in_five_seconds() {
     game.update(start + 2000.0);
     // The server says where it lands.
     let from = game.hero.cell;
-    let landing = rules::geo::strike_landing(from, far, |c| game.world.walkable(c));
-    assert_eq!(landing, Some(far - IVec2::X));
+    let landing =
+        rules::geo::strike_landing(from.as_vec2(), far.as_vec2(), |c| game.world.walkable(c));
+    assert_eq!(landing, Some((far - IVec2::X).as_vec2()));
     game.fatal_attack(game.online.id, landing.unwrap(), 0.0, start + 2000.0);
     assert_eq!(game.hero.cell, far - IVec2::X);
     assert!(game.fatal_strike(foe, start + 6900.0).is_none());
@@ -12478,7 +12489,7 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
             (true, true, false, true),
             (true, true, true, false),
         ] {
-            g.hero.blink(&g.world, start, 0.0);
+            g.hero.blink(&g.world, start.as_vec2(), 0.0);
             (g.hero.mounted, g.hero.run, g.hero.vigor, g.hero.max_vigor) =
                 (mounted, run, 1000, 1000);
             let fixed = g.hero.pos + off;
@@ -12660,20 +12671,21 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     game.monsters.clear();
     let from = game.hero.cell;
     let to = from + IVec2::new(6, 0);
-    assert!(game.world.can_jump(false, from, to));
-    game.hero.jump_to(to);
+    assert!(game.world.can_jump(false, from.as_vec2(), to.as_vec2()));
+    game.hero.jump_to(to.as_vec2());
     game.update(0.0);
     run_on(&mut game, 20.0, 400.0, 20.0);
     assert!(game.hero.airborne() && game.hero.lift() > 0.0);
     let (pos, lift) = (game.hero.pos, game.hero.lift());
     let over = game.hero.below(&game.world).unwrap();
-    assert!(over != from && over != to);
+    assert!(over != from.as_vec2() && over != to.as_vec2());
     // Back the way it came.
-    game.spell = Some((11110, Aim::Ground((over - IVec2::new(0, 6)).as_vec2())));
+    game.spell = Some((11110, Aim::Ground(over - Vec2::new(0.0, 6.0))));
     game.update(400.0);
     assert!(!game.hero.airborne());
     let end = game.hero.dash_dest().expect("it dashes at once");
-    assert_eq!(end.x, over.x, "from the cell under it");
+    assert!((end.x - over.x).abs() < 0.01, "from under it");
+    let end = rules::geo::cell(end);
     game.update(410.0);
     assert!(game.hero.pos.distance(pos) < 64.0, "it doesn't snap");
     assert!(game.hero.lift() > lift * 0.5, "it comes down as it goes");
@@ -12696,7 +12708,7 @@ fn blade_tempest_cancels_a_walk_in_progress() {
     let aim = off(&game, 0, 6);
     assert!(game.aim_spell(blade_tempest, aim, 50.0));
     game.update(100.0);
-    let end = game.hero.dash_dest().expect("it dashes");
+    let end = rules::geo::cell(game.hero.dash_dest().expect("it dashes"));
     run_on(&mut game, 120.0, 900.0, 20.0);
     assert_eq!(game.hero.cell, end);
     assert!(!game.hero.is_moving(), "it stops there");

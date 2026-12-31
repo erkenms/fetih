@@ -54,7 +54,7 @@ fn play(k: usize, addr: &str, ticket: &str, end: Instant) -> Result<Vec<f64>> {
             let mut s = hears.lock().unwrap();
             match msg {
                 Down::Welcome { hero, .. } => s.cell = hero.cell,
-                Down::Place { cell, .. } => s.cell = cell,
+                Down::Place { at, .. } => s.cell = at.map(|n| n.round() as i32),
                 Down::MonsterAppear { id, cell, .. } | Down::MonsterWalk { id, cell } => {
                     s.monsters.insert(id, cell);
                 }
@@ -100,7 +100,10 @@ fn play(k: usize, addr: &str, ticket: &str, end: Instant) -> Result<Vec<f64>> {
                 let cell = [cell[0] + by[0], cell[1] + by[1]];
                 seen.lock().unwrap().cell = cell;
                 let step = Step::Run;
-                Up::Move { cell, step }
+                Up::Move {
+                    at: cell.map(|n| n as f32),
+                    step,
+                }
             }
         };
         net::send(&mut w, &msg)?;

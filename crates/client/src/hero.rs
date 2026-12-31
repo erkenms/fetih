@@ -9,6 +9,7 @@ use crate::notice::{Ease, Notice, Seen, Spring};
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
 use crate::skill::Skill;
 use crate::world::{self, Body, GAP, JUMP_RANGE, Pass, World, cells_between};
+use rules::geo::cell;
 use rules::stroke::Stroke;
 
 /// How long before and after it passes a gate's front a jumper fades.
@@ -51,8 +52,9 @@ const BATTLE_MS: f64 = 10_000.0;
 /// Ground cells one walk or run clip covers: Conquer's step left, right, up or down the
 /// screen, which crossed a cell corner to corner.
 pub const CELLS_PER_CLIP: f32 = SQRT_2;
-/// The shortest walk (in cells) to a held or clicked point.
-const NUDGE: f32 = 0.5;
+/// The shortest walk (in cells) to a held or clicked point, and another player's hero's.
+const NUDGE: f32 = 0.25;
+const REMOTE_NUDGE: f32 = 0.02;
 /// How fast the model turns to where it's heading, in degrees a millisecond: a half turn
 /// takes 120 ms, quick enough to feel instant without popping.
 pub const TURN_DEG_MS: f32 = 1.5;
@@ -154,7 +156,8 @@ enum Act {
         action: u32,
         landing: Option<u32>,
         origin: Vec2,
-        to: IVec2,
+        /// In cells, as a dash's.
+        to: Vec2,
         start: f64,
         ms: f32,
         frame_ms: f32,
@@ -184,9 +187,9 @@ enum Act {
     Dash {
         action: u32,
         origin: Vec2,
-        to: IVec2,
-        /// The cells it leaps from and onto, over what stands between.
-        leap: Option<(IVec2, IVec2)>,
+        to: Vec2,
+        /// Where it leaps from and onto, over what stands between.
+        leap: Option<(Vec2, Vec2)>,
         /// How far over the ground it sets off from.
         above: f32,
         start: f64,
@@ -707,7 +710,7 @@ pub struct Hero {
     /// A minimap order not yet routed: a point, and whether to get there by jumps.
     far: Option<(Vec2, bool)>,
     /// Cells of the way a jumping trip still has to cover.
-    hops: VecDeque<IVec2>,
+    hops: VecDeque<Vec2>,
     route: VecDeque<Vec2>,
     /// Where the walk toward the route's next point began, and that point.
     leg: (Vec2, Vec2),
@@ -715,7 +718,7 @@ pub struct Hero {
     settle: Option<Vec2>,
     /// The cell the last A* search went to, so steering within it doesn't search again.
     searched: Option<(IVec2, i32)>,
-    chasing: Option<(IVec2, i32)>,
+    chasing: Option<(Vec2, i32)>,
     /// The roles it walks round, set before each update: none for another player's hero, which
     /// goes where the server says.
     pub bodies: Vec<Body>,
@@ -757,7 +760,7 @@ pub struct Hero {
     next_look: f64,
     /// Since when it has stood deep in another role.
     stacked: Option<f64>,
-    queued_jump: Option<IVec2>,
+    queued_jump: Option<Vec2>,
     /// The walls this jump goes over.
     passes: Vec<Pass>,
     /// Charges rather than gallops while mounted with vigor.
@@ -787,7 +790,7 @@ pub struct Hero {
 impl Hero {
     pub fn new(world: &World, cell: IVec2, profession: Profession, level: u32) -> Self {
         let mut hero = Self::unplaced(profession, level);
-        hero.blink(world, cell, 0.0);
+        hero.blink(world, cell.as_vec2(), 0.0);
         hero
     }
 
@@ -895,10 +898,24 @@ impl Hero {
         )
     }
 
-    pub fn blink(&mut self, world: &World, cell: IVec2, now: f64) {
-        let h = world.stacked(cell) as f32;
-        self.cell = cell;
-        self.pos = world.cell_to_world(cell);
+    /// Where it stands, in cells; in the air or in a dash, where it set off.
+    pub fn footing(&self, world: &World) -> Vec2 {
+        match self.act {
+            Act::Jump { origin, .. } | Act::Dash { origin, .. } => world.cell_at(origin),
+            _ => world.cell_at(self.pos),
+        }
+    }
+
+    /// Whether it stays where it is, not on its way anywhere.
+    pub fn rests(&self) -> bool {
+        !self.is_moving() && self.settle.is_none()
+    }
+
+    /// Puts it on `at`, in cells.
+    pub fn blink(&mut self, world: &World, at: Vec2, now: f64) {
+        self.cell = cell(at);
+        self.pos = world.point_at(at);
+        let h = world.stacked(self.cell) as f32;
         self.act = Act::Stand { since: now };
         (self.lean, self.lag, self.chain, self.veer) = (Vec2::ZERO, Vec2::ZERO, None, 0.0);
         self.halt();
@@ -910,8 +927,8 @@ impl Hero {
         self.clear_mount_state();
     }
 
-    pub fn teleport(&mut self, world: &World, cell: IVec2, now: f64) {
-        self.blink(world, cell, now);
+    pub fn teleport(&mut self, world: &World, at: Vec2, now: f64) {
+        self.blink(world, at, now);
         self.combo = None;
         self.last_attack = None;
         self.last_battle = None;
@@ -1123,7 +1140,7 @@ impl Hero {
         };
         let rem = ((start + f64::from(ms)) - now).max(0.0) as f32;
         let duration = rem.max(MOUNT_DROP_MIN_MS);
-        let end = world.cell_to_world(to);
+        let end = world.point_at(to);
         let delta = end - origin;
         let dir = if delta.length_squared() > 1.0 {
             delta.normalize()
@@ -1380,7 +1397,7 @@ impl Hero {
 
     /// The points still to walk or jump through, the last one the goal.
     pub fn trail(&self, world: &World) -> Vec<Vec2> {
-        let hops = self.hops.iter().map(|&c| world.cell_to_world(c));
+        let hops = self.hops.iter().map(|&c| world.point_at(c));
         self.route.iter().copied().chain(hops).collect()
     }
 
@@ -1465,7 +1482,7 @@ impl Hero {
     /// Jumps the way `cells` go, as far a jump as each allows.
     pub fn hop_along(&mut self, cells: Vec<IVec2>) {
         self.halt();
-        self.hops = cells.into();
+        self.hops = cells.iter().map(|c| c.as_vec2()).collect();
     }
 
     /// Runs through `points`.
@@ -1478,8 +1495,8 @@ impl Hero {
         self.travel_to(world.cell_to_world(target), Travel::Run);
     }
 
-    /// Jumps toward `target`, as far as the ground allows.
-    pub fn jump_to(&mut self, target: IVec2) {
+    /// Jumps toward `target`, in cells, as far as the ground allows.
+    pub fn jump_to(&mut self, target: Vec2) {
         self.halt();
         self.queued_jump = Some(target);
     }
@@ -1946,7 +1963,7 @@ impl Hero {
 
     pub fn displace(
         &mut self,
-        cell: IVec2,
+        at: Vec2,
         motion: net::Displacement,
         by: Option<Vec2>,
         now: f64,
@@ -1957,7 +1974,7 @@ impl Hero {
         use net::Displacement::*;
         if self.dead() && matches!(motion, Landing) {
             let act = std::mem::replace(&mut self.act, Act::Stand { since: now });
-            self.blink(world, cell, now);
+            self.blink(world, at, now);
             self.act = act;
             return;
         }
@@ -1976,12 +1993,12 @@ impl Hero {
             HURT
         };
         let landing = landing.filter(|&action| model.clip(&db.vfs, db, action).is_some());
-        let height = world.stacked(cell) as f32;
+        let height = world.stacked(cell(at)) as f32;
         let mut from = self.lift;
         if matches!(motion, Landing) {
             // A jump adds what is left of the flight by itself.
             from -= self.fly_height;
-            let to = world.cell_to_world(cell);
+            let to = world.point_at(at);
             if to != self.pos {
                 self.face(facing(to - self.pos));
             }
@@ -1995,7 +2012,7 @@ impl Hero {
             action,
             landing,
             origin: self.pos,
-            to: cell,
+            to: at,
             start: now,
             ms: motion.duration() as f32,
             frame_ms: ATTACK_FRAME_MS,
@@ -2005,12 +2022,12 @@ impl Hero {
     }
 
     /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`),
-    /// facing `aim` and leaping over what stands between the cells of `leap`.
+    /// facing `aim` and leaping over what stands between the ends of `leap`.
     pub fn dash(
         &mut self,
         now: f64,
         aim: Vec2,
-        (to, leap): (IVec2, Option<(IVec2, IVec2)>),
+        (to, leap): (Vec2, Option<(Vec2, Vec2)>),
         action: u32,
         db: &RoleDb,
         model: &mut Model,
@@ -2056,7 +2073,7 @@ impl Hero {
     /// Its dash is over where it was to end.
     pub fn end_dash(&mut self, world: &World) {
         if let Act::Dash { to, .. } = self.act {
-            (self.cell, self.pos) = (to, world.cell_to_world(to));
+            (self.cell, self.pos) = (cell(to), world.point_at(to));
         }
     }
 
@@ -2075,7 +2092,7 @@ impl Hero {
         &mut self,
         now: f64,
         world: &World,
-        chase: Option<(IVec2, i32)>,
+        chase: Option<(Vec2, i32)>,
         db: &RoleDb,
         model: &mut Model,
     ) -> Option<u32> {
@@ -2178,7 +2195,7 @@ impl Hero {
         &mut self,
         now: f64,
         world: &World,
-        chase: Option<(IVec2, i32)>,
+        chase: Option<(Vec2, i32)>,
         db: &RoleDb,
         model: &mut Model,
     ) -> Option<u32> {
@@ -2325,8 +2342,8 @@ impl Hero {
         let mut resume_move = None;
         if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
             let from = self.cell;
-            self.cell = to;
-            self.pos = world.cell_to_world(to);
+            self.cell = cell(to);
+            self.pos = world.point_at(to);
             let mut landing = None;
             match self.act {
                 Act::Dash {
@@ -2352,7 +2369,7 @@ impl Hero {
                 self.follow(now, world);
                 return None;
             }
-            if world.portal(from, to).is_some() {
+            if world.portal(from, self.cell).is_some() {
                 self.halt();
                 self.follow(now, world);
                 return None;
@@ -2369,7 +2386,12 @@ impl Hero {
             self.searched = None;
             if leap && can_jump {
                 self.route.clear();
-                self.hops = world.hops(self.aloft, self.pos, to).into();
+                let hops = world.hops(self.aloft, self.pos, to);
+                self.hops = hops.iter().map(|c| c.as_vec2()).collect();
+                let goal = world.cell_at(to);
+                if let Some(last) = self.hops.back_mut().filter(|last| **last == goal.round()) {
+                    *last = goal;
+                }
             } else {
                 self.route = world.travel(self.aloft, self.pos, to, &self.among()).into();
             }
@@ -2377,54 +2399,58 @@ impl Hero {
         if !can_jump {
             self.hops.clear();
         }
+        let here = world.cell_at(self.pos);
         if self.queued_jump.is_none() && !self.hops.is_empty() {
-            // The farthest cell of the way one jump reaches.
+            // The farthest point of the way one jump reaches.
             let end = self
                 .hops
                 .iter()
-                .position(|&c| (c - self.cell).as_vec2().length().round() > JUMP_RANGE)
+                .position(|c| c.distance(here).round() > JUMP_RANGE)
                 .unwrap_or(self.hops.len());
             let pick = (0..end)
                 .rev()
-                .find(|&i| world.can_jump(self.aloft, self.cell, self.hops[i]))
+                .find(|&i| world.can_jump(self.aloft, here, self.hops[i]))
                 .unwrap_or(0);
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
-        if let Some(cell) = self
+        if let Some(to) = self
             .queued_jump
             .take()
             .filter(|_| can_jump)
-            .and_then(|t| world.jump_target(self.aloft, self.cell, t))
-            .map(|c| self.clear_landing(world, c, now))
+            .and_then(|t| match self.remote {
+                true => Some(t),
+                false => world.jump_target(self.aloft, here, t),
+            })
+            .map(|to| self.clear_landing(world, to, now))
         {
-            let (from, to) = (self.pos, world.cell_to_world(cell));
+            let (from, land, end) = (self.pos, world.point_at(to), cell(to));
             let h = |c| world.stacked(c) as f32;
-            let d = from.distance(to);
+            let d = from.distance(land);
             let base = self.movement.jump_ms;
             let frame_ms = rules::geo::jump_frame_ms(base, d) / self.haste(now);
             let peak = if aloft {
-                (h(self.cell) + h(cell)) * 0.5
+                (h(self.cell) + h(end)) * 0.5
             } else {
-                (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0
+                (h(world.highest(self.cell, end)) + d / 3.0).trunc() + 20.0
             };
             let (peak, passes) = world.passes(
                 &db.vfs,
-                (from, cell),
-                [h(self.cell), h(cell), peak],
+                (from, to),
+                [h(self.cell), h(end), peak],
                 self.mounted,
                 !aloft,
             );
             self.passes = passes;
-            self.face(facing(to - from));
+            self.face(facing(land - from));
             self.act = Act::Jump {
                 action: JUMP,
                 landing: None,
                 origin: from,
-                to: cell,
+                to,
                 start: now,
                 ms: model.frames(&db.vfs, db, JUMP) as f32 * frame_ms,
                 frame_ms,
-                heights: [h(self.cell), h(cell), peak],
+                heights: [h(self.cell), h(end), peak],
                 round: None,
             };
             let ms = model.frames(&db.vfs, db, JUMP) as f32 * frame_ms;
@@ -2434,8 +2460,8 @@ impl Hero {
         }
 
         match chase {
-            Some((cell, range)) if self.chasing != chase => {
-                self.goal = Some((world.cell_to_world(cell), range));
+            Some((at, range)) if self.chasing != chase => {
+                self.goal = Some((world.point_at(at), range));
                 self.chasing = chase;
             }
             None => self.chasing = None,
@@ -2601,11 +2627,11 @@ impl Hero {
             return;
         }
         let bodies = self.among();
-        if range == 0 && self.at_feet(world, to) {
+        if range == 0 && self.at_feet(to) {
             // Walking, it ends the step it's on if that was toward here, else stops: aiming at
             // a point this close would swing it round each time the cursor moves a pixel.
             let end = self.route.back();
-            if end.is_none_or(|&end| world::cells_between(end, to) >= NUDGE) {
+            if end.is_none_or(|&end| world::cells_between(end, to) >= self.nudge()) {
                 self.route.clear();
             }
             self.searched = None;
@@ -2633,6 +2659,13 @@ impl Hero {
             drop(bodies);
             self.route = route.into();
             self.searched = Some((cell, range));
+        }
+        // Its cell has the goal in reach from its middle.
+        if range > 0 && self.route.is_empty() {
+            let middle = world.cell_to_world(self.cell);
+            if rules::geo::near(cell, self.cell, range) && middle != self.pos {
+                self.route.push_back(middle);
+            }
         }
     }
 
@@ -2766,37 +2799,30 @@ impl Hero {
         }
     }
 
-    /// Where a jump to `cell` lands clear of the roles round it: there, or the cell beside it
-    /// nearest, that the jump reaches.
-    fn clear_landing(&self, world: &World, cell: IVec2, now: f64) -> IVec2 {
+    /// Where a jump to `to` lands clear of the roles round it: there, or the point nearest it
+    /// that the jump reaches.
+    fn clear_landing(&self, world: &World, to: Vec2, now: f64) -> Vec2 {
         let gap_sq = GAP * GAP;
-        let free = |c: IVec2| {
-            let cf = c.as_vec2();
-            self.bodies
-                .iter()
-                .all(|b| b.at.distance_squared(cf) >= gap_sq)
+        let free = |p: Vec2| {
+            let mut bodies = self.bodies.iter();
+            bodies.all(|b| b.at.distance_squared(p) >= gap_sq)
         };
-        if !self.solid(now) || free(cell) {
-            return cell;
+        if !self.solid(now) || free(to) {
+            return to;
         }
-        (-1..=1)
-            .flat_map(|y| (-1..=1).map(move |x| cell + IVec2::new(x, y)))
-            .filter(|&c| c != self.cell && free(c) && world.can_jump(self.aloft, self.cell, c))
-            .min_by_key(|&c| {
-                (
-                    (c - cell).length_squared(),
-                    (c - self.cell).length_squared(),
-                )
-            })
-            .unwrap_or(cell)
+        let here = world.cell_at(self.pos);
+        world::round(to, 0.15, 2.0 * GAP)
+            .find(|&p| free(p) && world.can_jump(self.aloft, here, p))
+            .unwrap_or(to)
     }
 
-    /// A point too close to walk to: under half a cell off, or, standing, on its own cell. A
-    /// cursor held at its feet leaves it still until it's a real step away, and once walking
-    /// a cursor kept a little ahead doesn't stop it.
-    fn at_feet(&self, world: &World, to: Vec2) -> bool {
-        world::cells_between(self.pos, to) < NUDGE
-            || self.route.is_empty() && world.world_to_cell(to) == world.world_to_cell(self.pos)
+    fn nudge(&self) -> f32 {
+        if self.remote { REMOTE_NUDGE } else { NUDGE }
+    }
+
+    /// A point too close to walk to: a cursor held at its feet leaves it still.
+    fn at_feet(&self, to: Vec2) -> bool {
+        world::cells_between(self.pos, to) < self.nudge()
     }
 
     pub fn running(&self) -> bool {
@@ -2902,7 +2928,7 @@ impl Hero {
                 ..
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                self.pos = role::swung(origin, world.cell_to_world(to), round, t);
+                self.pos = role::swung(origin, world.point_at(to), round, t);
                 self.lift = if action == 923 {
                     let caster_h = end_h + (peak - end_h) * rules::skill::knockup_arc(t);
                     let base_h = end_h + self.fly_height;
@@ -2933,24 +2959,24 @@ impl Hero {
                 } else {
                     t
                 };
-                let end = world.cell_to_world(to);
+                let end = world.point_at(to);
                 self.pos = origin.lerp(end, t);
-                let cell = self.visual_cell(world);
-                self.lift = h(cell);
+                let under = h(self.visual_cell(world));
+                self.lift = under;
                 self.ground = self.lift;
                 if let Some((from, onto)) = leap {
                     let way = end - origin;
                     let at = |c| {
-                        ((world.cell_to_world(c) - origin).dot(way) / way.length_squared())
+                        ((world.point_at(c) - origin).dot(way) / way.length_squared())
                             .clamp(0.0, 1.0)
                     };
                     let (a, b) = (at(from), at(onto));
                     let u = ((t - a) / (b - a).max(1e-3)).clamp(0.0, 1.0);
                     if u > 0.0 && u < 1.0 {
-                        let over = (onto - from).abs().max_element() - 1;
-                        let peak = (18 + 12 * over).min(66) as f32;
-                        self.lift = h(from) + (h(onto) - h(from)) * u + peak * (PI * u).sin();
-                        self.ground = self.lift.min(h(cell));
+                        let peak = (18.0 + 12.0 * (onto - from).length()).min(66.0);
+                        let (low, high) = (h(cell(from)), h(cell(onto)));
+                        self.lift = low + (high - low) * u + peak * (PI * u).sin();
+                        self.ground = self.lift.min(under);
                     }
                 }
                 self.lift += above * (1.0 - t) + self.fly_height;
@@ -3354,24 +3380,24 @@ impl Hero {
         }
     }
 
-    /// The cell it would come down on if it broke off its jump here: the one under it, or the
-    /// first ahead it can stand on.
-    pub fn below(&self, world: &World) -> Option<IVec2> {
+    /// Where it would come down, in cells, if it broke off its jump here: under it, or the first
+    /// place ahead it can stand on.
+    pub fn below(&self, world: &World) -> Option<Vec2> {
         let Act::Jump {
             action: JUMP, to, ..
         } = self.act
         else {
             return None;
         };
-        let end = world.cell_to_world(to);
-        let steps = world::cells_between(self.pos, end).ceil().max(1.0);
+        let here = world.cell_at(self.pos);
+        let steps = (here.distance(to) * 4.0).ceil().max(1.0);
         (0..=steps as i32)
-            .map(|k| world.world_to_cell(self.pos.lerp(end, k as f32 / steps)))
-            .find(|&c| world.walkable(c))
+            .map(|k| here.lerp(to, k as f32 / steps))
+            .find(|&at| world.walkable(cell(at)))
     }
 
-    /// Breaks off its jump over `cell`, still as high as it is, for a motion to carry on from.
-    pub fn cut_jump(&mut self, cell: IVec2, now: f64) {
+    /// Breaks off its jump over `at`, still as high as it is, for a motion to carry on from.
+    pub fn cut_jump(&mut self, at: Vec2, now: f64) {
         if let Act::Jump {
             action: JUMP,
             start,
@@ -3393,7 +3419,7 @@ impl Hero {
         if matches!(self.mount_anim, Some(MountAnim::Drop(_))) {
             self.mount_anim = None;
         }
-        self.cell = cell;
+        self.cell = cell(at);
         self.act = Act::Stand { since: now };
     }
 
@@ -3403,7 +3429,7 @@ impl Hero {
     }
 
     /// Where a jump under way lands.
-    pub fn jump_dest(&self) -> Option<IVec2> {
+    pub fn jump_dest(&self) -> Option<Vec2> {
         match self.act {
             Act::Jump { to, .. } => Some(to),
             _ => None,
@@ -3411,7 +3437,7 @@ impl Hero {
     }
 
     /// Makes a dash under way land on `to`. Whether there is one.
-    pub fn lands_on(&mut self, to: IVec2) -> bool {
+    pub fn lands_on(&mut self, to: Vec2) -> bool {
         let Act::Dash { to: end, leap, .. } = &mut self.act else {
             return false;
         };
@@ -3420,7 +3446,7 @@ impl Hero {
     }
 
     /// Where a dash under way lands.
-    pub fn dash_dest(&self) -> Option<IVec2> {
+    pub fn dash_dest(&self) -> Option<Vec2> {
         match self.act {
             Act::Dash { to, .. } => Some(to),
             _ => None,
@@ -3539,7 +3565,7 @@ mod tests {
         let mut world = flat_world(60);
         let called = |world: &World| {
             let mut hero = Hero::new(world, IVec2::new(20, 30), Profession(10), 1);
-            let to = IVec2::new(34, 30);
+            let to = Vec2::new(34.0, 30.0);
             hero.act = Act::Jump {
                 action: JUMP,
                 landing: None,
@@ -3648,11 +3674,11 @@ mod tests {
         let mut hero = Hero::new(&world, IVec2::splat(8), Profession(10), 1);
         let stand = hero.pos;
         for cells in [
-            (0.3, 0.0),
-            (0.45, 0.45),
-            (0.0, -0.4),
-            (-0.3, 0.2),
-            (-0.45, -0.45),
+            (0.2, 0.0),
+            (0.15, 0.15),
+            (0.0, -0.2),
+            (-0.1, 0.2),
+            (-0.15, -0.15),
         ] {
             let cursor = off(&hero, Vec2::from(cells));
             for _ in 0..5 {
@@ -3664,10 +3690,10 @@ mod tests {
     }
 
     #[test]
-    fn a_cursor_just_onto_the_next_cell_is_a_step() {
+    fn a_cursor_a_little_off_its_feet_is_a_step() {
         let world = flat_world(16);
         let mut hero = Hero::new(&world, IVec2::splat(8), Profession(10), 1);
-        let cursor = off(&hero, Vec2::new(0.7, 0.0));
+        let cursor = off(&hero, Vec2::new(0.3, 0.0));
         for _ in 0..10 {
             steer(&mut hero, &world, cursor);
         }
@@ -3682,7 +3708,7 @@ mod tests {
         let start = hero.pos;
         // The camera follows the hero, so a still mouse stays the same way off it.
         for _ in 0..30 {
-            let cursor = off(&hero, Vec2::new(0.6, 0.0));
+            let cursor = off(&hero, Vec2::new(0.35, 0.0));
             steer(&mut hero, &world, cursor);
             assert!(!hero.route.is_empty());
         }
@@ -3690,12 +3716,12 @@ mod tests {
 
         // Moved in nearer, it ends the step it's on and stays.
         for _ in 0..8 {
-            let cursor = off(&hero, Vec2::new(0.4, 0.0));
+            let cursor = off(&hero, Vec2::new(0.2, 0.0));
             steer(&mut hero, &world, cursor);
         }
         let stand = hero.pos;
         for _ in 0..10 {
-            let cursor = off(&hero, Vec2::new(0.4, 0.0));
+            let cursor = off(&hero, Vec2::new(0.2, 0.0));
             steer(&mut hero, &world, cursor);
             assert_eq!(hero.pos, stand);
         }
@@ -3709,7 +3735,7 @@ mod tests {
         for _ in 0..3 {
             steer(&mut hero, &world, far);
         }
-        let cursor = off(&hero, Vec2::new(-0.2, 0.1));
+        let cursor = off(&hero, Vec2::new(-0.1, 0.1));
         let at = hero.pos;
         steer(&mut hero, &world, cursor);
         assert_eq!(hero.pos, at);
