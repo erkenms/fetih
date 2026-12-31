@@ -1457,7 +1457,8 @@ impl Ui {
         let most = rows.len().saturating_sub(shown);
         log.scroll = log.scroll.min(most);
         for (r, row) in rows[most - log.scroll..].iter().take(shown).enumerate() {
-            self.rich(pen, row, at + ink + Vec2::Y * (r as f32 * CHAT_LINE));
+            let at = at + ink + Vec2::Y * (r as f32 * CHAT_LINE);
+            self.rich(pen, row, at, (1.0, 1.0));
         }
         if most > 0 {
             let track = size.y - 2.0 * edge;

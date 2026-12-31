@@ -410,7 +410,7 @@ mod tests {
             title: 0,
             role: net::Role::Player,
         };
-        let said = |ui: &Ui| ui.chat_messages.last().map(|m| m.body.clone());
+        let said = |ui: &Ui| ui.chat_messages.last().map(|m| m.said.body.clone());
         ui.pm.friends.input.insert("nobody");
         ui.add_typed_friend();
         assert_eq!(ui.pm.detail_queries, ["nobody"]);

@@ -286,12 +286,9 @@ impl Ui {
     /// Top-left position of the broadcast strip (`CDlgShowPigeon`, dialog `295`),
     /// above the chat slider thumb.
     pub(super) fn broadcast_banner_at(&self) -> Vec2 {
-        self.at("357-1198").map_or_else(
+        self.chat_slider_at().map_or_else(
             || Vec2::new(8.0, (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0)),
-            |base| {
-                let thumb = base.y + self.chat_slider;
-                Vec2::new(8.0, (thumb - BANNER_BTN_SIZE.y - 10.0).floor())
-            },
+            |thumb| Vec2::new(8.0, (thumb.y - BANNER_BTN_SIZE.y - 10.0).floor()),
         )
     }
 

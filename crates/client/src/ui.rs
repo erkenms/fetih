@@ -388,11 +388,19 @@ const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
 /// A line of the team leader's options.
 const TEAM_RULE: Vec2 = Vec2::new(118.0, 25.0);
-/// `CDlgGameMsgPrefix` (window 357), standing on the bar: its `Slider0` handle runs 300 px down
-/// from the window's top, and the messages show `(300 - handle) / (font size + 2) + 1` lines;
-/// it starts 5 lines and 10 px above the bottom.
-const CHAT_SLIDER: f32 = 300.0;
-const CHAT_SLIDER_START: f32 = CHAT_SLIDER - 5.0 * PX - 10.0;
+/// The lines the slider (`357-1198`) gives the messages at first and at most. It stands on the
+/// top one.
+const CHAT_LINES: usize = 5;
+const CHAT_LINES_MOST: usize = 18;
+/// Between the last message and the bar.
+const CHAT_FOOT: f32 = 4.0;
+/// How long a message stays while the bar is shut, and how long it then takes to go.
+const CHAT_STAY_MS: f64 = 120_000.0;
+const CHAT_FADE_MS: f64 = 3000.0;
+/// `CGameMsgUnit::Show`: a message said again flashes for 3000 ms, down to half its brightness
+/// and back in 16 frames.
+const CHAT_FLASH_MS: f64 = 3000.0;
+const CHAT_FLASH_BEAT: f64 = 500.0;
 const CHANNEL_STEP: f32 = 22.0;
 const WHISPER_OFFERED: usize = 5;
 const WHISPER_KEPT: usize = 16;
@@ -917,7 +925,10 @@ mod inventory_tests {
         assert!(ui.submit_chat("Hero", 4100.0));
         assert!(ui.chat_bubble.is_none());
         assert_eq!(ui.said.last().unwrap().0, net::GHOST_CHAT);
-        assert_eq!(ui.chat_messages.last().unwrap().channel.tag(), "[Ghost]");
+        assert_eq!(
+            ui.chat_messages.last().unwrap().said.channel.tag(),
+            "[Ghost]"
+        );
         ui.chat_text("@Other private");
         assert!(!ui.submit_chat("Hero", 4200.0));
         let i = ui.open_whisper("Other", None);
@@ -937,7 +948,7 @@ mod inventory_tests {
                 .hear(net::GHOST_CHAT, "Other", net::Role::Player, "", "selam")
         );
         assert_eq!(
-            game.ui.chat_messages.last().unwrap().channel.tag(),
+            game.ui.chat_messages.last().unwrap().said.channel.tag(),
             "[Ghost]"
         );
     }
@@ -2070,11 +2081,34 @@ fn draw_part(pen: &mut Pen, path: &str, at: Vec2, size: Vec2, part: (f32, f32)) 
     true
 }
 
+#[derive(PartialEq)]
 struct ChatMessage {
     channel: Channel,
     sender: String,
     target: String,
     body: String,
+}
+
+struct Logged {
+    said: ChatMessage,
+    /// When it was first drawn since it was last said.
+    at: Option<f64>,
+    again: bool,
+    on_screen: bool,
+}
+
+impl Logged {
+    /// How much of it is left, and how bright it is.
+    fn look(&self, now: f64) -> (f32, f32) {
+        let age = self.at.map_or(0.0, |at| now - at);
+        let left = 1.0 - ((age - CHAT_STAY_MS) / CHAT_FADE_MS).clamp(0.0, 1.0);
+        let light = if self.again && age < CHAT_FLASH_MS {
+            0.5 + (age / CHAT_FLASH_BEAT % 1.0 - 0.5).abs()
+        } else {
+            1.0
+        };
+        (left as f32, light as f32)
+    }
 }
 
 /// A run of chat text in one colour, or an emotion icon.
@@ -2372,14 +2406,18 @@ pub struct Ui {
     /// The names last whispered to, latest first.
     whispered: Vec<String>,
     chat_focus: ChatFocus,
-    chat_messages: Vec<ChatMessage>,
-    chat_cache: Option<(f32, Vec<Vec<Piece>>)>,
+    chat_messages: Vec<Logged>,
+    /// Each line with the message it is of, wrapped to a width.
+    chat_cache: Option<(f32, Vec<(usize, Vec<Piece>)>)>,
     pub chat_bubble: Option<(String, f64)>,
     /// Lines sent and not yet handed to the server: channel, whom to, what.
     pub said: Vec<(u8, String, String, u32)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
-    chat_slider: f32,
+    chat_scrolled: f64,
+    /// The lines the slider asks for, and those there is room for now.
+    chat_lines: usize,
+    chat_room: usize,
     slider_grab: f32,
     action_panel: Option<ActionPanel>,
     /// `CDlgPk`, the PK modes to choose from.
@@ -2547,7 +2585,6 @@ impl Ui {
         }
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
-        let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
@@ -2574,7 +2611,6 @@ impl Ui {
         }
         place("0-145", bar, Some(CHAT_BAR));
         place("145-1094", Vec2::new(1.0, 1.0), None);
-        place("0-357", Vec2::new(0.0, bar.y - slider - 2.0), None);
         place("145-1096", Vec2::new(CHAT_BAR.x - 22.0, 3.0), None);
         let menu = Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP);
         place("0-174", bar + menu, None);
@@ -2733,7 +2769,9 @@ impl Ui {
             said: Vec::new(),
             chat_scroll: 0,
             chat_log_rect: None,
-            chat_slider: CHAT_SLIDER_START,
+            chat_scrolled: 0.0,
+            chat_lines: CHAT_LINES,
+            chat_room: CHAT_LINES,
             slider_grab: 0.0,
             action_panel: None,
             pk_open: false,
@@ -3153,9 +3191,11 @@ impl Ui {
         self.follow_mouse(dt);
         self.settle_row(dt);
         if self.held("357-1198")
-            && let Some(top) = self.at("0-357")
+            && let Some(at) = self.chat_slider_at()
         {
-            self.chat_slider = (self.mouse.y - self.slider_grab - top.y).clamp(0.0, CHAT_SLIDER);
+            let up = at.y - (self.mouse.y - self.slider_grab);
+            let lines = self.chat_room as f32 + (up / CHAT_LINE).round();
+            self.chat_lines = lines.clamp(1.0, CHAT_LINES_MOST as f32) as usize;
         }
 
         let stats = hero.stats(self.worn_items());
@@ -4333,9 +4373,9 @@ impl Ui {
             .as_ref()
             .is_none_or(|(w, _)| (*w - max_w).abs() > 0.5)
         {
-            let mut lines: Vec<Vec<Piece>> = Vec::new();
+            let mut lines = Vec::new();
             let system = data::text("system_tag");
-            for msg in &self.chat_messages {
+            for (n, Logged { said: msg, .. }) in self.chat_messages.iter().enumerate() {
                 let target = if msg.target.is_empty() {
                     data::text("everyone")
                 } else {
@@ -4354,26 +4394,47 @@ impl Ui {
                         (MSG_BODY, &msg.body),
                     ]
                 };
-                self.wrap_chat(spans, max_w, &mut lines);
+                let mut rows = Vec::new();
+                self.wrap_chat(spans, max_w, &mut rows);
+                lines.extend(rows.into_iter().map(|row| (n, row)));
             }
             self.chat_cache = Some((max_w, lines));
         }
-        let mut shown = ((CHAT_SLIDER - self.chat_slider) / CHAT_LINE) as usize + 1;
-        if open {
-            shown = shown.max(CHAT_LINES_OPEN);
+        let held = self.held("357-1198");
+        self.chat_room = if open && !held {
+            self.chat_lines.max(CHAT_LINES_OPEN)
+        } else {
+            self.chat_lines
+        };
+        let now = self.clock;
+        if !open && now - self.chat_scrolled > CHAT_STAY_MS {
+            self.chat_scroll = 0;
         }
-        let line_count = self.chat_cache.as_ref().map_or(0, |(_, l)| l.len());
-        if line_count > 0 {
-            let max_scroll = line_count.saturating_sub(shown);
+        let all = open || held || self.chat_scroll > 0;
+        let looks: Vec<(f32, f32)> = (self.chat_messages.iter_mut())
+            .map(|m| {
+                m.at.get_or_insert(now);
+                m.on_screen = false;
+                let (left, light) = m.look(now);
+                (if all { 1.0 } else { left }, light)
+            })
+            .collect();
+        let cache = self.chat_cache.take().unwrap();
+        let rows: Vec<_> = (cache.1.iter())
+            .filter(|(n, _)| looks[*n].0 > 0.0)
+            .collect();
+        if !rows.is_empty() {
+            let max_scroll = rows.len().saturating_sub(self.chat_room);
             self.chat_scroll = self.chat_scroll.min(max_scroll);
-            let end = line_count - self.chat_scroll;
-            let start = end.saturating_sub(shown);
-            let total_h = (end - start) as f32 * CHAT_LINE;
-            let top_y = (bar.y - 4.0 - total_h).max(4.0);
+            let end = rows.len() - self.chat_scroll;
+            let rows = &rows[end.saturating_sub(self.chat_room)..end];
+            let total_h = rows.len() as f32 * CHAT_LINE;
+            let top_y = (bar.y - CHAT_FOOT - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             // A shade under the words, gone toward the right and the top.
-            let (dark, ink) = (if open { 0.8 } else { 0.68 }, [0.0, 0.01, 0.03]);
+            let left = rows.iter().map(|(n, _)| looks[*n].0).fold(0.0, f32::max);
+            let (dark, ink) = (left * if open { 0.8 } else { 0.68 }, [0.0, 0.01, 0.03]);
             let (left, right) = (0.0, CHAT_X + max_w + 30.0);
             let (head, foot) = (top_y - CHAT_LINE, top_y + total_h + 3.0);
             let corner = |x: f32, y: f32, a: f32| Vertex {
@@ -4395,19 +4456,18 @@ impl Ui {
             }
             pen.f.soft("white", Soft::Over, &shade);
 
-            let cache = self.chat_cache.take().unwrap();
-            for (i, row) in cache.1[start..end].iter().enumerate() {
+            for (i, (n, row)) in rows.iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
-                self.rich(pen, row, Vec2::new(CHAT_X, y));
+                self.rich(pen, row, Vec2::new(CHAT_X, y), looks[*n]);
+                self.chat_messages[*n].on_screen = true;
             }
-            self.chat_cache = Some(cache);
         } else {
             self.chat_scroll = 0;
             self.chat_log_rect = None;
         }
+        self.chat_cache = Some(cache);
 
-        if let Some(at) = self.at("357-1198") {
-            let at = at + Vec2::new(0.0, self.chat_slider);
+        if let Some(at) = self.chat_slider_at() {
             self.pic_of(pen, "slider0", 0, at);
             self.touch("357-1198", at, self.size("357-1198"), false);
         }
@@ -4438,6 +4498,12 @@ impl Ui {
                 self.pill(pen, key, channel.label());
             }
         }
+    }
+
+    pub(super) fn chat_slider_at(&self) -> Option<Vec2> {
+        let bar = self.at("0-145")?;
+        let up = CHAT_FOOT + self.chat_room as f32 * CHAT_LINE + self.size("357-1198").y;
+        Some(Vec2::new(0.0, bar.y - up))
     }
 
     /// The names whispered to that the `@name` being typed could be, over the line at `at`.
@@ -5892,8 +5958,19 @@ impl Ui {
         }
     }
 
+    /// What is still on the screen flashes when said again, wherever it stands.
     fn log(&mut self, message: ChatMessage) {
-        self.chat_messages.push(message);
+        let mut shown = self.chat_messages.iter_mut().rev();
+        if let Some(old) = shown.find(|m| m.on_screen && m.said == message) {
+            (old.at, old.again) = (None, true);
+            return;
+        }
+        self.chat_messages.push(Logged {
+            said: message,
+            at: None,
+            again: false,
+            on_screen: true,
+        });
         let old = self.chat_messages.len().saturating_sub(CHAT_MAX_MESSAGES);
         self.chat_messages.drain(..old);
         self.chat_scroll = 0;
@@ -5984,14 +6061,19 @@ impl Ui {
         }
     }
 
-    /// A line of pieces, black-shadowed, inline emotions sized and centred within `CHAT_LINE`.
-    fn rich(&self, pen: &mut Pen, pieces: &[Piece], mut at: Vec2) {
+    /// A line of pieces, black-shadowed, inline emotions sized and centred within `CHAT_LINE`;
+    /// `alpha` of it, its words `light` as bright.
+    fn rich(&self, pen: &mut Pen, pieces: &[Piece], mut at: Vec2, (alpha, light): (f32, f32)) {
+        let light = light.powf(2.2);
         for p in pieces {
             match p {
-                Piece::Text(color, text) => {
-                    pen.shaded(&self.font, text, at, pen.f.hairline(), PX, *color)
+                Piece::Text([r, g, b, a], text) => {
+                    let drop = at + pen.f.hairline();
+                    pen.text(&self.font, text, drop, PX, [0.0, 0.0, 0.0, alpha]);
+                    let color = [r * light, g * light, b * light, a * alpha];
+                    pen.text(&self.font, text, at, PX, color);
                 }
-                Piece::Emotion(n) => self.emotion_sized(pen, *n, at, INLINE_EMOTION),
+                Piece::Emotion(n) => self.emotion_sized(pen, *n, at, INLINE_EMOTION, alpha),
             }
             at.x += self.piece_width(p);
         }
@@ -6002,7 +6084,7 @@ impl Ui {
         let mut buf = [0u8; 4];
         for c in text.chars() {
             if let Some(n) = self.emote_index(c) {
-                self.emotion_sized(pen, n, at, INLINE_EMOTION);
+                self.emotion_sized(pen, n, at, INLINE_EMOTION, 1.0);
                 at.x += INLINE_EMOTION;
             } else {
                 let c = c.encode_utf8(&mut buf);
@@ -6013,14 +6095,15 @@ impl Ui {
     }
 
     fn emotion(&self, pen: &mut Pen, n: usize, at: Vec2) {
-        self.emotion_sized(pen, n, at, EMOTION);
+        self.emotion_sized(pen, n, at, EMOTION, 1.0);
     }
 
-    fn emotion_sized(&self, pen: &mut Pen, n: usize, at: Vec2, size: f32) {
+    fn emotion_sized(&self, pen: &mut Pen, n: usize, at: Vec2, size: f32, alpha: f32) {
         let frames = self.emotions.get(n);
         if let Some(path) = frames.and_then(|f| anim_frame(pen.gfx, f, self.clock, 300)) {
             let uv = [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0];
-            pen.f.quad(path, at, Vec2::splat(size), uv, WHITE);
+            pen.f
+                .quad(path, at, Vec2::splat(size), uv, [1.0, 1.0, 1.0, alpha]);
         }
     }
 
@@ -6104,6 +6187,7 @@ impl Ui {
         let over = kit::inside(self.mouse, at, size);
         if over {
             self.chat_scroll = self.chat_scroll.saturating_add_signed(delta as isize);
+            self.chat_scrolled = self.clock;
         }
         over
     }
@@ -8500,8 +8584,8 @@ impl Ui {
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,
             "357-1198" => {
-                let top = self.at("0-357").map_or(0.0, |a| a.y);
-                self.slider_grab = self.mouse.y - top - self.chat_slider;
+                let top = self.chat_slider_at().map_or(0.0, |a| a.y);
+                self.slider_grab = self.mouse.y - top;
                 return Hit::Handled;
             }
             "145-1096" => {
