@@ -158,6 +158,7 @@ pub(crate) enum Action {
     Ride,
     Step(KeyCode),
     Inventory,
+    Trade,
     Character,
     Map,
     BigMap,
@@ -205,6 +206,7 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Sit, "bind_sit", key(Space)),
         (Ride, "bind_ride", key(KeyG)),
         (Inventory, "bind_inventory", key(KeyI)),
+        (Trade, "menu_trade", key(KeyT)),
         (Character, "bind_character", key(KeyS)),
         (Map, "bind_map", key(KeyM)),
         (BigMap, "bind_big_map", BIG_MAP),
@@ -354,6 +356,13 @@ impl Preferences {
         prefs.effects = prefs.effects.min(100);
         prefs.interface = prefs.interface.clamp(SIZES[0].0, SIZES[2].0);
         prefs.zoom = prefs.zoom.clamp(FARTHEST, NEAREST);
+        // Older layouts may already use T. Give Trade the freed default key.
+        if !prefs.keys.contains_key("menu_trade")
+            && prefs.keys.values().any(|&b| b == key(KeyCode::KeyT))
+            && let Some(&(_, _, free)) = CONTROLS.iter().find(|c| prefs.find(c.2).is_none())
+        {
+            prefs.keys.insert("menu_trade".into(), free);
+        }
         if (0..CONTROLS.len())
             .any(|i| !prefs.binding(i).allowed() || prefs.find(prefs.binding(i)) != Some(i))
         {

@@ -7572,6 +7572,7 @@ impl Game {
         let hit = match action {
             Settings => Hit::Settings,
             Inventory => self.ui.activate("130-1007"),
+            Trade => self.ui.activate("130-1010"),
             Character => self.ui.toggle_status(),
             Map => self.ui.toggle_minimap(),
             BigMap => {
