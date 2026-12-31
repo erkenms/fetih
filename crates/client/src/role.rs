@@ -39,6 +39,8 @@ const HOLD: u32 = u32::MAX;
 pub const LOADS: u32 = u32::MAX - 2;
 const ON_FOOT: u32 = 1 << 31;
 const VAULT: u32 = u32::MAX - 1;
+/// An action's empty-handed motion, for a hero who keeps its weapons put away through it.
+const BARE: u32 = 1 << 30;
 
 /// `npc.ini` `[NpcType<look>]`.
 #[derive(Default)]
@@ -365,6 +367,8 @@ pub struct Poise {
     pub weight: f32,
     /// The hands close and are drawn in.
     pub grip: f32,
+    /// The head goes down.
+    pub nod: f32,
 }
 
 /// Room to work in, kept from one build to the next.
@@ -401,6 +405,9 @@ pub struct Model {
     pub dangle: Option<Dangle>,
     /// How it answers a look from the player, over its standing pose.
     pub poise: Option<Poise>,
+    /// The body's bone each weapon hangs on where the hero stands with it put away, the left
+    /// one first; set by `put_away`.
+    sheaths: Option<[Option<usize>; 2]>,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -1083,6 +1090,9 @@ impl Model {
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
+        if let Some(Some(bare)) = self.clips.get(&(BARE | action)) {
+            return bare.frames;
+        }
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
     }
 
@@ -1099,6 +1109,76 @@ impl Model {
                 ..Clip::default()
             })
         });
+    }
+
+    /// Keeps the weapons a hero stands with put away where they are through `action`, which it
+    /// does with empty hands.
+    pub fn put_away(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) {
+        self.clip(vfs, db, STAND);
+        let sheaths = match self.sheaths {
+            Some(sheaths) => sheaths,
+            None => *self.sheaths.insert(self.find_sheaths().unwrap_or_default()),
+        };
+        if action != STAND && sheaths != [None; 2] {
+            self.clips.entry(BARE | action).or_insert_with(|| {
+                let tracks = motions(vfs, db.motion_path(self.look.body, 0, action, None)?)?;
+                Some(Clip {
+                    frames: longest(&tracks)?,
+                    tracks,
+                    ..Clip::default()
+                })
+            });
+        }
+    }
+
+    fn find_sheaths(&self) -> Option<[Option<usize>; 2]> {
+        /// How far from its hand's middle a weapon is put away, in the model's units.
+        const AWAY: f32 = 14.0;
+        // The scythe's place is off its hand, where its chain begins.
+        if self.look.stance == SCYTHE {
+            return None;
+        }
+        let stand = self.have(STAND)?;
+        let (i, body) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+        let pose = |frame| {
+            let mut bones = Vec::new();
+            sample_whole(body, stand.tracks.get(i), frame, &mut bones);
+            bones
+        };
+        let (first, later) = (pose(0.0), pose(stand.frames as f32 / 2.0));
+        let rig = Rig::of(first.len())?;
+        let joints = Joints::of(body, &first);
+        Some([0, 1].map(|side| {
+            let name = ["v_l_weapon", "v_r_weapon"][side];
+            if self.held[side].is_empty() {
+                return None;
+            }
+            let i = self.body.iter().position(|sm| sm.lower == name)?;
+            let at = |frame| {
+                dummy_matrix(
+                    &self.body[i],
+                    Some(stand),
+                    Some(stand),
+                    i,
+                    frame,
+                    &mut Vec::new(),
+                )
+            };
+            let (at, then) = (at(0.0), at(stand.frames as f32 / 2.0));
+            let hand = joints.center(rig.arms[side].start + HAND)?;
+            let off = at.w_axis.truncate().distance(hand);
+            if off < AWAY {
+                return None;
+            }
+            let moves = |b: usize| {
+                let there = later[b] * first[b].inverse() * at;
+                there.w_axis.distance(then.w_axis) + 10.0 * there.z_axis.distance(then.z_axis)
+            };
+            [rig.chest, rig.pelvis]
+                .into_iter()
+                .filter(|&b| turns(&first[b]) && turns(&later[b]))
+                .min_by(|&a, &b| moves(a).total_cmp(&moves(b)))
+        }))
     }
 
     pub fn has_mount(&self) -> bool {
@@ -1183,7 +1263,8 @@ impl Model {
         let mut bend_legs = self.bend_legs.take();
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
-        let clip = self.have(pose.action);
+        let bare = |action| self.sheaths.and_then(|_| self.have(BARE | action));
+        let clip = bare(pose.action).or(self.have(pose.action));
         let stand = self.have(STAND);
         let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
@@ -1198,7 +1279,7 @@ impl Model {
         let plain = drop.is_none() && self.dangle.is_none() && pose.upper.is_none();
         let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
             (Some(from), _) if plain && shows(&from) => {
-                self.have(from.0).map(|c| (c, from.1, from.2))
+                (bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
             }
             (_, Some(from)) if shows(&from) => self
                 .have(ON_FOOT | from.0)
@@ -1333,7 +1414,27 @@ impl Model {
             {
                 chain_hand = Some((i, sm));
             }
-            let at = if let Some(hold) = hold {
+            let sheath = self.sheaths.and_then(|on| match sm.lower.as_str() {
+                "v_l_weapon" => on[0],
+                "v_r_weapon" => on[1],
+                _ => None,
+            });
+            let at = if let Some(bone) = sheath
+                && bare(pose.action).is_some()
+                && let Some((t, body)) = trunk
+            {
+                // Where it hangs as the hero stands, carried by the body.
+                let still = dummy_matrix(sm, stand, stand, i, 0.0, bones);
+                sample_whole(body, stand.and_then(|c| c.tracks.get(t)), 0.0, bones);
+                let on = bones[bone].inverse() * still;
+                match &fading {
+                    Some(fading) => fading.now[bone] * on,
+                    None => {
+                        sample_whole(body, motion(t), frame, bones);
+                        bones[bone] * on
+                    }
+                }
+            } else if let Some(hold) = hold {
                 let motion = hold.tracks.get(i).or(sm.own_motion.as_ref());
                 first_bone(motion, 0.0, bones) * sm.mesh.initial
             } else {
@@ -1389,16 +1490,27 @@ impl Model {
         } else if let Some(poise) = self.poise
             && let Some((i, sm)) = trunk
         {
-            sample_skin(sm, motion(i), frame, bones);
+            let bones = match &fading {
+                Some(fading) => &fading.now,
+                None => {
+                    sample_skin(sm, motion(i), frame, bones);
+                    &*bones
+                }
+            };
             let head = mark(&self.body, &marks, "v_armet").unwrap_or(Mat4::IDENTITY);
             dangling = poise_pose(sm, bones, head, poise);
         }
         if let Some((rig, turns)) = &dangling {
             for (sm, at) in self.body.iter().zip(&mut marks) {
+                let sheath = |side: usize| {
+                    let on = self.sheaths.filter(|_| self.dangle.is_none());
+                    on.and_then(|on| on[side])
+                        .unwrap_or(rig.arms[side].start + HAND)
+                };
                 let bone = match sm.lower.as_str() {
                     "v_armet" => rig.head,
-                    "v_l_weapon" => rig.arms[0].start + HAND,
-                    "v_r_weapon" => rig.arms[1].start + HAND,
+                    "v_l_weapon" => sheath(0),
+                    "v_r_weapon" => sheath(1),
                     _ => continue,
                 };
                 *at = at.map(|at| turns[bone] * at);
@@ -3342,7 +3454,7 @@ fn poise_pose(
     let pitch = VIEWER - (-face.z).atan2(face.x.hypot(face.y));
     let yaw = -face.x.atan2(-face.y);
     let yaw = yaw.clamp(-0.6, 0.6) * p.look + 0.6 * p.aside;
-    let pitch = pitch.clamp(0.0, 0.6) * p.look;
+    let pitch = pitch.clamp(0.0, 0.6) * p.look - 0.3 * p.nod;
 
     // Who stoops has more to straighten.
     let spine = between - pelvis;

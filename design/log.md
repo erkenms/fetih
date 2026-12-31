@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Gestures on the first screen take their time
+
+As a hero is chosen, it and the others pass from how they stood into their gestures and back out of them, over 1.5 to 2.2 seconds, and the bars close while the chosen one lets go of its own. Before, a gesture began and ended between two frames, and the ninja's laugh was over in a third of a second. Ninjas and pirates leave sheathed weapons sheathed, since drawing them went through the body. The scythe ninja nods, as its chain has no motion for gestures.
+
+From the owner: it looked too fast, and broke off.
+
 ## 2026-12-31: A ninja picks one enemy
 
 Conquer, World of Warcraft and Guild Wars 2 let an attacker hinder an enemy’s healing. PoisonStar takes the potion ban back from ToxicFog, and ArcherBane brings down a flying archer. The ninja no longer summons a copy to repeat her blows.

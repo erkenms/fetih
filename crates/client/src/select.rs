@@ -6,9 +6,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use glam::Vec2;
+use rules::stroke::SCYTHE;
 use tq::Vfs;
 use winit::keyboard::KeyCode;
 
+use crate::air::smooth;
 use crate::create::{GOLD, Pen, STAGE, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
@@ -74,8 +76,15 @@ const STAND: u32 = 100;
 const STAND_MS: f32 = 66.0;
 /// How big the plus's whole texture shows; its picture fills only the top left of it.
 const PLUS: f32 = 32.0;
-/// The actions' frames, as the game plays them.
-const GESTURE_FRAME_MS: f64 = 33.0;
+/// A gesture's frames, and the least and most it takes: some clips have half the frames of the
+/// others for the same movement.
+const GESTURE_FRAME_MS: f64 = 60.0;
+const GESTURE_MS: [f64; 2] = [1500.0, 2200.0];
+/// How long a hero takes from how it stood into its gesture, and back; and how long after the
+/// chosen one the others take it in.
+const INTO_MS: f64 = 380.0;
+const BACK_MS: f64 = 550.0;
+const LATER_MS: f64 = 160.0;
 /// What the hero going in does (cool, happy, bow), and the ones left behind (sad, angry).
 const GOING: [u32; 3] = [230, 150, 200];
 const STAYING: [u32; 2] = [170, 160];
@@ -99,8 +108,7 @@ const JUMP: u32 = 130;
 const JUMP_FRAME_MS: f32 = 33.0;
 const JUMP_STRIDE: f32 = 300.0;
 const JUMP_RISE: f32 = 0.2;
-/// After the chosen hero's gesture: a moment more, then the bars close.
-const HOLD_MS: f64 = 250.0;
+/// How long the bars take to close: over the chosen hero easing out of its gesture.
 const CLOSE_MS: f64 = 350.0;
 /// The bars, smaller than the movie's so the sky has room.
 const BARS: f32 = 0.8;
@@ -214,6 +222,11 @@ impl Held {
     }
 }
 
+/// How long a gesture of so many frames takes.
+fn gesture_ms(frames: u32) -> f64 {
+    (frames as f64 * GESTURE_FRAME_MS).clamp(GESTURE_MS[0], GESTURE_MS[1])
+}
+
 #[derive(Clone, Copy, Default)]
 struct Spring {
     at: f32,
@@ -248,6 +261,7 @@ struct Gaze {
     square: Spring,
     weight: Spring,
     grip: Spring,
+    nod: Spring,
     /// The mouse is on it.
     met: bool,
     /// Since when it is, or is not.
@@ -262,7 +276,11 @@ impl Gaze {
         if self.met != met {
             // A mouse passing by turns no heads.
             let looks = !met && self.look.at > 0.5;
-            self.after = if looks { aside.signum() } else { 0.0 };
+            self.after = if looks && aside != 0.0 {
+                aside.signum()
+            } else {
+                0.0
+            };
             (self.met, self.since) = (met, now);
         }
         let dt = dt.min(100.0);
@@ -301,6 +319,7 @@ impl Gaze {
             square: self.square.at,
             weight: self.weight.at,
             grip: self.grip.at,
+            nod: self.nod.at,
         };
         (poise != Poise::default()).then_some(poise)
     }
@@ -807,7 +826,10 @@ impl Select {
     /// How many frames platform `i`'s hero takes for `action`.
     fn frames(&mut self, i: usize, action: u32) -> u32 {
         let model = self.models.get_mut(i).and_then(Option::as_mut);
-        model.map_or(0, |m| m.frames(&self.vfs, &self.db, action))
+        model.map_or(0, |m| {
+            m.put_away(&self.vfs, &self.db, action);
+            m.frames(&self.vfs, &self.db, action)
+        })
     }
 
     fn held_feet(&self, held: &Held, now: f64) -> Vec2 {
@@ -915,6 +937,10 @@ impl Select {
             (seed >> 33) as usize % n
         };
         let mut gesture = |i| {
+            // Gestures put the scythe away: it answers with its head alone.
+            if self.hero(i).is_some_and(|h| h.look.stance == SCYTHE) {
+                return STAND;
+            }
             let some = if i == self.chosen {
                 &GOING[..]
             } else {
@@ -924,9 +950,10 @@ impl Select {
         };
         let gestures: Vec<u32> = (0..self.heroes.len()).map(&mut gesture).collect();
         let frames = self.frames(self.chosen, gestures[self.chosen]);
+        let ends = now + gesture_ms(frames);
         self.going = Some(Going {
             since: now,
-            closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
+            closes: ends - BACK_MS * 0.5,
             gestures,
         });
         Outcome::Enter(name, replace)
@@ -1168,15 +1195,42 @@ impl Select {
         let lit = |i: usize| going_in.or(over).or(held) == Some(i);
         let dt = (now - self.gazed).max(0.0) as f32;
         self.gazed = now;
-        for (i, gaze) in self.gazes.iter_mut().enumerate() {
-            let met = held.is_none() && over == Some(i);
-            gaze.step(met, self.mouse.x - FEET[i].x, now, dt);
+        for i in 0..FEET.len() {
+            // Going in, one with a gesture leaves its look for it; the scythe's nods, or
+            // hangs its head.
+            let gesture = self
+                .going
+                .as_ref()
+                .map(|g| (g.gestures.get(i), now - g.since));
+            let met = match gesture {
+                Some((Some(&STAND), _)) => going_in == Some(i),
+                Some(_) => false,
+                None => held.is_none() && over == Some(i),
+            };
+            let nod = match gesture {
+                Some((Some(&STAND), 200.0..520.0)) if met => 2.2,
+                Some((Some(&STAND), t)) if t > LATER_MS => 1.4,
+                _ => 0.0,
+            };
+            let gaze = &mut self.gazes[i];
+            let aside = if self.going.is_some() {
+                0.0
+            } else {
+                self.mouse.x - FEET[i].x
+            };
+            gaze.step(met, aside, now, dt);
+            gaze.nod.step(nod, 420.0, 1.0, dt.min(100.0));
         }
+        // The others fall into the dark as one goes in.
+        let dark = self
+            .going
+            .as_ref()
+            .map_or(0.0, |g| smooth(0.0, INTO_MS as f32, (now - g.since) as f32));
         let signed_in = self.panel.signed_in;
         for i in 0..FEET.len() {
             let shade = match going_in {
                 _ if signed_in && lit(i) => 1.0,
-                Some(_) => DIM,
+                Some(_) => IDLE + (DIM - IDLE) * dark,
                 None => IDLE,
             };
             self.draw_rock(pen, i, Self::feet(i, now), shade, 1.0);
@@ -1211,20 +1265,23 @@ impl Select {
             let (ground, lift, jump) = self.place(i, now);
             let going = self.going.as_ref();
             let leaves = self.hero(i).is_some_and(|h| h.leaves.is_some());
-            let gesture = going.and_then(|g| Some((*g.gestures.get(i)?, now - g.since)));
+            let gesture = going.and_then(|g| {
+                let later = LATER_MS * (i as f64 - self.chosen as f64).abs();
+                Some((*g.gestures.get(i)?, now - g.since - later))
+            });
             if let Some(Some(model)) = self.models.get_mut(i) {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
                 model.poise = self.gazes[i].poise();
-                let (action, frame, facing_deg) = if let Some(held) = held {
+                let (action, frame, facing_deg, fade) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
-                    (STAND, 0.0, held.facing)
+                    (STAND, 0.0, held.facing, None)
                 } else if let Some((t, facing)) = jump {
-                    (JUMP, t * model.frames(vfs, db, JUMP) as f32, facing)
+                    (JUMP, t * model.frames(vfs, db, JUMP) as f32, facing, None)
                 } else {
-                    let (action, frame) = Self::action(model, vfs, db, gesture, now);
-                    (action, frame, 0.0)
+                    let (action, frame, fade) = Self::action(model, vfs, db, gesture, now);
+                    (action, frame, 0.0, fade)
                 };
                 let pose = Pose {
                     action,
@@ -1239,7 +1296,7 @@ impl Select {
                     mount: None,
                     mount_blend: None,
                     mount_offset: None,
-                    fade: None,
+                    fade,
                     onto: None,
                 };
                 let alpha = if leaves { shown * 0.45 } else { shown };
@@ -1276,9 +1333,9 @@ impl Select {
                 );
             }
             let left_behind = going_in.is_some_and(|chosen| chosen != i);
-            let ink = if left_behind { 0.7 } else { 1.0 };
+            let ink = if left_behind { 1.0 - 0.3 * dark } else { 1.0 };
             let gold = if left_behind {
-                [0.6, 0.5, 0.3, 1.0]
+                std::array::from_fn(|i| GOLD[i] + ([0.6, 0.5, 0.3, 1.0][i] - GOLD[i]) * dark)
             } else {
                 GOLD
             };
@@ -1294,29 +1351,42 @@ impl Select {
         }
     }
 
-    /// What a hero does at `now`: stands, or plays its gesture once (cool goes on in its
-    /// loop) and stands again.
+    /// The clip and frame a hero is at, and the one that still shows through it: a gesture and
+    /// for how long, or its standing.
     fn action(
         model: &mut Model,
         vfs: &Vfs,
         db: &RoleDb,
         gesture: Option<(u32, f64)>,
         now: f64,
-    ) -> (u32, f32) {
-        if let Some((action, since)) = gesture {
-            let frames = model.frames(vfs, db, action);
-            let frame = (since / GESTURE_FRAME_MS) as f32;
-            if frames > 0 && frame < frames as f32 {
-                return (action, frame);
-            }
-            if action == COOL.0 {
-                let held = model.frames(vfs, db, COOL.1).max(1) as f32;
-                let frame = frame - frames as f32;
-                return (COOL.1, frame % held);
-            }
-        }
+    ) -> (u32, f32, Option<(u32, f32, f32)>) {
+        model.put_away(vfs, db, gesture.map_or(STAND, |(action, _)| action));
         let frames = model.frames(vfs, db, STAND).max(1) as f32;
-        (STAND, (now as f32 / STAND_MS) % frames)
+        let stand = (now as f32 / STAND_MS) % frames;
+        let Some((action, since)) = gesture.filter(|&(a, t)| a != STAND && t > 0.0) else {
+            return (STAND, stand, None);
+        };
+        let frames = model.frames(vfs, db, action);
+        let ms = gesture_ms(frames);
+        let last = frames.saturating_sub(1) as f32;
+        let rest = 1.0 - smooth(0.0, INTO_MS as f32, since as f32);
+        if action == COOL.0 && since >= ms {
+            // Its loop, out of the pose it ended in.
+            model.put_away(vfs, db, COOL.1);
+            let held = model.frames(vfs, db, COOL.1).max(1) as f32;
+            let frame = ((since - ms) / GESTURE_FRAME_MS) as f32 % held;
+            let w = 1.0 - smooth(0.0, INTO_MS as f32, (since - ms) as f32);
+            return (COOL.1, frame, Some((COOL.0, last, w)));
+        }
+        let back = match action {
+            _ if action == COOL.0 => 0.0,
+            _ => smooth((ms - BACK_MS) as f32, ms as f32, since as f32),
+        };
+        if frames < 2 || back >= 1.0 {
+            return (STAND, stand, None);
+        }
+        let frame = (since / ms) as f32 * last;
+        (action, frame, Some((STAND, stand, rest.max(back))))
     }
 
     /// The painted sky, as large as it must be to fill the screen.
@@ -1566,7 +1636,7 @@ mod tests {
     /// Whom the screen sends in: at once, the bars shutting once the gesture is done.
     fn enters(ui: &Select, outcome: Option<Outcome>, since: f64) -> Option<String> {
         let closes = ui.going.as_ref().unwrap().closes;
-        assert!(closes >= since + HOLD_MS && !ui.shut(closes) && ui.shut(closes + CLOSE_MS));
+        assert!(closes > since && !ui.shut(closes) && ui.shut(closes + CLOSE_MS));
         match outcome {
             Some(Outcome::Enter(name, false)) => Some(name),
             _ => None,
