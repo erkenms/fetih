@@ -20,6 +20,7 @@ use rules::tree::Gifts;
 
 use super::{Player, World};
 pub(super) use daggers::Buried;
+use daggers::Twirl;
 pub(super) use flames::Fire;
 pub(super) use placed::Placed;
 
@@ -149,6 +150,11 @@ pub(super) enum Pending {
     Spell(Box<Spell>),
     /// Blades in flight.
     Throw(Box<Throw>),
+    /// Hero `by` lands by its dagger.
+    Takes {
+        by: u32,
+    },
+    Twirl(Twirl),
     /// A thrown body meets another, or a wall.
     Crash {
         by: u32,
@@ -254,8 +260,8 @@ pub(super) struct Fighter {
     pub bleed: Option<Bleed>,
     /// Which way it last went or struck.
     pub front: f32,
-    /// `Status::wounded_until` has not come.
-    wounded: bool,
+    /// How much less it is healed now, in percent.
+    wounded: u32,
     /// Its blows since its last Sweep.
     swept: u32,
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
@@ -266,6 +272,8 @@ pub(super) struct Fighter {
     pub parry_until: f64,
     /// When the hero's last jump landed.
     pub jumped_at: f64,
+    /// Where the last dagger it had on the ground was, and when that went.
+    lifted: Option<(Vec2, f64)>,
     /// As `Marks::aloft`.
     pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
@@ -347,7 +355,8 @@ impl Fighter {
             poisoner: None,
             bleed: None,
             front: 0.0,
-            wounded: false,
+            wounded: 0,
+            lifted: None,
             swept: 0,
             potions: [None; 2],
             pierced: Vec::new(),
@@ -587,10 +596,7 @@ impl Player {
 
     /// Gives it back so much life and mana, to its most.
     pub(super) fn restore(&mut self, hp: u32, mp: u32) {
-        let hp = match self.fight.wounded {
-            true => reduce(hp, rules::edge::WOUND),
-            false => hp,
-        };
+        let hp = reduce(hp, self.fight.wounded);
         let hero = &mut self.hero;
         (hero.hp, hero.mp) = (hero.hp.saturating_add(hp), hero.mp.saturating_add(mp));
         self.fit_life();
@@ -1042,16 +1048,15 @@ impl World {
             Target::Hero(_) => self.immunity(target),
             Target::Monster(_) => 0,
         };
-        let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
+        let luck = self.players[&by].gift(data::Gift::CriticalStrike);
+        let back = self.players[&by].has(data::Edge::Backstab) && self.behind(by, target);
+        let crit = if back { luck.max(100) } else { luck } - resist;
         let critical = crit > 0 && (self.below(100) as i32) < crit;
         self.blow_of(by, share, critical, target, now)
     }
 
-    /// A blow that is `critical` or not whatever its luck, as a pistol's plain shot is; a dagger's
-    /// from behind always is.
+    /// A blow that is `critical` or not whatever its luck, as a pistol's plain shot is.
     fn blow_of(&mut self, by: u32, share: u32, critical: bool, target: Target, now: f64) -> Roll {
-        let critical =
-            critical || self.players[&by].has(data::Edge::Backstab) && self.behind(by, target);
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
         let strength = st.strength(now).unwrap_or(100);
@@ -1313,7 +1318,9 @@ impl World {
                 };
                 let harm = mitigate(harm, q.stats().defense);
                 q.fight.bleed = Some(Bleed::deeper(q.fight.bleed, harm, by, now));
-                q.fight.status.bleeding_until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
+                let until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
+                let st = &mut q.fight.status;
+                st.bleeding_until = st.bleeding_until.max(until);
             }
         }
     }
@@ -1346,7 +1353,6 @@ impl World {
         if !self.alive(target) || !self.players.contains_key(&by) {
             return;
         }
-        self.drive_deeper(by, target);
         for edge in self.players[&by].fitted().edges.clone() {
             match edge {
                 Edge::Bleed => {
@@ -1362,12 +1368,14 @@ impl World {
                     }
                     Target::Hero(id) if now >= self.players[&id].fight.clear_until => {
                         let f = &mut self.player(id).fight;
-                        f.wounded |= edge == Edge::Wound;
                         let st = &mut f.status;
                         match edge {
                             Edge::Sunder => st.sundered = edge::broken_again(st.sundered, now),
                             Edge::Unward => st.unwarded = edge::broken_again(st.unwarded, now),
-                            _ => st.wounded_until = now + edge::WOUND_MS,
+                            _ => {
+                                st.wound(edge::WOUND, now + edge::WOUND_MS, now);
+                                f.wounded = st.wounded(now);
+                            }
                         }
                     }
                     _ => {}
@@ -1953,6 +1961,8 @@ impl World {
             | Pending::Keg { by, .. }
             | Pending::Rope { by, .. }
             | Pending::Crash { by, .. }
+            | Pending::Takes { by }
+            | Pending::Twirl(Twirl { by, .. })
             | Pending::Drag { by, .. }
             | Pending::Cast { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
@@ -3093,9 +3103,7 @@ impl World {
                 return self.step_back(id, level, s, rank, shadow, now);
             }
         }
-        if skill_id == SWALLOW_RETURN && self.fly_back(id, level, now)
-            || skill_id == BURIED_BLADE && self.pull_out(id, now)
-        {
+        if skill_id == SWALLOW_RETURN && self.fly_back(id, level, now) {
             return;
         }
         let st = &self.players[&id].fight.status;
@@ -3114,10 +3122,10 @@ impl World {
             || !p.fight.ready(skill_id, now)
             || skill_id == RECALL && !self.has_knives(id)
         {
-            return;
+            return self.stays(id, skill_id);
         }
         let Some(aim) = self.valid_aim(id, s, aim, now) else {
-            return;
+            return self.stays(id, skill_id);
         };
         let cell = p.cell();
         let from = self.stands(id, from);
@@ -3130,7 +3138,7 @@ impl World {
             rank.distance
         };
         if !directional(s.sort) && !geo::within(spot, from, reach + SLACK_CELLS) {
-            return;
+            return self.stays(id, skill_id);
         }
         let flying = matches!(aim, Aim::Role(t) if self.flies(t, now));
         let thrust = skill_id == EAGLE_EYE
@@ -3189,7 +3197,7 @@ impl World {
             })
         };
         if s.sort == LEAP_KICK && way.is_none() {
-            return;
+            return self.stays(id, skill_id);
         }
 
         // Paid for; what it turns on, on.
@@ -4283,6 +4291,9 @@ impl World {
         let mut dealt = false;
         if let SkillImpact::Damage(damage) = impact {
             dealt = true;
+            if id == BURIED_BLADE {
+                self.bury(by, target, sp.level, damage, now);
+            }
             if id != OBLIVION_ID {
                 self.count_blow(by, now);
             }
@@ -4396,7 +4407,6 @@ impl World {
                     self.hold(by, target, (id, sp.level), PARRY_STUN_SECS, false, now);
                 }
             }
-            STAB if sp.settled.is_none() => self.bury(by, target, sp.level, now),
             _ if id == DEATH_BLOW => {
                 if !self.alive(target) {
                     self.player(by).fight.status.cool(DEATH_BLOW, 0.0);
@@ -4608,6 +4618,8 @@ impl World {
                 Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
                 Pending::Spell(spell) => self.land_spell(*spell, at, now),
                 Pending::Throw(throw) => self.fly(throw, at, now),
+                Pending::Takes { .. } => self.take_up(now),
+                Pending::Twirl(twirl) => self.twirl(twirl, at, now),
                 Pending::Crash {
                     by,
                     spell,
@@ -4687,7 +4699,7 @@ impl World {
             self.let_go(id, now);
         }
         let p = self.player(id);
-        p.fight.wounded = now < p.fight.status.wounded_until;
+        p.fight.wounded = p.fight.status.wounded(now);
         p.fade_shadow(now);
         p.fight.praying &= p.gesture != 0;
         let p = &self.players[&id];

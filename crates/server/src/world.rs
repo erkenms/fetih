@@ -4134,6 +4134,7 @@ impl World {
                     },
                 );
                 self.refresh(conn);
+                self.take_up(now);
             }
             Up::CutJump(cell) => {
                 let now = self.now();

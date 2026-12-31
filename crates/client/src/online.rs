@@ -1312,6 +1312,7 @@ impl Game {
             } else {
                 self.hero.halt();
                 self.hero.teleport(&self.world, cell, now);
+                self.pounced.clear();
             }
             // Only a scroll's flight is shown; portals, guides and revivals just put the hero there.
             if scroll {
@@ -2238,12 +2239,7 @@ impl Game {
                         || (m.struck > 0 && !m.blow.falls && m.blow.hall.is_none())
                 });
             }
-            Down::Buried {
-                by,
-                on,
-                gear,
-                depth,
-            } => self.dagger_in((by, gear), on, depth, now),
+            Down::Buried { by, on, gear } => self.dagger_in(by, on, gear),
             Down::Flames { by, on, count } => {
                 self.flames.retain(|f| (f.0, f.1) != (by, on) && now < f.3);
                 let most = rules::skill::BURN_MS * f64::from(rules::skill::FLAME_BITES + 1);
@@ -2484,6 +2480,7 @@ impl Game {
                     _ => {
                         m.hide();
                         self.target = self.target.filter(|&t| t != i);
+                        (self.pounce_blow).take_if(|(foe, _)| *foe == Target::Monster(i));
                     }
                 }
             }

@@ -1,17 +1,30 @@
 //! The trojan's daggers: those on the ground, which he springs or flies back to, and the one he
-//! leaves in an enemy, which each blow from behind drives deeper until he pulls it out.
+//! leaves in an enemy, who bleeds from it.
 
 use super::*;
 
-/// Hero `by`'s dagger in an enemy.
+/// How long after a dagger is gone a leap to it, sent before its hero knew, still counts.
+const LATE_MS: f64 = 400.0;
+
+/// Hero `by`'s dagger in an enemy, which bites it `left` more times.
 pub(in crate::world) struct Buried {
     by: u32,
     on: Target,
     level: usize,
     gear: u32,
-    depth: u32,
+    bite: u32,
+    left: u32,
+    next: f64,
+}
+
+/// The turn hero `by` makes as it takes up the dagger of a skill, since when, where it was last,
+/// and whom it cut.
+pub(in crate::world) struct Twirl {
+    pub by: u32,
+    skill: (u32, usize),
     since: f64,
-    until: f64,
+    was: Vec2,
+    met: Vec<Target>,
 }
 
 impl World {
@@ -28,26 +41,42 @@ impl World {
     /// Where hero `id` lands by its dagger on the ground where it aims.
     pub(super) fn own_dagger(&self, id: u32, aim: Aim, now: f64) -> Option<Aim> {
         let Aim::Ground(at) = aim else { return None };
-        let i = self.dagger(id, |p| {
-            geo::within(p.at, at.into(), DAGGER_REACH)
-                && now + SLACK_MS >= p.since + awaits_ms(p.skill)
-        })?;
-        let map = self.maps.get(&self.placed[i].map)?.as_ref()?;
-        let to = by_dagger(self.placed[i].cell(), at.into(), |c| map.walkable(c));
+        let near = |dagger: Vec2| geo::within(dagger, at.into(), DAGGER_REACH);
+        let lies = self.dagger(id, |p| {
+            near(p.at) && now + SLACK_MS >= p.since + awaits_ms(p.skill)
+        });
+        let p = &self.players[&id];
+        let dagger = match lies {
+            Some(i) => self.placed[i].at,
+            None => {
+                (p.fight
+                    .lifted
+                    .filter(|&(at, gone)| near(at) && now < gone + LATE_MS))?
+                .0
+            }
+        };
+        let map = self.maps.get(&p.hero.map)?.as_ref()?;
+        let to = by_dagger(dagger.round().as_ivec2(), at.into(), |c| map.walkable(c));
         Some(Aim::Ground(to.as_vec2().to_array()))
     }
 
     /// Each hero takes up the daggers of its own that it came to: it can pounce again, and turns
     /// once, cutting all near.
-    pub(super) fn take_up(&mut self, now: f64) {
+    pub(in crate::world) fn take_up(&mut self, now: f64) {
         let near = |p: &Placed| {
             let hero = &self.players[&p.by];
+            let there = match p.takes {
+                Some(at) => now >= at,
+                None => {
+                    now >= p.since + falls_ms(p.skill)
+                        && now >= hero.fight.jumped_at
+                        && geo::within(hero.cell().as_vec2(), p.at, DAGGER_REACH)
+                }
+            };
             leaves_dagger(p.skill)
-                && now >= p.since + falls_ms(p.skill)
-                && now >= hero.fight.jumped_at
+                && there
                 && !hero.dead()
                 && (hero.hero.map, hero.room()) == (p.map, p.room)
-                && geo::within(hero.cell().as_vec2(), p.at, DAGGER_REACH)
                 && self.in_hand(p.by) / 1000 == DAGGER
         };
         let here = self
@@ -65,15 +94,55 @@ impl World {
             } = self.lift(i, true);
             self.player(by).fight.status.cool(POUNCE, 0.0);
             self.send_me(by);
-            let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
-                continue;
+            let twirl = Twirl {
+                by,
+                skill: (from, level),
+                since: now,
+                was: self.players[&by].cell().as_vec2(),
+                met: Vec::new(),
             };
-            let cell = self.players[&by].cell();
-            for on in self.around(by, cell.as_vec2(), TWIRL_REACH, geo::MOST, None, now) {
-                let roll = self.blow(by, rank.close_share, on, now);
-                let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
-                self.schedule_hit(now + TWIRL_CUT_MS, &sp, on, Some(roll));
-            }
+            self.twirl(twirl, now, now);
+        }
+    }
+
+    /// The blades of `twirl` go along with its hero, and cut each they meet once.
+    pub(super) fn twirl(&mut self, mut twirl: Twirl, due: f64, now: f64) {
+        let (by, (from, level)) = (twirl.by, twirl.skill);
+        let Some(hero) = self.players.get(&by).filter(|p| !p.dead()) else {
+            return;
+        };
+        let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
+            return;
+        };
+        // A leap takes it out of the turn.
+        if now < hero.fight.jumped_at {
+            return;
+        }
+        let cell = hero.cell();
+        let (was, is) = (twirl.was, cell.as_vec2());
+        let meets = |at: Vec2| geo::way(was, is).any(|hero| geo::within(at, hero, TWIRL_REACH));
+        let met: Vec<Target> = self
+            .hostiles(by, now)
+            .filter(|&(on, a, b)| !twirl.met.contains(&on) && geo::way(a, b).any(meets))
+            .map(|(on, ..)| on)
+            .collect();
+        for on in met {
+            let roll = self.blow(by, rank.close_share, on, now);
+            let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
+            self.schedule_hit(now.max(twirl.since + TWIRL_CUT_MS), &sp, on, Some(roll));
+            twirl.met.push(on);
+        }
+        twirl.was = is;
+        if due + BLADE_FRAME_MS < twirl.since + TWIRL_MS {
+            self.schedule(due + BLADE_FRAME_MS, Pending::Twirl(twirl));
+        }
+    }
+
+    /// Skill `skill_id` of hero `id` came to nothing: if its client leapt already, it is put back.
+    pub(super) fn stays(&mut self, id: u32, skill_id: u32) {
+        if skill_id == POUNCE {
+            self.players[&id].put_back();
+            self.send_me(id);
         }
     }
 
@@ -81,6 +150,8 @@ impl World {
     fn leap_to(&mut self, by: u32, i: usize, now: f64) {
         self.player(by).fight.jumped_at = now + POUNCE_LANDS_MS;
         self.placed[i].until = self.placed[i].until.max(now + 2.0 * POUNCE_LANDS_MS);
+        self.placed[i].takes = Some(now + POUNCE_LANDS_MS);
+        self.schedule(now + POUNCE_LANDS_MS, Pending::Takes { by });
     }
 
     /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or by the dagger.
@@ -206,10 +277,27 @@ impl World {
         true
     }
 
-    /// Hero `by` leaves its dagger in `on`.
-    pub(super) fn bury(&mut self, by: u32, on: Target, level: usize, now: f64) {
+    /// Hero `by` leaves its dagger in `on`, whom each bite of it hurts as this blow of `damage`.
+    pub(super) fn bury(&mut self, by: u32, on: Target, level: usize, damage: u32, now: f64) {
         let Some(rank) = skill(BURIED_BLADE).and_then(|s| s.ranks.get(level)) else {
             return;
+        };
+        let bite = match on {
+            Target::Monster(m) if self.monsters[&m].kind.thief => return,
+            Target::Monster(_) => damage,
+            Target::Hero(q) => {
+                let q = self.player(q);
+                if now < q.fight.clear_until {
+                    return;
+                }
+                // A little longer than its last bite.
+                let until = now + f64::from(rank.step_secs) * BLEED_EVERY_MS + 200.0;
+                let st = &mut q.fight.status;
+                st.bleeding_until = st.bleeding_until.max(until);
+                st.wound(BURIED_WOUND, until, now);
+                q.fight.wounded = st.wounded(now);
+                mitigate(damage, q.stats().defense)
+            }
         };
         self.buried.retain(|b| b.by != by);
         let gear = self.in_hand(by);
@@ -218,98 +306,59 @@ impl World {
             on,
             level,
             gear,
-            depth: 1,
-            since: now,
-            until: now + f64::from(rank.step_secs) * 1000.0,
+            bite,
+            left: rank.step_secs,
+            next: now + BLEED_EVERY_MS,
         });
-        self.tell_buried((by, gear), on, 1);
-    }
-
-    /// Hero `by` struck `on`: from behind, that drives its dagger deeper.
-    pub(super) fn drive_deeper(&mut self, by: u32, on: Target) {
-        let most = |b: &Buried| skill(BURIED_BLADE).map_or(0, |s| s.ranks[b.level].times);
-        let deeper = |b: &Buried| b.by == by && b.on == on && b.depth <= most(b);
-        let Some(i) = self.buried.iter().position(deeper) else {
-            return;
-        };
-        if self.behind(by, on) {
-            self.buried[i].depth += 1;
-            let b = &self.buried[i];
-            self.tell_buried((by, b.gear), on, b.depth);
-        }
-    }
-
-    /// Hero `id` pulls its dagger out before its time. Whether it had one in an enemy.
-    pub(super) fn pull_out(&mut self, id: u32, now: f64) -> bool {
-        let Some(i) = self.buried.iter().position(|b| b.by == id) else {
-            return false;
-        };
-        if now + SLACK_MS >= self.buried[i].since + STEP_BACK_MS {
-            self.tear(i, now);
-        }
-        true
-    }
-
-    /// The `i`th buried dagger comes out, the worse the deeper it was.
-    fn tear(&mut self, i: usize, now: f64) {
-        let Buried {
-            by,
-            on,
-            level,
-            depth,
-            ..
-        } = self.buried.swap_remove(i);
-        self.tell_buried((by, 0), on, 0);
-        let Some(rank) = skill(BURIED_BLADE).and_then(|s| s.ranks.get(level)) else {
-            return;
-        };
-        let share = rank.weapon_share().unwrap_or(100) + (depth - 1) * rank.close_share;
-        let roll = self.blow(by, share, on, now);
-        let cell = self.players[&by].cell();
-        let sp = Spell::new(by, BURIED_BLADE, level, Aim::Role(on), cell);
-        self.schedule_hit(now, &sp, on, Some(roll));
+        self.tell_buried(by, on, gear);
     }
 
     pub(super) fn buried_tick(&mut self, now: f64) {
-        let mut i = 0;
-        while i < self.buried.len() {
-            let (by, on) = (self.buried[i].by, self.buried[i].on);
+        for mut b in std::mem::take(&mut self.buried) {
+            let (by, on) = (b.by, b.on);
             let map = |t| match t {
                 Target::Hero(q) => self.players.get(&q).map(|p| p.hero.map),
                 Target::Monster(m) => self.monsters.get(&m).map(|m| m.map),
             };
-            let there = map(on).is_some() && map(on) == map(Target::Hero(by));
+            if map(on).is_none() {
+                continue;
+            }
+            let there = map(on) == map(Target::Hero(by));
             if there && self.alive(Target::Hero(by)) && !self.alive(on) {
                 // It falls from the dead.
-                let Buried { level, gear, .. } = self.buried.swap_remove(i);
-                self.tell_buried((by, 0), on, 0);
+                self.tell_buried(by, on, 0);
                 let ms = skill(SKIPPING_BLADE).map_or(0.0, |s| {
-                    f64::from(s.ranks[level.min(s.ranks.len() - 1)].step_secs) * 1000.0
+                    f64::from(s.ranks[b.level.min(s.ranks.len() - 1)].step_secs) * 1000.0
                 });
                 if let Some(at) = self.target_cell(on).map(|c| c.as_vec2()) {
-                    let what = (by, SKIPPING_BLADE, level);
-                    self.place(what, (at, Vec2::ZERO, gear), ms, Some(1), now);
+                    let what = (by, SKIPPING_BLADE, b.level);
+                    self.place(what, (at, Vec2::ZERO, b.gear), ms, Some(1), now);
                 }
-            } else if !there || !self.alive(Target::Hero(by)) || !self.hostile(by, on, now) {
-                self.buried.swap_remove(i);
-                if map(on).is_some() {
-                    self.tell_buried((by, 0), on, 0);
+                continue;
+            }
+            let cleansed = matches!(on, Target::Hero(q)
+                if now >= self.players[&q].fight.status.bleeding_until);
+            if !there || !self.alive(on) || cleansed {
+                self.tell_buried(by, on, 0);
+                continue;
+            }
+            if now >= b.next {
+                (b.next, b.left) = (b.next + BLEED_EVERY_MS, b.left - 1);
+                match on {
+                    Target::Hero(q) => self.take_harm(q, Target::Hero(by), b.bite, false, now),
+                    Target::Monster(m) => self.hurt_monster(by, m, b.bite, None, false, false),
                 }
-            } else if now >= self.buried[i].until {
-                self.tear(i, now);
+            }
+            if b.left == 0 {
+                self.tell_buried(by, on, 0);
             } else {
-                i += 1;
+                self.buried.push(b);
             }
         }
     }
 
-    fn tell_buried(&self, (by, gear): (u32, u32), on: Target, depth: u32) {
-        let told = Down::Buried {
-            by,
-            on,
-            gear,
-            depth,
-        };
+    fn tell_buried(&self, by: u32, on: Target, gear: u32) {
+        let told = Down::Buried { by, on, gear };
         match on {
             Target::Hero(id) => self.tell_near(id, told),
             Target::Monster(id) => self.tell_monster_watchers(id, told),

@@ -31,8 +31,6 @@ pub(crate) struct Buried {
     by: u32,
     pub(crate) on: net::Target,
     gear: u32,
-    depth: u32,
-    since: f64,
 }
 
 /// Where Pounce at `aim` lands from `from`, and its leap.
@@ -103,10 +101,7 @@ impl Game {
         };
         let back = (self.return_dagger())
             .and_then(|p| lasts(skill::SWALLOW_RETURN, |rank| rank.times, p.since));
-        let buried = (self.buried.iter())
-            .find(|b| b.by == self.online.id)
-            .and_then(|b| lasts(skill::BURIED_BLADE, |rank| rank.step_secs, b.since));
-        [shadow, back, buried].into_iter().flatten().collect()
+        [shadow, back].into_iter().flatten().collect()
     }
 
     /// Swallow's Return again: the hero flies back to its dagger. Whether one lies there.
@@ -145,18 +140,6 @@ impl Game {
             .spell(&self.vfs, "sound/jump.wav", now, peer.is_some());
     }
 
-    /// Buried Blade again: the hero pulls its dagger out. Whether it is in an enemy.
-    pub(crate) fn pull_out(&mut self, now: f64) -> bool {
-        let own = self.buried.iter().find(|b| b.by == self.online.id);
-        let Some((on, since)) = own.map(|b| (b.on, b.since)) else {
-            return false;
-        };
-        if now >= since + skill::STEP_BACK_MS && !self.status.held(now) && !self.hero.dead() {
-            self.send_cast(skill::BURIED_BLADE, net::Aim::Role(on));
-        }
-        true
-    }
-
     /// Loads the model of dagger `gear`, to be drawn out of a hand.
     pub(crate) fn know_dagger(&mut self, gear: u32) {
         if gear / 1000 == skill::DAGGER {
@@ -165,34 +148,26 @@ impl Game {
         }
     }
 
-    /// Hero `by`'s dagger is `depth` deep in `on`, or out of it.
-    pub(crate) fn dagger_in(
-        &mut self,
-        (by, gear): (u32, u32),
-        on: net::Target,
-        depth: u32,
-        now: f64,
-    ) {
-        self.know_dagger(gear);
-        let old = self.buried.iter().position(|b| b.by == by);
-        let old = old.map(|i| self.buried.swap_remove(i));
-        if depth > 0 {
-            let since = old
-                .filter(|b| b.on == on && depth > 1)
-                .map_or(now, |b| b.since);
-            self.buried.push(Buried {
-                by,
-                on,
-                gear,
-                depth,
-                since,
-            });
+    /// Hero `by`'s dagger `gear` is in `on`, or out of it if 0.
+    pub(crate) fn dagger_in(&mut self, by: u32, on: net::Target, gear: u32) {
+        self.buried.retain(|b| b.by != by);
+        if gear != 0 {
+            self.know_dagger(gear);
+            self.buried.push(Buried { by, on, gear });
         }
     }
 
     /// The server says where the hero's Pounce lands.
     pub(crate) fn pounce_lands(&mut self, cell: IVec2, now: f64) {
-        if self.pounced.take() == Some(cell) {
+        if let Some(i) = self.pounced.iter().position(|&to| to == cell) {
+            self.pounced.drain(..=i);
+            return;
+        }
+        if !self.pounced.is_empty() {
+            self.pounced.remove(0);
+        }
+        if !self.pounced.is_empty() {
+            // It is on its next leap already.
             return;
         }
         if !self.hero.lands_on(cell) && self.hero.cell != cell {
@@ -276,8 +251,7 @@ pub(crate) fn draw_buried(
 ) {
     let back = -crate::role::way(front);
     let up = (back - Vec2::Y * 0.6).normalize();
-    let sunk = 0.12 + 0.08 * buried.depth as f32;
     let depth = layer - 60.0 * back.y.signum();
     let dagger = (models, buried.gear);
-    draw(dagger, gfx, f, chest + back * 10.0, up, sunk, depth);
+    draw(dagger, gfx, f, chest + back * 10.0, up, 0.3, depth);
 }

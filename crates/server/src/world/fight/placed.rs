@@ -24,6 +24,8 @@ pub(in crate::world) struct Placed {
     pub(super) until: f64,
     /// When rain on the ground heals next, or fire burns.
     next: f64,
+    /// When the hero who leapt to this dagger takes it up.
+    pub(super) takes: Option<f64>,
     /// When a keg goes off, once lit.
     lit: Option<f64>,
     hits: u8,
@@ -69,6 +71,7 @@ impl World {
             since: now,
             until: now + ms,
             next: now,
+            takes: None,
             lit: None,
             hits: if skill == POWDER_KEG { KEG_HITS } else { 0 },
             seen: Vec::new(),
@@ -79,6 +82,12 @@ impl World {
     /// Takes away the `i`th thing placed.
     pub(super) fn lift(&mut self, i: usize, spent: bool) -> Placed {
         let placed = self.placed.remove(i);
+        let now = self.now();
+        if leaves_dagger(placed.skill)
+            && let Some(p) = self.players.get_mut(&placed.by)
+        {
+            p.fight.lifted = Some((placed.at, now));
+        }
         let seen = placed.seen.iter().copied();
         let seen = seen.filter(|id| self.players.contains_key(id));
         self.tell_heroes(

@@ -158,10 +158,13 @@ pub const DAGGER: u32 = 490;
 pub const POUNCE_LANDS_MS: f64 = 330.0;
 /// How near one of his daggers he must come to take it up, or aim Pounce to spring to it, in cells.
 pub const DAGGER_REACH: i32 = 2;
-/// How far the turn he makes as he takes one up cuts, in cells, how long it takes, and when it cuts.
+/// How far the turn he makes as he takes one up cuts, in cells, how long it takes, and when its
+/// first cuts are felt.
 pub const TWIRL_REACH: i32 = 3;
 pub const TWIRL_MS: f64 = 360.0;
 pub const TWIRL_CUT_MS: f64 = 120.0;
+/// How much less one with BuriedBlade in it is healed, in percent.
+pub const BURIED_WOUND: u32 = 50;
 /// How long a monster takes to turn on one who sprang to its back.
 pub const POUNCED_MS: f64 = 1000.0;
 

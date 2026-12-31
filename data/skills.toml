@@ -167,12 +167,10 @@ target = 0
 weapon = 490
 represent = 1
 levels = 5
-power = { base = 30160, step = 20 }
-close = { base = 40, step = 5 }
+power = { base = 30040, step = 5 }
 distance = 3
 percent = 100
-secs = 6
-times = 5
+secs = 8
 target_delay = 200
 cooldown = { base = 80000, step = -5000 }
 

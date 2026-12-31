@@ -152,8 +152,8 @@ pub struct Status {
     /// Its defense and its magic defense, broken (`edge`).
     pub sundered: Broken,
     pub unwarded: Broken,
-    /// It is healed less until then.
-    pub wounded_until: f64,
+    /// It is healed so many percent less, until when.
+    pub wounded: (u32, f64),
     /// It bleeds until then.
     pub bleeding_until: f64,
     /// Soul Shackle holds its ghost until then.
@@ -205,7 +205,7 @@ impl Default for Status {
             bleeding_until: 0.0,
             sundered: (0, 0.0),
             unwarded: (0, 0.0),
-            wounded_until: 0.0,
+            wounded: (0, 0.0),
             cylinder: Default::default(),
             tripled: 0,
             shackled_until: 0.0,
@@ -279,7 +279,7 @@ impl Status {
             bleeding_until: t(self.bleeding_until),
             sundered: (self.sundered.0, t(self.sundered.1)),
             unwarded: (self.unwarded.0, t(self.unwarded.1)),
-            wounded_until: t(self.wounded_until),
+            wounded: (self.wounded.0, t(self.wounded.1)),
             cylinder: self.cylinder.shifted(by),
             tripled: self.tripled,
             shackled_until: t(self.shackled_until),
@@ -421,6 +421,21 @@ impl Status {
         self.stunned(now) || now < self.disarmed_until
     }
 
+    /// Heals `percent` less until then, unless it already heals still less.
+    pub fn wound(&mut self, percent: u32, until: f64, now: f64) {
+        if self.wounded(now) <= percent {
+            self.wounded = (percent, until);
+        }
+    }
+
+    pub fn wounded(&self, now: f64) -> u32 {
+        if now < self.wounded.1 {
+            self.wounded.0
+        } else {
+            0
+        }
+    }
+
     pub fn barrier(&self, now: f64) -> Option<u32> {
         on(self.barrier, now)
     }
@@ -467,7 +482,7 @@ impl Status {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
         self.bleeding_until = 0.0;
-        (self.sundered, self.unwarded, self.wounded_until) = Default::default();
+        (self.sundered, self.unwarded, self.wounded) = Default::default();
         self.no_potion_until = 0.0;
         self.dared = None;
     }

@@ -73,7 +73,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 | Bleeding | Hook, halbert | 30% of the blow again, over 3 seconds; what is left of the last one is added |
 | Sweep | Club, long hammer | Every fourth plain blow strikes all within 2 paces |
 | Pierce | Spear | A plain blow strikes those up to 3 paces behind too, for half |
-| Backstab | Dagger | Always critical from behind, also against immunity |
+| Backstab | Dagger | Always critical from behind, but for immunity's chance |
 | Slow | Whip, hammer | The enemy walks slower for 1.5 seconds |
 | Deep wound | Scepter | The enemy heals 30% less for 5 seconds |
 

@@ -16,7 +16,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | A monster a trojan pounces on | Strikes again after 1 second at the soonest |
 | A dagger SwallowReturn tossed up | Can be taken up after 1 second, when it is down |
 | A dagger on the ground | Taken up within 2 paces, with a turn that cuts within 3 |
-| SwallowReturn and BuriedBlade, cast again | After 1 second at the soonest |
+| SwallowReturn, cast again | After 1 second at the soonest |
 | Kings, bosses, guards | Cannot be stunned, slowed or moved |
 | Last breath, from the tree | Once in 3 minutes |
 | Cooldowns, from the tree | At most 60% shorter |

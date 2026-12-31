@@ -864,7 +864,10 @@ struct Game {
     /// The skill that asked it back while still casting: it goes once it may.
     steps_back: Option<u32>,
     /// Where its Pounce lands, as the client foresaw.
-    pounced: Option<IVec2>,
+    /// Where its leaps the server has not told of yet land.
+    pounced: Vec<IVec2>,
+    /// Whom it strikes once as it lands from Pounce, and since when.
+    pounce_blow: Option<(Target, f64)>,
     hunted: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
@@ -1244,7 +1247,8 @@ impl Game {
             next_swing: 0.0,
             next_cast: 0.0,
             steps_back: None,
-            pounced: None,
+            pounced: Vec::new(),
+            pounce_blow: None,
             hunted: 0,
             kills: KillCount::new(),
             minimap,
@@ -2156,7 +2160,6 @@ impl Game {
         }
         if id == skill::SHADOW_STEP && self.step_back(now)
             || id == skill::SWALLOW_RETURN && self.fly_back(now)
-            || id == skill::BURIED_BLADE && self.pull_out(now)
         {
             return true;
         }
@@ -2703,7 +2706,8 @@ impl Game {
         let way = if id == skill::POUNCE {
             let (hero, peers) = (&self.hero, &self.online.peers);
             let way = daggers::pounce_way(&self.world, hero, &self.monsters, peers, hero.cell, aim);
-            self.pounced = way.map(|way| way.0);
+            self.pounced.extend(way.map(|way| way.0));
+            self.pounce_blow = aim.target().map(|foe| (foe, now));
             way
         } else {
             let ground = |c| self.world.what(c);
@@ -3767,7 +3771,11 @@ impl Game {
             self.foe = None;
             return;
         }
-        let Some(target) = self.attack_target() else {
+        // An order to go elsewhere calls it off.
+        let goes = !self.hero.busy() && self.hero.is_moving();
+        (self.pounce_blow).take_if(|(_, since)| goes || now > *since + skill::POUNCED_MS);
+        let blow = self.pounce_blow.map(|(foe, _)| foe);
+        let Some(target) = blow.or_else(|| self.attack_target()) else {
             return;
         };
         if let Some(reach) = self.fatal_strike(target, now)
@@ -3842,6 +3850,7 @@ impl Game {
             .hero
             .attack(now, pos, gap, &self.db, model, rng, pistol, beats);
         self.send_swing(target, action);
+        self.pounce_blow = None;
         if let Some(spin) = spin {
             let aim = skill::wheel_aim(self.hero.cell, cell);
             let me = self.online.id;

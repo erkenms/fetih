@@ -190,7 +190,7 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         add(Picture(picture), name, Some(until));
     }
     let wounded = data::text("card_wounded").into();
-    add(Picture("maximumlife"), wounded, Some(st.wounded_until));
+    add(Picture("maximumlife"), wounded, Some(st.wounded.1));
     let shackle = skill::SOUL_SHACKLE;
     add(Skill(shackle), named(shackle), Some(st.shackled_until));
     cards
