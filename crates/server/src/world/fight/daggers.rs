@@ -118,7 +118,7 @@ impl World {
             let ms = f64::from(rank.step_secs) * 1000.0;
             let (at, what) = (end.as_vec2(), (sp.by, sp.id, sp.level));
             let gear = self.in_hand(sp.by);
-            self.place(what, (at, sp.from - at, gear), ms, 1, now);
+            self.place(what, (at, sp.from - at, gear), ms, Some(1), now);
         }
     }
 
@@ -131,7 +131,7 @@ impl World {
         p.fight.status.give_buff(sp.id, share, swift);
         let ms = f64::from(rank.times) * 1000.0;
         let gear = self.in_hand(sp.by);
-        self.place((sp.by, sp.id, sp.level), (at, Vec2::ZERO, gear), ms, 1, now);
+        self.place((sp.by, sp.id, sp.level), (at, Vec2::ZERO, gear), ms, Some(1), now);
         self.send_me(sp.by);
     }
 
@@ -237,7 +237,7 @@ impl World {
                 });
                 if let Some(at) = self.target_cell(on).map(|c| c.as_vec2()) {
                     let what = (by, SKIPPING_BLADE, level);
-                    self.place(what, (at, Vec2::ZERO, gear), ms, 1, now);
+                    self.place(what, (at, Vec2::ZERO, gear), ms, Some(1), now);
                 }
             } else if !there || !self.alive(Target::Hero(by)) || !self.hostile(by, on, now) {
                 self.buried.swap_remove(i);
