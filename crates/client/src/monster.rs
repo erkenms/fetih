@@ -942,17 +942,28 @@ impl Monster {
         }
     }
 
+    /// A stand is a breath, but a bat's (206, 246) and a robin's (132) beat their wings.
+    fn stand_ms(&self, frames: u32) -> f32 {
+        if matches!(self.kind.look % 100, 6 | 32 | 46) {
+            STAND_MS
+        } else {
+            crate::role::stand_frame_ms(frames, STAND_MS)
+        }
+    }
+
     /// The clip it plays at `now`, and the frame.
     fn clip_at(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> (u32, f32) {
         let (action, frame) = match self.act {
             Act::Stand { since } => {
-                let stand = if self.kind.guard && now < self.ready_until {
-                    READY
+                let ready = self.kind.guard && now < self.ready_until;
+                let stand = if ready { READY } else { STAND };
+                let frames = self.model.frames(vfs, db, stand);
+                let ms = if ready {
+                    STAND_MS
                 } else {
-                    STAND
+                    self.stand_ms(frames)
                 };
-                let frames = self.model.frames(vfs, db, stand) as f32;
-                (stand, ((now - since) as f32 / STAND_MS) % frames)
+                (stand, ((now - since) as f32 / ms) % frames as f32)
             }
             Act::Run { gone, .. } => {
                 let strides = gone / RUN_CELLS;
@@ -1004,8 +1015,9 @@ impl Monster {
                     && t < 0.5
                     && peak_lift * rules::skill::knockup_arc(t) <= self.hover();
                 if waiting_for_caster {
-                    let frames = self.model.frames(vfs, db, STAND) as f32;
-                    (STAND, ((now - start) as f32 / STAND_MS) % frames.max(1.0))
+                    let frames = self.model.frames(vfs, db, STAND).max(1);
+                    let frame = (now - start) as f32 / self.stand_ms(frames);
+                    (STAND, frame % frames as f32)
                 } else {
                     let frames = self.model.frames(vfs, db, action) as f32;
                     let frame = if knockup && (action == KNOCKUP_AIR || action == HURT) {

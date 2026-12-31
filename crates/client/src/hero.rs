@@ -2980,12 +2980,7 @@ impl Hero {
                         && !self.mounted
                         && model.clip(&db.vfs, db, BATTLE_STAND).is_some()
                     {
-                        let frames = model.frames(&db.vfs, db, BATTLE_STAND);
-                        // The oldest have half the frames of the others for the same movement;
-                        // the scythe's whirls its blade.
-                        let short = frames < 30 && model.stance() != role::SCYTHE;
-                        let ms = ATTACK_FRAME_MS * if short { 2.0 } else { 1.0 };
-                        (BATTLE_STAND, ms)
+                        (BATTLE_STAND, ATTACK_FRAME_MS)
                     } else {
                         let frames = model.frames(&db.vfs, db, STAND);
                         (STAND, role::stand_frame_ms(frames, STAND_MS))

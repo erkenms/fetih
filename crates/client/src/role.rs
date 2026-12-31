@@ -19,7 +19,7 @@ const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
 const HEAD_DEPTH_BIAS: f32 = 1.2;
 
 /// The Ninja's scythe, a blade on a chain (`CRole::IsEquipHook`).
-pub const SCYTHE: u32 = 511;
+const SCYTHE: u32 = 511;
 
 /// NPC action IDs loaded from `npc.ini` (`StandByMotion`, `RestMotion`, `BlazeMotion`).
 pub const NPC_STANDBY: u32 = 100;
@@ -910,7 +910,7 @@ impl Model {
             }
             clip.all().for_each(Motion::close_loop);
         }
-        if matches!(action, STAND | crate::hero::BATTLE_STAND) {
+        if action == STAND {
             clip.all().for_each(Motion::close_loop);
         }
         Some(clip)

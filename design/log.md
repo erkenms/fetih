@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-31: Who stands still breathes slowly
 
-Heroes and NPCs at rest take 3 seconds for a breath. The oldest stands were made with half the frames of the later ones: the big man swung his arm every second, and the ArcherGod and the TaoistMoon every half second. In a fight the short stands take twice as long as before, still quicker than at rest; the scythe whirls as it did.
+Heroes, NPCs and monsters at rest take 3 seconds for a breath; bats and robins beat their wings as before. The oldest stands were made with half the frames of the later ones: the big man swung his arm every second, and the ArcherGod and the TaoistMoon every half second. Fight stands keep the original's pace: their motions are too rough to be seen slowly.
 
 From the owner: it should be a breath, and it only went back and forth.
 
