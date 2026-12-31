@@ -6840,7 +6840,7 @@ impl Ui {
         if pen.gfx.texture_size(SHEET).is_none() {
             return;
         }
-        pen.shadow(at, SHEET_SIZE);
+        pen.cast(SHEET, at, SHEET_SIZE, kit::WHOLE);
         pen.picture(SHEET, at, SHEET_SIZE);
         let (plate, room) = SHEET_PLATE;
         let px = self.title.fit(title, room.x, 13.0);
