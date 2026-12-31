@@ -25,14 +25,16 @@ impl World {
         (self.placed.iter()).position(|p| p.by == by && leaves_dagger(p.skill) && fits(p))
     }
 
-    /// Hero `id`'s dagger on the ground where it aims.
+    /// Where hero `id` lands by its dagger on the ground where it aims.
     pub(super) fn own_dagger(&self, id: u32, aim: Aim, now: f64) -> Option<Aim> {
         let Aim::Ground(at) = aim else { return None };
         let i = self.dagger(id, |p| {
             geo::within(p.at, at.into(), DAGGER_REACH)
-                && now + SLACK_MS >= p.since + falls_ms(p.skill)
+                && now + SLACK_MS >= p.since + awaits_ms(p.skill)
         })?;
-        Some(Aim::Ground(self.placed[i].at.to_array()))
+        let map = self.maps.get(&self.placed[i].map)?.as_ref()?;
+        let to = by_dagger(self.placed[i].cell(), at.into(), |c| map.walkable(c));
+        Some(Aim::Ground(to.as_vec2().to_array()))
     }
 
     /// Each hero takes up the daggers of its own that it came to: it can pounce again, and turns
@@ -81,7 +83,7 @@ impl World {
         self.placed[i].until = self.placed[i].until.max(now + 2.0 * POUNCE_LANDS_MS);
     }
 
-    /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or on the dagger.
+    /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or by the dagger.
     pub(super) fn pounce_way(
         &self,
         cell: IVec2,
@@ -112,7 +114,7 @@ impl World {
                 self.player(id).fight.jumped_at = now + POUNCE_LANDS_MS;
             }
             Aim::Ground(at) => {
-                if let Some(i) = self.dagger(id, |p| p.at == Vec2::from_array(at)) {
+                if let Some(i) = self.dagger(id, |p| geo::within(at.into(), p.at, DAGGER_REACH)) {
                     self.leap_to(id, i, now);
                 }
             }

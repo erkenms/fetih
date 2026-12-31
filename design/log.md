@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-31: The trojan takes up his daggers
 
-SwallowReturn tosses its dagger up, and it falls a second later. Daggers stand upright in a ring that always shows. Coming to one, on foot or by a leap, takes it up with one turn that cuts all near.
+SwallowReturn tosses its dagger up, and it falls a second later. Daggers stand upright in a ring that always shows. Coming to one, on foot or by a leap, takes it up with one turn that cuts all near. Pounce lands where you point in the ring, so SkippingBlade, whose dagger falls 4 paces behind, still leads into a cut at the one it struck.
 
 - All of it is the owner's word, after Katarina (League of Legends): her daggers fall from the air, and she cuts around her as she takes one up.
 

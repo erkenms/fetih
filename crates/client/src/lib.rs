@@ -2240,10 +2240,8 @@ impl Game {
                 .map(Aim::Role),
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
-            _ if id == skill::POUNCE => foe().map(Aim::Role).or_else(|| {
-                let dagger = self.dagger_at(p, now)?;
-                Some(Aim::Ground(dagger.cell.as_vec2()))
-            }),
+            _ if id == skill::POUNCE => (self.pounce_at(p, meant, now))
+                .filter(|aim| aim.target().is_none_or(|foe| reaches(&foe))),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
                 Some(Aim::Ground(self.world.cell_at(p)))
@@ -5458,14 +5456,12 @@ impl Game {
             ));
         }
         let mut cast_fx = Vec::new();
-        // The last turn of Dragon Whirl's light goes round with him who takes up a dagger.
         let peers = self.online.peers.iter();
         let heroes = peers.map(|p| (Some(Target::Peer(p.id)), &p.hero));
         for (who, hero) in heroes.chain([(None, &self.hero)]) {
-            if let Some(turned) = hero.twirled(now) {
-                let age = skill::SPIN_MS - (1.0 - f64::from(turned)) * skill::SPIN_TURN_MS;
-                let wide = skill::TWIRL_REACH as f32 / effect::SPIN_LIGHT;
-                cast_fx.push((who, "zhtx_attack", 0.0, age, false, 0.0, wide));
+            if let Some(began) = hero.twirl {
+                let light = (effect::TWIRL, hero.facing(), now - began);
+                cast_fx.push((who, light.0, light.1, light.2, false, 0.0, 1.0));
             }
         }
         let mut traces = Vec::new();
@@ -7622,12 +7618,13 @@ impl Game {
         let keg = (id == skill::EAGLE_EYE)
             .then(|| self.keg_at(p, true))
             .flatten();
-        keg.map(|keg| keg.cell.as_vec2())
-            .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
-            .or_else(|| {
-                let dagger = self.dagger_at(p, now).filter(|_| id == skill::POUNCE)?;
-                Some(dagger.cell.as_vec2())
-            })
+        keg.map(|keg| keg.cell.as_vec2()).or_else(|| {
+            let aim = match id {
+                skill::POUNCE => self.pounce_at(p, self.ctrl, now),
+                _ => self.picked(id, p).map(Aim::Role),
+            };
+            self.aim_point(aim?)
+        })
     }
 
     /// The traps, kegs, walls and wards about.

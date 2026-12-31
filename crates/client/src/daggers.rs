@@ -60,17 +60,31 @@ pub(crate) fn pounce_way(
 }
 
 impl Game {
-    /// The hero's own dagger on the ground under the mouse.
-    pub(crate) fn dagger_at(&self, p: Vec2, now: f64) -> Option<&Placed> {
+    /// Where Pounce at the mouse lands by the hero's own dagger: where it points in its ring, or
+    /// where it stands if it points at the dagger itself above that.
+    pub(crate) fn by_dagger(&self, p: Vec2, now: f64) -> Option<Vec2> {
         let ats = [p, p + Vec2::Y * TALL].map(|p| self.world.cell_at(p));
-        self.placed.iter().find(|placed| {
-            skill::leaves_dagger(placed.skill)
-                && placed.by == self.online.id
-                && ats
-                    .iter()
-                    .any(|&at| within(placed.cell.as_vec2(), at, skill::DAGGER_REACH))
-                && now >= placed.since + skill::falls_ms(placed.skill)
+        ats.into_iter().find_map(|at| {
+            let dagger = self.placed.iter().find(|placed| {
+                skill::leaves_dagger(placed.skill)
+                    && placed.by == self.online.id
+                    && within(placed.cell.as_vec2(), at, skill::DAGGER_REACH)
+                    && now >= placed.since + skill::awaits_ms(placed.skill)
+            })?;
+            let to = skill::by_dagger(dagger.cell, at, |c| self.world.walkable(c));
+            Some(to.as_vec2())
         })
+    }
+
+    /// What Pounce at the mouse is for: the foe whose figure it is on, else a dagger's ring, else a foe near it.
+    pub(crate) fn pounce_at(&self, p: Vec2, meant: bool, now: f64) -> Option<Aim> {
+        let on = |foe: &Target| match *foe {
+            Target::Monster(i) => self.monsters[i].reach(p) == Some(true),
+            Target::Peer(id) => (self.peer(id)).is_some_and(|x| x.hull.reach(p) == Some(true)),
+        };
+        let foe = self.hostile_at(p, meant).filter(on).map(Aim::Role);
+        foe.or_else(|| self.by_dagger(p, now).map(Aim::Ground))
+            .or_else(|| self.hostile_near(p, meant).map(Aim::Role))
     }
 
     fn return_dagger(&self) -> Option<&Placed> {

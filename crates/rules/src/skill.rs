@@ -152,14 +152,14 @@ pub const POUNCE: u32 = 31025;
 pub const SWALLOW_RETURN: u32 = 31026;
 pub const BURIED_BLADE: u32 = 31027;
 /// How far behind the last it struck the skipping dagger falls, in cells.
-pub const SKIP_PAST: i32 = 3;
+pub const SKIP_PAST: i32 = 4;
 pub const DAGGER: u32 = 490;
 /// How long after Pounce or SwallowReturn begins its leap he stands and can take up a dagger.
 pub const POUNCE_LANDS_MS: f64 = 330.0;
 /// How near one of his daggers he must come to take it up, or aim Pounce to spring to it, in cells.
-pub const DAGGER_REACH: i32 = 3;
+pub const DAGGER_REACH: i32 = 2;
 /// How far the turn he makes as he takes one up cuts, in cells, how long it takes, and when it cuts.
-pub const TWIRL_REACH: i32 = 5;
+pub const TWIRL_REACH: i32 = 3;
 pub const TWIRL_MS: f64 = 360.0;
 pub const TWIRL_CUT_MS: f64 = 120.0;
 /// How long a monster takes to turn on one who sprang to its back.
@@ -170,9 +170,31 @@ pub fn leaves_dagger(id: u32) -> bool {
     matches!(id, SKIPPING_BLADE | SWALLOW_RETURN)
 }
 
+/// How far he has turned `age` ms on, in turns.
+pub fn twirled(age: f64) -> f32 {
+    let left = 1.0 - (age / TWIRL_MS).clamp(0.0, 1.0) as f32;
+    1.0 - left * left
+}
+
 /// How long the dagger skill `id` leaves is in the air, out of his reach.
 pub fn falls_ms(id: u32) -> f64 {
     if id == SWALLOW_RETURN { 1000.0 } else { 260.0 }
+}
+
+/// How long after skill `id` leaves its dagger he can spring to it: it is down as he lands.
+pub fn awaits_ms(id: u32) -> f64 {
+    (falls_ms(id) - POUNCE_LANDS_MS).max(0.0)
+}
+
+/// Where Pounce at `aim` lands by `dagger`: as near it as is `open` and he can still take it up.
+pub fn by_dagger(dagger: IVec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> IVec2 {
+    let off = |c: IVec2| c.as_vec2().distance_squared(aim);
+    let r = DAGGER_REACH;
+    (-r..=r)
+        .flat_map(|y| (-r..=r).map(move |x| dagger + IVec2::new(x, y)))
+        .filter(|&c| geo::near(c, dagger, r) && open(c))
+        .min_by(|&a, &b| off(a).total_cmp(&off(b)))
+        .unwrap_or(dagger)
 }
 
 /// Where Pounce lands: beside `target`, which faces `facing`, as near its back as is `open`.

@@ -15,7 +15,7 @@ about = "With a dagger: toss one up, to fall where you stand, and run {bonus}% f
 
 [pounce]
 name = "Pounce"
-about = "With a dagger: spring up to {distance} paces to an enemy's back, or to a dagger of yours on the ground. Taking up a dagger makes Pounce ready again."
+about = "With a dagger: spring up to {distance} paces to an enemy's back, or to any spot near a dagger of yours on the ground. Taking up a dagger makes Pounce ready again."
 
 [buried_blade]
 name = "BuriedBlade"

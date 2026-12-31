@@ -14,7 +14,7 @@ about = "Hançerle: durduğun yere düşecek bir hançeri havaya atar, {secs} sa
 
 [pounce]
 name = "Pusu"
-about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmanın sırtına ya da yerdeki bir hançerine sıçrarsın. Yerden hançer alınca Pusu hemen yeniden hazır olur."
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmanın sırtına ya da yerdeki bir hançerinin yanında istediğin noktaya sıçrarsın. Yerden hançer alınca Pusu hemen yeniden hazır olur."
 
 [buried_blade]
 name = "GömülüHançer"

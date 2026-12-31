@@ -497,7 +497,22 @@ impl EffectDb {
             return;
         }
         if name.eq_ignore_ascii_case("blo_sic_lig") {
-            self.draw_whirl(gfx, f, name, pos, facing_deg, depth, age);
+            let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
+            let toward = (90.0 - facing_deg).to_radians();
+            let tip = |age| skill::whirl_tip(toward, age);
+            self.draw_whirl(gfx, f, tip, (cut, 1.0), pos, depth, age);
+            return;
+        }
+        if name == TWIRL {
+            let size = skill::TWIRL_REACH as f32 / skill::WHIRL_REACH as f32;
+            for side in [0.0, 180.0] {
+                let tip = |age| {
+                    let turned = facing_deg + side + skill::twirled(age) * 360.0;
+                    let way = Vec2::from_angle(-turned.to_radians());
+                    way * skill::TWIRL_REACH as f32 * skill::CELL
+                };
+                self.draw_whirl(gfx, f, tip, (skill::TWIRL_MS, size), pos, depth, age);
+            }
             return;
         }
         // Dragon Whirl's rings lie over each other and would hide the hero.
@@ -604,7 +619,8 @@ impl EffectDb {
                 }
                 let row = ptcl.row.max(1);
                 let cells = row * row;
-                let bounds = tight_cells(cell_bounds, vfs, part.texture, tex, row, part.asb, part.adb);
+                let bounds =
+                    tight_cells(cell_bounds, vfs, part.texture, tex, row, part.asb, part.adb);
                 verts.clear();
                 tris.clear();
                 for &(t, view) in &ways {
@@ -691,28 +707,27 @@ impl EffectDb {
         }
     }
 
-    /// The light of Bloody Scythe, bent along the way its blade has just gone.
+    /// The light of Bloody Scythe, `size` times its own, bent along the way the `tip` of a blade
+    /// that cuts for `cut` ms has just gone.
     #[allow(clippy::too_many_arguments)]
     fn draw_whirl(
         &mut self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        name: &str,
+        tip: impl Fn(f64) -> Vec2,
+        (cut, size): (f64, f32),
         origin: Vec2,
-        facing_deg: f32,
         depth: Option<f32>,
         age: f64,
     ) {
         const PIECES: u32 = 40;
-        let Some(def) = def_of(&self.defs, name) else {
+        let Some(def) = def_of(&self.defs, "blo_sic_lig") else {
             return;
         };
-        let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
         let dim = crate::smoothstep(SCYTHE_DIM as f32, 0.0, (age - cut) as f32);
         if age < 0.0 || dim <= 0.0 {
             return;
         }
-        let toward = (90.0 - facing_deg).to_radians();
         let tilt = Mat4::from_rotation_x(TILT_DEG.to_radians());
         for (id, [u0, v0, u1, v1], [inner, outer], trail, strength) in SCYTHE_LIGHT {
             let Some(part) = def.parts.iter().find(|part| part.effect == id) else {
@@ -731,13 +746,13 @@ impl EffectDb {
             self.scratch.tris.clear();
             for k in 0..=PIECES {
                 let t = k as f32 / PIECES as f32;
-                let tip = skill::whirl_tip(toward, head + (tail - head) * f64::from(t));
+                let tip = tip(head + (tail - head) * f64::from(t));
                 let way = tip.normalize();
                 let u = u0 + (u1 - u0) * t;
                 // It thins out to the rim behind the blade, and has no hard edge at it.
                 let (thin, lit) = (1.0 - 0.75 * t, crate::smoothstep(0.0, 0.1, t));
                 for (off, v) in [(-inner * thin, v0), (outer * thin, v1)] {
-                    let at = tip + way * off * skill::CELL;
+                    let at = tip + way * off * size * skill::CELL;
                     let high = crate::role::WHIRL_HIGH * crate::role::ROLE_SCALE;
                     let q = tilt.transform_point3(Vec3::new(at.x, -at.y, -high));
                     self.scratch.verts.push(Vertex {
@@ -1317,6 +1332,8 @@ fn filter_vortex_ptcls(
         .collect()
 }
 
+/// The light of the turn a trojan makes as he takes up a dagger.
+pub const TWIRL: &str = "twirl";
 /// How far out Dragon Whirl's light goes, in cells.
 pub const SPIN_LIGHT: f32 = 3.5;
 /// Its two widest rings, which float high above the rest.

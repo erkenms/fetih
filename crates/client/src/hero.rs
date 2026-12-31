@@ -840,11 +840,9 @@ impl Hero {
     }
 
     /// How far it is through the turn with which it takes up a dagger.
-    pub fn twirled(&self, now: f64) -> Option<f32> {
-        let t = (now - self.twirl?) / rules::skill::TWIRL_MS;
-        (0.0..1.0)
-            .contains(&t)
-            .then(|| (1.0 - (1.0 - t).powi(2)) as f32)
+    fn twirled(&self, now: f64) -> Option<f32> {
+        let age = now - self.twirl?;
+        ((0.0..rules::skill::TWIRL_MS).contains(&age)).then(|| rules::skill::twirled(age))
     }
 
     /// Whether it spins or is about to, and so can only walk.
