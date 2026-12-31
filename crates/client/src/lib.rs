@@ -6545,15 +6545,23 @@ impl Game {
             };
             role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
         };
+        let tagged = format!("{}{}", self.hero.name, self.online.role.tag());
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];
                 let foe = self.ui.arena.opposes(p.id);
-                Some((&p.hero, &p.name, p.face, foe, p.title.into(), p.flower_mark))
+                Some((
+                    &p.hero,
+                    &p.hero.name,
+                    p.face,
+                    foe,
+                    p.title.into(),
+                    p.flower_mark,
+                ))
             }
             Unit::Hero => {
                 let (h, title) = (&self.hero, self.ui.nobility.tier());
-                Some((h, &h.name, h.face, false, title, self.ui.gifts.mark))
+                Some((h, &tagged, h.face, false, title, self.ui.gifts.mark))
             }
             _ => None,
         };
@@ -6595,7 +6603,7 @@ impl Game {
             let mut protected: Vec<Rect2> = Vec::new();
             let hero_head = to_screen(self.hero.bubble_world_pos());
             let hero_box = on_screen(hero_head).then(|| {
-                let mut r = name_box(&self.hero.name, name_top(hero_head));
+                let mut r = name_box(&tagged, name_top(hero_head));
                 if !self.hero.dead() {
                     let at = hung(hero_head);
                     let extra = if vigor_shown > 0.0 {
@@ -6629,7 +6637,7 @@ impl Game {
                     let p = &self.online.peers[i];
                     let head = to_screen(p.hero.bubble_world_pos());
                     if on_screen(head) {
-                        let mut r = name_box(&p.name, name_top(head));
+                        let mut r = name_box(&p.hero.name, name_top(head));
                         if !p.hero.dead() {
                             let at = hung(head);
                             r = join(r, (at, at + bar));
@@ -6694,7 +6702,8 @@ impl Game {
                 if self.ui.prefs.players && hovered_role != Some(Unit::Peer(i)) {
                     let p = &self.online.peers[i];
                     let head = to_screen(p.hero.bubble_world_pos());
-                    if on_screen(head) && !hits(name_box(&p.name, name_top(head)), &protected) {
+                    if on_screen(head) && !hits(name_box(&p.hero.name, name_top(head)), &protected)
+                    {
                         draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
                     }
                 }
