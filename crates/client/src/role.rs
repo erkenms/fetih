@@ -1403,7 +1403,12 @@ impl Model {
             .and_then(|(fading, ((from, ..), onto))| {
                 let (i, sm) = trunk?;
                 sample_whole(sm, motion(i), onto, others);
-                fading.steps(others, Footing::of(from, pose.action)?)
+                let turned = Mat4::from_rotation_z(-pose.facing_deg.to_radians());
+                let slid = pose.slid.map(|on| {
+                    let on = Vec3::new(on.x, on.y / TILT_DEG.to_radians().sin(), 0.0);
+                    turned.transform_vector3(on) / pose.scale
+                });
+                fading.steps(others, Footing::of(from, pose.action)?, slid)
             });
         // The body at the frames its clips have round this one, for its hands to go with it.
         let keys = |clip: Option<&Clip>, frame: f32| {
@@ -2570,11 +2575,18 @@ impl<'a> Between<'a> {
     }
 
     /// How the legs' bones turn for the feet to step over one after the other, not slide, if it
-    /// is on both of them before and after; `onto` is where the new motion began.
-    fn steps(&self, onto: &[Mat4], footing: Footing) -> Option<Vec<(usize, Mat4)>> {
+    /// is on both of them before and after; `onto` is where the new motion began, and
+    /// `slid` how far the body has come since, and how far it still goes.
+    fn steps(
+        &self,
+        onto: &[Mat4],
+        footing: Footing,
+        slid: [Vec3; 2],
+    ) -> Option<Vec<(usize, Mat4)>> {
         let rig = Rig::of(self.now.len())?;
         let hung = |bone| self.joints.iter().find(|j| j.bone == bone).map(|j| j.at);
         let mut legs = Vec::new();
+        let mut caught = false;
         for leg in &rig.legs {
             let mut at = [Vec3::ZERO; 3];
             for (i, at) in at.iter_mut().enumerate() {
@@ -2591,17 +2603,30 @@ impl<'a> Between<'a> {
                 return None;
             }
             let (from, to) = (on(&self.from, FOOT), on(&self.to, FOOT));
-            let far = from.distance(on(onto, FOOT));
+            let onto = on(onto, FOOT);
+            let far = from.distance(onto);
+            // Whether it already is where the body comes to stand, or farther.
+            let there = from.y <= (onto + slid[0] + slid[1]).y;
             let now = [THIGH, CALF, FOOT].map(|i| on(&self.now, i));
             // Some clothes have no toes.
             let toe = hung(leg.start + FOOT + 1)
                 .map(|toe| self.now[leg.start + FOOT + 1].transform_point3(toe) - now[FOOT]);
             let ahead = toe.unwrap_or(Vec3::NEG_Y).with_z(0.0).normalize_or_zero();
             legs.push((leg.clone(), now, ahead, from, to, far));
+            caught |= there;
         }
-        let first = usize::from(legs[1].5 > legs[0].5);
+        // Out of a stride the foot ahead is stood on, and the other comes up to it. If it is not
+        // ahead of the body, it first steps there, to catch it.
+        let first = usize::from(if footing == Footing::Stops {
+            let ahead = |from: Vec3| 0.5 * from.z - from.y;
+            (ahead(legs[0].3) > ahead(legs[1].3)) == caught
+        } else {
+            legs[1].5 > legs[0].5
+        });
         let when = match footing {
             Footing::Stands => [(0.0, 0.6), (0.4, 1.0)],
+            Footing::Stops if caught => [(0.0, 0.6), (0.55, 1.0)],
+            Footing::Stops => [(0.0, 0.35), (0.2, 0.8)],
             // The feet are in place before the hips are down, and stay until they are up.
             Footing::SitsDown => [(0.0, 0.45), (0.25, 0.7)],
             Footing::GetsUp => [(0.3, 0.75), (0.55, 1.0)],
@@ -2615,6 +2640,13 @@ impl<'a> Between<'a> {
             let (start, end) = when[usize::from(side != first)];
             let t = crate::air::smooth(start, end, 1.0 - self.w);
             let up = 4.0 * t * (1.0 - t) * (0.2 * far).min(7.0);
+            let (mut from, mut to) = (from, to);
+            if footing == Footing::Stops {
+                from -= slid[0];
+                to += slid[1];
+                let lands = crate::air::smooth(0.0, 0.25, 1.0 - self.w);
+                from.z += (to.z - from.z) * lands;
+            }
             let to = from.lerp(to, t) - Vec3::Z * up;
             let [thigh, calf] = bent([hip, knee, ankle], to, ahead * pull);
             let turn = |rot, was: Vec3, is: Vec3| {
@@ -3781,6 +3813,8 @@ pub fn faded(w: f32) -> f32 {
 #[derive(Clone, Copy, PartialEq)]
 enum Footing {
     Stands,
+    /// Out of a stride.
+    Stops,
     SitsDown,
     GetsUp,
     /// Off the ground straight into a walk.
@@ -3797,7 +3831,10 @@ impl Footing {
             (270 | 271, _) | (_, 270 | 271) => None,
             (SIT, _) => Some(Self::GetsUp),
             (_, SIT) => Some(Self::SitsDown),
-            _ => (!strides(from) && !strides(to)).then_some(Self::Stands),
+            (from, to) if strides(from) => {
+                (to == STAND || to == crate::hero::BATTLE_STAND || is_gesture(to)).then_some(Self::Stops)
+            }
+            (_, to) => (!strides(to)).then_some(Self::Stands),
         }
     }
 }
@@ -3860,6 +3897,8 @@ pub struct Pose {
     /// The clip it just left `(action, frame, weight)`, faded out over the new one so a change
     /// of motion never pops.
     pub fade: Option<(u32, f32, f32)>,
+    /// How far on the screen the hero has come since that fade began, and still goes.
+    pub slid: [Vec2; 2],
     /// The frame it was on itself as that fade began.
     pub onto: Option<f32>,
 }
@@ -3880,6 +3919,7 @@ impl Default for Pose {
             mount_blend: None,
             mount_offset: None,
             fade: None,
+            slid: [Vec2::ZERO; 2],
             onto: None,
         }
     }

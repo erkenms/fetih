@@ -88,7 +88,7 @@ const LEAN_BACK_MS: f32 = 90.0;
 const HEAVE_MS: f32 = 80.0;
 const HEAVE: f32 = 16.0;
 /// How long its last step takes.
-const LAST_STEP_MS: f32 = 280.0;
+const LAST_STEP_MS: f32 = 420.0;
 /// On foot the body comes round to its way in about this long, after the head.
 const ROUND_MS: f32 = 70.0;
 /// How near a corner of its way the head turns to what is behind it, in cells.
@@ -239,8 +239,8 @@ struct Fade {
     ms: f32,
     /// The frame the next was on as it began.
     onto: f32,
-    /// How many frames a ms the old one still goes on, slowing to none by the end.
-    runs: f32,
+    /// Where the hero showed as it began.
+    at: Vec2,
     /// How low the hero was as it began.
     low: f32,
 }
@@ -248,11 +248,6 @@ struct Fade {
 impl Fade {
     fn weight(&self, now: f64) -> f32 {
         role::fade_weight((now - self.start) as f32, self.ms)
-    }
-
-    fn frame(&self, now: f64) -> f32 {
-        let t = ((now - self.start) as f32).clamp(0.0, self.ms);
-        self.frame + self.runs * (t - t * t / (2.0 * self.ms))
     }
 }
 
@@ -1968,7 +1963,7 @@ impl Hero {
             let half = self.fade.filter(|f| f.weight(now) > 0.0);
             let half = half.filter(|f| !self.mounted && (f.action == SIT) != (from == SIT));
             let half = half.map(|f| {
-                let (left, w) = ((f.action, f.frame(now)), f.weight(now));
+                let (left, w) = ((f.action, f.frame), f.weight(now));
                 let old = (left.0 == SIT) == (shown.0 != SIT);
                 if old { (left, w) } else { ((from, frame), 1.0 - w) }
             });
@@ -2008,7 +2003,7 @@ impl Hero {
             };
             let (action, frame) = match self.fade {
                 // The one before it still shows more.
-                Some(f) if half.is_none() && f.weight(now) > 0.5 => (f.action, f.frame(now)),
+                Some(f) if half.is_none() && f.weight(now) > 0.5 => (f.action, f.frame),
                 // Off it goes, getting up as it does.
                 _ if sets_off && from == 271 && model.clip(&db.vfs, db, LIE_DOWN).is_some() => {
                     let last = model.frames(&db.vfs, db, LIE_DOWN).saturating_sub(1);
@@ -2022,13 +2017,7 @@ impl Hero {
                 start: now - half.map_or(0.0, |(_, w)| f64::from(ms * role::faded(w))),
                 ms,
                 onto: shown.1,
-                runs: if stops {
-                    1.4 / self.step_frame_ms(now)
-                } else if sets_off && action == LIE_DOWN {
-                    -2.0 * frame / ms
-                } else {
-                    0.0
-                },
+                at: self.stands_at(),
                 low: match half {
                     Some(_) if action == SIT => SEAT,
                     Some(_) => 0.0,
@@ -3109,15 +3098,7 @@ impl Hero {
         let fade = self
             .fade
             .filter(|f| now >= f.start && (!spins || whirl.is_some()) && upper.is_none())
-            .map(|f| {
-                let last = model.frames(&db.vfs, db, f.action).saturating_sub(1) as f32;
-                let frame = if f.runs > 0.0 {
-                    f.frame(now).min(last.max(f.frame))
-                } else {
-                    f.frame
-                };
-                (f.action, frame, f.weight(now))
-            })
+            .map(|f| (f.action, f.frame, f.weight(now)))
             .filter(|&(_, _, w)| w > 0.0);
         // A steed that strides with its rider fades with it.
         let mount_blend = fade.filter(|_| self.mounted && mount_pose.is_none());
@@ -3152,6 +3133,10 @@ impl Hero {
             mount: mount_pose,
             mount_blend,
             mount_offset: None,
+            slid: [
+                self.fade.map_or(Vec2::ZERO, |f| self.stands_at() - f.at),
+                -self.lag,
+            ],
             onto: fade.and(self.fade).map(|f| f.onto),
             fade,
         }

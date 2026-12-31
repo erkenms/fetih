@@ -1308,6 +1308,7 @@ impl Select {
                     mount_blend: None,
                     mount_offset: None,
                     fade,
+                    slid: [Vec2::ZERO; 2],
                     onto: None,
                 };
                 let alpha = if leaves { shown * 0.45 } else { shown };

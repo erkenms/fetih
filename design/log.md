@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A hero who stops lands on a foot
+
+Out of a run or a walk, the foot ahead comes down and stays on its spot, the other comes up beside it, and the body rises over them. One who leans far, as the ninja does, first steps out under itself. Before, the whole body swung upright in one piece like a tilted stick, the feet against the head. It only shows so: the hero stops, turns and strikes as fast as before.
+
+From the owner: you set your foot down, and then raise yourself with the foot still.
+
 ## 2026-12-31: Off the ground at once
 
 A hero who sits or lies and is told to walk goes at that moment, and gets up in its first stride. For a few hours it got up first, and one who sat and saw an enemy lost up to half a second. What a body does is for the eye and never holds up play.
