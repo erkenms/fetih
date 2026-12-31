@@ -7,7 +7,7 @@ use glam::Vec2;
 use super::arena::{CARD, CARD_EDGE, GOLD, SMALL, STRIPE};
 use super::path::{Goal, Spot};
 use super::subclass::GREY;
-use super::{MSG_BODY, RED, Ui, WHITE};
+use super::{MSG_BODY, RED, Ui, WHITE, close_pos};
 use crate::hero::Hero;
 use crate::kit::{Look, Pen};
 
@@ -91,7 +91,7 @@ impl Ui {
         let size = self.size("0-quest");
         let title = data::text("quest_window");
         self.titled_panel(pen, "0-quest", (at, size), title, false);
-        self.close_button(pen, "quest-close", at + Vec2::new(size.x - 32.0, 9.0));
+        self.close_button(pen, "quest-close", at + close_pos(size.x));
 
         let profession = hero.profession.0;
         let (ranks, held) = ladder(profession);

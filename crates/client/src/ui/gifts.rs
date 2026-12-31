@@ -30,7 +30,6 @@ const LIST: (f32, f32) = (104.0, 384.0);
 const HEADER_Y: f32 = 211.0;
 const ROWS_Y: f32 = 232.0;
 const FOOTER_Y: f32 = 451.0;
-const CLOSE: Vec2 = Vec2::new(488.0, 66.0);
 /// The arrows and the cross.
 const SIGN: Vec2 = Vec2::splat(24.0);
 const BUTTON: Vec2 = Vec2::new(87.0, 22.0);
@@ -389,6 +388,14 @@ impl Ui {
         self.touch(key, at, SIGN, true);
     }
 
+    fn gift_close(&mut self, pen: &mut Pen, key: &str, center: Vec2) {
+        // The cross occupies the first 20×20 of the 24×24 sign.
+        let tint = if self.held(key) { MENU_HELD } else { WHITE };
+        gift_art(pen, "ranking_close", center - 10.0, SIGN, tint);
+        let (at, size) = close_target(center - SIGN / 2.0, SIGN);
+        self.touch(key, at, size, true);
+    }
+
     pub(super) fn gift_window(&mut self, pen: &mut Pen, woman: bool) {
         let Some(open) = &self.gifts.open else {
             return;
@@ -399,6 +406,8 @@ impl Ui {
         let pos = |x: f32, y: f32| at + Vec2::new(x, y);
         let [x, y, w, h] = BODY;
         self.touch("0-gift", pos(x, y), Vec2::new(w, h), false);
+        // The gold border is 8 px wide inside the board.
+        let close = pos(x + w - 8.0, y + 8.0) + Vec2::new(-16.0, 16.0);
 
         let mut piece = |art: &str, [x, y, w, h]: [f32; 4]| {
             gift_art(pen, art, pos(x, y), Vec2::new(w, h), WHITE);
@@ -529,7 +538,7 @@ impl Ui {
             let at = pos(left + 130.0, FOOTER_Y);
             self.gift_button(pen, "gift-senders".into(), label, at, 130.0);
         }
-        self.gift_sign(pen, "gift-close", "ranking_close", pos(CLOSE.x, CLOSE.y));
+        self.gift_close(pen, "gift-close", close);
     }
 
     pub(super) fn heart_window(&mut self, pen: &mut Pen) {
@@ -560,8 +569,7 @@ impl Ui {
             let label = data::text(key);
             self.gift_button(pen, key.replace('_', "-"), label, at, 70.0);
         }
-        let close = at + Vec2::new(362.0, 146.0);
-        self.gift_sign(pen, "gift-heart-close", "ranking_close", close);
+        self.gift_close(pen, "gift-heart-close", text + Vec2::new(260.0, -28.0));
     }
 
     /// `Flower_Boy`'s bright frame while the flower is yet to be sent, its dim one after.

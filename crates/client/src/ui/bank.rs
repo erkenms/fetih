@@ -176,7 +176,7 @@ impl Ui {
         let tab = b.tab;
         let len = b.data.tabs[tab].slots.len();
         self.bank.as_mut().unwrap().grid = grid;
-        self.close_button(pen, "bank-close", at + Vec2::new(414., 12.));
+        self.close_button(pen, "bank-close", at + close_pos(size.x));
         for (key, word, x, w) in [
             ("bank-deposit", "bank_deposit", 310., 62.),
             ("bank-withdraw", "bank_withdraw", 376., 60.),

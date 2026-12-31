@@ -329,11 +329,7 @@ impl Ui {
             (250.0, 17.0),
             arena::GOLD,
         );
-        self.close_button(
-            pen,
-            "breed-close",
-            at + Vec2::new(WINDOW_SIZE.x - 27.0, 9.0),
-        );
+        self.close_button(pen, "breed-close", at + close_pos(WINDOW_SIZE.x));
 
         let major_at = at + Vec2::new(COLUMNS[0], STEEDS_Y);
         for (key, x, steed) in [

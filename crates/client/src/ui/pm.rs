@@ -1568,7 +1568,7 @@ impl Ui {
         let prev = pen.f.set_snap_origin(at);
         let title = data::text("pm_blacklist");
         self.titled_panel(pen, BLACK_KEY, (at, BLACKLIST_SIZE), title, false);
-        self.close_button(pen, "239-1696", at + Vec2::new(213.0, 9.0));
+        self.close_button(pen, "239-1696", at + close_pos(BLACKLIST_SIZE.x));
 
         // List (`239-1695`).
         let place = (at + BLACKLIST_LIST_AT, BLACKLIST_LIST_SIZE);
@@ -1621,7 +1621,7 @@ impl Ui {
         let title = data::text("pm_history");
         self.titled_panel(pen, HISTORY_KEY, (at, HISTORY_SIZE), title, false);
 
-        self.close_button(pen, "218-1657", at + Vec2::new(HISTORY_SIZE.x - 32.0, 9.0));
+        self.close_button(pen, "218-1657", at + close_pos(HISTORY_SIZE.x));
 
         // Left column: contacts list.
         let place = (at + HISTORY_CONTACTS_AT, HISTORY_CONTACTS_SIZE);

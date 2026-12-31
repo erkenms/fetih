@@ -416,7 +416,7 @@ impl Ui {
         let size = WINDOW_SIZE;
         let title = data::text("broadcast_title");
         self.titled_panel(pen, WINDOW_KEY, (at, size), title, false);
-        self.close_button(pen, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
+        self.close_button(pen, "broadcast-close", at + close_pos(size.x));
 
         let row_at = |i: usize| at + Vec2::new(PAD, ROWS_TOP + i as f32 * ROW_H);
         if self.broadcast.tab.is_queue() {

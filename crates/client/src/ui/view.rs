@@ -7,7 +7,6 @@ pub(super) const CLOSE_KEY: &str = "258-1384";
 pub(super) const BTN_KEY: &str = "580-4168";
 
 const PAGE_OFFSET: Vec2 = Vec2::new(43.0, 54.0);
-pub(super) const CLOSE_AT: Vec2 = Vec2::new(239.0, 38.0);
 pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(262.0, 550.0);
 /// `data/main/NpcEquip.dds` opaque bounds inside its 64 × 64 texture: (1, 0, 36, 33).
 const BTN_SIZE: Vec2 = Vec2::new(36.0, 34.0);
@@ -150,7 +149,7 @@ impl Ui {
         self.sheet_window(pen, at, data::text("page_equipment"));
         self.touch(WINDOW_KEY, at, size, false);
         self.draw_level_orb(pen, at, level);
-        self.button(pen, CLOSE_KEY, "public_closesignbtn");
+        self.close_control(pen, CLOSE_KEY);
 
         let page = at + PAGE_OFFSET;
         let name_at = page + Vec2::new(1.0, 2.0);

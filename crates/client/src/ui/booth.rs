@@ -330,8 +330,7 @@ impl Ui {
         };
         self.titled_panel(pen, WINDOW_KEY, (at, size), &heading, false);
 
-        let close_at = at + Vec2::new(size.x - PAD - 16.0, 11.0);
-        self.close_button(pen, "booth-close", close_at);
+        self.close_button(pen, "booth-close", at + close_pos(size.x));
 
         self.item_grid(pen, grid, COLS, ROWS);
         let area = Vec2::new(GRID * COLS as f32, GRID * ROWS as f32);

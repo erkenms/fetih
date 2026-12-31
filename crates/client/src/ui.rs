@@ -177,6 +177,18 @@ const PANEL_TURNS: f32 = 15.0;
 const SHEET: &str = "art/character_window.png";
 const SHEET_SIZE: Vec2 = Vec2::new(266.0, 552.0);
 const SHEET_PLATE: (Vec2, Vec2) = (Vec2::new(59.0, 27.0), Vec2::new(51.0, 14.0));
+pub(crate) const CLOSE_SIZE: Vec2 = Vec2::splat(16.0);
+const CLOSE_INSET: Vec2 = Vec2::splat(CLOSE_SIZE.x / 2.0);
+
+pub(crate) fn close_pos(width: f32) -> Vec2 {
+    Vec2::new(width - CLOSE_SIZE.x - CLOSE_INSET.x, CLOSE_INSET.y)
+}
+
+pub(crate) fn close_target(at: Vec2, size: Vec2) -> (Vec2, Vec2) {
+    let pad = Vec2::splat(6.0);
+    (at - pad, size + 2.0 * pad)
+}
+
 /// The gold rules between the attributes, and the colour they had in the client's picture.
 const ATTR_RULES: [f32; 2] = [74.0, 309.0];
 const RULE: [f32; 4] = [0.3, 0.258, 0.053, 1.0];
@@ -2575,6 +2587,8 @@ impl Ui {
             };
             controls.entry(key).or_insert(chat);
         }
+        // The character frame starts below the level orb and ends one pixel inside the art.
+        let sheet_close = Vec2::Y * 30.0 + close_pos(SHEET_SIZE.x - 1.0);
         let ask = controls.get("0-456").map_or(Vec2::ZERO, |c| c.size);
         let row =
             |slots: usize| Vec2::new(Grip::STEP + (slots - 1) as f32 * MENU_STEP + 51.0, MENU_H);
@@ -2590,7 +2604,7 @@ impl Ui {
             ("0-skills", 0, (0., 0.), row(QUICK)),
             ("0-items", 0, (0., 0.), bar::SIZE),
             (view::WINDOW_KEY, 6, (762., 65.), view::WINDOW_SIZE),
-            (view::CLOSE_KEY, 6, view::CLOSE_AT.into(), Vec2::splat(13.)),
+            (view::CLOSE_KEY, 6, sheet_close.into(), CLOSE_SIZE),
             (booth::WINDOW_KEY, 0, (24., 96.), booth::WINDOW_SIZE),
             (booth::ASK_KEY, 5, (367., 330.), booth::ASK_SIZE),
             ("booth-price", 0, (0., 0.), Vec2::new(180., 22.)),
@@ -2620,6 +2634,8 @@ impl Ui {
                 c.size = size.unwrap_or(c.size);
             });
         };
+        place("131-1027", sheet_close, Some(CLOSE_SIZE));
+        place("451-1180", close_pos(PANEL_SIZE.x), Some(CLOSE_SIZE));
         // The team window's buttons in a row under the faces, the leader's options hanging from
         // theirs.
         let team = Vec2::new(290.0, 104.0);
@@ -2632,7 +2648,7 @@ impl Ui {
             let at = Vec2::new(17.0 + 49.0 * i as f32, 15.0);
             place(&format!("141-{}", 1643 + i), at, None);
         }
-        place("141-1642", Vec2::new(265.0, 9.0), Some(Vec2::splat(16.0)));
+        place("141-1642", close_pos(team.x), Some(CLOSE_SIZE));
         place("0-268", Vec2::new(527.0, 92.0), None);
         for i in 0..3 {
             let at = Vec2::new(0.0, 24.0 * i as f32);
@@ -5413,7 +5429,7 @@ impl Ui {
             let look = if held { Look::Off } else { Look::Up };
             self.word_button(pen, key, place, data::text(word), look);
         }
-        self.close_button(pen, "137-1138", at + Vec2::new(SIZE.x - 32.0, 9.0));
+        self.close_button(pen, "137-1138", at + close_pos(SIZE.x));
     }
 
     /// A question over `window`, answered by `keys`.
@@ -5681,7 +5697,6 @@ impl Ui {
         const LINK_X: [f32; 2] = [22.0, 282.0];
         const LINK_W: f32 = 210.0;
         const BOTTOM_PAD: f32 = 10.0;
-        const CLOSE_POS: Vec2 = Vec2::new(512.0, 8.0);
 
         let face = (dlg.dialog.face.map(|face| format!("art/npc_{face}.png")))
             .filter(|path| pen.gfx.texture_size(path).is_some());
@@ -5741,7 +5756,7 @@ impl Ui {
             pen.f.sprite(&path, origin + FACE_POS, FACE_SIZE);
         }
 
-        self.close_button(pen, "173-1180", origin + CLOSE_POS);
+        self.close_button(pen, "173-1180", origin + close_pos(W));
 
         for (i, line) in text_lines.iter().enumerate() {
             let pos = origin + Vec2::new(text_x, TEXT_Y + i as f32 * CHAT_LINE);
@@ -5963,9 +5978,7 @@ impl Ui {
                     self.touch(key, at, TEAM_RULE, leader);
                 }
             }
-            if let Some(at) = self.at("141-1642") {
-                self.close_button(pen, "141-1642", at);
-            }
+            self.close_control(pen, "141-1642");
         }
         // It may have been moved, or the shop left, before the answer.
         let shop = self.shop.as_ref().map(|s| s.npc);
@@ -6326,6 +6339,18 @@ impl Ui {
         self.touch("gm", at, size, false);
     }
 
+    fn close_control(&mut self, pen: &mut Pen, key: &str) {
+        if let Some(at) = self.at(key) {
+            self.close_button(pen, key, at);
+        }
+    }
+
+    fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
+        self.pic_of(pen, "public_closesignbtn", self.held(key) as usize, at);
+        let (at, size) = close_target(at, CLOSE_SIZE);
+        self.touch(key, at, size, true);
+    }
+
     fn picture_button(
         &mut self,
         pen: &mut Pen,
@@ -6670,7 +6695,7 @@ impl Ui {
             pen.fill(at, size, RULE);
         }
         self.touch("0-451", at, self.size("0-451"), false);
-        self.button(pen, "451-1180", "public_closesignbtn");
+        self.close_control(pen, "451-1180");
         let n = |v: u32| data::number(v);
         let gifts = rules::hero::gifts(&self.subclasses, &self.held_tree, self.worn_items());
         let gift = |g| percent(gifts[g] as f32);
@@ -6913,7 +6938,7 @@ impl Ui {
         ] {
             self.control_as(pen, key, Some(section), on);
         }
-        self.button(pen, "131-1027", "public_closesignbtn");
+        self.close_control(pen, "131-1027");
         if self.attributes_open && page != Page::Role {
             self.attributes(pen, stats);
         }
@@ -7078,10 +7103,7 @@ impl Ui {
         let size = self.size("0-153");
         self.window(pen, at, size);
         self.touch("0-153", at, size, false);
-        let close = self.size("131-1027");
-        let (key, held) = ("153-close", self.held("153-close"));
-        let place = at + Vec2::new(10.0, 9.0);
-        self.picture_button(pen, key, "public_closesignbtn", place, close, held);
+        self.close_button(pen, "153-close", at + CLOSE_INSET);
 
         let grid = at + GRID_AT;
         self.grid_at = grid;

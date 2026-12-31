@@ -9,7 +9,7 @@ use rules::tree::class_of;
 
 use std::f32::consts::TAU;
 
-use super::{ChatFocus, Hit, Ui, WHITE};
+use super::{ChatFocus, Hit, Ui, WHITE, close_pos};
 use crate::gfx::{Frame, Gfx, Soft, Vertex, corners, tinted};
 use crate::hero::Hero;
 use crate::kit::{self, Look, PILL_H, Pen, WHOLE};
@@ -374,7 +374,7 @@ impl Ui {
         let (at, window) = self.tree_frame();
         let title = data::text("tree_title");
         self.titled_panel(pen, "0-tree", (at, window), title, false);
-        self.close_button(pen, "tree-close", at + Vec2::new(window.x - 27.0, 8.0));
+        self.close_button(pen, "tree-close", at + close_pos(window.x));
 
         let clip = self.tree_view_rect();
         let center = clip.0 + clip.1 / 2.0;

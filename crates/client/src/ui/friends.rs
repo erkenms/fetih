@@ -7,7 +7,6 @@ use std::path::PathBuf;
 
 pub(super) const LIST_KEY: &str = "0-2002";
 pub(super) const LIST_SIZE: Vec2 = Vec2::new(214.0, 388.0);
-const CLOSE_AT: Vec2 = Vec2::new(LIST_SIZE.x - 29.0, 9.0);
 pub(super) const INNER_AT: Vec2 = Vec2::new(13.0, 34.0);
 pub(super) const INNER_SIZE: Vec2 = Vec2::new(188.0, 302.0);
 const ROW: Vec2 = Vec2::new(184.0, 26.0);
@@ -262,7 +261,7 @@ impl Ui {
         let prev = pen.f.set_snap_origin(home);
         let title = data::text("pm_contacts");
         self.titled_panel(pen, LIST_KEY, (home, LIST_SIZE), title, false);
-        self.close_button(pen, "2002-2334", home + CLOSE_AT);
+        self.close_button(pen, "2002-2334", home + close_pos(LIST_SIZE.x));
         let inner = home + INNER_AT;
         pen.inset(inner, INNER_SIZE);
 

@@ -414,7 +414,7 @@ impl Panel<'_, '_> {
         let pos = at + Vec2::new(x, 11.0);
         self.pen.shaded(font, title, pos, 1.0, px, BRASS);
         if let Some(close) = close {
-            self.close(close, at + Vec2::new(width - PAD - 15.0, 11.0));
+            self.close(close, at + crate::ui::close_pos(width));
         }
         let mut y = at.y + TITLE;
         for row in rows {
@@ -428,7 +428,8 @@ impl Panel<'_, '_> {
 
 impl<A: Copy + PartialEq> Panel<'_, '_, A> {
     pub fn close(&mut self, action: A, at: Vec2) {
-        let over = self.control(action, at - 3.0, Vec2::splat(21.0));
+        let (target, size) = crate::ui::close_target(at, crate::ui::CLOSE_SIZE);
+        let over = self.control(action, target, size);
         self.picture("button5", over as usize, at);
     }
 }

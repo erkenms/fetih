@@ -5,7 +5,7 @@ use net::{SubclassAct, Subclasses};
 
 use super::arena::{CARD_EDGE, GOLD, SMALL};
 use super::path::{Goal, Spot};
-use super::{LINE, MSG_BODY, Ui, WHITE};
+use super::{LINE, MSG_BODY, Ui, WHITE, close_pos};
 use crate::kit::{Look, Pen};
 
 const PX: f32 = 13.0;
@@ -88,7 +88,7 @@ impl Ui {
         }
         let across = pen.f.snap_point(at + PANEL.0 + Vec2::new(0.0, CARD.y));
         pen.fill(across, Vec2::new(PANEL.1.x, thin), CARD_EDGE);
-        self.close_button(pen, "594-5087", at + Vec2::new(SIZE.x - 32.0, 9.0));
+        self.close_button(pen, "594-5087", at + close_pos(SIZE.x));
 
         for (i, sub) in subclasses().iter().enumerate() {
             let card = self.card_at(i).unwrap_or_default();

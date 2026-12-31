@@ -860,7 +860,7 @@ impl Game {
         let title = text("settings");
         let x = ((size.x - p.ui.title.width(title, PX + 2.)) / 2.).round();
         (p.pen).text(&p.ui.title, title, at + Vec2::new(x, 11.), PX + 2., BRASS);
-        p.close(Control::Close, at + Vec2::new(size.x - 30., 12.));
+        p.close(Control::Close, at + crate::ui::close_pos(size.x));
         for (i, (tab, label)) in TABS.into_iter().enumerate() {
             let at = at + Vec2::new(19. + 118. * i as f32, 38.);
             p.pill(text(label), Control::Tab(tab), at, 114., w.tab == tab);

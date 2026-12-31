@@ -370,11 +370,6 @@ impl Ui {
         self.touch(key, at, TURN, true);
     }
 
-    pub(super) fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
-        let held = self.held(key);
-        self.picture_button(pen, key, "public_closesignbtn", at, Vec2::splat(16.0), held);
-    }
-
     fn arena_face(&self, pen: &mut Pen, face: (u32, u16), at: Vec2, size: Vec2) {
         let path = profile::face(face.0, face.1);
         pen.picture(&path, at, size);
@@ -431,7 +426,11 @@ impl Ui {
         let team = mode == ArenaMode::Team;
         let title = data::text("arena_title");
         self.titled_panel(pen, "0-402", (at, SIZE), title, true);
-        self.close_button(pen, "402-3262", at + Vec2::new(627.0, 20.0));
+        self.close_button(
+            pen,
+            "402-3262",
+            at + Vec2::Y * CREST_RISE + close_pos(SIZE.x),
+        );
 
         let window = if team { "530" } else { "404" };
         let key = |id: u32| format!("{window}-{id}");
@@ -688,7 +687,11 @@ impl Ui {
             ArenaMode::Team => "arena_team_ranking",
         });
         self.titled_panel(pen, &frame, (at, size), title, true);
-        self.close_button(pen, &format!("{window}-1669"), at + Vec2::new(457.0, 20.0));
+        self.close_button(
+            pen,
+            &format!("{window}-1669"),
+            at + Vec2::Y * CREST_RISE + close_pos(size.x),
+        );
         for (id, end, on, x) in [
             (2600, true, false, 160.0),
             (2601, false, false, 190.0),

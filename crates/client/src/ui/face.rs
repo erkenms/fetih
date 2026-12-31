@@ -106,7 +106,7 @@ impl Ui {
             self.touch(format!("face-slot {i}"), at, size, true);
         }
 
-        self.close_button(pen, "face-close", origin + Vec2::new(227.0, 9.0));
+        self.close_button(pen, "face-close", origin + close_pos(SIZE.x));
         let Some(ui) = &self.face else { return };
         let (page, pages) = (ui.page + 1, ui.list.len().div_ceil(PER_PAGE).max(1));
         for (key, art, x) in [
