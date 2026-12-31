@@ -12,7 +12,7 @@ use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -41,9 +41,11 @@ const PER_ADDRESS: usize = 256;
 
 /// Connections not logged in yet, from all addresses, so idle ones can't pile up threads.
 const MAX_WAITING: usize = 128;
+/// Those of them from one address, so that it can't keep everybody else out.
+const WAITING_PER_ADDRESS: usize = 16;
 
 static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
-static WAITING: AtomicUsize = AtomicUsize::new(0);
+static WAITING: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
 
 /// Set once the server is told to stop: the world saves its heroes first. `kill` lets the players
 /// know and gives them `world::CLOSES_MS`; Ctrl-C, or a second `kill`, does not wait.
@@ -58,18 +60,21 @@ extern "C" fn stop(signal: libc::c_int) {
 }
 
 /// Counts a connection as waiting to log in until dropped.
-struct Waiting;
+struct Waiting(IpAddr);
 
 impl Drop for Waiting {
     fn drop(&mut self) {
-        WAITING.fetch_sub(1, Ordering::Relaxed);
+        leave(&WAITING, self.0);
     }
 }
 
 /// Counts a connection, if its address and the waiting room have space for it.
 fn admit(ip: IpAddr) -> Option<Waiting> {
     let mut open = OPEN.lock().unwrap();
-    if WAITING.load(Ordering::Relaxed) >= MAX_WAITING {
+    let mut waiting = WAITING.lock().unwrap();
+    if waiting.values().sum::<usize>() >= MAX_WAITING
+        || waiting.get(&ip).is_some_and(|&n| n >= WAITING_PER_ADDRESS)
+    {
         return None;
     }
     let held = open.entry(ip).or_default();
@@ -77,24 +82,24 @@ fn admit(ip: IpAddr) -> Option<Waiting> {
         return None;
     }
     *held += 1;
-    WAITING.fetch_add(1, Ordering::Relaxed);
-    Some(Waiting)
+    *waiting.entry(ip).or_default() += 1;
+    Some(Waiting(ip))
 }
 
 struct AddressSlot(IpAddr);
 
 impl Drop for AddressSlot {
     fn drop(&mut self) {
-        release(self.0);
+        leave(&OPEN, self.0);
     }
 }
 
-fn release(ip: IpAddr) {
-    let mut open = OPEN.lock().unwrap();
-    if let Some(held) = open.get_mut(&ip) {
+fn leave(counts: &Mutex<BTreeMap<IpAddr, usize>>, ip: IpAddr) {
+    let mut counts = counts.lock().unwrap();
+    if let Some(held) = counts.get_mut(&ip) {
         *held -= 1;
         if *held == 0 {
-            open.remove(&ip);
+            counts.remove(&ip);
         }
     }
 }
@@ -420,7 +425,7 @@ mod tests {
         thread::spawn(move || {
             let waiting = admit(peer.ip()).unwrap();
             let _ = serve(7, stream, waiting, &db, &tx);
-            release(peer.ip());
+            leave(&OPEN, peer.ip());
         });
         (client, rx)
     }
@@ -586,11 +591,22 @@ mod tests {
             assert!(admit(ip).is_some());
         }
         assert!(admit(ip).is_none());
-        release(ip);
+        leave(&OPEN, ip);
         assert!(admit(ip).is_some());
         for _ in 0..PER_ADDRESS {
-            release(ip);
+            leave(&OPEN, ip);
         }
         assert!(!OPEN.lock().unwrap().contains_key(&ip));
+    }
+
+    #[test]
+    fn an_address_cant_fill_the_waiting_room() {
+        let [ip, other]: [IpAddr; 2] = ["192.0.2.2", "192.0.2.3"].map(|ip| ip.parse().unwrap());
+        let mut waiting: Vec<_> = (0..WAITING_PER_ADDRESS).map(|_| admit(ip)).collect();
+        assert!(waiting.iter().all(Option::is_some));
+        assert!(admit(ip).is_none());
+        assert!(admit(other).is_some());
+        waiting.pop();
+        assert!(admit(ip).is_some());
     }
 }
