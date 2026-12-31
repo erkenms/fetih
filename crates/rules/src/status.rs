@@ -233,7 +233,8 @@ pub fn tamed(dared: Option<(u32, u32, f64)>, _id: u32, now: f64) -> u32 {
 }
 
 impl Status {
-    /// Strikes a plain blow. Whether it is one that TripleAttack or Windstorm makes three.
+    /// Strikes a plain blow. Whether it is the one in three that TripleAttack and Windstorm
+    /// make three, and Fatal Spin a wheel.
     pub fn triples(&mut self) -> bool {
         self.tripled = (self.tripled + 1) % crate::skill::TRIPLE_EVERY;
         self.tripled == 0

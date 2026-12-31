@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: FatalSpin comes with every third blow
+
+FatalSpin's wheel leaves with every third plain blow while FatalStrike lasts, at each of its levels. Before, each blow had a 25-45% chance of it. The blows that flash the ninja to an enemy neither count nor send it.
+
+From the owner: no luck, every third attack; the flash is not quite a plain blow.
+
 ## 2026-12-31: FatalSpin goes where the ninja strikes
 
 FatalSpin's wheel of blades flies the way of the blow, and strikes each enemy it touches, as it touches it. Before, it always flew to the right of the screen, and hurt all within 7 paces of the ninja, also those behind her whom it never came near.

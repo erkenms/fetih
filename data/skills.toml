@@ -655,7 +655,6 @@ represent = 3
 levels = 5
 power = { base = 30200, step = 25 }
 distance = 10
-percent = { base = 25, step = 5 }
 
 [poison_star]
 type = 6002

@@ -2627,7 +2627,10 @@ impl World {
         let instead = procs[..proc_len]
             .iter()
             .chain(&extra_procs)
-            .find(|&&(_, _, percent)| self.below(100) < percent)
+            .find(|&&(kind, _, percent)| match skill(kind) {
+                Some(s) if s.sort == SPIN => self.player(id).fight.status.triples(),
+                _ => self.below(100) < percent,
+            })
             .and_then(|&(kind, level, _)| {
                 let s = skill(kind)?;
                 Some((kind, level, s, s.ranks.get(level)?))
@@ -3164,6 +3167,7 @@ impl World {
             (SUPERMAN, _) => st.strength = Some((share, until)),
             (FATAL_STRIKE, _) => {
                 st.fatal_strike_until = until;
+                st.tripled = 0;
                 st.strength = Some((EPIC_STRENGTH, until));
                 p.fight.struck.clear();
             }

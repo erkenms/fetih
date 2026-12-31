@@ -154,7 +154,7 @@ about = "ÖlümcülVuruş sürerken: 3 adım içindeki düşmana iki kez vurur, 
 
 [fatal_spin]
 name = "ÖlümcülDönüş"
-about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla önüne, {distance} adıma kadar dönen bir bıçak çarkı fırlatır. Çark değdiği her düşmana %{share} hasar verir."
+about = "Pasif. ÖlümcülVuruş sürerken her üçüncü düz vuruşun önüne, {distance} adıma kadar dönen bir bıçak çarkı fırlatır. Çark değdiği her düşmana %{share} hasar verir."
 
 [triple_attack]
 name = "ÜçlüSaldırı"

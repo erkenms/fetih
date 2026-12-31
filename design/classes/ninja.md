@@ -36,7 +36,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **By themselves**
 
-- **FatalSpin**: While FatalStrike lasts, your blows have a 25-45% chance to send a wheel of blades up to 10 paces ahead, the way you strike. It flies out, spins there for half a second, and strikes each enemy it touches once for 200-300% damage.
+- **FatalSpin**: While FatalStrike lasts, every third plain blow sends a wheel of blades up to 10 paces ahead, the way you strike. Blows that flash you to an enemy do not count. It flies out, spins there for half a second, and strikes each enemy it touches once for 200-300% damage.
 - **GapingWounds**: After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes 16-28% of its HP. From a monster it takes at least a normal blow, and from a king or in the tower at most three.
 
 ## Want
