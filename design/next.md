@@ -4,7 +4,6 @@
 
 ## For the owner
 
-- Read `classes/rogue.md`, a new class with two daggers. Nothing of it is built until you say so.
 - Hunt for an evening and take what falls to ArtisanWind (market, 259 227): meteors raise the level, Dragon Balls the grade, and two pieces join into a plus. Does something worth having fall often enough?
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
@@ -27,6 +26,7 @@
 
 ## After opening
 
+- Builds, in the order of `systems/builds.md`: the ninja's two pairs first [ninja-pairs].
 - Two sides and their three-lane battle, `systems/sides.md`. Only once enough people play in the same evening.
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
 - A shop for looks, for real money: the only thing ever sold.

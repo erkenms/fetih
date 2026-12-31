@@ -46,6 +46,7 @@ Do not change a rule that works because another seems cleverer. An example of wh
 | All about one class, **its skills and passives** | `classes/NAME.md` |
 | How strong gear is, **what each weapon does by itself,** the forge, the plus, what is bound | `systems/gear.md` |
 | What monsters leave, and how often | `systems/loot.md` |
+| Two skills on a key, energy shield, saved builds: **not built** | `systems/builds.md` |
 | Prices | `systems/shops.md` |
 | Silver, trading, booths | `systems/trade.md` |
 | Damage, defense, dodge, potions, death | `systems/fighting.md` |

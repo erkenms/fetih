@@ -15,7 +15,7 @@ Each has its own page here. All have the same body (`../systems/hero.md`); gear 
 | [Pirate](pirate.md) | Both | What did you prepare? | What he set down | Built |
 | [Taoist](taoist.md), fire | Far | When do you stop feeding it? | Time | Built |
 | [Taoist](taoist.md), water | Far | Where does the water lie? | The ground | Built |
-| [Rogue](rogue.md) | Close | Whose back do you see? | Her daggers on the ground | Design only |
+| [Trojan](trojan.md), daggers | Close | Whose back do you see? | His daggers on the ground | Design only |
 
 ## What the gear of each gives at level 1
 
