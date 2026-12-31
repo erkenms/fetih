@@ -2086,6 +2086,8 @@ impl Game {
         if hit != Hit::Missed {
             self.hit(hit, p, now);
         } else {
+            self.ui.picking_trader = false;
+            self.ui.picking_team = None;
             self.ui.gifts.picking = None;
         }
     }
@@ -7689,11 +7691,7 @@ impl Game {
                 if self.ui.press_rows() || self.ui.tree_right() {
                     return;
                 }
-                if self.ui.over_ui()
-                    || self.ui.picking_view
-                    || self.ui.gifts.picking.is_some()
-                    || self.armed.is_some()
-                {
+                if self.ui.over_ui() || self.picking().is_some() || self.armed.is_some() {
                     if let Some(pos) = mouse {
                         self.right_click(pos, now)
                     }
