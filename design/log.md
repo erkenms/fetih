@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Down in half the time
+
+Sitting down takes 0.4 seconds and lying down 0.85, and getting up is as quick. Before, they took 0.85 and 2.2: the motions were made slow that morning so that one could see them, and it was too much. The other emotes keep their pace.
+
+From the owner: the motion is good, but a person sits and lies down twice as fast.
+
 ## 2026-12-31: All heroes go equally fast
 
 On foot everyone runs 8 cells a second and walks 5, and a ghost walks as fast. Riders go as before: there every class was equal already. Before, the speed hung on how many frames the original's clip has for the weapon and the body: with a rapier one ran 8 cells a second, with a ninja's katana 8.9, and with most weapons 10. Walks went from 3.2 to 6.7. A step now takes the same time and covers the same ground for all, so the feet do not slide.

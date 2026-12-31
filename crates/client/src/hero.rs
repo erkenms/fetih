@@ -410,11 +410,19 @@ fn gesture_loop(action: u32) -> Option<u32> {
 const LIE_DOWN: u32 = 270;
 /// How far through it the hero sits as in `SIT`.
 const SEAT: f32 = 0.42;
-const SIT_DOWN_MS: f32 = 850.0;
-const STAND_UP_MS: f32 = 700.0;
+const SIT_DOWN_MS: f32 = 420.0;
+const STAND_UP_MS: f32 = 360.0;
+const LIE_DOWN_MS: f64 = 850.0;
 /// How long it still shows as it was on the ground, already on its way.
 const OFF_THE_GROUND_MS: f32 = 260.0;
 const OFF_ITS_BACK_MS: f32 = 360.0;
+
+fn gesture_ms(action: u32, frames: u32) -> f64 {
+    match action {
+        LIE_DOWN => LIE_DOWN_MS,
+        _ => role::gesture_ms(frames),
+    }
+}
 
 /// On its way down to the ground, or up from it, from 0 standing to 1 lying.
 #[derive(Clone, Copy)]
@@ -431,7 +439,7 @@ impl Lowering {
             from,
             to,
             start,
-            ms: 600.0 + 700.0 * (to - from).abs(),
+            ms: 300.0 + 350.0 * (to - from).abs(),
         }
     }
 
@@ -1488,7 +1496,7 @@ impl Hero {
         let since = match self.lowering {
             Some(up) if action != SIT => now + f64::from(up.ms),
             // Seated, it is on its way already.
-            _ if action == LIE_DOWN => now - f64::from(low) * role::gesture_ms(frames),
+            _ if action == LIE_DOWN => now - f64::from(low) * gesture_ms(action, frames),
             _ if sat && !self.mounted => now + 0.7 * f64::from(STAND_UP_MS),
             _ => now,
         };
@@ -1568,8 +1576,8 @@ impl Hero {
             Act::Gesture {
                 action: LIE_DOWN,
                 since,
-                frames,
-            } => ((now - since) / role::gesture_ms(frames)).clamp(0.0, 1.0) as f32,
+                ..
+            } => ((now - since) / LIE_DOWN_MS).clamp(0.0, 1.0) as f32,
             Act::Gesture { action: 271, .. } => 1.0,
             _ => 0.0,
         }
@@ -2062,6 +2070,9 @@ impl Hero {
                     210.0
                 }
                 Act::Stand { .. } if shown.0 == LIE_DOWN => 220.0,
+                Act::Gesture {
+                    action: LIE_DOWN, ..
+                } => 200.0,
                 Act::Gesture { .. } => role::INTO_GESTURE_MS,
                 // Setting off waits for nothing, and a blade is put up as after any fight.
                 Act::Stand { .. }
@@ -2384,7 +2395,7 @@ impl Hero {
                 since,
                 frames,
             } = self.act
-                && now - since >= role::gesture_ms(frames)
+                && now - since >= gesture_ms(action, frames)
             {
                 match gesture_loop(action) {
                     Some(next) if next == action => {}
@@ -3135,7 +3146,7 @@ impl Hero {
                     let frame = if gesture_loop(action) == Some(action) {
                         (age / role::GESTURE_FRAME_MS) % count
                     } else {
-                        (age / role::gesture_ms(frames)).min(1.0) * (count - 1.0)
+                        (age / gesture_ms(action, frames)).min(1.0) * (count - 1.0)
                     };
                     (action, frame as f32)
                 }
