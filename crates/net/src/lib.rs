@@ -122,7 +122,7 @@ impl Role {
 
     /// The tag after the name of someone who runs the game.
     pub fn tag(self) -> &'static str {
-        if self.commands() { " [GM]" } else { "" }
+        if self.commands() { "[GM]" } else { "" }
     }
 }
 
