@@ -30,6 +30,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 
 ## Rules
 
+- **Before launch**: Target only the current version. Do not add or keep code solely for backward compatibility.
 - **Keep it small**: No crate, file, abstraction, comment or document not needed yet. Comment only what code can't say: a file layout, a client quirk, a measured number.
 - **Look like the original**: Study how the original client draws a thing (sizes, colours, timings) and use its art; never invent a look. Its formulas matter only as far as they feel right.
 - **Self-evident UI**: No captions, hints or notes: fix the label or the design. Nothing steals focus or closes another window.
