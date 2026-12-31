@@ -316,6 +316,12 @@ pub(crate) fn draw_buried(
     let depth = layer - 60.0 * back.y.signum();
     draw_magic(models, gfx, f, chest + back * 10.0, up, depth);
     gfx.texture_size(BLOOD);
+    let mut verts = [gfx::Vertex {
+        pos: [0.0; 3],
+        uv: [0.0; 2],
+        color: [0.0; 4],
+    }; DROPS as usize * 4];
+    let mut tris = [0u32; DROPS as usize * 6];
     for i in 0..DROPS {
         let turn = now / DROP_MS + f64::from(i) / f64::from(DROPS);
         // Each falls from another place than the last.
@@ -324,15 +330,18 @@ pub(crate) fn draw_buried(
         let at = chest + back * 8.0 + Vec2::new(aside, DROP_FALL * t * t);
         let shown = crate::smoothstep(0.0, 0.1, t) * crate::smoothstep(1.0, 0.7, t);
         let half = Vec2::splat(DROP_HALF * (1.0 - 0.4 * t));
-        let verts = crate::quad(at, half, [1.0, 1.0, 1.0, shown]);
-        let tris = [0, 1, 2, 0, 2, 3];
-        f.effect(
-            BLOOD,
-            gfx::Blend::Over,
-            true,
-            Some(layer - 60.0),
-            &verts,
-            &tris,
-        );
+        let v0 = i as usize * 4;
+        verts[v0..v0 + 4].copy_from_slice(&crate::quad(at, half, [1.0, 1.0, 1.0, shown]));
+        let b = v0 as u32;
+        let t0 = i as usize * 6;
+        tris[t0..t0 + 6].copy_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
     }
+    f.effect(
+        BLOOD,
+        gfx::Blend::Over,
+        true,
+        Some(layer - 60.0),
+        &verts,
+        &tris,
+    );
 }

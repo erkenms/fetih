@@ -1393,23 +1393,48 @@ impl Game {
         if let Some(u) = self.pad_unit().filter(|&u| fits(u)) {
             return Some(u);
         }
-        let hero = std::iter::once((Unit::Hero, self.hero_hull.reach(p), self.hero.pos));
+        let mut best: Option<(Unit, bool, f32)> = None;
+        let mut consider = |u: Unit, on: Option<bool>, pos: Vec2| {
+            let Some(on) = on else { return };
+            let dist = pos.distance_squared(p);
+            let better = match best {
+                None => true,
+                Some((_, best_on, best_dist)) => {
+                    on.cmp(&best_on).then_with(|| best_dist.total_cmp(&dist)).is_gt()
+                }
+            };
+            if better {
+                best = Some((u, on, dist));
+            }
+        };
+        if fits(Unit::Hero) {
+            consider(Unit::Hero, self.hero_hull.reach(p), self.hero.pos);
+        }
         // A controller strikes no hero that it has not chosen.
-        let peers = (self.online.peers.iter().enumerate())
-            .filter(|_| !self.ui.aims)
-            .map(|(i, x)| (Unit::Peer(i), x.hull.reach(p), x.hero.pos));
-        let npcs =
-            (self.online.npcs.iter().enumerate()).map(|(i, x)| (Unit::Npc(i), x.reach(p), x.pos));
-        let monsters = (self.monsters.iter().enumerate())
-            .filter(|(_, m)| m.alive())
-            .map(|(i, m)| (Unit::Monster(i), m.reach(p), m.pos));
-        hero.chain(peers)
-            .chain(npcs)
-            .chain(monsters)
-            .filter_map(|(u, on, pos)| Some((u, on?, pos.distance_squared(p))))
-            .filter(|&(u, ..)| fits(u))
-            .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
-            .map(|(u, ..)| u)
+        if !self.ui.aims {
+            for (i, x) in self.online.peers.iter().enumerate() {
+                let u = Unit::Peer(i);
+                if fits(u) {
+                    consider(u, x.hull.reach(p), x.hero.pos);
+                }
+            }
+        }
+        for (i, x) in self.online.npcs.iter().enumerate() {
+            let u = Unit::Npc(i);
+            if fits(u) {
+                consider(u, x.reach(p), x.pos);
+            }
+        }
+        for (i, m) in self.monsters.iter().enumerate() {
+            if !m.alive() {
+                continue;
+            }
+            let u = Unit::Monster(i);
+            if fits(u) {
+                consider(u, m.reach(p), m.pos);
+            }
+        }
+        best.map(|(u, ..)| u)
     }
 
     fn view_equipment(&mut self, view: PeerEquipView) {
@@ -2041,12 +2066,16 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
-        let mut inv = self.ui.inv;
-        if let Some((gear, id)) = self.tried_look {
-            inv.worn[gear as usize] = Some(Stack::new(id, 1));
-        }
+        let mut tmp;
+        let inv = if let Some((gear, id)) = self.tried_look {
+            tmp = self.ui.inv;
+            tmp.worn[gear as usize] = Some(Stack::new(id, 1));
+            &tmp
+        } else {
+            &self.ui.inv
+        };
         let mut look = rules::hero::effective_look(
-            &inv,
+            inv,
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
@@ -4779,12 +4808,41 @@ impl Game {
         }
     }
 
-    fn ground_item_section(map_icons: &tq::map::AniTable, type_id: u32) -> Option<String> {
-        [type_id, 3_000_000 + type_id]
-            .map(|id| id.to_string())
-            .into_iter()
-            .chain(["default".into()])
-            .find(|key| map_icons.len_of(key) > 0)
+    fn ground_item_section<'a>(
+        map_icons: &tq::map::AniTable,
+        type_id: u32,
+        buf: &'a mut [u8; 10],
+    ) -> Option<&'a str> {
+        let fmt = |mut n: u32, buf: &'a mut [u8; 10]| -> &'a str {
+            let mut i = buf.len();
+            loop {
+                i -= 1;
+                buf[i] = b'0' + (n % 10) as u8;
+                n /= 10;
+                if n == 0 {
+                    break;
+                }
+            }
+            std::str::from_utf8(&buf[i..]).unwrap()
+        };
+        for id in [type_id, 3_000_000 + type_id] {
+            let mut tmp = [0u8; 10];
+            let mut i = tmp.len();
+            let mut n = id;
+            loop {
+                i -= 1;
+                tmp[i] = b'0' + (n % 10) as u8;
+                n /= 10;
+                if n == 0 {
+                    break;
+                }
+            }
+            let key = std::str::from_utf8(&tmp[i..]).unwrap();
+            if map_icons.len_of(key) > 0 {
+                return Some(fmt(id, buf));
+            }
+        }
+        (map_icons.len_of("default") > 0).then_some("default")
     }
 
     /// Most `MapItemIcon` sprites are 32×32 and vanish into HD floors; enlarge smaller ones while
@@ -4808,8 +4866,9 @@ impl Game {
     ) {
         let at = world.point_at(placed.at);
         let at = at - Vec2::new(0.0, world.stacked(placed.cell()) as f32);
-        let section = Self::ground_item_section(map_icons, placed.gear);
-        if let Some(path) = section.as_ref().and_then(|s| map_icons.get(s, 0))
+        let mut buf = [0u8; 10];
+        let section = Self::ground_item_section(map_icons, placed.gear, &mut buf);
+        if let Some(path) = section.and_then(|s| map_icons.get(s, 0))
             && let Some(size) = gfx.texture_size(path)
         {
             let drawn = size * (64.0 / size.x.max(size.y));
@@ -4827,10 +4886,10 @@ impl Game {
         g: &GroundItem,
         now: f64,
     ) {
-        let Some(section) = Self::ground_item_section(map_icons, g.type_id) else {
+        let mut buf = [0u8; 10];
+        let Some(section) = Self::ground_item_section(map_icons, g.type_id, &mut buf) else {
             return;
         };
-        let section = section.as_str();
         let len = map_icons.len_of(section);
         let idx = (now as u64 / 100) as usize % len;
         let center = world.cell_to_world(g.cell) - Vec2::new(0.0, world.stacked(g.cell) as f32);
@@ -4851,9 +4910,13 @@ impl Game {
             Some(gfx::ground_depth(center, 1.0)),
             now + g.id as f64 * 473.0,
         );
-        for i in 0..len {
-            if let Some(other) = map_icons.get(section, i) {
-                gfx.texture_size(other);
+        if len > 1 {
+            for i in 0..len {
+                if i != idx
+                    && let Some(other) = map_icons.get(section, i)
+                {
+                    gfx.texture_size(other);
+                }
             }
         }
     }
@@ -4946,12 +5009,21 @@ impl Game {
         const BACK_MS: u32 = 900;
         let arena = &self.ui.arena;
         let waits = arena.ready_in(now).is_some_and(|ms| ms > BACK_MS);
-        let foes = self.online.peers.iter().filter(|p| arena.opposes(p.id));
-        let foes: Vec<Vec2> = foes.map(|p| p.hero.pos).collect();
         let (turned, way) = &mut self.face_off;
-        let to = if waits && !foes.is_empty() {
-            *way = foes.iter().sum::<Vec2>() / foes.len() as f32 - self.hero.pos;
-            1.0
+        let to = if waits {
+            let (mut sum, mut count) = (Vec2::ZERO, 0u32);
+            for p in &self.online.peers {
+                if arena.opposes(p.id) {
+                    sum += p.hero.pos;
+                    count += 1;
+                }
+            }
+            if count > 0 {
+                *way = sum / count as f32 - self.hero.pos;
+                1.0
+            } else {
+                0.0
+            }
         } else {
             0.0
         };
@@ -5298,18 +5370,13 @@ impl Game {
                 }
             });
         let margin = Vec2::splat(800.0);
-        let visible: Vec<&world::Sprite> = w
-            .sprites
-            .iter()
-            .filter(|s| s.pos.cmpge(view_min - margin).all() && s.pos.cmple(view_max).all())
-            .collect();
-        let visible_effects: Vec<&world::MapEffect> = w
-            .effects
-            .iter()
-            .filter(|e| {
-                e.pos.cmpge(view_min - margin).all() && e.pos.cmple(view_max + margin).all()
-            })
-            .collect();
+        let mut visible_idx = Vec::new();
+        w.sprites_in(view_min - margin, view_max, &mut visible_idx);
+        let visible: Vec<&world::Sprite> = visible_idx.iter().map(|&i| &w.sprites[i]).collect();
+        let mut visible_eff_idx = Vec::new();
+        w.effects_in(view_min - margin, view_max + margin, &mut visible_eff_idx);
+        let visible_effects: Vec<&world::MapEffect> =
+            visible_eff_idx.iter().map(|&i| &w.effects[i]).collect();
         let hero_cell = self.hero.visual_cell(w);
         // The hero, the monsters and other heroes in view, each with the part whose base it
         // stands on.
@@ -5361,28 +5428,37 @@ impl Game {
             roles.extend(cells.map(|&(_, cell)| (cell, Role::Figure(slot, cell))));
         }
         let look = *gfx.look();
-        f.monsters.resize_with(jobs.len(), Default::default);
+        let monster_slots = jobs.len();
+        f.monsters.resize_with(monster_slots, Default::default);
         let mut figures: Vec<_> = jobs
             .into_iter()
             .zip(&mut f.monsters)
             .map(|((m, pose), mesh)| (m.model(), pose, Some(mesh)))
             .collect();
+        let peer_fig_start = figures.len();
+        let (peer_count, npc_count) = (self.online.peers.len(), self.online.npcs.len());
+        let mut peer_indices = Vec::new();
         for (i, p) in self.online.peers.iter_mut().enumerate() {
             p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
                 let (model, pose) = p.hero.draw_pose(now, &mut p.model, &self.db, w);
+                peer_indices.push(i);
                 figures.push((model, pose, None));
             }
         }
+        let npc_fig_start = figures.len();
+        let mut npc_indices = Vec::new();
         for (i, n) in self.online.npcs.iter_mut().enumerate() {
             n.model.ready = None;
             if in_view(n.pos) {
                 roles.push((n.cell, Role::Npc(i)));
                 let pose = n.pose(now, &self.db);
+                npc_indices.push(i);
                 figures.push((&mut n.model, pose, None));
             }
         }
+        let mut warmed_slots = vec![false; monster_slots];
         in_threads(&mut figures, |(model, pose, monster)| {
             if let Some(monster) = monster {
                 build_monster(model, pose, &look, monster);
@@ -5394,19 +5470,41 @@ impl Game {
             model.ready = Some((pose.feet, hull(&mesh)));
             model.mesh = mesh;
         });
+        let mut peer_poses: Vec<Option<Pose>> =
+            std::iter::repeat_with(|| None).take(peer_count).collect();
+        let mut npc_poses: Vec<Option<Pose>> =
+            std::iter::repeat_with(|| None).take(npc_count).collect();
+        let mut fig_iter = figures.into_iter().skip(peer_fig_start);
+        for i in peer_indices {
+            peer_poses[i] = fig_iter.next().map(|(_, pose, _)| pose);
+        }
+        debug_assert_eq!(peer_fig_start + peer_poses.iter().filter(|p| p.is_some()).count(), npc_fig_start);
+        for i in npc_indices {
+            npc_poses[i] = fig_iter.next().map(|(_, pose, _)| pose);
+        }
+        let visible_parts: Vec<usize> = visible
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| (s.part && !s.deck).then_some(i))
+            .collect();
+        let find_part = |c: IVec2| {
+            visible_parts
+                .iter()
+                .copied()
+                .find(|&i| visible[i].base.contains(c))
+        };
+        let is_stable = w.id.key() == "stable";
         let hosts: Vec<Option<usize>> = roles
             .iter()
             .map(|&(c, role)| {
                 // The near stalls share long fence sprites. Draw each horse
                 // just after its fence, even at the sprite's left end.
-                if w.id.key() == "stable" && c.y == 34 && matches!(role, Role::Npc(_)) {
+                if is_stable && c.y == 34 && matches!(role, Role::Npc(_)) {
                     return visible
                         .iter()
                         .position(|s| s.base.contains(IVec2::new(c.x, 32)));
                 }
-                visible
-                    .iter()
-                    .position(|s| s.part && !s.deck && s.base.contains(c))
+                find_part(c)
             })
             .collect();
         let item_margin = Vec2::splat(64.0);
@@ -5418,10 +5516,7 @@ impl Game {
             if !(p.cmpge(view_min - item_margin).all() && p.cmple(view_max + item_margin).all()) {
                 continue;
             }
-            if let Some(h) = visible
-                .iter()
-                .position(|s| s.part && !s.deck && s.base.contains(g.cell))
-            {
+            if let Some(h) = find_part(g.cell) {
                 hosted_items.push((h, g));
             } else if g.cell == hero_cell {
                 hero_items.push(g);
@@ -6134,12 +6229,18 @@ impl Game {
                             f.soft(texture, gfx::Soft::Ground, &quad);
                         }
                     }
-                    for other in &s.frames {
-                        gfx.texture_size(other);
+                    if s.frames.len() > 1 {
+                        for (idx, other) in s.frames.iter().enumerate() {
+                            if idx != at {
+                                gfx.texture_size(other);
+                            }
+                        }
                     }
                 }
-                for &(_, g) in hosted_items.iter().filter(|(host, _)| *host == i) {
-                    Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
+                if !hosted_items.is_empty() {
+                    for &(_, g) in hosted_items.iter().filter(|(host, _)| *host == i) {
+                        Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
+                    }
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
@@ -6314,7 +6415,13 @@ impl Game {
                         let dead = hero.dead();
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
-                        let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
+                        let (model, mut pose) = match role {
+                            Role::Peer(i) => (
+                                hero.drawn_model(model),
+                                peer_poses[i].take().unwrap(),
+                            ),
+                            _ => hero.draw_pose(now, model, &self.db, w),
+                        };
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
@@ -6410,8 +6517,11 @@ impl Game {
                         if (model.max + pos + pad).cmpge(view_min).all()
                             && (model.min + pos - pad).cmple(view_max).all()
                         {
-                            for b in &model.mesh.batches {
-                                gfx.texture_size(&b.texture);
+                            if !warmed_slots[slot] {
+                                warmed_slots[slot] = true;
+                                for b in &model.mesh.batches {
+                                    gfx.texture_size(&b.texture);
+                                }
                             }
                             let first = f.counts().0;
                             f.glow = m.flare(now);
@@ -6494,7 +6604,7 @@ impl Game {
                     }
                     Role::Npc(i) => {
                         let n = &mut self.online.npcs[i];
-                        let pose = n.pose(now, &self.db);
+                        let pose = npc_poses[i].take().unwrap();
                         let first = f.counts().0;
                         let (layer, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
                         outline(f, first, Unit::Npc(i));
@@ -6642,7 +6752,7 @@ impl Game {
             if let Ok(img) = rx.try_recv() {
                 gfx.upload("minimap", &img);
                 self.minimap = None;
-            } else {
+            } else if gfx.has("minimap") {
                 gfx.remove("minimap");
             }
         }
@@ -6659,22 +6769,27 @@ impl Game {
         self.ui.me_role = net::shown_role(self.online.role, self.online.shows_role);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
         // On a floor of the tower, all: its halls lie out of sight.
-        let marked = |m: &&Monster| m.kind.boss || m.kind.of_tower();
-        let bosses = self.monsters.iter().filter(marked).filter(|m| m.alive());
-        self.ui.bosses = bosses.map(|m| (m.kind.name.clone(), m.pos)).collect();
+        self.ui.bosses.clear();
+        for m in &self.monsters {
+            if (m.kind.boss || m.kind.of_tower()) && m.alive() {
+                self.ui.bosses.push((m.kind.name.clone(), m.pos));
+            }
+        }
         let hide_tags = self.front_strength(now) > 0.1;
-        let lacks = self.hero.skills.iter().filter_map(|skill| {
-            let (known, magic, rank) = self.spell_rank(skill.id)?;
+        self.ui.lacks.clear();
+        for skill in &self.hero.skills {
+            let Some((known, magic, rank)) = self.spell_rank(skill.id) else {
+                continue;
+            };
             let lack = if self.hero.dead() || self.cast_block(known, magic).is_some() {
                 ui::Lack::Means
             } else if self.hero.mp < rank.mana {
                 ui::Lack::Mana
             } else {
-                return None;
+                continue;
             };
-            Some((skill.id, lack))
-        });
-        self.ui.lacks = lacks.collect();
+            self.ui.lacks.insert(skill.id, lack);
+        }
         let sliding = self.zooms();
         self.ui.again = self.again();
         let f = &mut self.hud_frame;
@@ -6806,8 +6921,9 @@ impl Game {
             }
             let tag = |i: usize| {
                 let g = &self.ground[i];
-                let icon_h = Self::ground_item_section(&self.map_icons, g.type_id)
-                    .and_then(|s| self.map_icons.get(&s, 0))
+                let mut buf = [0u8; 10];
+                let icon_h = Self::ground_item_section(&self.map_icons, g.type_id, &mut buf)
+                    .and_then(|s| self.map_icons.get(s, 0))
                     .and_then(|p| gfx.texture_size(p))
                     .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
                 let anchor = self.world.cell_to_world(g.cell)
@@ -6855,7 +6971,11 @@ impl Game {
             let gap = if m.kind.guard { 5.0 } else { 7.0 };
             let top = Vec2::new(head.x, bar_at.y - snap(gap * grown * dpi) - tag_px);
             let b = (bar_at, bar_at + bar_size);
-            let n = name_box(&m.kind.name, top);
+            let n = if self.ui.prefs.monsters && on_screen(head) {
+                name_box(&m.kind.name, top)
+            } else {
+                b
+            };
             let pair = if self.ui.prefs.monsters {
                 join(b, n)
             } else {
@@ -6867,19 +6987,13 @@ impl Game {
             |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top| {
                 (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, tag_px, dpi);
             };
-        let draw_monster_tag = |gfx: &mut Gfx,
-                                ui_frame: &mut gfx::Frame,
-                                m: &Monster,
-                                lift_y: f32,
-                                show_name: bool| {
-            // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
-            // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
-            // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
-            // guards).
-            let (head, large, at, top, ..) = monster_layout(m, lift_y);
-            if !on_screen(head) {
-                return;
-            }
+        let draw_monster_tag_at = |gfx: &mut Gfx,
+                                   ui_frame: &mut gfx::Frame,
+                                   m: &Monster,
+                                   large: f32,
+                                   at: Vec2,
+                                   top: Vec2,
+                                   show_name: bool| {
             let life = m.kind.life as f32;
             for (size, color) in [
                 (bar, 0x557f7f7f),
@@ -6910,6 +7024,21 @@ impl Game {
                 0xff000000
             };
             role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
+        };
+        let draw_monster_tag = |gfx: &mut Gfx,
+                                ui_frame: &mut gfx::Frame,
+                                m: &Monster,
+                                lift_y: f32,
+                                show_name: bool| {
+            // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
+            // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
+            // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
+            // guards).
+            let (head, large, at, top, ..) = monster_layout(m, lift_y);
+            if !on_screen(head) {
+                return;
+            }
+            draw_monster_tag_at(gfx, ui_frame, m, large, at, top, show_name);
         };
         let tagged = self.ui.me_role.tagged(&self.hero.name);
         let hero_tag = |u: Unit| match u {
@@ -7015,13 +7144,18 @@ impl Game {
             }
             let mut placed_names = protected.clone();
             let mut order: Vec<usize> = (0..self.monsters.len())
-                .filter(|&i| self.monsters[i].alive() && hovered_role != Some(Unit::Monster(i)))
+                .filter(|&i| {
+                    let m = &self.monsters[i];
+                    m.alive()
+                        && hovered_role != Some(Unit::Monster(i))
+                        && on_screen(to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())))
+                })
                 .collect();
             order.sort_by(|&a, &b| self.monsters[b].pos.y.total_cmp(&self.monsters[a].pos.y));
             for i in order {
                 let m = &self.monsters[i];
-                let (head, _, _, _, b, n, _) = monster_layout(m, 0.0);
-                if !on_screen(head) || hits(b, &placed_names) {
+                let (_, large, at, top, b, n, _) = monster_layout(m, 0.0);
+                if hits(b, &placed_names) {
                     continue;
                 }
                 let show_name = self.ui.prefs.monsters && !hits(n, &placed_names);
@@ -7029,9 +7163,21 @@ impl Game {
                 if show_name {
                     placed_names.push(pad(n.0, n.1));
                 }
-                draw_monster_tag(gfx, &mut self.ui_frame, m, 0.0, show_name);
+                draw_monster_tag_at(gfx, &mut self.ui_frame, m, large, at, top, show_name);
             }
             // Booths show their number.
+            const STALL_DIGITS: [&str; 10] = [
+                "data/interface/Style01/Stall/0.dds",
+                "data/interface/Style01/Stall/1.dds",
+                "data/interface/Style01/Stall/2.dds",
+                "data/interface/Style01/Stall/3.dds",
+                "data/interface/Style01/Stall/4.dds",
+                "data/interface/Style01/Stall/5.dds",
+                "data/interface/Style01/Stall/6.dds",
+                "data/interface/Style01/Stall/7.dds",
+                "data/interface/Style01/Stall/8.dds",
+                "data/interface/Style01/Stall/9.dds",
+            ];
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
@@ -7041,19 +7187,30 @@ impl Game {
                     if on_screen(at) && gfx.texture_size(bg_path).is_some() {
                         let size = Vec2::splat(64.0) * s;
                         (self.ui_frame).quad(bg_path, at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
-                        let digits = num.to_string();
+                        let mut buf = [0u8; 10];
+                        let mut pos = buf.len();
+                        let mut rem = num;
+                        loop {
+                            pos -= 1;
+                            buf[pos] = (rem % 10) as u8;
+                            rem /= 10;
+                            if rem == 0 {
+                                break;
+                            }
+                        }
+                        let digits = &buf[pos..];
                         let (x, y) = match digits.len() {
                             1 => (13.0, 12.0),
                             count => (18.0 - 6.0 * count as f32, 15.0),
                         };
-                        for (k, digit) in digits.chars().enumerate() {
-                            let path = format!("data/interface/Style01/Stall/{digit}.dds");
-                            if gfx.texture_size(&path).is_some() {
+                        for (k, &digit) in digits.iter().enumerate() {
+                            let path = STALL_DIGITS[digit as usize];
+                            if gfx.texture_size(path).is_some() {
                                 let step = Vec2::new(12.0, -5.0) * k as f32;
                                 let to = at + (Vec2::new(x, y) + step) * s;
                                 let size = Vec2::new(16.0, 32.0) * s;
                                 (self.ui_frame).quad(
-                                    &path,
+                                    path,
                                     to,
                                     size,
                                     [0.0, 0.0, 1.0, 1.0],
@@ -8161,26 +8318,134 @@ fn build_monster(model: &mut Model, pose: &Pose, look: &gfx::Graphics, out: &mut
     }
 }
 
+/// Persistent 3-worker pool for parallel per-frame role skinning (avoids spawning OS threads
+/// every frame).
+#[cfg(not(target_arch = "wasm32"))]
+struct WorkerPool {
+    state: std::sync::Mutex<PoolState>,
+    wake: std::sync::Condvar,
+    done: std::sync::Condvar,
+    next: std::sync::atomic::AtomicUsize,
+    remaining: std::sync::atomic::AtomicUsize,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+struct PoolState {
+    epoch: u64,
+    len: usize,
+    run: Option<fn(*const (), usize)>,
+    ctx: usize,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl WorkerPool {
+    const WORKERS: usize = 3;
+
+    fn get() -> &'static Self {
+        static POOL: std::sync::OnceLock<Arc<WorkerPool>> = std::sync::OnceLock::new();
+        POOL.get_or_init(|| {
+            let pool = Arc::new(Self {
+                state: std::sync::Mutex::new(PoolState {
+                    epoch: 0,
+                    len: 0,
+                    run: None,
+                    ctx: 0,
+                }),
+                wake: std::sync::Condvar::new(),
+                done: std::sync::Condvar::new(),
+                next: std::sync::atomic::AtomicUsize::new(0),
+                remaining: std::sync::atomic::AtomicUsize::new(0),
+            });
+            for _ in 0..Self::WORKERS {
+                let p = Arc::clone(&pool);
+                std::thread::spawn(move || p.worker_loop());
+            }
+            pool
+        })
+    }
+
+    fn worker_loop(&self) {
+        use std::sync::atomic::Ordering;
+        let mut seen = 0u64;
+        loop {
+            let (len, run, ctx) = {
+                let mut st = self.state.lock().unwrap();
+                while st.epoch == seen {
+                    st = self.wake.wait(st).unwrap();
+                }
+                seen = st.epoch;
+                (st.len, st.run, st.ctx)
+            };
+            if let Some(run) = run {
+                loop {
+                    let i = self.next.fetch_add(1, Ordering::Relaxed);
+                    if i >= len {
+                        break;
+                    }
+                    run(ctx as *const (), i);
+                }
+            }
+            if self.remaining.fetch_sub(1, Ordering::AcqRel) == 1 {
+                let _lock = self.state.lock().unwrap();
+                self.done.notify_one();
+            }
+        }
+    }
+
+    fn execute<T: Send, F: Fn(&mut T) + Sync>(&self, jobs: &mut [T], work: &F) {
+        use std::sync::atomic::Ordering;
+        struct Ctx<'a, T, F> {
+            ptr: *mut T,
+            work: &'a F,
+        }
+        fn invoke<T, F: Fn(&mut T)>(ctx: *const (), i: usize) {
+            // SAFETY: each index `i` is claimed exclusively once via atomic `fetch_add`,
+            // `i < len`, and `execute` waits until all workers finish before returning.
+            unsafe {
+                let ctx = &*(ctx as *const Ctx<'_, T, F>);
+                (ctx.work)(&mut *ctx.ptr.add(i));
+            }
+        }
+        let ctx = Ctx {
+            ptr: jobs.as_mut_ptr(),
+            work,
+        };
+        let len = jobs.len();
+        self.next.store(0, Ordering::Relaxed);
+        self.remaining.store(Self::WORKERS, Ordering::Release);
+        {
+            let mut st = self.state.lock().unwrap();
+            st.len = len;
+            st.run = Some(invoke::<T, F>);
+            st.ctx = (&ctx as *const Ctx<'_, T, F>) as usize;
+            st.epoch = st.epoch.wrapping_add(1);
+            self.wake.notify_all();
+        }
+        loop {
+            let i = self.next.fetch_add(1, Ordering::Relaxed);
+            if i >= len {
+                break;
+            }
+            work(&mut jobs[i]);
+        }
+        let mut st = self.state.lock().unwrap();
+        while self.remaining.load(Ordering::Acquire) > 0 {
+            st = self.done.wait(st).unwrap();
+        }
+        st.run = None;
+    }
+}
+
 /// Does each job, four at once when there are enough to be worth it.
 fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
     if jobs.len() < 6 {
         jobs.iter_mut().for_each(work);
         return;
     }
-    let next = std::sync::Mutex::new(jobs.iter_mut());
-    let turn = || {
-        loop {
-            let job = next.lock().unwrap().next();
-            let Some(job) = job else { break };
-            work(job);
-        }
-    };
-    std::thread::scope(|scope| {
-        for _ in 0..3 {
-            scope.spawn(turn);
-        }
-        turn();
-    });
+    #[cfg(not(target_arch = "wasm32"))]
+    WorkerPool::get().execute(jobs, &work);
+    #[cfg(target_arch = "wasm32")]
+    jobs.iter_mut().for_each(work);
 }
 
 /// Picking triangles in the same space as the mesh.
@@ -8325,7 +8590,14 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
         if it.skill != skill::HEALING_RAIN {
             continue;
         }
-        for drop in 0..14u32 {
+        const DROPS: usize = 14;
+        let mut splash_verts = [gfx::Vertex {
+            pos: [0.0; 3],
+            uv: [0.0; 2],
+            color: [0.0; 4],
+        }; DROPS * 4];
+        let mut splash_tris = [0u32; DROPS * 6];
+        for drop in 0..DROPS as u32 {
             const LASTS: f64 = 640.0;
             let beat = now / LASTS + f64::from(drop) * 0.37;
             let seed = (beat as u64 * 31 + u64::from(drop)) as f32;
@@ -8333,23 +8605,28 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
             let at = world.point_at(middle + out * (radius - 1.0));
             let cell = (beat.fract() * 16.0) as u32;
             let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
-            let mut verts = quad(
+            let mut q = quad(
                 at - Vec2::Y * 8.0,
                 Vec2::splat(30.0),
                 [1.0, 1.0, 1.0, strength],
             );
-            for v in &mut verts {
+            for v in &mut q {
                 v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
             }
-            f.effect(
-                SPLASH,
-                gfx::Blend::Over,
-                true,
-                None,
-                &verts,
-                &[0, 1, 2, 0, 2, 3],
-            );
+            let v0 = drop as usize * 4;
+            splash_verts[v0..v0 + 4].copy_from_slice(&q);
+            let b = v0 as u32;
+            let t0 = drop as usize * 6;
+            splash_tris[t0..t0 + 6].copy_from_slice(&[b, b + 1, b + 2, b, b + 2, b + 3]);
         }
+        f.effect(
+            SPLASH,
+            gfx::Blend::Over,
+            true,
+            None,
+            &splash_verts,
+            &splash_tris,
+        );
     }
 }
 
@@ -8357,7 +8634,8 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
 fn flames_on(flames: &[(u32, net::Target, u32, f64)], me: u32, on: net::Target, now: f64) -> u32 {
     let here = || flames.iter().filter(|f| f.1 == on && f.2 > 0 && now < f.3);
     let own = here().find(|f| f.0 == me);
-    own.or(here().max_by_key(|f| f.2)).map_or(0, |f| f.2)
+    own.or_else(|| here().max_by_key(|f| f.2))
+        .map_or(0, |f| f.2)
 }
 
 /// How long a crack still shows after it broke open.
@@ -10564,6 +10842,7 @@ struct App {
     game: Game,
     state: Option<WindowState>,
     occluded: bool,
+    occluded_next: Instant,
     start: Instant,
     mouse: Vec2,
     mods: ModifiersState,
@@ -10575,6 +10854,7 @@ impl App {
             game,
             state,
             occluded: false,
+            occluded_next: Instant::now(),
             start: Instant::now(),
             mouse: Vec2::ZERO,
             mods: ModifiersState::empty(),
@@ -10846,15 +11126,17 @@ impl ApplicationHandler for App {
         }
         if self.occluded {
             // Keep the simulation and connection live without acquiring a drawable.
-            let now = self.now();
-            self.pad(now);
-            self.game.update(now);
-            if self.game.quit {
-                el.exit();
+            let instant = Instant::now();
+            if instant >= self.occluded_next {
+                let now = self.now();
+                self.pad(now);
+                self.game.update(now);
+                if self.game.quit {
+                    el.exit();
+                }
+                self.occluded_next = instant + std::time::Duration::from_millis(16);
             }
-            el.set_control_flow(ControlFlow::wait_duration(
-                std::time::Duration::from_millis(16),
-            ));
+            el.set_control_flow(ControlFlow::WaitUntil(self.occluded_next));
         } else if let Some(s) = &self.state {
             s.pace(el);
         }

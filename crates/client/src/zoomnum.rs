@@ -546,11 +546,19 @@ pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, middle
         let alpha = (t as f32 / 200.0).min(1.0) - fade;
         let scale = 0.36 * (1.0 + fade);
         let at = middle - Vec2::X * CHAR_PX * scale / 2.0;
+        let mut buf = [b'0'; 10];
+        let text = if value < 10 {
+            buf[8] = b'0';
+            buf[9] = b'0' + value as u8;
+            std::str::from_utf8(&buf[8..10]).unwrap()
+        } else {
+            fmt_u32(value, &mut buf)
+        };
         string(
             effects,
             gfx,
             f,
-            &format!("{value:02}"),
+            text,
             at,
             scale,
             [1.0, 1.0, 1.0, alpha],
@@ -563,11 +571,12 @@ pub fn count_in(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, at: Vec2, left
     let age = 1.0 - (left % 1000) as f32 / 1000.0;
     let land = 1.0 - (1.0 - (age / 0.18).min(1.0)).powi(3);
     let gone = ((age - 0.65) / 0.35).max(0.0);
-    let text = left.div_ceil(1000).to_string();
+    let mut buf = [0u8; 10];
+    let text = fmt_u32(left.div_ceil(1000), &mut buf);
     let scale = 2.6 - 1.2 * land;
     let color = [1.0, 0.62, 0.12, land * (1.0 - gone * gone)];
     let first = at - Vec2::X * CHAR_PX * scale * (text.len() - 1) as f32 / 2.0;
-    string(effects, gfx, f, &text, first, scale, color);
+    string(effects, gfx, f, text, first, scale, color);
 }
 
 /// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned

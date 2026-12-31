@@ -141,6 +141,14 @@ impl Arena {
         self.acts.push(ArenaAct::Board(mode));
     }
 
+    pub(super) fn has_ranking(&self) -> bool {
+        self.ranking.is_some()
+    }
+
+    pub(super) fn has_result(&self) -> bool {
+        self.result.is_some()
+    }
+
     fn turn_ranking(&mut self, page: u32) {
         if let Some(r) = &self.ranking {
             self.acts.push(ArenaAct::Ranking(r.mode, page));

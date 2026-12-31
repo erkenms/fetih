@@ -138,18 +138,27 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         .shield_block
         .map(|(_, until)| (skill::SHIELD_BLOCK_ID, until));
     let hides = (skill::INVISIBILITY, st.invisible_until);
-    let (debts, buffs): (Vec<_>, Vec<_>) = (st.buffs.iter().copied())
-        .partition(|buff| matches!(buff.0, skill::BLOOD_DEBT | skill::OBLIVION_ID));
-    // What GapingWounds or a parried Dash waits for lights its key.
-    let buffs = buffs
-        .into_iter()
-        .filter(|buff| !matches!(buff.0, skill::GAPING_WOUNDS | skill::DASH_ID));
-    let buffs = buffs.map(|(id, _, until)| (id, until));
+    let buffs = st
+        .buffs
+        .iter()
+        .copied()
+        .filter(|buff| {
+            !matches!(
+                buff.0,
+                skill::BLOOD_DEBT | skill::OBLIVION_ID | skill::GAPING_WOUNDS | skill::DASH_ID
+            )
+        })
+        .map(|(id, _, until)| (id, until));
     let all = ult.into_iter().chain(older).chain(block).chain([hides]);
     for (id, until) in all.chain(buffs) {
-        add(Skill(id), named(id), Some(until));
+        if now < until {
+            add(Skill(id), named(id), Some(until));
+        }
     }
-    for (id, lost, until) in debts {
+    for &(id, lost, until) in &st.buffs {
+        if !matches!(id, skill::BLOOD_DEBT | skill::OBLIVION_ID) || now >= until {
+            continue;
+        }
         let words = match id {
             skill::OBLIVION_ID => "card_struck",
             _ => "card_debt",
@@ -157,7 +166,9 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         let lost = data::text(words).replace("%s", &data::number(lost));
         add(Skill(id), format!("{}: {lost}", named(id)), Some(until));
     }
-    if let Some((.., until)) = st.dared {
+    if let Some((.., until)) = st.dared
+        && now < until
+    {
         let name = data::text("card_challenged").into();
         add(Skill(skill::CHALLENGE), name, Some(until));
     }
@@ -179,20 +190,28 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         (st.disarmed_until, Picture("fears"), "card_disarmed"),
         (st.slowed_until, Picture("lowermove"), "card_slowed"),
     ] {
-        add(face, data::text(name).into(), Some(until));
+        if now < until {
+            add(face, data::text(name).into(), Some(until));
+        }
     }
     let broken = |n: u32| data::percent(n * rules::edge::BREAK);
     for ((times, until), picture, word) in [
         (st.sundered, "explosionproof", "card_sundered"),
         (st.unwarded, "magicpenetra", "card_unwarded"),
     ] {
-        let name = data::text(word).replace("%s", &broken(times));
-        add(Picture(picture), name, Some(until));
+        if now < until {
+            let name = data::text(word).replace("%s", &broken(times));
+            add(Picture(picture), name, Some(until));
+        }
     }
-    let wounded = data::text("card_wounded").into();
-    add(Picture("maximumlife"), wounded, Some(st.wounded.1));
+    if now < st.wounded.1 {
+        let wounded = data::text("card_wounded").into();
+        add(Picture("maximumlife"), wounded, Some(st.wounded.1));
+    }
     let shackle = skill::SOUL_SHACKLE;
-    add(Skill(shackle), named(shackle), Some(st.shackled_until));
+    if now < st.shackled_until {
+        add(Skill(shackle), named(shackle), Some(st.shackled_until));
+    }
     cards
 }
 
@@ -336,25 +355,23 @@ impl Ui {
         }
         if moves && pen.gfx.texture_size(SHINE).is_some() {
             let inner = corners(at + EDGE, size - 2.0 * EDGE);
-            let verts = [cell, inner].concat();
-            let verts: Vec<Vertex> = verts
-                .into_iter()
-                .map(|p| {
-                    let uv = Vec2::new(0.21, 0.09) + 0.11 * (p - at) / LUCKY;
-                    Vertex {
-                        pos: p.extend(0.0).into(),
-                        uv: [uv.x - (0.007 * frame % 1.0) as f32, uv.y],
-                        // `D3DBLEND_SRCALPHA` and `D3DBLEND_ONE`.
-                        color: [5.0, 2.0, 1.0, 1.0],
-                    }
-                })
-                .collect();
-            let edges = (0..4).flat_map(|i| {
-                let j = (i + 1) % 4;
-                [i, j, j + 4, i, j + 4, i + 4]
+            let pts = [
+                cell[0], cell[1], cell[2], cell[3], inner[0], inner[1], inner[2], inner[3],
+            ];
+            let scroll = (0.007 * frame % 1.0) as f32;
+            let verts = pts.map(|p| {
+                let uv = Vec2::new(0.21, 0.09) + 0.11 * (p - at) / LUCKY;
+                Vertex {
+                    pos: p.extend(0.0).into(),
+                    uv: [uv.x - scroll, uv.y],
+                    // `D3DBLEND_SRCALPHA` and `D3DBLEND_ONE`.
+                    color: [5.0, 2.0, 1.0, 1.0],
+                }
             });
-            let edges: Vec<u32> = edges.collect();
-            pen.f.effect(SHINE, Blend::Raw, false, None, &verts, &edges);
+            const EDGES: [u32; 24] = [
+                0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+            ];
+            pen.f.effect(SHINE, Blend::Raw, false, None, &verts, &EDGES);
         }
     }
 

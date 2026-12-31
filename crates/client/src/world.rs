@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
-use std::sync::OnceLock;
+use std::fmt::Write as _;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
@@ -47,7 +48,111 @@ pub struct Sprite {
     /// What one can walk on, as a bridge: it is ground to all that stands or lies there.
     pub deck: bool,
     pub plant: Option<crate::air::Plant>,
-    pub shape: OnceLock<Shape>,
+    pub shape: OnceLock<Arc<Shape>>,
+}
+
+/// Shared wall hit-mask cache keyed by texture path so repeated wall sprites decode once.
+fn cached_shape(vfs: &Vfs, path: &str) -> Arc<Shape> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<Shape>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(shape) = cache.lock().unwrap().get(path) {
+        return Arc::clone(shape);
+    }
+    let shape = Arc::new(
+        vfs.picture(path)
+            .map(|img| Shape::new(&img))
+            .unwrap_or_default(),
+    );
+    cache
+        .lock()
+        .unwrap()
+        .insert(path.to_owned(), Arc::clone(&shape));
+    shape
+}
+
+/// Flat CSR 2D spatial grid (512 px cells) for fast viewport and jump queries.
+#[derive(Default)]
+struct SpatialGrid {
+    origin: Vec2,
+    cols: usize,
+    rows: usize,
+    offsets: Vec<u32>,
+    indices: Vec<u32>,
+}
+
+impl SpatialGrid {
+    const CELL: f32 = 512.0;
+
+    fn build(positions: impl ExactSizeIterator<Item = Vec2> + Clone) -> Self {
+        let len = positions.len();
+        if len == 0 {
+            return Self::default();
+        }
+        let (mut min, mut max) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+        for p in positions.clone() {
+            min = min.min(p);
+            max = max.max(p);
+        }
+        let origin = (min / Self::CELL).floor() * Self::CELL;
+        let span = ((max - origin) / Self::CELL).floor().as_ivec2() + IVec2::ONE;
+        let cols = (span.x.max(1) as usize).min(256);
+        let rows = (span.y.max(1) as usize).min(256);
+        let cell_of = |p: Vec2| {
+            let rel = ((p - origin) / Self::CELL).floor().as_ivec2();
+            let cx = rel.x.clamp(0, cols as i32 - 1) as usize;
+            let cy = rel.y.clamp(0, rows as i32 - 1) as usize;
+            cy * cols + cx
+        };
+        let mut counts = vec![0u32; cols * rows];
+        for p in positions.clone() {
+            counts[cell_of(p)] += 1;
+        }
+        let mut offsets = Vec::with_capacity(cols * rows + 1);
+        let mut total = 0u32;
+        for c in counts {
+            offsets.push(total);
+            total += c;
+        }
+        offsets.push(total);
+        let mut cursor = offsets[..cols * rows].to_vec();
+        let mut indices = vec![0u32; len];
+        for (i, p) in positions.enumerate() {
+            let cell = cell_of(p);
+            let slot = cursor[cell] as usize;
+            indices[slot] = i as u32;
+            cursor[cell] += 1;
+        }
+        Self {
+            origin,
+            cols,
+            rows,
+            offsets,
+            indices,
+        }
+    }
+
+    fn query(&self, min: Vec2, max: Vec2, out: &mut Vec<usize>) {
+        out.clear();
+        if self.cols == 0 || self.rows == 0 {
+            return;
+        }
+        let lo = ((min - self.origin) / Self::CELL).floor().as_ivec2();
+        let hi = ((max - self.origin) / Self::CELL).floor().as_ivec2();
+        if hi.x < 0 || hi.y < 0 || lo.x >= self.cols as i32 || lo.y >= self.rows as i32 {
+            return;
+        }
+        let x0 = lo.x.max(0) as usize;
+        let y0 = lo.y.max(0) as usize;
+        let x1 = hi.x.min(self.cols as i32 - 1) as usize;
+        let y1 = hi.y.min(self.rows as i32 - 1) as usize;
+        for cy in y0..=y1 {
+            let row = cy * self.cols;
+            let start = self.offsets[row + x0] as usize;
+            let end = self.offsets[row + x1 + 1] as usize;
+            out.extend(self.indices[start..end].iter().map(|&idx| idx as usize));
+        }
+        out.sort_unstable();
+    }
 }
 
 /// Which of a picture's squares of `SQUARE` pixels are painted, row by row.
@@ -154,6 +259,8 @@ pub struct World {
     pub effects: Vec<MapEffect>,
     pub portals: Vec<Portal>,
     dmap_effects: usize,
+    sprite_grid: SpatialGrid,
+    effect_grid: SpatialGrid,
 }
 
 fn wet_bits(water: &[u8]) -> Vec<u64> {
@@ -276,14 +383,15 @@ impl World {
             32.0 * width as f32 - bg_w / 2.0,
             16.0 * height as f32 - bg_h / 2.0 + odd,
         );
+        let mut key_buf = String::with_capacity(16);
         let tiles = puzzle
             .tiles
             .iter()
             .map(|&t| {
                 (t != u16::MAX).then(|| {
-                    anis.frames(&puzzle.ani, &format!("puzzle{t}"))?
-                        .first()
-                        .cloned()
+                    key_buf.clear();
+                    let _ = write!(&mut key_buf, "puzzle{t}");
+                    anis.first(&puzzle.ani, &key_buf)
                 })?
             })
             .collect();
@@ -302,9 +410,9 @@ impl World {
                     .iter()
                     .map(|&t| {
                         (t != u16::MAX).then(|| {
-                            anis.frames(&back.ani, &format!("puzzle{t}"))?
-                                .first()
-                                .cloned()
+                            key_buf.clear();
+                            let _ = write!(&mut key_buf, "puzzle{t}");
+                            anis.first(&back.ani, &key_buf)
                         })?
                     })
                     .collect();
@@ -405,6 +513,7 @@ impl World {
 
         let surface: Vec<u16> = dmap.cells.iter().map(|c| c.surface).collect();
         let water = water_coverage(&id.get().art, width as usize, &dmap.cells);
+        let sprite_grid = SpatialGrid::build(sprites.iter().map(|s| s.pos));
         let mut world = Self {
             id,
             width,
@@ -426,9 +535,29 @@ impl World {
             effects,
             portals: Vec::new(),
             dmap_effects,
+            sprite_grid,
+            effect_grid: SpatialGrid::default(),
         };
         world.set_portals(portals);
         Ok(world)
+    }
+
+    /// Indices of sprites whose `pos` lies inside `[min, max]`, in ascending `sprites` order.
+    pub fn sprites_in(&self, min: Vec2, max: Vec2, out: &mut Vec<usize>) {
+        self.sprite_grid.query(min, max, out);
+        out.retain(|&i| {
+            let p = self.sprites[i].pos;
+            p.cmpge(min).all() && p.cmple(max).all()
+        });
+    }
+
+    /// Indices of map effects whose `pos` lies inside `[min, max]`, in ascending `effects` order.
+    pub fn effects_in(&self, min: Vec2, max: Vec2, out: &mut Vec<usize>) {
+        self.effect_grid.query(min, max, out);
+        out.retain(|&i| {
+            let p = self.effects[i].pos;
+            p.cmpge(min).all() && p.cmple(max).all()
+        });
     }
 
     /// Bridge sprites in draw order, each with its image path and offset from `tile_origin`.
@@ -456,6 +585,7 @@ impl World {
             base: Base::new(p.cell.x, p.cell.y, (1, 1)),
         }));
         self.portals = portals;
+        self.effect_grid = SpatialGrid::build(self.effects.iter().map(|e| e.pos));
     }
 
     /// Red marks water (192 for uncertain ground, 255 for water).
@@ -650,7 +780,10 @@ impl World {
         };
         let mut walls = Vec::new();
         let mut through = Vec::new();
-        for (i, s) in self.sprites.iter().enumerate() {
+        let mut nearby = Vec::new();
+        self.sprites_in(low - Vec2::splat(800.0), high + Vec2::splat(200.0), &mut nearby);
+        for i in nearby {
+            let s = &self.sprites[i];
             let near = (s.pos - high).max_element() < 200.0 && (low - s.pos).max_element() < 800.0;
             let behind = self.hidden_by(first, &s.base);
             let solid = s.plant.is_none() && !s.part && !s.deck;
@@ -672,54 +805,57 @@ impl World {
                 });
                 continue;
             }
-            let shape = s.shape.get_or_init(|| {
-                let img = vfs.picture(&s.frames[0]);
-                img.map(|img| Shape::new(&img)).unwrap_or_default()
-            });
+            let shape = s
+                .shape
+                .get_or_init(|| cached_shape(vfs, &s.frames[0]))
+                .as_ref();
             let crossed = feet
                 .iter()
                 .rposition(|&p| self.hidden_by(self.world_to_cell(p), &s.base) == behind)
                 .map_or(0, |i| i + 1);
             walls.push((i, behind, crossed, s.pos, shape));
         }
-        let at_top = |top: f32, near: usize| {
-            let mut over = 0;
-            let passes: Vec<Pass> = walls
-                .iter()
-                .map(|&(sprite, behind, crossed, pos, shape)| {
-                    let (painted, _, i) = feet
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, _)| i.abs_diff(crossed) <= near)
-                        .map(|(i, &p)| {
-                            let lift = arc([start, end, top], i as f32 / STEPS as f32);
-                            let p = p - pos - Vec2::Y * lift;
-                            let painted =
-                                shape.within(p - Vec2::new(half, tall), p + Vec2::new(half, 0.0));
-                            (painted, i.abs_diff(crossed), i)
-                        })
-                        .min()
-                        .unwrap();
-                    over += painted;
-                    Pass {
-                        sprite,
-                        behind,
-                        at: i as f32 / STEPS as f32,
-                        through: false,
-                    }
-                })
-                .collect();
-            (over, passes)
+        if walls.is_empty() {
+            return (top, through);
+        }
+        let mut passes = Vec::with_capacity(walls.len());
+        let fill_at_top = |top: f32, near: usize, stop_on_hit: bool, out: &mut Vec<Pass>| -> bool {
+            out.clear();
+            for &(sprite, behind, crossed, pos, shape) in &walls {
+                let (painted, _, i) = feet
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| i.abs_diff(crossed) <= near)
+                    .map(|(i, &p)| {
+                        let lift = arc([start, end, top], i as f32 / STEPS as f32);
+                        let p = p - pos - Vec2::Y * lift;
+                        let painted =
+                            shape.within(p - Vec2::new(half, tall), p + Vec2::new(half, 0.0));
+                        (painted, i.abs_diff(crossed), i)
+                    })
+                    .min()
+                    .unwrap();
+                if stop_on_hit && painted > 0 {
+                    return false;
+                }
+                out.push(Pass {
+                    sprite,
+                    behind,
+                    at: i as f32 / STEPS as f32,
+                    through: false,
+                });
+            }
+            true
         };
         if rise && gate.is_none() {
             for more in (0..=RISE).map(|n| n as f32 * 8.0) {
-                let (over, passes) = at_top(top + more, STEPS / 4);
-                if over == 0 {
+                if fill_at_top(top + more, STEPS / 4, true, &mut passes) {
                     return (top + more, passes);
                 }
             }
         }
-        through.extend(at_top(top, STEPS).1);
+        fill_at_top(top, STEPS, false, &mut passes);
+        through.extend(passes);
         (top, through)
     }
 
@@ -1863,17 +1999,17 @@ impl Base {
 
 /// Draw order: each base goes after the last one it must follow, starting from x + y order.
 pub fn order(bases: &[Base]) -> Vec<usize> {
-    let mut start: Vec<usize> = (0..bases.len()).collect();
-    start.sort_by_key(|&i| (bases[i].x + bases[i].y, bases[i].x));
-    let mut out: Vec<usize> = Vec::with_capacity(bases.len());
-    for i in start {
-        let at = out
+    let mut start: Vec<(Base, usize)> = bases.iter().copied().enumerate().map(|(i, b)| (b, i)).collect();
+    start.sort_by_key(|&(b, _)| (b.x + b.y, b.x));
+    let mut placed: Vec<(Base, usize)> = Vec::with_capacity(bases.len());
+    for (base, i) in start {
+        let at = placed
             .iter()
-            .rposition(|&j| bases[j].before(&bases[i]))
+            .rposition(|&(b, _)| b.before(&base))
             .map_or(0, |p| p + 1);
-        out.insert(at, i);
+        placed.insert(at, (base, i));
     }
-    out
+    placed.into_iter().map(|(_, i)| i).collect()
 }
 
 struct AniCache<'a> {
@@ -1882,16 +2018,30 @@ struct AniCache<'a> {
 }
 
 impl AniCache<'_> {
+    fn get_slice(&mut self, file: &str, section: &str) -> Option<&[String]> {
+        let file_lower = file.bytes().any(|b| b.is_ascii_uppercase());
+        let map = if !file_lower && self.files.contains_key(file) {
+            &self.files[file]
+        } else {
+            let key = file.to_ascii_lowercase();
+            self.files
+                .entry(key)
+                .or_insert_with(|| self.vfs.read(file).map(|d| ani(&d)).unwrap_or_default())
+        };
+        let list = if !section.bytes().any(|b| b.is_ascii_uppercase()) {
+            map.get(section)
+        } else {
+            map.get(&section.to_ascii_lowercase())
+        }?;
+        (!list.is_empty()).then_some(list.as_slice())
+    }
+
     fn frames(&mut self, file: &str, section: &str) -> Option<Vec<String>> {
-        let key = file.to_ascii_lowercase();
-        if !self.files.contains_key(&key) {
-            let parsed = self.vfs.read(file).map(|d| ani(&d)).unwrap_or_default();
-            self.files.insert(key.clone(), parsed);
-        }
-        self.files[&key]
-            .get(&section.to_ascii_lowercase())
-            .filter(|f| !f.is_empty())
-            .cloned()
+        self.get_slice(file, section).map(|s| s.to_vec())
+    }
+
+    fn first(&mut self, file: &str, section: &str) -> Option<String> {
+        self.get_slice(file, section).map(|s| s[0].clone())
     }
 }
 
@@ -1922,6 +2072,8 @@ pub(crate) mod tests {
             effects: vec![],
             portals: vec![],
             dmap_effects: 0,
+            sprite_grid: SpatialGrid::default(),
+            effect_grid: SpatialGrid::default(),
         }
     }
 

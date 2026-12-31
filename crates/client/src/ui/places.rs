@@ -19,7 +19,8 @@ pub(crate) struct Place {
 impl Place {
     /// Whether it is the button that closes its window.
     pub(crate) fn closes(&self) -> bool {
-        self.key.to_lowercase().ends_with("close")
+        self.key.len() >= 5
+            && self.key.as_bytes()[self.key.len() - 5..].eq_ignore_ascii_case(b"close")
     }
 
     /// Whether it is the answer to a question that changes nothing.

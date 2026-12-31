@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use glam::{Mat3A, Mat4, Quat, Vec2, Vec3, Vec3A};
@@ -59,6 +59,9 @@ struct NpcFigure {
     fix_dir: bool,
 }
 
+type PartsKey = (u8, u32, u32, bool);
+type ClipKey = (u32, u32, u32, Option<u32>, Option<u32>, Option<u32>, u32);
+
 pub struct RoleDb {
     pub vfs: Arc<Vfs>,
     objects: PathTable,
@@ -77,6 +80,12 @@ pub struct RoleDb {
     npcs: HashMap<u32, NpcSpec>,
     figures: HashMap<u32, NpcFigure>,
     simple_objs: HashMap<u32, Vec<Part>>,
+    /// Shared parsed meshes across entities (`(table_tag, id, plain, held)`).
+    parts_cache: Mutex<HashMap<PartsKey, Arc<[SubMesh]>>>,
+    /// Shared parsed motion clips across entities.
+    clip_cache: Mutex<HashMap<ClipKey, Option<Arc<Clip>>>>,
+    /// Shared parsed NPC motion clips keyed by `NpcType<look>`.
+    npc_clips_cache: Mutex<HashMap<u32, Arc<[(u32, Arc<Clip>)]>>>,
 }
 
 impl RoleDb {
@@ -124,6 +133,9 @@ impl RoleDb {
             npcs: parse_npcs(&read("ini/npc.ini")?),
             figures: parse_figures(&read("ini/NpcX.ini")?),
             simple_objs,
+            parts_cache: Mutex::new(HashMap::new()),
+            clip_cache: Mutex::new(HashMap::new()),
+            npc_clips_cache: Mutex::new(HashMap::new()),
         })
     }
 
@@ -211,11 +223,16 @@ struct SubMesh {
 fn load_parts(
     vfs: &Vfs,
     db: &RoleDb,
+    table_tag: u8,
     table: &HashMap<u32, Vec<Part>>,
     id: u32,
     plain: u32,
     held: bool,
-) -> Result<Vec<SubMesh>> {
+) -> Result<Arc<[SubMesh]>> {
+    let key = (table_tag, id, plain, held);
+    if let Some(cached) = db.parts_cache.lock().unwrap().get(&key) {
+        return Ok(Arc::clone(cached));
+    }
     let list = table
         .get(&id)
         .or_else(|| table.get(&plain))
@@ -249,7 +266,12 @@ fn load_parts(
             });
         }
     }
-    Ok(out)
+    let shared: Arc<[SubMesh]> = out.into();
+    db.parts_cache
+        .lock()
+        .unwrap()
+        .insert(key, Arc::clone(&shared));
+    Ok(shared)
 }
 
 /// A motion file's tracks, if it has any.
@@ -394,8 +416,8 @@ pub struct Model {
     head: Arc<[SubMesh]>,
     /// In the left hand, and in the right.
     held: [Arc<[SubMesh]>; 2],
-    mount: Vec<SubMesh>,
-    clips: HashMap<u32, Option<Clip>>,
+    mount: Arc<[SubMesh]>,
+    clips: HashMap<u32, Option<Arc<Clip>>>,
     /// Cached leg joints for vault knee-bend IK, keyed by bone count.
     bend_legs: Option<(usize, [Leg; 2])>,
     /// Where the last build had the places the body's and the held meshes mark.
@@ -666,30 +688,32 @@ enum Of {
 impl Model {
     pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
         let bare = look.body * 1_000_000;
-        let [body, head] = [(&db.armor, look.armor, bare), (&db.armet, look.head, 0)]
-            .map(|(table, worn, plain)| load_parts(vfs, db, table, bare + worn, plain, false));
+        let [body, head] = [
+            (0u8, &db.armor, look.armor, bare),
+            (1u8, &db.armet, look.head, 0),
+        ]
+        .map(|(tag, table, worn, plain)| load_parts(vfs, db, tag, table, bare + worn, plain, false));
         // Its id without the quality, or a steed's without its lineage.
-        let ridden_or_held = |table, id: Option<u32>, digits: u32| {
-            id.and_then(|id| load_parts(vfs, db, table, id, id / digits * digits, true).ok())
+        let ridden_or_held = |tag, table, id: Option<u32>, digits: u32| -> Arc<[SubMesh]> {
+            id.and_then(|id| load_parts(vfs, db, tag, table, id, id / digits * digits, true).ok())
                 .unwrap_or_default()
         };
-        let mount = ridden_or_held(&db.mount, look.mount, 100);
+        let mount = ridden_or_held(3, &db.mount, look.mount, 100);
         let mount_root = mount.iter().position(|sm| sm.lower == "v_mount");
         Ok(Self {
             look: *look,
             mount_id: look.mount.filter(|_| !mount.is_empty()),
             mount_root,
-            body: body?.into(),
-            head: head.unwrap_or_default().into(),
+            body: body?,
+            head: head.unwrap_or_default(),
             held: [look.left, look.right].map(|id| {
-                let parts = ridden_or_held(&db.weapon, id, 10);
+                let parts = ridden_or_held(2, &db.weapon, id, 10);
                 // Older packs only have the Ninja's claw from level 105 onward.
                 if parts.is_empty() && matches!(id, Some(616_000..=616_199)) {
-                    ridden_or_held(&db.weapon, Some(616_200), 10)
+                    ridden_or_held(2, &db.weapon, Some(616_200), 10)
                 } else {
                     parts
                 }
-                .into()
             }),
             mount,
             ..Self::default()
@@ -730,7 +754,7 @@ impl Model {
         }
         let was = self.mount_id.is_some();
         let parts = mount
-            .and_then(|id| load_parts(vfs, db, &db.mount, id, id / 100 * 100, true).ok())
+            .and_then(|id| load_parts(vfs, db, 3, &db.mount, id, id / 100 * 100, true).ok())
             .unwrap_or_default();
         self.look.mount = mount;
         self.mount_root = parts.iter().position(|sm| sm.lower == "v_mount");
@@ -778,20 +802,34 @@ impl Model {
             .npcs
             .get(&look)
             .with_context(|| format!("no NpcType{look}"))?;
-        let clips = (NPC_STANDBY..)
-            .zip(spec.motions)
-            .filter_map(|(action, key)| {
-                let mut tracks = motions(vfs, db.motions.get(&key)?)?;
-                if action == NPC_STANDBY {
-                    tracks.iter_mut().for_each(Motion::close_loop);
-                }
-                let clip = Clip {
-                    frames: longest(&tracks)?,
-                    tracks,
-                    ..Clip::default()
-                };
-                Some((action, Some(clip)))
-            });
+        let shared_clips = if let Some(cached) = db.npc_clips_cache.lock().unwrap().get(&look) {
+            Arc::clone(cached)
+        } else {
+            let built: Arc<[(u32, Arc<Clip>)]> = (NPC_STANDBY..)
+                .zip(spec.motions)
+                .filter_map(|(action, key)| {
+                    let mut tracks = motions(vfs, db.motions.get(&key)?)?;
+                    if action == NPC_STANDBY {
+                        tracks.iter_mut().for_each(Motion::close_loop);
+                    }
+                    let clip = Clip {
+                        frames: longest(&tracks)?,
+                        tracks,
+                        ..Clip::default()
+                    };
+                    Some((action, Arc::new(clip)))
+                })
+                .collect();
+            db.npc_clips_cache
+                .lock()
+                .unwrap()
+                .insert(look, Arc::clone(&built));
+            built
+        };
+        let clips = shared_clips
+            .iter()
+            .map(|(action, clip)| (*action, Some(Arc::clone(clip))))
+            .collect();
         Ok(Self {
             look: Look {
                 body: look,
@@ -800,19 +838,19 @@ impl Model {
             body: load_parts(
                 vfs,
                 db,
+                4,
                 &db.simple_objs,
                 spec.simple_id,
                 spec.simple_id,
                 false,
-            )?
-            .into(),
-            clips: clips.collect(),
+            )?,
+            clips,
             ..Self::default()
         })
     }
 
     fn have(&self, action: u32) -> Option<&Clip> {
-        self.clips.get(&action)?.as_ref()
+        self.clips.get(&action)?.as_deref()
     }
 
     pub fn has_clip(&self, action: u32) -> bool {
@@ -889,19 +927,35 @@ impl Model {
             .unwrap_or(Mat4::IDENTITY)
     }
 
+    fn clip_key(&self, mount_id: Option<u32>, action: u32) -> ClipKey {
+        (
+            self.look.body,
+            self.look.armor,
+            self.look.stance,
+            self.look.left,
+            self.look.right,
+            mount_id,
+            action,
+        )
+    }
+
     pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
         if self.clips.contains_key(&action) {
+            return self.have(action);
+        }
+        let key = self.clip_key(self.mount_id, action);
+        if let Some(cached) = db.clip_cache.lock().unwrap().get(&key) {
+            self.clips.insert(action, cached.clone());
             return self.have(action);
         }
         // A stride leads into the one on the other foot.
         let feet = [action, action ^ 1];
         let both = matches!(action, 110 | 111 | 120 | 121);
-        for &foot in &feet[..1 + usize::from(both)] {
-            let clip = self.read_clip(vfs, db, foot, self.mount_id);
-            self.clips.insert(foot, clip);
+        let mut built = [None, None];
+        for (slot, &foot) in built.iter_mut().zip(&feet[..1 + usize::from(both)]) {
+            *slot = self.read_clip(vfs, db, foot, self.mount_id);
         }
-        if both && let [Some(Some(a)), Some(Some(b))] = self.clips.get_disjoint_mut(feet.each_ref())
-        {
+        if both && let [Some(a), Some(b)] = &mut built {
             let ([al, ar], [bl, br]) = (&mut a.held, &mut b.held);
             for (left, right) in [
                 (&mut a.tracks, &mut b.tracks),
@@ -916,6 +970,13 @@ impl Model {
                 }
             }
         }
+        let mut cache = db.clip_cache.lock().unwrap();
+        for (foot, clip) in feet.into_iter().take(1 + usize::from(both)).zip(built) {
+            let shared = clip.map(Arc::new);
+            cache.insert(self.clip_key(self.mount_id, foot), shared.clone());
+            self.clips.insert(foot, shared);
+        }
+        drop(cache);
         self.have(action)
     }
 
@@ -1405,10 +1466,10 @@ impl Model {
             if self.look.stance == SCYTHE || self.look.stance == 0 || self.mount_id.is_some() {
                 return None;
             }
-            Some(Clip {
+            Some(Arc::new(Clip {
                 tracks: motions(vfs, db.motion_path(self.look.body, 0, STAND, None)?)?,
                 ..Clip::default()
-            })
+            }))
         });
     }
 
@@ -1423,11 +1484,11 @@ impl Model {
         if action != STAND && sheaths != [None; 2] {
             self.clips.entry(BARE | action).or_insert_with(|| {
                 let tracks = motions(vfs, db.motion_path(self.look.body, 0, action, None)?)?;
-                Some(Clip {
+                Some(Arc::new(Clip {
                     frames: longest(&tracks)?,
                     tracks,
                     ..Clip::default()
-                })
+                }))
             });
         }
     }
@@ -1503,11 +1564,11 @@ impl Model {
         // The unarmed jump tucks the knees without the weapon-specific somersault.
         let jump = self.clips.entry(VAULT).or_insert_with(|| {
             let tracks = motions(&db.vfs, db.motion_path(self.look.body, 0, JUMP, None)?)?;
-            Some(Clip {
+            Some(Arc::new(Clip {
                 frames: longest(&tracks)?,
                 tracks,
                 ..Clip::default()
-            })
+            }))
         });
         let last = jump.as_ref().map_or(0, |c| c.frames.saturating_sub(1)) as f32;
         self.clip(&db.vfs, db, action);
@@ -1521,7 +1582,19 @@ impl Model {
     fn load_on_foot(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) {
         let key = ON_FOOT | action;
         if self.mount_id.is_some() && !self.clips.contains_key(&key) {
-            let clip = self.read_clip(vfs, db, action, None);
+            let cache_key = self.clip_key(None, action);
+            let cached = db.clip_cache.lock().unwrap().get(&cache_key).cloned();
+            let clip = match cached {
+                Some(c) => c,
+                None => {
+                    let built = self.read_clip(vfs, db, action, None).map(Arc::new);
+                    db.clip_cache
+                        .lock()
+                        .unwrap()
+                        .insert(cache_key, built.clone());
+                    built
+                }
+            };
             self.clips.insert(key, clip);
         }
     }
@@ -1705,10 +1778,21 @@ impl Model {
             let (i, sm) = trunk?;
             l.trunk(i, &sm.joints, (pose.now - l.began) as f32)
         });
-        let mut drawn = Drawn {
-            at: pose.now,
-            ..Drawn::default()
+        let mut drawn = if live && self.mount.is_empty() {
+            if seen[0].at < pose.now {
+                seen.swap(0, 1);
+            }
+            let mut d = std::mem::take(&mut seen[0]);
+            d.at = pose.now;
+            d.marks.clear();
+            d
+        } else {
+            Drawn {
+                at: pose.now,
+                ..Drawn::default()
+            }
         };
+        let mut drawn_parts = 0usize;
         let late = |bones: usize| {
             let rig = Rig::of(bones).filter(|_| pose.late > 0.0)?;
             Some((rig, pose.late))
@@ -2106,7 +2190,14 @@ impl Model {
                 }
             }
             if live && matches!(s.of, Of::Body | Of::Held) {
-                drawn.parts.push((s.part, bones.clone()));
+                if let Some((part, saved)) = drawn.parts.get_mut(drawn_parts) {
+                    *part = s.part;
+                    saved.clear();
+                    saved.extend_from_slice(bones);
+                } else {
+                    drawn.parts.push((s.part, bones.clone()));
+                }
+                drawn_parts += 1;
             }
             if let Some((_, turns)) = dangling.as_ref().filter(|_| s.of == Of::Body) {
                 for (bone, turn) in bones.iter_mut().zip(turns) {
@@ -2292,9 +2383,7 @@ impl Model {
         if !live {
             self.seen = seen;
         } else if self.mount.is_empty() {
-            if seen[0].at < pose.now {
-                seen.swap(0, 1);
-            }
+            drawn.parts.truncate(drawn_parts);
             seen[0] = drawn;
             self.seen = seen;
         }
@@ -2318,11 +2407,15 @@ fn mount_motion<'a>(
 /// in the round, and leant tip to the top left along its box's diagonal when that shows it
 /// clearly larger. Headgear has its icon: its models carry the hair and face under it.
 pub struct ItemMesh {
-    parts: Vec<SubMesh>,
-    /// Each part's vertices, turned, in view space (x right, y away, z down).
+    parts: Arc<[SubMesh]>,
+    /// Indices into `parts` that are visible, textured, and non-empty.
+    keep: Vec<usize>,
+    /// Each kept part's vertices, turned, in view space (x right, y away, z down).
     places: Vec<Vec<Vec3A>>,
-    /// Each part's triangles shown.
+    /// Each kept part's triangles shown.
     tris: Vec<Vec<[u16; 3]>>,
+    /// Cached bounds of `places`.
+    bounds: (Vec3A, Vec3A),
     /// Whether it may lean along its box's diagonal; a garment stands.
     leans: bool,
 }
@@ -2359,17 +2452,24 @@ impl ItemMesh {
         };
         let shield = gear == Gear::Left;
         let plain = id / 10 * 10;
-        let mut parts = if garment {
+        let parts = if garment {
             let worn = GARMENT_BODY * 1_000_000 + plain;
-            load_parts(vfs, db, &db.armor, worn, worn, false)
+            load_parts(vfs, db, 0, &db.armor, worn, worn, false)
         } else {
-            load_parts(vfs, db, &db.weapon, id, plain, true)
+            load_parts(vfs, db, 2, &db.weapon, id, plain, true)
         }
         .ok()?;
-        parts.retain(|sm| !sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty());
+        let keep: Vec<usize> = parts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, sm)| {
+                (!sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty()).then_some(i)
+            })
+            .collect();
         let mut scratch = Vec::new();
-        let mut places: Vec<Vec<Vec3A>> = Vec::new();
-        for sm in &parts {
+        let mut places: Vec<Vec<Vec3A>> = Vec::with_capacity(keep.len());
+        for &i in &keep {
+            let sm = &parts[i];
             sample_skin(sm, sm.own_motion.as_ref(), 0.0, &mut scratch);
             let vertices = sm.mesh.vertices.iter();
             places.push(
@@ -2385,8 +2485,9 @@ impl ItemMesh {
         if (hi - lo).max_element() < ITEM_MIN_SIZE {
             return None;
         }
-        let mut tris: Vec<Vec<[u16; 3]>> = (parts.iter())
-            .map(|sm| sm.mesh.indices.as_chunks().0.to_vec())
+        let mut tris: Vec<Vec<[u16; 3]>> = keep
+            .iter()
+            .map(|&i| parts[i].mesh.indices.as_chunks().0.to_vec())
             .collect();
         let extent = hi - lo;
         if garment {
@@ -2404,8 +2505,10 @@ impl ItemMesh {
             }
             return Some(Self {
                 parts,
+                keep,
                 places,
                 tris,
+                bounds: (lo, hi),
                 leans: false,
             });
         }
@@ -2436,31 +2539,35 @@ impl ItemMesh {
             * Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians())
             * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians())
             * stand;
+        let mut bounds = (Vec3A::MAX, Vec3A::MIN);
         for p in places.iter_mut().flatten() {
             *p = turn.transform_point3a(*p);
+            bounds = (bounds.0.min(*p), bounds.1.max(*p));
         }
         Some(Self {
             parts,
+            keep,
             places,
             tris,
+            bounds,
             leans: true,
         })
     }
 
     pub fn textures(&self) -> impl Iterator<Item = &str> {
-        self.parts.iter().filter_map(|sm| sm.texture.as_deref())
+        self.keep
+            .iter()
+            .filter_map(|&i| self.parts[i].texture.as_deref())
     }
 
     /// Builds it as large as in a hand, its tip at `at` and the rest up along `up`, but for the
     /// `sunk` share from the tip, which what it is in hides.
     pub fn stick(&self, at: Vec2, up: Vec2, sunk: f32, look: &Graphics, out: &mut RoleMesh) {
-        let all = self.places.iter().flatten();
-        let (lo, hi) = all.fold((Vec3A::MAX, Vec3A::MIN), |(lo, hi), &p| {
-            (lo.min(p), hi.max(p))
-        });
+        let (lo, hi) = self.bounds;
         let (mid, sunk) = ((lo + hi) / 2.0, (hi.z - lo.z) * sunk);
         let mut curves = Curves::default();
-        for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
+        for ((&i, q), tris) in self.keep.iter().zip(&self.places).zip(&self.tris) {
+            let sm = &self.parts[i];
             let first = out.indices.len();
             smooth(sm, q, 1.0, look, tris, &mut curves, out, |p, uv, shade| {
                 let along = (p.z - lo.z).max(sunk) - sunk;
@@ -2510,7 +2617,8 @@ impl ItemMesh {
         let scale = scale * ease(part);
         let centre = at + size / 2.0;
         let mut curves = Curves::default();
-        for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
+        for ((&i, q), tris) in self.keep.iter().zip(&self.places).zip(&self.tris) {
+            let sm = &self.parts[i];
             let first = out.indices.len();
             smooth(
                 sm,
@@ -2959,6 +3067,8 @@ struct Between<'a> {
     now: Vec<Mat4>,
     /// `from` where the places marked on it are known, if it has gone on since.
     marked: Option<Vec<Mat4>>,
+    /// Lazily cached `(to[i].inverse(), marked[i].inverse())` for bones valid in `grip_on`.
+    inv_cache: std::cell::OnceCell<Vec<Option<(Mat4, Mat4)>>>,
     /// How much of `from` shows.
     w: f32,
 }
@@ -2984,6 +3094,7 @@ impl<'a> Between<'a> {
             to,
             from,
             marked: None,
+            inv_cache: std::cell::OnceCell::new(),
             w,
         })
     }
@@ -3168,11 +3279,29 @@ impl<'a> Between<'a> {
 
     /// The same along one of `on`.
     fn grip_on(&self, on: impl Iterator<Item = usize>, a: Mat4, b: Mat4) -> Mat4 {
-        let bones = [&self.to, &self.from, &self.now];
-        let marked = self.marked.as_ref().unwrap_or(&self.from);
+        let invs = self.inv_cache.get_or_init(|| {
+            let marked = self.marked.as_ref().unwrap_or(&self.from);
+            let n = self
+                .to
+                .len()
+                .min(self.from.len())
+                .min(self.now.len())
+                .min(marked.len());
+            (0..n)
+                .map(|i| {
+                    let ok = turns(&self.to[i])
+                        && turns(&self.from[i])
+                        && turns(&self.now[i])
+                        && (self.marked.is_none() || turns(&marked[i]));
+                    ok.then(|| (self.to[i].inverse(), marked[i].inverse()))
+                })
+                .collect()
+        });
         let held = on
-            .filter(|&i| bones.iter().all(|m| m.get(i).is_some_and(turns)) && turns(&marked[i]))
-            .map(|i| (i, self.to[i].inverse() * a, marked[i].inverse() * b))
+            .filter_map(|i| {
+                let (inv_to, inv_marked) = (*invs.get(i)?)?;
+                Some((i, inv_to * a, inv_marked * b))
+            })
             .min_by(|(_, a, b), (_, c, d)| {
                 let off = |a: &Mat4, b: &Mat4| {
                     let turned = a.x_axis.distance(b.x_axis) + a.y_axis.distance(b.y_axis);
@@ -3542,22 +3671,93 @@ fn carry_bones(
     w: f32,
     late: Option<(&Rig, f32)>,
 ) {
-    if bones.len() != from.len() {
+    let n = bones.len();
+    if n != from.len() {
         return;
     }
-    let to = bones.to_vec();
-    let start = start.filter(|start| start.len() == to.len());
-    let known = |j: &&Joint| j.bone.max(j.from.unwrap_or(0)) < to.len();
-    for j in joints.iter().filter(known) {
-        let on = j
-            .from
-            .filter(|&p| [&to[p], &from[p], &bones[p]].into_iter().all(turns));
-        let on = on.filter(|&p| start.is_none_or(|start| turns(&start[p])));
-        let hung = |all: &[Mat4]| on.map_or(all[j.bone], |p| all[p].inverse() * all[j.bone]);
-        let a = hung(&to);
-        let b = match start.map(hung).filter(turns) {
-            Some(start) => a * start.inverse() * hung(from),
-            None => hung(from),
+    let start = start.filter(|start| start.len() == n);
+    // Avoid per-call heap allocations and redundant parent inversions for standard C3 rigs.
+    const STACK: usize = 128;
+    let mut to_stack = [Mat4::IDENTITY; STACK];
+    let mut to_heap = Vec::new();
+    let to: &[Mat4] = if n <= STACK {
+        to_stack[..n].copy_from_slice(bones);
+        &to_stack[..n]
+    } else {
+        to_heap.extend_from_slice(bones);
+        &to_heap
+    };
+    let mut state = [0u8; STACK];
+    let mut inv_to = [Mat4::IDENTITY; STACK];
+    let mut inv_from = [Mat4::IDENTITY; STACK];
+    let mut inv_start = [Mat4::IDENTITY; STACK];
+    let mut state_heap = if n > STACK { vec![0u8; n] } else { Vec::new() };
+    let mut inv_to_heap = if n > STACK {
+        vec![Mat4::IDENTITY; n]
+    } else {
+        Vec::new()
+    };
+    let mut inv_from_heap = if n > STACK {
+        vec![Mat4::IDENTITY; n]
+    } else {
+        Vec::new()
+    };
+    let mut inv_start_heap = if n > STACK && start.is_some() {
+        vec![Mat4::IDENTITY; n]
+    } else {
+        Vec::new()
+    };
+    let state_s = if n <= STACK {
+        &mut state[..n]
+    } else {
+        &mut state_heap[..]
+    };
+    let inv_to_s = if n <= STACK {
+        &mut inv_to[..n]
+    } else {
+        &mut inv_to_heap[..]
+    };
+    let inv_from_s = if n <= STACK {
+        &mut inv_from[..n]
+    } else {
+        &mut inv_from_heap[..]
+    };
+    let inv_start_s = if n <= STACK {
+        &mut inv_start[..n]
+    } else {
+        &mut inv_start_heap[..]
+    };
+    for j in joints {
+        if j.bone >= n || j.from.is_some_and(|p| p >= n) {
+            continue;
+        }
+        let on = j.from.filter(|&p| {
+            if state_s[p] == 0 {
+                let ok = turns(&to[p])
+                    && turns(&from[p])
+                    && turns(&bones[p])
+                    && start.is_none_or(|s| turns(&s[p]));
+                if ok {
+                    inv_to_s[p] = to[p].inverse();
+                    inv_from_s[p] = from[p].inverse();
+                    if let Some(s) = start {
+                        inv_start_s[p] = s[p].inverse();
+                    }
+                    state_s[p] = 2;
+                } else {
+                    state_s[p] = 1;
+                }
+            }
+            state_s[p] == 2
+        });
+        let a = on.map_or(to[j.bone], |p| inv_to_s[p] * to[j.bone]);
+        let f = on.map_or(from[j.bone], |p| inv_from_s[p] * from[j.bone]);
+        let b = match start
+            .map(|s| on.map_or(s[j.bone], |p| inv_start_s[p] * s[j.bone]))
+            .filter(turns)
+        {
+            Some(s) => a * s.inverse() * f,
+            None => f,
         };
         let w = late.map_or(w, |(rig, late)| w + rig.upper_weight(j.bone, late - w));
         let now = blend_mat(a, b, w, Some(j.at));
@@ -4696,9 +4896,13 @@ mod tests {
             let mut rider = Model::load(&vfs, &db, &rider(801_0800 + lineage)).unwrap();
             assert!(!rider.mount.is_empty());
             rider.clip(&vfs, &db, CHARGE);
-            let charge = rider.clips.get_mut(&CHARGE).unwrap().as_mut().unwrap();
+            let charge = rider.clips.get(&CHARGE).unwrap().as_deref().unwrap();
             let end_frame = charge.frames as f32;
-            for track in charge.all() {
+            let [left, right] = &charge.held;
+            for track in [&charge.tracks, &charge.mount, left, right]
+                .into_iter()
+                .flatten()
+            {
                 assert!(
                     meets(track, end_frame, track),
                     "charge +{lineage} doesn't end as it starts"

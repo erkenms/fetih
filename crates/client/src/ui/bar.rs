@@ -168,13 +168,20 @@ impl Ui {
 
 /// A line between two wells, as thick as the smaller side of `size`: bronze, then its shade.
 pub(super) fn rule(pen: &mut Pen, at: Vec2, size: Vec2) {
+    static COLORS: std::sync::OnceLock<[[f32; 4]; 2]> = std::sync::OnceLock::new();
+    let [light, dark] = *COLORS.get_or_init(|| {
+        [
+            kit::on_screen([140.0, 122.0, 82.0]),
+            kit::on_screen([22.0, 18.0, 12.0]),
+        ]
+    });
     let (along, half) = if size.x < size.y {
         (Vec2::X, Vec2::new(size.x / 2.0, size.y))
     } else {
         (Vec2::Y, Vec2::new(size.x, size.y / 2.0))
     };
-    pen.fill(at, half, kit::on_screen([140.0, 122.0, 82.0]));
-    pen.fill(at + along * half, half, kit::on_screen([22.0, 18.0, 12.0]));
+    pen.fill(at, half, light);
+    pen.fill(at + along * half, half, dark);
 }
 
 fn slot_of(key: &str) -> Option<usize> {
@@ -357,11 +364,19 @@ impl Ui {
     }
 
     pub(super) fn quick_art(&self, pen: &mut Pen, quick: Quick, at: Vec2, size: f32) {
+        let count = match quick {
+            Quick::Item(id) => self.bagged(id),
+            _ => 0,
+        };
+        self.quick_art_counted(pen, quick, count, at, size);
+    }
+
+    fn quick_art_counted(&self, pen: &mut Pen, quick: Quick, count: u32, at: Vec2, size: f32) {
         let size = Vec2::splat(size);
         match quick {
             Quick::Skill(id) => self.bar_spell(pen, id, at, size),
             Quick::Item(id) => {
-                let gone = self.bagged(id) == 0;
+                let gone = count == 0;
                 if let Some(path) = self.icon(id)
                     && let Some(tex) = pen.gfx.texture_size(path)
                 {
@@ -398,7 +413,11 @@ impl Ui {
             let size = Vec2::splat(CELL);
             pen.fill(at, size, kit::WELL);
             if let Some(quick) = self.shown_quick(k) {
-                self.quick_art(pen, quick, at, CELL);
+                let count = match quick {
+                    Quick::Item(id) => self.bagged(id),
+                    _ => 0,
+                };
+                self.quick_art_counted(pen, quick, count, at, CELL);
                 if self.dead && !matches!(quick, Quick::Skill(_)) {
                     pen.fill(at, size, DEAD);
                 }
@@ -409,10 +428,10 @@ impl Ui {
                             let wait = rules::gear::potion_cooldown(id);
                             self.cast_look(pen, wait, (at, size), COOL);
                         }
-                        if self.bagged(id) == 0 {
+                        if count == 0 {
                             pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
                         }
-                        self.bar_count(pen, id, at + Vec2::X * CELL);
+                        self.bar_count(pen, id, count, at + Vec2::X * CELL);
                     }
                     Quick::SwapGear => {}
                 }
@@ -421,7 +440,8 @@ impl Ui {
             if !self.pad_cap(pen, item, at + Vec2::Y * CELL) {
                 self.bar_key(pen, &self.prefs.cap(item), at, CELL, CAP, CAP_PX);
             }
-            self.touch(format!("bar {k}"), at, size, false);
+            const BAR_KEYS: [&str; SLOTS] = ["bar 0", "bar 1", "bar 2", "bar 3", "bar 4", "bar 5"];
+            self.touch(BAR_KEYS[k], at, size, false);
         }
         let inner = SIZE - 2.0 * kit::FRAME;
         for x in 1..COLUMNS {
@@ -440,18 +460,28 @@ impl Ui {
 
     /// How many of the potion `id` the bag holds, under the top right `corner`; one goes
     /// without saying, and of a scroll it only matters that there is one.
-    fn bar_count(&self, pen: &mut Pen, id: u32, corner: Vec2) {
-        let count = self.bagged(id);
+    fn bar_count(&self, pen: &mut Pen, id: u32, count: u32, corner: Vec2) {
         if count == 1 || rules::gear::potion(id).is_none() {
             return;
         }
         let color = if count > 0 { kit::CREAM } else { NONE_LEFT };
-        let text = count.to_string();
+        let mut buf = [0u8; 10];
+        let mut i = buf.len();
+        let mut n = count;
+        loop {
+            i -= 1;
+            buf[i] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                break;
+            }
+        }
+        let text = std::str::from_utf8(&buf[i..]).unwrap();
         let (top, _) = self.font.figures(COUNT_PX);
-        let off = Vec2::new(-self.font.width(&text, COUNT_PX) - 2.0, 2.0 - top);
+        let off = Vec2::new(-self.font.width(text, COUNT_PX) - 2.0, 2.0 - top);
         pen.edged(
             &self.font,
-            &text,
+            text,
             corner + off.round(),
             COUNT_PX,
             color,
@@ -498,7 +528,7 @@ impl Ui {
                     }
                     if self.bagged(id) == 0 {
                         pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
-                        self.bar_count(pen, id, at + Vec2::X * SKILL_ICON);
+                        self.bar_count(pen, id, 0, at + Vec2::X * SKILL_ICON);
                     }
                 }
                 Quick::SwapGear => {}

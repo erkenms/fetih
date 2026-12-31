@@ -87,6 +87,10 @@ impl PathUi {
     pub(super) fn here(&self) -> Option<MapId> {
         self.here
     }
+
+    pub(super) fn menu_open(&self) -> bool {
+        self.menu.is_some()
+    }
 }
 
 /// The maps portals lead to from `from`, nearest first, and the map each way goes to first.

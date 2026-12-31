@@ -93,34 +93,41 @@ pub fn behind(gfx: &mut Gfx, f: &mut Frame, sky: &Sky) {
     }
     const BANKS: u32 = 16;
     let room = Vec2::new(3000.0, 620.0);
-    let mut verts = Vec::new();
-    for i in 0..BANKS {
-        let h = |k| hash(i + 500, k);
-        let near = i as f32 / BANKS as f32;
-        let follow = 0.45 + 0.45 * near;
-        let drift = sky.t * (7.0 + 13.0 * near) + room.x * h(1);
-        let local = Vec2::new(drift.rem_euclid(room.x), room.y * h(2)) - room / 2.0;
-        let at =
-            sky.mid() + (glade - sky.mid()) * follow + local + Vec2::Y * (150.0 + 170.0 * near);
-        let size = Vec2::new(900.0 + 700.0 * h(3), 300.0 + 220.0 * h(4));
-        let ends = 1.0 - smooth(0.6, 1.0, local.x.abs() / (room.x / 2.0));
-        let breath = 0.8 + 0.2 * (sky.t * (0.10 + 0.08 * h(5)) + TAU * h(6)).sin();
-        // Sunlit up in the glade, cool and green deep down in it.
-        let low = smooth(-0.5, 0.5, local.y / room.y);
-        let [r, g, b] = Vec3::new(0.80, 0.90, 0.62)
-            .lerp(Vec3::new(0.36, 0.56, 0.42), low)
-            .to_array();
-        let mut corners = rect(at - size / 2.0, size);
-        if h(7) < 0.5 {
-            corners = [corners[1], corners[0], corners[3], corners[2]];
+    AIR_VERTS.with(|cell| {
+        let mut verts = cell.borrow_mut();
+        verts.clear();
+        for i in 0..BANKS {
+            let h = |k| hash(i + 500, k);
+            let near = i as f32 / BANKS as f32;
+            let follow = 0.45 + 0.45 * near;
+            let drift = sky.t * (7.0 + 13.0 * near) + room.x * h(1);
+            let local = Vec2::new(drift.rem_euclid(room.x), room.y * h(2)) - room / 2.0;
+            let at =
+                sky.mid() + (glade - sky.mid()) * follow + local + Vec2::Y * (150.0 + 170.0 * near);
+            let size = Vec2::new(900.0 + 700.0 * h(3), 300.0 + 220.0 * h(4));
+            let ends = 1.0 - smooth(0.6, 1.0, local.x.abs() / (room.x / 2.0));
+            let breath = 0.8 + 0.2 * (sky.t * (0.10 + 0.08 * h(5)) + TAU * h(6)).sin();
+            // Sunlit up in the glade, cool and green deep down in it.
+            let low = smooth(-0.5, 0.5, local.y / room.y);
+            let [r, g, b] = Vec3::new(0.80, 0.90, 0.62)
+                .lerp(Vec3::new(0.36, 0.56, 0.42), low)
+                .to_array();
+            let mut corners = rect(at - size / 2.0, size);
+            if h(7) < 0.5 {
+                corners = [corners[1], corners[0], corners[3], corners[2]];
+            }
+            verts.extend(quad(
+                corners,
+                [r, g, b, (0.16 + 0.16 * low) * ends * breath],
+            ));
         }
-        verts.extend(quad(
-            corners,
-            [r, g, b, (0.16 + 0.16 * low) * ends * breath],
-        ));
-    }
-    f.soft(MIST, Soft::Over, &verts);
+        f.soft(MIST, Soft::Over, &verts);
+    });
     pollen(f, sky, &FAR);
+}
+
+thread_local! {
+    static AIR_VERTS: std::cell::RefCell<Vec<Vertex>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Over everything in the world: pollen around those who stand in it, and a little of it close
@@ -177,41 +184,44 @@ fn pollen(f: &mut Frame, sky: &Sky, kind: &Pollen) {
     let t = sky.t;
     let glade = sky.glade().map(|(_, at)| at);
     let from = sky.min - kind.size.1;
-    let mut verts = Vec::new();
-    for i in 0..kind.count {
-        let h = |k| hash(i + (kind.follow * 1e5) as u32, k);
-        let wind = Vec2::new(9.0 + 12.0 * h(1), 5.0 * h(2) - 4.0) * kind.follow;
-        let wave = |pace: f32, k| (t * pace + TAU * h(k)).sin();
-        let wander = Vec2::new(
-            wave(0.25 + 0.4 * h(3), 4) * 42.0 + wave(0.9 + 0.7 * h(5), 6) * 9.0,
-            wave(0.2 + 0.35 * h(7), 8) * 34.0 + wave(0.8 + 0.6 * h(9), 10) * 8.0,
-        );
-        let home = Vec2::new(h(11), h(12)) * ROOM + wind * t + wander;
-        // Few are large, and those are nearer and slower to glint.
-        let large = h(13) * h(13);
-        let side = kind.size.0 + (kind.size.1 - kind.size.0) * large;
-        let glint = (0.5 + 0.5 * wave(0.7 + 1.9 * h(14) * (1.0 - 0.6 * large), 15)).powi(3);
-        let shine = kind.alpha * sky.sunshine() * (0.22 + 0.78 * glint);
-        let color = [1.0, 0.68 + 0.16 * h(16), 0.22 + 0.26 * h(17)];
-        let mut p = from + (home - from * kind.follow).rem_euclid(ROOM);
-        let left = p.x;
-        while p.y < sky.max.y + side {
-            while p.x < sky.max.x + side {
-                let near = glade.map_or(0.0, |g| 1.0 - smooth(GLADE.0, GLADE.1, g.distance(p)));
-                let part = kind.elsewhere + (1.0 - kind.elsewhere) * near;
-                // The last of those there are come and go softly as the view moves.
-                let there = smooth(0.0, 0.12, part - h(18));
-                let a = shine * there * sky.inside(p);
-                if a > 0.004 {
-                    let corners = rect(p - side / 2.0, Vec2::splat(side));
-                    verts.extend(quad(corners, tint(color, a)));
+    AIR_VERTS.with(|cell| {
+        let mut verts = cell.borrow_mut();
+        verts.clear();
+        for i in 0..kind.count {
+            let h = |k| hash(i + (kind.follow * 1e5) as u32, k);
+            let wind = Vec2::new(9.0 + 12.0 * h(1), 5.0 * h(2) - 4.0) * kind.follow;
+            let wave = |pace: f32, k| (t * pace + TAU * h(k)).sin();
+            let wander = Vec2::new(
+                wave(0.25 + 0.4 * h(3), 4) * 42.0 + wave(0.9 + 0.7 * h(5), 6) * 9.0,
+                wave(0.2 + 0.35 * h(7), 8) * 34.0 + wave(0.8 + 0.6 * h(9), 10) * 8.0,
+            );
+            let home = Vec2::new(h(11), h(12)) * ROOM + wind * t + wander;
+            // Few are large, and those are nearer and slower to glint.
+            let large = h(13) * h(13);
+            let side = kind.size.0 + (kind.size.1 - kind.size.0) * large;
+            let glint = (0.5 + 0.5 * wave(0.7 + 1.9 * h(14) * (1.0 - 0.6 * large), 15)).powi(3);
+            let shine = kind.alpha * sky.sunshine() * (0.22 + 0.78 * glint);
+            let color = [1.0, 0.68 + 0.16 * h(16), 0.22 + 0.26 * h(17)];
+            let mut p = from + (home - from * kind.follow).rem_euclid(ROOM);
+            let left = p.x;
+            while p.y < sky.max.y + side {
+                while p.x < sky.max.x + side {
+                    let near = glade.map_or(0.0, |g| 1.0 - smooth(GLADE.0, GLADE.1, g.distance(p)));
+                    let part = kind.elsewhere + (1.0 - kind.elsewhere) * near;
+                    // The last of those there are come and go softly as the view moves.
+                    let there = smooth(0.0, 0.12, part - h(18));
+                    let a = shine * there * sky.inside(p);
+                    if a > 0.004 {
+                        let corners = rect(p - side / 2.0, Vec2::splat(side));
+                        verts.extend(quad(corners, tint(color, a)));
+                    }
+                    p.x += ROOM.x;
                 }
-                p.x += ROOM.x;
+                p = Vec2::new(left, p.y + ROOM.y);
             }
-            p = Vec2::new(left, p.y + ROOM.y);
         }
-    }
-    f.soft(kind.texture, Soft::Light, &verts);
+        f.soft(kind.texture, Soft::Light, &verts);
+    });
 }
 
 /// Which way sandstorms blow, in screen axes.
@@ -864,53 +874,56 @@ pub fn sand(
     const ROOM: DVec2 = DVec2::new(1500.0, 950.0);
     const GRAINS: u32 = 260;
     let along = WIND.normalize().as_vec2();
-    let mut verts = Vec::new();
-    for i in 0..(GRAINS as f32 * strength) as u32 {
-        let h = |k| hash(i + 7000, k);
-        // Few are near.
-        let near = h(1).powi(3);
-        let speed = 400.0 + 200.0 * h(2) + 500.0 * near;
-        let bob = (t * (1.5 + 2.5 * h(3)) as f64 + std::f64::consts::TAU * h(4) as f64).sin()
-            * (6.0 + 16.0 * h(5)) as f64;
-        let at = DVec2::new(h(6) as f64, h(7) as f64) * ROOM
-            + WIND * (speed as f64 * t)
-            + DVec2::Y * bob
-            - min.as_dvec2() * (1.0 + 0.6 * near) as f64;
-        let first = min + at.rem_euclid(ROOM).as_vec2() - ROOM.as_vec2() * 0.1;
-        let half = along * (3.5 + 7.0 * h(8) + 34.0 * near);
-        let side = along.perp() * (1.5 + 0.8 * h(9) + 3.0 * near);
-        let alpha = (0.2 + 0.8 * h(10) * h(10)) * (1.0 - 0.45 * near) * strength * 0.7;
-        let color = tint([1.0, 0.76 + 0.16 * h(11), 0.42 + 0.24 * h(12)], alpha);
-        let mut y = first.y;
-        while y < max.y + 60.0 {
-            let mut x = first.x;
-            while x < max.x + 60.0 {
-                let p = Vec2::new(x, y);
-                x += ROOM.x as f32;
-                let edge = smooth(0.35, 1.15, ((p - min) / (max - min) * 2.0 - 1.0).length());
-                if edge <= 0.0 {
-                    continue;
+    AIR_VERTS.with(|cell| {
+        let mut verts = cell.borrow_mut();
+        verts.clear();
+        for i in 0..(GRAINS as f32 * strength) as u32 {
+            let h = |k| hash(i + 7000, k);
+            // Few are near.
+            let near = h(1).powi(3);
+            let speed = 400.0 + 200.0 * h(2) + 500.0 * near;
+            let bob = (t * (1.5 + 2.5 * h(3)) as f64 + std::f64::consts::TAU * h(4) as f64).sin()
+                * (6.0 + 16.0 * h(5)) as f64;
+            let at = DVec2::new(h(6) as f64, h(7) as f64) * ROOM
+                + WIND * (speed as f64 * t)
+                + DVec2::Y * bob
+                - min.as_dvec2() * (1.0 + 0.6 * near) as f64;
+            let first = min + at.rem_euclid(ROOM).as_vec2() - ROOM.as_vec2() * 0.1;
+            let half = along * (3.5 + 7.0 * h(8) + 34.0 * near);
+            let side = along.perp() * (1.5 + 0.8 * h(9) + 3.0 * near);
+            let alpha = (0.2 + 0.8 * h(10) * h(10)) * (1.0 - 0.45 * near) * strength * 0.7;
+            let color = tint([1.0, 0.76 + 0.16 * h(11), 0.42 + 0.24 * h(12)], alpha);
+            let mut y = first.y;
+            while y < max.y + 60.0 {
+                let mut x = first.x;
+                while x < max.x + 60.0 {
+                    let p = Vec2::new(x, y);
+                    x += ROOM.x as f32;
+                    let edge = smooth(0.35, 1.15, ((p - min) / (max - min) * 2.0 - 1.0).length());
+                    if edge <= 0.0 {
+                        continue;
+                    }
+                    if !dry(p) {
+                        continue;
+                    }
+                    let land = 1 + (1..10)
+                        .filter(|&i| dry(p - along * 150.0 * i as f32))
+                        .count();
+                    let carried = smooth(0.2, 1.0, land as f32 / 10.0);
+                    let color = tint([color[0], color[1], color[2]], color[3] * edge * carried);
+                    let corners = [
+                        p - half - side,
+                        p + half - side,
+                        p + half + side,
+                        p - half + side,
+                    ];
+                    verts.extend(quad(corners, color));
                 }
-                if !dry(p) {
-                    continue;
-                }
-                let land = (0..10)
-                    .filter(|&i| dry(p - along * 150.0 * i as f32))
-                    .count();
-                let carried = smooth(0.2, 1.0, land as f32 / 10.0);
-                let color = tint([color[0], color[1], color[2]], color[3] * edge * carried);
-                let corners = [
-                    p - half - side,
-                    p + half - side,
-                    p + half + side,
-                    p - half + side,
-                ];
-                verts.extend(quad(corners, color));
+                y += ROOM.y as f32;
             }
-            y += ROOM.y as f32;
         }
-    }
-    f.soft(MOTE, Soft::Over, &verts);
+        f.soft(MOTE, Soft::Over, &verts);
+    });
 }
 
 /// A tile's quad at `corners`, showing `uv` (u0, v0, u1, v1).

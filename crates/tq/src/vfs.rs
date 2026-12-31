@@ -1,9 +1,9 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-#[cfg(not(unix))]
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
 
@@ -40,13 +40,18 @@ impl SyncFile {
     }
 }
 
+/// Maximum open part handles kept per [`Blob::Parts`]; stays well under macOS's 256-FD limit.
+const OPEN_PARTS_CAP: usize = 16;
+
 /// One of a pack's big files: whole, as `pack` writes it, or in the parts the launcher keeps
 /// (`NAME.parts`: their folder, seen from the pack, then a part's name and size a line).
 enum Blob {
     Whole(SyncFile),
-    /// Where each part ends in the file, and the part. Opened for each read: a Mac app may keep
-    /// only 256 files open.
-    Parts(Vec<(u64, PathBuf)>),
+    /// Where each part ends in the file, its path, and a small LRU cache of open handles.
+    Parts {
+        parts: Vec<(u64, PathBuf)>,
+        open: Mutex<Vec<(usize, Arc<SyncFile>)>>,
+    },
 }
 
 impl Blob {
@@ -63,13 +68,16 @@ impl Blob {
             end += size.parse::<u64>().ok()?;
             Some((end, folder.join(part)))
         });
-        Some(Self::Parts(parts.collect::<Option<_>>()?))
+        Some(Self::Parts {
+            parts: parts.collect::<Option<_>>()?,
+            open: Mutex::new(Vec::with_capacity(OPEN_PARTS_CAP)),
+        })
     }
 
     fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
-        let parts = match self {
+        let (parts, open) = match self {
             Self::Whole(file) => return file.read_exact_at(buf, offset),
-            Self::Parts(parts) => parts,
+            Self::Parts { parts, open } => (parts, open),
         };
         let mut i = parts.partition_point(|&(end, _)| end <= offset);
         while !buf.is_empty() {
@@ -77,7 +85,27 @@ impl Blob {
             let start = i.checked_sub(1).map_or(0, |i| parts[i].0);
             let here = buf.len().min((end - offset) as usize);
             let (now, rest) = buf.split_at_mut(here);
-            SyncFile::new(File::open(part).ok()?).read_exact_at(now, offset - start)?;
+            let file = {
+                let mut cache = open.lock().ok()?;
+                if let Some(pos) = cache.iter().position(|&(idx, _)| idx == i) {
+                    let entry = cache.remove(pos);
+                    let f = entry.1.clone();
+                    cache.push(entry);
+                    f
+                } else {
+                    drop(cache);
+                    let f = Arc::new(SyncFile::new(File::open(part).ok()?));
+                    let mut cache = open.lock().ok()?;
+                    if !cache.iter().any(|&(idx, _)| idx == i) {
+                        if cache.len() >= OPEN_PARTS_CAP {
+                            cache.remove(0);
+                        }
+                        cache.push((i, f.clone()));
+                    }
+                    f
+                }
+            };
+            file.read_exact_at(now, offset - start)?;
             buf = rest;
             offset = *end;
             i += 1;
@@ -339,16 +367,16 @@ impl Vfs {
         if let Some(ask) = self.ask {
             return ask(&format!("file/{key}"));
         }
-        if let Some(p) = self.loose.get(&key) {
+        if let Some(p) = self.loose.get(key.as_ref()) {
             return std::fs::read(p).ok();
         }
         if let Some(root) = &self.client_root
-            && let Ok(bytes) = std::fs::read(root.join(&key))
+            && let Ok(bytes) = std::fs::read(root.join(key.as_ref()))
         {
             return Some(bytes);
         }
         if let Some((file, index)) = &self.files
-            && let Some(&(at, size)) = index.get(&key)
+            && let Some(&(at, size)) = index.get(key.as_ref())
         {
             let mut data = vec![0; size];
             file.read_exact_at(&mut data, at)?;
@@ -363,11 +391,11 @@ impl Vfs {
         if self.ask.is_some() {
             return self.hd(&key).is_some() || self.read(&key).is_some();
         }
-        if self.loose.contains_key(&key) {
+        if self.loose.contains_key(key.as_ref()) {
             return true;
         }
         if let Some(root) = &self.client_root
-            && root.join(&key).is_file()
+            && root.join(key.as_ref()).is_file()
         {
             return true;
         }
@@ -375,7 +403,7 @@ impl Vfs {
             || self
                 .files
                 .as_ref()
-                .is_some_and(|(_, files)| files.contains_key(&key))
+                .is_some_and(|(_, files)| files.contains_key(key.as_ref()))
         {
             return true;
         }
@@ -428,6 +456,10 @@ impl Hd {
             bcdec_rs::bc7(block, &mut whole[(y * wide + x) * 4..], wide * 4);
         }
         let row = across as usize * 4;
+        if wide == across as usize {
+            whole.truncate(row * down as usize);
+            return Some((across, down, whole));
+        }
         let lines = whole.chunks_exact(wide * 4).take(down as usize);
         let pixels = lines.flat_map(|line| &line[..row]).copied().collect();
         Some((across, down, pixels))
@@ -509,20 +541,29 @@ fn index_dir(root: &Path, dir: &Path, out: &mut HashMap<String, PathBuf>) -> Res
         if path.is_dir() {
             index_dir(root, &path, out)?;
         } else if let Ok(rel) = path.strip_prefix(root) {
-            out.insert(normalize(&rel.to_string_lossy()), path);
+            out.insert(normalize(&rel.to_string_lossy()).into_owned(), path);
         }
     }
     Ok(())
 }
 
-fn normalize(path: &str) -> String {
-    let mut s = path.trim().replace('\\', "/");
+fn normalize(path: &str) -> Cow<'_, str> {
+    let trimmed = path.trim();
+    if !trimmed.starts_with("./")
+        && !trimmed.starts_with('/')
+        && !trimmed
+            .bytes()
+            .any(|b| b == b'\\' || b.is_ascii_uppercase())
+    {
+        return Cow::Borrowed(trimmed);
+    }
+    let mut s = trimmed.replace('\\', "/");
     s.make_ascii_lowercase();
-    let trimmed = s.trim_start_matches("./").trim_start_matches('/');
-    if trimmed.len() == s.len() {
-        s
+    let stripped = s.trim_start_matches("./").trim_start_matches('/');
+    if stripped.len() == s.len() {
+        Cow::Owned(s)
     } else {
-        trimmed.to_string()
+        Cow::Owned(stripped.to_string())
     }
 }
 

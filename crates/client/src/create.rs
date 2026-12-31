@@ -782,11 +782,11 @@ impl Pen<'_> {
             let height = step * lines.len() as f32;
             if height <= h || size <= 10. {
                 let mut top = if center { y + (h - height) * 0.5 } else { y };
-                for line in lines {
+                for line in lines.iter() {
                     if center {
-                        self.center(font, &line, x + w * 0.5, top, size, color);
+                        self.center(font, line, x + w * 0.5, top, size, color);
                     } else {
-                        self.text(font, &line, Vec2::new(x, top), size, color);
+                        self.text(font, line, Vec2::new(x, top), size, color);
                     }
                     top += step;
                 }

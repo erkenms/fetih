@@ -161,6 +161,9 @@ impl Ui {
         effects: &mut crate::effect::EffectDb,
         vfs: &Vfs,
     ) {
+        if self.bless.is_none() {
+            return;
+        }
         let now = self.clock;
         let (item, next, owned) = (self.bless_item(), self.bless_next(), self.inv.count(gem()));
         let Some(b) = &mut self.bless else { return };

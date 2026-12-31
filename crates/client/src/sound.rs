@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 
 use crate::settings::Preferences;
@@ -96,10 +97,52 @@ pub fn gain_of(decibels: f32) -> f32 {
 /// A sound's file, and its `loudness`.
 type Sample = (Arc<[u8]>, (f32, u64));
 
+enum AudioJob {
+    Sample {
+        key: String,
+        path: String,
+    },
+    Track {
+        epoch: u64,
+        path: String,
+        duration: f64,
+        index: Option<usize>,
+        start: f64,
+    },
+}
+
+enum AudioDone {
+    Sample {
+        key: String,
+        sample: Option<Sample>,
+    },
+    Track {
+        epoch: u64,
+        path: String,
+        bytes: Option<Arc<[u8]>>,
+        duration: f64,
+        index: Option<usize>,
+        start: f64,
+    },
+}
+
+struct QueuedEffect {
+    path: String,
+    gain: f32,
+    share: f32,
+    speed: f32,
+    delay_ms: u64,
+}
+
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
     actions: HashMap<(u32, u32, u32), String>,
     cache: HashMap<String, Option<Sample>>,
+    worker_tx: Option<Sender<AudioJob>>,
+    worker_rx: Option<Receiver<AudioDone>>,
+    pending_samples: HashSet<String>,
+    queued_effects: HashMap<String, Vec<QueuedEffect>>,
+    music_gen: u64,
     regions: &'static [data::MusicRegion],
     music: Option<Player>,
     /// Another window is in front.
@@ -116,7 +159,7 @@ pub struct Sound {
 }
 
 impl Sound {
-    pub fn load(vfs: &Vfs, map: net::MapId, headless: bool) -> Self {
+    pub fn load(vfs: &Arc<Vfs>, map: net::MapId, headless: bool) -> Self {
         let sink = (!headless)
             .then(|| DeviceSinkBuilder::open_default_sink().ok())
             .flatten()
@@ -127,10 +170,57 @@ impl Sound {
         let actions = (vfs.read("ini/ActionSound.ini").filter(|_| sink.is_some()))
             .map(|d| parse_actions(&d))
             .unwrap_or_default();
+        let (worker_tx, worker_rx) = if sink.is_some() {
+            let (job_tx, job_rx) = mpsc::channel::<AudioJob>();
+            let (done_tx, done_rx) = mpsc::channel::<AudioDone>();
+            let vfs = Arc::clone(vfs);
+            std::thread::spawn(move || {
+                while let Ok(job) = job_rx.recv() {
+                    let done = match job {
+                        AudioJob::Sample { key, path } => {
+                            let sample = vfs.read(&path).and_then(|raw| {
+                                let bytes: Arc<[u8]> = raw.into();
+                                let loud = loudness(Decoder::new(Cursor::new(bytes.clone())).ok()?);
+                                Some((bytes, loud))
+                            });
+                            AudioDone::Sample { key, sample }
+                        }
+                        AudioJob::Track {
+                            epoch,
+                            path,
+                            duration,
+                            index,
+                            start,
+                        } => {
+                            let bytes = vfs.read(&path).map(Arc::<[u8]>::from);
+                            AudioDone::Track {
+                                epoch,
+                                path,
+                                bytes,
+                                duration,
+                                index,
+                                start,
+                            }
+                        }
+                    };
+                    if done_tx.send(done).is_err() {
+                        break;
+                    }
+                }
+            });
+            (Some(job_tx), Some(done_rx))
+        } else {
+            (None, None)
+        };
         Self {
             sink,
             actions,
             cache: HashMap::new(),
+            worker_tx,
+            worker_rx,
+            pending_samples: HashSet::new(),
+            queued_effects: HashMap::new(),
+            music_gen: 0,
             regions: &map.get().music,
             music: None,
             away: false,
@@ -146,7 +236,7 @@ impl Sound {
     }
 
     /// The hero creation screens': `music.mp3` looped.
-    pub fn title(vfs: &Vfs) -> Self {
+    pub fn title(vfs: &Arc<Vfs>) -> Self {
         let mut sound = Self::load(vfs, data::get().home().map, false);
         sound.levels(&Preferences::load());
         sound.music = sound.looped(
@@ -200,30 +290,102 @@ impl Sound {
 
     pub fn set_map(&mut self, map: net::MapId) {
         self.regions = &map.get().music;
+        self.music_gen = self.music_gen.wrapping_add(1);
         self.music = None;
         self.region = None;
         self.track = None;
     }
 
-    fn sample(&mut self, vfs: &Vfs, path: &str) -> Option<Sample> {
-        let load = || {
-            let bytes: Arc<[u8]> = vfs.read(path)?.into();
-            let loud = loudness(Decoder::new(Cursor::new(bytes.clone())).ok()?);
-            Some((bytes, loud))
-        };
-        (self.cache.entry(path.to_ascii_lowercase()))
-            .or_insert_with(load)
-            .clone()
+    fn drain_loaded(&mut self) {
+        let mut ready = Vec::new();
+        if let Some(rx) = &self.worker_rx {
+            while let Ok(done) = rx.try_recv() {
+                ready.push(done);
+            }
+        }
+        for done in ready {
+            match done {
+                AudioDone::Sample { key, sample } => {
+                    self.pending_samples.remove(&key);
+                    self.cache.insert(key.clone(), sample.clone());
+                    if let Some(queued) = self.queued_effects.remove(&key)
+                        && let Some(sample) = sample
+                    {
+                        for q in queued {
+                            self.play_sample(
+                                &q.path,
+                                &sample,
+                                q.gain,
+                                q.share,
+                                q.speed,
+                                q.delay_ms,
+                            );
+                        }
+                    }
+                }
+                AudioDone::Track {
+                    epoch,
+                    path,
+                    bytes,
+                    duration,
+                    index,
+                    start,
+                } => {
+                    if epoch != self.music_gen {
+                        continue;
+                    }
+                    let Some(bytes) = bytes else { continue };
+                    let Ok(source) = Decoder::new(Cursor::new(bytes)) else {
+                        continue;
+                    };
+                    self.music = self.player(source, 0.0);
+                    self.track = Some(Track::Playing {
+                        start,
+                        duration,
+                        scale: music_scale(&path),
+                        index,
+                    });
+                }
+            }
+        }
+    }
+
+    fn request_sample(&mut self, key: String, path: &str) {
+        if self.pending_samples.insert(key.clone())
+            && let Some(tx) = &self.worker_tx
+        {
+            let _ = tx.send(AudioJob::Sample {
+                key,
+                path: path.to_owned(),
+            });
+        }
+    }
+
+    fn cached_sample(&mut self, path: &str) -> Option<Sample> {
+        self.drain_loaded();
+        if !path.bytes().any(|b| b.is_ascii_uppercase()) {
+            if let Some(entry) = self.cache.get(path) {
+                return entry.clone();
+            }
+            self.request_sample(path.to_owned(), path);
+            return None;
+        }
+        let key = path.to_ascii_lowercase();
+        if let Some(entry) = self.cache.get(&key) {
+            return entry.clone();
+        }
+        self.request_sample(key, path);
+        None
     }
 
     /// Loops the wind in `path` as hard as it blows, 0 to 1, `height` loud at 1. The recordings
     /// begin softly, so it comes in just before their loudest part.
-    pub fn wind(&mut self, vfs: &Vfs, path: &'static str, height: f32, strength: f32) {
+    pub fn wind(&mut self, _vfs: &Vfs, path: &'static str, height: f32, strength: f32) {
         if strength <= 0.0 || self.sink.is_none() {
             self.wind = None;
             return;
         }
-        let Some((bytes, (loud, at))) = self.sample(vfs, path) else {
+        let Some((bytes, (loud, at))) = self.cached_sample(path) else {
             return;
         };
         let volume = self.effects_gain * strength * gain_of(height - loud);
@@ -267,16 +429,17 @@ impl Sound {
         }
     }
 
-    /// `share` is how much of it is heard from where it plays.
-    fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, share: f32, speed: f32, delay_ms: u64) {
-        if self.sink.is_none() {
-            return;
-        }
-        let Some((bytes, (loud, _))) = self.sample(vfs, path) else {
-            return;
-        };
-        let gain = gain.min(gain_of(LOUDEST - loud)) * share;
-        if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
+    fn play_sample(
+        &mut self,
+        path: &str,
+        (bytes, (loud, _)): &Sample,
+        gain: f32,
+        share: f32,
+        speed: f32,
+        delay_ms: u64,
+    ) {
+        let gain = gain.min(gain_of(LOUDEST - *loud)) * share;
+        if let Ok(source) = Decoder::new(Cursor::new(bytes.clone())) {
             let source = source
                 .skip_duration(std::time::Duration::from_millis(Self::silence(path)))
                 .speed(speed)
@@ -284,6 +447,39 @@ impl Sound {
                 .delay(std::time::Duration::from_millis(delay_ms));
             self.playing.retain(|p| !p.empty());
             self.playing.extend(self.player(source, self.effects_gain));
+        }
+    }
+
+    /// `share` is how much of it is heard from where it plays.
+    fn effect(&mut self, _vfs: &Vfs, path: &str, gain: f32, share: f32, speed: f32, delay_ms: u64) {
+        if self.sink.is_none() {
+            return;
+        }
+        self.drain_loaded();
+        let entry = if !path.bytes().any(|b| b.is_ascii_uppercase()) {
+            self.cache.get(path).cloned()
+        } else {
+            self.cache.get(&path.to_ascii_lowercase()).cloned()
+        };
+        match entry {
+            Some(Some(sample)) => {
+                self.play_sample(path, &sample, gain, share, speed, delay_ms);
+            }
+            Some(None) => {}
+            None => {
+                let key = path.to_ascii_lowercase();
+                self.request_sample(key.clone(), path);
+                let q = self.queued_effects.entry(key).or_default();
+                if q.len() < 4 {
+                    q.push(QueuedEffect {
+                        path: path.to_owned(),
+                        gain,
+                        share,
+                        speed,
+                        delay_ms,
+                    });
+                }
+            }
         }
     }
 
@@ -304,10 +500,13 @@ impl Sound {
             return;
         }
         // A nearby cast must never suppress our own cue for the same spell.
-        let times = self
-            .impacts
-            .entry(path.to_owned())
-            .or_insert([f64::NEG_INFINITY; 2]);
+        let times = if let Some(times) = self.impacts.get_mut(path) {
+            times
+        } else {
+            self.impacts
+                .entry(path.to_owned())
+                .or_insert([f64::NEG_INFINITY; 2])
+        };
         let last = &mut times[usize::from(remote)];
         let arrow = matches!(path, "sound/bow1.wav" | "sound/bow2.wav");
         if *last == now || ((remote || arrow) && now - *last < 90.) {
@@ -375,7 +574,11 @@ impl Sound {
 
     /// Updates area background music from `maps.toml` (`now` in ms).
     pub fn update(&mut self, vfs: &Vfs, cell: IVec2, now: f64) {
-        if self.sink.is_none() || self.regions.is_empty() {
+        if self.sink.is_none() {
+            return;
+        }
+        self.drain_loaded();
+        if self.regions.is_empty() {
             return;
         }
         let now_s = now / 1000.0;
@@ -438,7 +641,7 @@ impl Sound {
 
     fn play_track(
         &mut self,
-        vfs: &Vfs,
+        _vfs: &Vfs,
         path: &str,
         duration: f64,
         index: Option<usize>,
@@ -447,16 +650,18 @@ impl Sound {
         if self.sink.is_none() {
             return;
         }
-        let Some(source) = (vfs.read(path)).and_then(|b| Decoder::new(Cursor::new(b)).ok()) else {
-            return;
-        };
-        self.music = self.player(source, 0.0);
-        self.track = Some(Track::Playing {
-            start,
-            duration,
-            scale: music_scale(path),
-            index,
-        });
+        self.music_gen = self.music_gen.wrapping_add(1);
+        self.music = None;
+        self.track = None;
+        if let Some(tx) = &self.worker_tx {
+            let _ = tx.send(AudioJob::Track {
+                epoch: self.music_gen,
+                path: path.to_owned(),
+                duration,
+                index,
+                start,
+            });
+        }
     }
 }
 

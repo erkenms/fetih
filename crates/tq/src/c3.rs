@@ -6,6 +6,7 @@ pub struct C3 {
     pub motions: Vec<Motion>,
     pub ptcls: Vec<Ptcl>,
     pub shapes: Vec<Shape>,
+    frames: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -101,20 +102,24 @@ impl C3 {
             }
             at += 8 + size;
         }
+        let frames = motions
+            .iter()
+            .map(|m| m.frames as usize)
+            .chain(ptcls.iter().map(|p| p.frames.len()))
+            .chain(shapes.iter().map(|s| s.frames.len()))
+            .fold(1, usize::max);
         Ok(Self {
             meshes,
             motions,
             ptcls,
             shapes,
+            frames,
         })
     }
 
     /// How many frames its longest part plays, one at least.
     pub fn frames(&self) -> usize {
-        let motions = self.motions.iter().map(|m| m.frames as usize);
-        let ptcls = self.ptcls.iter().map(|p| p.frames.len());
-        let shapes = self.shapes.iter().map(|s| s.frames.len());
-        motions.chain(ptcls).chain(shapes).fold(1, usize::max)
+        self.frames
     }
 }
 
@@ -467,46 +472,64 @@ fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
             });
         }
     }
-    let index_ids = |ids: &[u16]| {
-        let mut map = std::collections::HashMap::with_capacity(ids.len());
-        for (j, &id) in ids.iter().enumerate() {
-            map.entry(id).or_insert(j);
-        }
-        map
+    let maps: Vec<_> = if extended {
+        let index_ids = |ids: &[u16]| {
+            let mut map = std::collections::HashMap::with_capacity(ids.len());
+            for (j, &id) in ids.iter().enumerate() {
+                map.entry(id).or_insert(j);
+            }
+            map
+        };
+        raw.iter().map(|f| index_ids(&f.ids)).collect()
+    } else {
+        Vec::new()
     };
-    let maps: Vec<_> = raw.iter().map(|f| index_ids(&f.ids)).collect();
     let mut frames = Vec::with_capacity(raw.len());
     for (index, pf) in raw.iter().enumerate() {
-        let next_idx = (index + 1).min(raw.len() - 1);
-        let last_idx = index.saturating_sub(1);
-        let (next, next_map) = (&raw[next_idx], &maps[next_idx]);
-        let (last, last_map) = (&raw[last_idx], &maps[last_idx]);
         let mut out = Vec::with_capacity(pf.pos.len());
-        for k in 0..pf.pos.len() {
-            let pos = pf.pos[k];
-            let (mut dpos, mut way, mut dage, mut dsize) = (Vec3::ZERO, Vec3::ZERO, 0.0, 0.0);
-            if let Some(&id) = pf.ids.get(k) {
-                if let Some(&j) = next_map.get(&id) {
-                    dpos = next.pos[j] - pos;
-                    way = dpos;
-                    dsize = next.size[j] - pf.size[k];
-                    dage = next.age[j] - pf.age[k];
+        if extended {
+            let next_idx = (index + 1).min(raw.len() - 1);
+            let last_idx = index.saturating_sub(1);
+            let (next, next_map) = (&raw[next_idx], &maps[next_idx]);
+            let (last, last_map) = (&raw[last_idx], &maps[last_idx]);
+            for k in 0..pf.pos.len() {
+                let pos = pf.pos[k];
+                let (mut dpos, mut way, mut dage, mut dsize) = (Vec3::ZERO, Vec3::ZERO, 0.0, 0.0);
+                if let Some(&id) = pf.ids.get(k) {
+                    if let Some(&j) = next_map.get(&id) {
+                        dpos = next.pos[j] - pos;
+                        way = dpos;
+                        dsize = next.size[j] - pf.size[k];
+                        dage = next.age[j] - pf.age[k];
+                    }
+                    if way == Vec3::ZERO
+                        && let Some(&j) = last_map.get(&id)
+                    {
+                        way = pos - last.pos[j];
+                    }
                 }
-                if way == Vec3::ZERO
-                    && let Some(&j) = last_map.get(&id)
-                {
-                    way = pos - last.pos[j];
-                }
+                out.push(Particle {
+                    pos,
+                    dpos,
+                    way,
+                    age: pf.age[k],
+                    dage,
+                    size: pf.size[k],
+                    dsize,
+                });
             }
-            out.push(Particle {
-                pos,
-                dpos,
-                way,
-                age: pf.age[k],
-                dage,
-                size: pf.size[k],
-                dsize,
-            });
+        } else {
+            for k in 0..pf.pos.len() {
+                out.push(Particle {
+                    pos: pf.pos[k],
+                    dpos: Vec3::ZERO,
+                    way: Vec3::ZERO,
+                    age: pf.age[k],
+                    dage: 0.0,
+                    size: pf.size[k],
+                    dsize: 0.0,
+                });
+            }
         }
         frames.push(out);
     }
@@ -551,21 +574,6 @@ fn motion(r: &mut Reader) -> Result<Motion> {
                 Quat::IDENTITY,
                 m.w_axis.truncate(),
             );
-        }
-        if lx < 1e-8 || ly < 1e-8 || lz < 1e-8 || m.determinant().abs() <= 1e-12 {
-            return m;
-        }
-        let (scale, rotation, translation) = m.to_scale_rotation_translation();
-        if scale.is_finite() && rotation.is_finite() && translation.is_finite() {
-            let rebuilt = Mat4::from_scale_rotation_translation(scale, rotation, translation);
-            let close =
-                |a: Vec3, b: Vec3| (a - b).abs().max_element() <= 1e-5 * b.length().max(1e-6);
-            if close(rebuilt.x_axis.truncate(), m.x_axis.truncate())
-                && close(rebuilt.y_axis.truncate(), m.y_axis.truncate())
-                && close(rebuilt.z_axis.truncate(), m.z_axis.truncate())
-            {
-                return rebuilt;
-            }
         }
         m
     };

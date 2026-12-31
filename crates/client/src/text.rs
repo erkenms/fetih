@@ -43,24 +43,40 @@ struct Letter {
 /// Those parsed, for every screen: parsing Arial takes longer than loading a map's ground.
 static PARSED: Mutex<BTreeMap<&str, Arc<fontdue::Font>>> = Mutex::new(BTreeMap::new());
 
+#[derive(Clone, Copy)]
+struct SizeMetrics {
+    ascent: f32,
+    capital_height: f32,
+    zero_ymin: f32,
+    zero_height: f32,
+}
+
 #[derive(Default)]
 struct Kept {
     count: usize,
-    /// By the size's bits.
+    /// Two-generation run cache: when `runs` fills, it rotates into `prev_runs` instead of
+    /// wiping everything in one frame.
     runs: HashMap<u32, HashMap<Box<str>, Run>>,
+    prev_runs: HashMap<u32, HashMap<Box<str>, Run>>,
     /// By the width's and the size's bits.
-    wraps: HashMap<(u32, u32), HashMap<Box<str>, Vec<String>>>,
+    wraps: HashMap<(u32, u32), HashMap<Box<str>, Arc<[String]>>>,
+    prev_wraps: HashMap<(u32, u32), HashMap<Box<str>, Arc<[String]>>>,
+    /// Cached font metrics per `px.to_bits()`.
+    metrics: HashMap<u32, SizeMetrics>,
+    /// Reusable scratch buffer for uncached dynamic strings (FPS, ping, coordinates).
+    scratch: Vec<Glyph>,
 }
 
 impl Kept {
-    /// More than any screen has: words that change, as counts and chat do, would pile up.
-    const MOST: usize = 4096;
+    /// Rotate generations instead of a sudden full-cache wipe.
+    const HALF: usize = 2048;
 
-    /// Makes room for one more.
     fn add(&mut self) {
         self.count += 1;
-        if self.count > Self::MOST {
-            *self = Self::default();
+        if self.count > Self::HALF {
+            self.prev_runs = std::mem::take(&mut self.runs);
+            self.prev_wraps = std::mem::take(&mut self.wraps);
+            self.count = 1;
         }
     }
 }
@@ -166,30 +182,43 @@ impl Font {
         self.face(letter).0.metrics_indexed(letter.id, px)
     }
 
-    /// Gives `then` the words laid out at `px`.
-    fn run<T>(&self, s: &str, px: f32, then: impl FnOnce(&mut Run) -> T) -> T {
-        let mut kept = self.kept.borrow_mut();
-        let known = kept.runs.get_mut(&px.to_bits());
-        if let Some(run) = known.and_then(|runs| runs.get_mut(s)) {
-            return then(run);
+    fn size_metrics(&self, px: f32) -> SizeMetrics {
+        let bits = px.to_bits();
+        if let Some(&m) = self.kept.borrow().metrics.get(&bits) {
+            return m;
         }
-        let mut run = Run {
-            glyphs: Vec::new(),
-            width: 0.0,
-            ink: (f32::MAX, f32::MIN),
-            atlas: None,
+        let ascent = self
+            .face
+            .0
+            .horizontal_line_metrics(px)
+            .map_or(px, |m| m.ascent);
+        let capital_height = self.metrics(self.glyph('H'), px).height as f32;
+        let zero = self.metrics(self.glyph('0'), px);
+        let m = SizeMetrics {
+            ascent,
+            capital_height,
+            zero_ymin: zero.ymin as f32,
+            zero_height: zero.height as f32,
         };
+        self.kept.borrow_mut().metrics.insert(bits, m);
+        m
+    }
+
+    fn layout_into(&self, s: &str, px: f32, glyphs: &mut Vec<Glyph>) -> (f32, (f32, f32)) {
+        glyphs.clear();
+        let mut width = 0.0;
+        let mut ink = (f32::MAX, f32::MIN);
         let mut last = None;
         for letter in s.chars().map(|c| self.glyph(c)) {
             let kern = self.kern(last.replace(letter), letter, px);
-            run.width += kern;
+            width += kern;
             let m = self.metrics(letter, px);
             let left = m.xmin as f32;
             if m.width > 0 && m.height > 0 {
-                run.ink.0 = run.ink.0.min(run.width + left);
-                run.ink.1 = run.ink.1.max(run.width + left + m.width as f32);
+                ink.0 = ink.0.min(width + left);
+                ink.1 = ink.1.max(width + left + m.width as f32);
             }
-            run.glyphs.push(Glyph {
+            glyphs.push(Glyph {
                 letter,
                 kern,
                 advance: m.advance_width,
@@ -198,15 +227,60 @@ impl Font {
                 size: Vec2::new(m.width as f32, m.height as f32),
                 uv: [0.0; 4],
             });
-            run.width += m.advance_width;
+            width += m.advance_width;
         }
+        (width, ink)
+    }
+
+    /// Gives `then` the words laid out at `px`.
+    fn run<T>(&self, s: &str, px: f32, then: impl FnOnce(&mut Run) -> T) -> T {
+        let bits = px.to_bits();
+        let mut kept = self.kept.borrow_mut();
+        if let Some(run) = kept.runs.get_mut(&bits).and_then(|runs| runs.get_mut(s)) {
+            return then(run);
+        }
+        if let Some((k, run)) = kept
+            .prev_runs
+            .get_mut(&bits)
+            .and_then(|runs| runs.remove_entry(s))
+        {
+            kept.add();
+            let entry = kept.runs.entry(bits).or_default().entry(k).or_insert(run);
+            return then(entry);
+        }
+        let mut glyphs = Vec::with_capacity(s.len());
+        let (width, ink) = self.layout_into(s, px, &mut glyphs);
+        let run = Run {
+            glyphs,
+            width,
+            ink,
+            atlas: None,
+        };
         kept.add();
-        let runs = kept.runs.entry(px.to_bits()).or_default();
+        let runs = kept.runs.entry(bits).or_default();
         then(runs.entry(s.into()).or_insert(run))
     }
 
     pub fn width(&self, s: &str, px: f32) -> f32 {
-        self.run(s, px, |run| run.width)
+        let bits = px.to_bits();
+        {
+            let kept = self.kept.borrow();
+            if let Some(run) = kept
+                .runs
+                .get(&bits)
+                .and_then(|runs| runs.get(s))
+                .or_else(|| kept.prev_runs.get(&bits).and_then(|runs| runs.get(s)))
+            {
+                return run.width;
+            }
+        }
+        let mut width = 0.0;
+        let mut last = None;
+        for letter in s.chars().map(|c| self.glyph(c)) {
+            width += self.kern(last.replace(letter), letter, px);
+            width += self.metrics(letter, px).advance_width;
+        }
+        width
     }
 
     fn kern(&self, left: Option<Letter>, right: Letter, px: f32) -> f32 {
@@ -217,33 +291,87 @@ impl Font {
     }
 
     /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
-    pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
+    pub fn wrap(&self, s: &str, max: f32, px: f32) -> Arc<[String]> {
         let key = (max.to_bits(), px.to_bits());
-        if let Some(lines) = self.kept.borrow().wraps.get(&key).and_then(|w| w.get(s)) {
-            return lines.clone();
+        {
+            let mut kept = self.kept.borrow_mut();
+            if let Some(lines) = kept.wraps.get(&key).and_then(|w| w.get(s)) {
+                return Arc::clone(lines);
+            }
+            if let Some((k, lines)) = kept
+                .prev_wraps
+                .get_mut(&key)
+                .and_then(|w| w.remove_entry(s))
+            {
+                let out = Arc::clone(&lines);
+                kept.add();
+                kept.wraps.entry(key).or_default().insert(k, lines);
+                return out;
+            }
         }
-        let lines: Vec<_> = s
+        let lines: Arc<[String]> = s
             .split('\n')
             .flat_map(|line| self.wrap_line(line.trim_end_matches('\r'), max, px))
             .collect();
         let mut kept = self.kept.borrow_mut();
         kept.add();
         let wraps = kept.wraps.entry(key).or_default();
-        wraps.insert(s.into(), lines.clone());
+        wraps.insert(s.into(), Arc::clone(&lines));
         lines
     }
 
     /// The part of a line being typed that shows in `room`: from its start, unless the cursor
     /// is further.
     pub fn window(&self, s: &str, cursor: usize, px: f32, room: f32) -> std::ops::Range<usize> {
-        let (mut from, mut to) = (0, s.len());
-        while self.width(&s[from..cursor], px) > room {
-            from += s[from..].chars().next().map_or(0, char::len_utf8);
+        let mut offsets = Vec::with_capacity(s.len().min(64) + 1);
+        let mut letters = Vec::with_capacity(s.len().min(64));
+        let mut advances = Vec::with_capacity(s.len().min(64));
+        let mut kerns = Vec::with_capacity(s.len().min(64));
+        let mut last = None;
+        let mut cursor_idx = 0;
+        for (byte_idx, c) in s.char_indices() {
+            if byte_idx == cursor {
+                cursor_idx = letters.len();
+            }
+            let letter = self.glyph(c);
+            let k = self.kern(last.replace(letter), letter, px);
+            let adv = self.metrics(letter, px).advance_width;
+            offsets.push(byte_idx);
+            letters.push(letter);
+            kerns.push(k);
+            advances.push(adv);
         }
-        while self.width(&s[from..to], px) > room {
-            to -= s[..to].chars().next_back().map_or(0, char::len_utf8);
+        if cursor >= s.len() {
+            cursor_idx = letters.len();
         }
-        from..to
+        offsets.push(s.len());
+
+        let mut from_idx = 0;
+        let mut prefix_w = 0.0f32;
+        for i in 0..cursor_idx {
+            if i > 0 {
+                prefix_w += kerns[i];
+            }
+            prefix_w += advances[i];
+        }
+        while from_idx < cursor_idx && prefix_w > room {
+            prefix_w -= advances[from_idx];
+            from_idx += 1;
+            if from_idx < cursor_idx {
+                prefix_w -= kerns[from_idx];
+            }
+        }
+        let mut to_idx = from_idx;
+        let mut shown_w = 0.0f32;
+        while to_idx < letters.len() {
+            let add = advances[to_idx] + if to_idx > from_idx { kerns[to_idx] } else { 0.0 };
+            if shown_w + add > room {
+                break;
+            }
+            shown_w += add;
+            to_idx += 1;
+        }
+        offsets[from_idx]..offsets[to_idx]
     }
 
     pub fn fit(&self, text: &str, width: f32, px: f32) -> f32 {
@@ -322,27 +450,34 @@ impl Font {
     /// that words side by side stand on one line.
     pub fn ink_center(&self, s: &str, size: f32, dpi: f32) -> Vec2 {
         let px = size * dpi;
-        let baseline = self
-            .face
-            .0
-            .horizontal_line_metrics(px)
-            .map_or(px, |m| m.ascent)
-            .round();
+        let sm = self.size_metrics(px);
+        let baseline = sm.ascent.round();
         let (lo, hi) = self.run(s, px, |run| run.ink);
-        let capital = self.metrics(self.glyph('H'), px).height as f32;
-        Vec2::new((lo + hi) / 2.0, baseline - capital / 2.0) / dpi
+        Vec2::new((lo + hi) / 2.0, baseline - sm.capital_height / 2.0) / dpi
     }
 
     /// Where the figures' ink starts and ends below `draw`'s top, at `size` px.
     pub fn figures(&self, size: f32) -> (f32, f32) {
-        let ascent = self
-            .face
-            .0
-            .horizontal_line_metrics(size)
-            .map_or(size, |m| m.ascent);
-        let m = self.metrics(self.glyph('0'), size);
-        let bottom = ascent - m.ymin as f32;
-        (bottom - m.height as f32, bottom)
+        let sm = self.size_metrics(size);
+        let bottom = sm.ascent - sm.zero_ymin;
+        (bottom - sm.zero_height, bottom)
+    }
+
+    fn populate_uvs(&self, gfx: &mut Gfx, glyphs: &mut [Glyph], px: f32) -> u32 {
+        loop {
+            let atlas = gfx.glyph_atlas();
+            for g in glyphs.iter_mut().filter(|g| g.size.min_element() > 0.0) {
+                let face = self.face(g.letter);
+                g.uv = gfx.glyph_uv(face.1, px, g.letter.id, || {
+                    let (m, coverage) = face.0.rasterize_indexed(g.letter.id, px);
+                    let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();
+                    (m.width as u32, m.height as u32, pixels)
+                });
+            }
+            if gfx.glyph_atlas() == atlas {
+                return atlas;
+            }
+        }
     }
 
     /// Writes `s` at `size` px with its top left at `pos`, rasterized for `dpi`.
@@ -359,11 +494,7 @@ impl Font {
         let slides = f.sliding && size <= SLIDING_PX;
         let px = if slides { SLIDING_PX } else { size } * dpi;
         let shrunk = size * dpi / px;
-        let ascent = self
-            .face
-            .0
-            .horizontal_line_metrics(px)
-            .map_or(px, |m| m.ascent);
+        let ascent = self.size_metrics(px).ascent;
         // Whole pixels: between two, a thin stem fades.
         let whole = |v: f32| if slides { v } else { v.round() };
         let from = if slides {
@@ -376,15 +507,7 @@ impl Font {
         self.run(s, px, |run| {
             let atlas = Some(gfx.glyph_atlas());
             if run.atlas != atlas {
-                for g in run.glyphs.iter_mut().filter(|g| g.size.min_element() > 0.0) {
-                    let face = self.face(g.letter);
-                    g.uv = gfx.glyph_uv(face.1, px, g.letter.id, || {
-                        let (m, coverage) = face.0.rasterize_indexed(g.letter.id, px);
-                        let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();
-                        (m.width as u32, m.height as u32, pixels)
-                    });
-                }
-                run.atlas = atlas;
+                run.atlas = Some(self.populate_uvs(gfx, &mut run.glyphs, px));
             }
             let quads = run.glyphs.iter().filter_map(|g| {
                 x += g.kern;
@@ -395,5 +518,45 @@ impl Font {
             });
             f.quad_list(GLYPH_ATLAS, quads, color);
         });
+    }
+
+    /// Draws a frequently changing string (such as live FPS/ping/coordinates) without inserting it
+    /// into the persistent run cache.
+    pub fn draw_uncached(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        s: &str,
+        pos: Vec2,
+        size: f32,
+        color: [f32; 4],
+        dpi: f32,
+    ) {
+        let slides = f.sliding && size <= SLIDING_PX;
+        let px = if slides { SLIDING_PX } else { size } * dpi;
+        let shrunk = size * dpi / px;
+        let ascent = self.size_metrics(px).ascent;
+        let whole = |v: f32| if slides { v } else { v.round() };
+        let from = if slides {
+            pos * dpi
+        } else {
+            (Vec2::new(pos.x, f.snap_point(pos).y) * dpi).round()
+        };
+        let mut x = 0.0;
+        let baseline = whole(ascent);
+        let mut kept = self.kept.borrow_mut();
+        let mut glyphs = std::mem::take(&mut kept.scratch);
+        drop(kept);
+        self.layout_into(s, px, &mut glyphs);
+        self.populate_uvs(gfx, &mut glyphs, px);
+        let quads = glyphs.iter().filter_map(|g| {
+            x += g.kern;
+            let at = from + Vec2::new(whole(x) + g.left, baseline + g.top) * shrunk;
+            x += g.advance;
+            let shown = g.size.min_element() > 0.0;
+            shown.then(|| (crate::gfx::corners(at / dpi, g.size * shrunk / dpi), g.uv))
+        });
+        f.quad_list(GLYPH_ATLAS, quads, color);
+        self.kept.borrow_mut().scratch = glyphs;
     }
 }

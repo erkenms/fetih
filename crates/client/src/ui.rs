@@ -859,7 +859,7 @@ mod inventory_tests {
         };
         let font = &game.ui.font;
         assert_eq!(
-            font.wrap("Çalışma\r\n\nPuanı\n", 120., PX),
+            &*font.wrap("Çalışma\r\n\nPuanı\n", 120., PX),
             ["Çalışma", "", "Puanı", ""]
         );
         let mut lines = Vec::new();
@@ -2250,7 +2250,7 @@ impl Question {
         Self {
             bottom,
             scale,
-            rows,
+            rows: rows.to_vec(),
             at: (center - size / 2.0).round(),
             size,
         }
@@ -2918,6 +2918,14 @@ impl Ui {
             return Some(self.bar_at());
         }
         if window != "0" {
+            let mut buf = [0u8; 32];
+            if 2 + window.len() <= buf.len() {
+                buf[0] = b'0';
+                buf[1] = b'-';
+                buf[2..2 + window.len()].copy_from_slice(window.as_bytes());
+                let key = std::str::from_utf8(&buf[..2 + window.len()]).unwrap();
+                return Some(self.at(key)? + c.pos);
+            }
             return Some(self.at(&format!("0-{window}"))? + c.pos);
         }
         let extra = self.screen - Vec2::new(1024.0, 768.0);
@@ -2982,16 +2990,32 @@ impl Ui {
 
     /// Worn items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
     fn icon(&self, id: u32) -> Option<&str> {
+        fn icon_key(mut n: u32, buf: &mut [u8; 20]) -> &str {
+            let mut i = buf.len();
+            loop {
+                i -= 1;
+                buf[i] = b'0' + (n % 10) as u8;
+                n /= 10;
+                if n == 0 {
+                    break;
+                }
+            }
+            i -= 4;
+            buf[i..i + 4].copy_from_slice(b"item");
+            std::str::from_utf8(&buf[i..]).unwrap()
+        }
+        let mut buf = [0u8; 20];
         if rules::gear::is_steed(id) {
             return self
                 .icons
-                .first(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
+                .first(icon_key(30_000_000 + rules::gear::steed_coat(id), &mut buf))
                 .or_else(|| self.icons.first("item300000"))
                 .or_else(|| self.icons.first("itemdefault"));
         }
+        let mut buf2 = [0u8; 20];
         self.icons
-            .first(&format!("item{id}"))
-            .or_else(|| self.icons.first(&format!("item{}", 3_000_000 + id)))
+            .first(icon_key(id, &mut buf))
+            .or_else(|| self.icons.first(icon_key(3_000_000 + id, &mut buf2)))
             .or_else(|| self.icons.first("itemdefault"))
     }
 
@@ -3396,55 +3420,101 @@ impl Ui {
         {
             self.load_meshes(pen.gfx, models);
         }
-        self.layer(pen, "0-131", |ui, pen| {
-            ui.draw_sheet(pen, hero, &stats);
-            if let Some((feet, alt)) = ui.figure() {
-                figure(pen.gfx, pen.f, effects, feet, alt);
-            }
-        });
-        self.layer(pen, "0-258", |ui, pen| {
-            ui.view_window(pen);
-            if let Some(feet) = ui.view_figure() {
-                view_figure(pen.gfx, pen.f, effects, feet);
-            }
-        });
+        if self.sheet.is_some() {
+            self.layer(pen, "0-131", |ui, pen| {
+                ui.draw_sheet(pen, hero, &stats);
+                if let Some((feet, alt)) = ui.figure() {
+                    figure(pen.gfx, pen.f, effects, feet, alt);
+                }
+            });
+        }
+        if self.view_equip.is_some() {
+            self.layer(pen, "0-258", |ui, pen| {
+                ui.view_window(pen);
+                if let Some(feet) = ui.view_figure() {
+                    view_figure(pen.gfx, pen.f, effects, feet);
+                }
+            });
+        }
         if self.bag {
             self.layer(pen, "0-153", |ui, pen| ui.bag_window(pen, hero));
         }
         self.layer(pen, "0-141", Self::team_window);
-        self.layer(pen, "0-137", |ui, pen| ui.trade_window(pen, hero));
-        self.layer(pen, "0-152", Self::shop_window);
-        self.layer(pen, "0-bank", Self::bank_window);
-        self.layer(pen, "0-booth", Self::booth_window);
+        if self.trade.is_some() {
+            self.layer(pen, "0-137", |ui, pen| ui.trade_window(pen, hero));
+        }
+        if self.shop.is_some() {
+            self.layer(pen, "0-152", Self::shop_window);
+        }
+        if self.bank.is_some() {
+            self.layer(pen, "0-bank", Self::bank_window);
+        }
+        if self.booth.as_ref().is_some_and(|b| b.visible) {
+            self.layer(pen, "0-booth", Self::booth_window);
+        }
         self.layer(pen, "0-broadcast", Self::broadcast_window);
-        self.layer(pen, "0-212", Self::face_window);
-        self.layer(pen, "0-426", |ui, pen| {
-            ui.bless_window(pen, effects, models.0);
-        });
-        self.layer(pen, breed::WINDOW, |ui, pen| {
-            ui.breed_window(pen, effects, models.0);
-        });
-        self.layer(pen, "0-noble", |ui, pen| ui.noble_window(pen, woman));
+        if self.face.is_some() {
+            self.layer(pen, "0-212", Self::face_window);
+        }
+        if self.bless.is_some() {
+            self.layer(pen, "0-426", |ui, pen| {
+                ui.bless_window(pen, effects, models.0);
+            });
+        }
+        if self.breed.is_some() {
+            self.layer(pen, breed::WINDOW, |ui, pen| {
+                ui.breed_window(pen, effects, models.0);
+            });
+        }
+        if self.nobility.page.is_some() || self.held("noble-open") {
+            self.layer(pen, "0-noble", |ui, pen| ui.noble_window(pen, woman));
+        }
         self.layer(pen, "0-gift", |ui, pen| ui.gift_window(pen, woman));
-        self.layer(pen, "0-402", Self::arena_window);
-        self.layer(pen, "arena ranking", Self::arena_ranking);
-        self.layer(pen, "arena score", Self::arena_score);
-        self.layer(pen, "arena call", Self::arena_call);
-        self.layer(pen, "arena result", Self::arena_result);
-        self.layer(pen, "npc", Self::npc_dialog_window);
-        self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen));
-        self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
+        if self.arena.open.is_some() {
+            self.layer(pen, "0-402", Self::arena_window);
+        }
+        if self.arena.has_ranking() {
+            self.layer(pen, "arena ranking", Self::arena_ranking);
+        }
+        if matches!(self.arena.state, net::ArenaState::Fighting { .. }) {
+            self.layer(pen, "arena score", Self::arena_score);
+        }
+        if matches!(self.arena.state, net::ArenaState::Called { .. }) {
+            self.layer(pen, "arena call", Self::arena_call);
+        }
+        if self.arena.has_result() {
+            self.layer(pen, "arena result", Self::arena_result);
+        }
+        if self.npc_dialog.is_some() {
+            self.layer(pen, "npc", Self::npc_dialog_window);
+        }
+        if self.subclass {
+            self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen));
+        }
+        if self.quest {
+            self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
+        }
         self.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
         self.layer(pen, "pm", Self::pm_windows);
-        self.layer(pen, "path", Self::path_menu);
+        if self.path.menu_open() {
+            self.layer(pen, "path", Self::path_menu);
+        }
         self.layer(pen, "0-heart", Self::heart_window);
-        self.layer(pen, "booth start", Self::booth_start_window);
+        if self.booth_ask.is_some() {
+            self.layer(pen, "booth start", Self::booth_start_window);
+        }
         self.stack_windows(pen.f, windows);
-        self.layer(pen, "exit", Self::exit_window);
-        self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
-        self.layer(pen, "bar chooser", |ui, pen| {
-            ui.bar_chooser(pen, &hero.skills)
-        });
+        if self.exit {
+            self.layer(pen, "exit", Self::exit_window);
+        }
+        if self.chooser.is_some() {
+            self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
+        }
+        if self.bar.chooser.is_some() {
+            self.layer(pen, "bar chooser", |ui, pen| {
+                ui.bar_chooser(pen, &hero.skills)
+            });
+        }
     }
 
     fn exit_window(&mut self, pen: &mut Pen) {
@@ -3502,14 +3572,17 @@ impl Ui {
     /// Puts the layers from `first` on in the order the player opened or last touched them.
     fn stack_windows(&mut self, f: &mut Frame, first: usize) {
         let mut windows = self.layers.split_off(first);
+        self.stack
+            .retain(|&name| windows.iter().any(|w| w.name == name && !w.hot.is_empty()));
         for w in &windows {
-            let open = !w.hot.is_empty();
-            let known = self.stack.contains(&w.name);
-            if open && !known {
+            if !w.hot.is_empty() && !self.stack.contains(&w.name) {
                 self.stack.push(w.name);
-            } else if !open && known {
-                self.stack.retain(|&name| name != w.name);
             }
+        }
+        let open_count = windows.iter().filter(|w| !w.hot.is_empty()).count();
+        if open_count <= 1 {
+            self.layers.extend(windows);
+            return;
         }
         let (Some(draws), Some(hot)) = (
             windows.first().map(|w| w.draws.start),
@@ -3558,12 +3631,35 @@ impl Ui {
 
     /// A menu button and its word, in the language played in.
     fn menu_button(&self, pen: &mut Pen, art: &str, at: Vec2, held: bool) {
-        let path = format!("art/menu_{art}.png");
+        let static_pair = match art {
+            "status" => Some(("art/menu_status.png", "menu_status")),
+            "items" => Some(("art/menu_items.png", "menu_items")),
+            "quest" => Some(("art/menu_quest.png", "menu_quest")),
+            "trade" => Some(("art/menu_trade.png", "menu_trade")),
+            "team" => Some(("art/menu_team.png", "menu_team")),
+            "arena" => Some(("art/menu_arena.png", "menu_arena")),
+            "peace" => Some(("art/menu_peace.png", "menu_peace")),
+            "social" => Some(("art/menu_social.png", "menu_social")),
+            "pk" => Some(("art/menu_pk.png", "menu_pk")),
+            "pk_team" => Some(("art/menu_pk_team.png", "menu_pk_team")),
+            "capture" => Some(("art/menu_capture.png", "menu_capture")),
+            _ => None,
+        };
+        let owned_path;
+        let owned_key;
+        let (path, word_key) = match static_pair {
+            Some(pair) => pair,
+            None => {
+                owned_path = format!("art/menu_{art}.png");
+                owned_key = format!("menu_{art}");
+                (owned_path.as_str(), owned_key.as_str())
+            }
+        };
         let tint = if held { MENU_HELD } else { WHITE };
-        if !pen.tinted(&path, at, kit::BUTTON, tint) {
+        if !pen.tinted(path, at, kit::BUTTON, tint) {
             return;
         }
-        let word = data::text(&format!("menu_{art}"));
+        let word = data::text(word_key);
         let px = self.title.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
         let (_, bottom) = self.title.figures(px);
         let x = (kit::BUTTON.x - self.title.width(word, px)) / 2.0;
@@ -5769,7 +5865,7 @@ impl Ui {
 
         let mut text_lines = Vec::new();
         for line in &dlg.dialog.text {
-            text_lines.extend(self.font.wrap(&line.say(), text_w, PX));
+            text_lines.extend(self.font.wrap(&line.say(), text_w, PX).iter().cloned());
         }
         // `CDlgTask::InitTaskDialog` clamps to y >= 104 (0x68) before the first link or input,
         // regardless of whether a face is shown.
@@ -7442,16 +7538,36 @@ impl Ui {
         fps: u32,
         dpi: f32,
     ) {
+        use std::fmt::Write as _;
         let pen = &mut Pen::new(gfx, f, dpi);
-        let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
-        let mut s = data::text("status_line").to_owned();
-        for part in [format!("{},{}", cell.x, cell.y), ping, fps.to_string()] {
-            s = s.replacen("%s", &part, 1);
+        let mut s = String::with_capacity(48);
+        let mut rest = data::text("status_line");
+        for i in 0..3 {
+            let Some((head, tail)) = rest.split_once("%s") else {
+                break;
+            };
+            s.push_str(head);
+            match i {
+                0 => {
+                    let _ = write!(&mut s, "{},{}", cell.x, cell.y);
+                }
+                1 => match ping {
+                    Some(ms) => {
+                        let _ = write!(&mut s, "{ms} ms");
+                    }
+                    None => s.push('–'),
+                },
+                _ => {
+                    let _ = write!(&mut s, "{fps}");
+                }
+            }
+            rest = tail;
         }
+        s.push_str(rest);
         let at = Vec2::new(5.0, 2.0);
         let strip = 2.0 * at + Vec2::new(self.font.width(&s, PX) + 1.0, PX + 3.0);
         pen.fill(Vec2::ZERO, strip, [0.0, 0.0, 0.0, 0.8]);
-        pen.shaded(&self.font, &s, at, 1.0, PX, MSG_BODY);
+        pen.shaded_uncached(&self.font, &s, at, 1.0, PX, MSG_BODY);
     }
 
     pub fn role_name_width(&self, text: &str, px: f32) -> f32 {
@@ -7645,7 +7761,7 @@ impl Ui {
         for (i, line) in lines.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
             let color = if titled && i == 0 { MSG_BODY } else { WHITE };
             let wrapped = self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX);
-            rows.extend(wrapped.into_iter().map(|line| (line, color)));
+            rows.extend(wrapped.iter().cloned().map(|line| (line, color)));
         }
         let widths = (rows.iter()).map(|(line, _)| self.font.width(line, MAGIC_TIP_PX));
         let text_w = widths.fold(0.0, f32::max);
@@ -8022,10 +8138,11 @@ impl Ui {
         let mut rows = Vec::new();
         let mut text_w = 0.0f32;
         for (line, color, gain) in lines {
-            for line in self.font.wrap(line, TIP_WRAP, TIP_PX) {
+            let wrapped = self.font.wrap(line, TIP_WRAP, TIP_PX);
+            for line in wrapped.iter() {
                 let whole = format!("{line}{}", change(*gain));
                 text_w = text_w.max(self.font.width(&whole, TIP_PX));
-                rows.push((line, *color, *gain));
+                rows.push((line.clone(), *color, *gain));
             }
         }
         let height = (rows.len() as f32 * TIP_LINE + 8.0).max(84.0);

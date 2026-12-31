@@ -1231,6 +1231,18 @@ impl Hero {
         Ok(())
     }
 
+    /// Returns the model that `draw_pose` selected for this hero (either the departing mount
+    /// animation model during a vault, or `model`).
+    pub fn drawn_model<'a>(&'a mut self, model: &'a mut Model) -> &'a mut Model {
+        match &mut self.mount_anim {
+            Some(MountAnim::Vault {
+                departing: Some(dep),
+                ..
+            }) => dep.as_mut(),
+            _ => model,
+        }
+    }
+
     pub fn draw_pose<'a>(
         &'a mut self,
         now: f64,
@@ -1239,10 +1251,11 @@ impl Hero {
         world: &World,
     ) -> (&'a mut Model, Pose) {
         // An order may have come since the update.
-        if (self.shown).is_some_and(|(was, _)| was != self.pose(now, model, db).action) {
-            self.note_clip(now, db, model);
-        }
         let mut pose = self.pose(now, model, db);
+        if (self.shown).is_some_and(|(was, _)| was != pose.action) {
+            self.note_clip(now, db, model);
+            pose = self.pose(now, model, db);
+        }
         pose.now = now;
         match self.mount_anim {
             Some(MountAnim::Drop(drop)) if self.mounted => {
@@ -2442,18 +2455,18 @@ impl Hero {
             );
             self.passes = passes;
             self.face(facing(land - from));
+            let ms = model.frames(&db.vfs, db, JUMP) as f32 * frame_ms;
             self.act = Act::Jump {
                 action: JUMP,
                 landing: None,
                 origin: from,
                 to,
                 start: now,
-                ms: model.frames(&db.vfs, db, JUMP) as f32 * frame_ms,
+                ms,
                 frame_ms,
                 heights: [h(self.cell), h(end), peak],
                 round: None,
             };
-            let ms = model.frames(&db.vfs, db, JUMP) as f32 * frame_ms;
             self.cylinder.pause(now, now + f64::from(ms));
             self.follow(now, world);
             return Some(JUMP);

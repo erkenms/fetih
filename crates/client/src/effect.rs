@@ -979,13 +979,7 @@ fn draw_parts(
                 }
                 let base = scratch.verts.len();
                 for v in &mesh.vertices {
-                    let bone = |b: u32| {
-                        scratch
-                            .bones
-                            .get(b as usize)
-                            .copied()
-                            .unwrap_or(mesh.initial)
-                    };
+                    let bone = |b: u32| scratch.bones.get(b as usize).unwrap_or(&mesh.initial);
                     let p = if v.weights[0] + v.weights[1] > 0.0 {
                         let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
                         if v.weights[1] > 0.0 {

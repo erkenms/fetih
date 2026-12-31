@@ -297,11 +297,83 @@ impl Frame {
         self.vertices.len()
     }
 
+    pub fn index_count(&self) -> usize {
+        self.indices.len()
+    }
+
     /// Makes the quads from vertex `from` on black, `dark` where they were solid, and moves them.
     pub fn blacken(&mut self, from: usize, by: Vec2, dark: f32) {
         for v in &mut self.vertices[from..] {
             (v.pos[0], v.pos[1]) = (v.pos[0] + by.x, v.pos[1] + by.y);
             v.color = [0.0, 0.0, 0.0, dark * v.color[3]];
+        }
+    }
+
+    /// Stamps 24 blackened, offset copies of the geometry emitted since `(v0, i0, d0)` for each
+    /// `(ring, reach, dark)` in `rings` (8 directions per ring), replacing the original un-offset
+    /// copy in-place with the first pass so the caller's draw closure runs once instead of 24×.
+    pub fn stamp_shadow(
+        &mut self,
+        v0: usize,
+        i0: usize,
+        d0: usize,
+        off: Vec2,
+        rings: [(f32, f32, f32); 3],
+    ) {
+        let v1 = self.vertices.len();
+        let i1 = self.indices.len();
+        let d1 = self.draws.len();
+        if v0 == v1 || i0 == i1 || d0 == d1 {
+            return;
+        }
+        let v_len = v1 - v0;
+        let i_len = i1 - i0;
+        let d_len = d1 - d0;
+        self.vertices.reserve(v_len * 23);
+        self.indices.reserve(i_len * 23);
+        self.draws.reserve(d_len * 23);
+        let mut first_pass = None;
+        for (ring, reach, dark) in rings {
+            for k in 0..8 {
+                let turn = (k as f32 + ring) * std::f32::consts::FRAC_PI_4;
+                let shift = off + Vec2::from_angle(turn) * reach;
+                if first_pass.is_none() {
+                    first_pass = Some((shift, dark));
+                    continue;
+                }
+                let base_v = self.vertices.len();
+                let delta_v = (base_v - v0) as u32;
+                let base_i = self.indices.len();
+                for j in v0..v1 {
+                    let mut v = self.vertices[j];
+                    v.pos[0] += shift.x;
+                    v.pos[1] += shift.y;
+                    v.color = [0.0, 0.0, 0.0, dark * v.color[3]];
+                    self.vertices.push(v);
+                }
+                for j in i0..i1 {
+                    self.indices.push(self.indices[j] + delta_v);
+                }
+                for j in d0..d1 {
+                    let mut d = self.draws[j];
+                    d.first = base_i as u32 + (d.first - i0 as u32);
+                    if let Some(prev) = self.draws.last_mut()
+                        && prev.kind == d.kind
+                        && prev.clamp_uv == d.clamp_uv
+                        && prev.place == d.place
+                        && prev.first + prev.count == d.first
+                        && &self.names[prev.name.0 as usize..prev.name.1 as usize]
+                            == &self.names[d.name.0 as usize..d.name.1 as usize]
+                    {
+                        prev.count += d.count;
+                    } else {
+                        self.draws.push(d);
+                    }
+                }
+            }
+        }
+        if let Some((shift, dark)) = first_pass {
+            self.blacken(v0, shift, dark);
         }
     }
 
@@ -1289,7 +1361,6 @@ impl Pipelines {
         );
         let waters = module([COMMON, WATER, CLOUDS].concat());
         let on_ground = (waters.clone(), layout(&[texture, scene, mask, sampler]));
-        let on_noise = on_ground.clone();
         let on_water = (waters.clone(), layout(&[water, scene, mask, sampler]));
         let alone = (waters, layout(&[]));
         // In the order they're made: first what the first screen is drawn with, last what's rare.
@@ -1354,10 +1425,10 @@ impl Pipelines {
             corners: WATER_QUADS,
             ..screen(onto)
         };
-        let cloud_shade = later(&on_noise, "cloud_lut", screen(&[CLOUD_SHADE]));
-        let water_sky = later(&on_noise, "sky_lut", screen(&[WATER_SKY]));
+        let cloud_shade = later(&on_ground, "cloud_lut", screen(&[CLOUD_SHADE]));
+        let water_sky = later(&on_ground, "sky_lut", screen(&[WATER_SKY]));
         let prepare_water = later(&on_ground, "prepare", quads(&[CLASSES]));
-        let waves = later(&on_noise, "waves", quads(&WAVE_FORMATS));
+        let waves = later(&on_ground, "waves", quads(&WAVE_FORMATS));
         let depth = |compare, face, read_mask, write_mask| {
             Some(wgpu::DepthStencilState {
                 format: DEPTH,
@@ -1584,6 +1655,8 @@ pub struct Gfx {
     repeat: wgpu::BindGroup,
     layers: Vec<Layer>,
     textures: HashMap<String, Slot>,
+    /// Number of entries in `textures` currently in `Slot::Loading`.
+    loading_count: usize,
     /// Textures made so far, which tells them apart.
     made: u32,
     requests: Sender<String>,
@@ -1599,6 +1672,10 @@ pub struct Gfx {
     water_sky: Clouds,
     water_quads: Vec<[f32; 2]>,
     water_quads_buf: wgpu::Buffer,
+    /// Cache key `(map, origin_bits, scale_bits, viewport)` for `water_quads_buf`.
+    water_quads_key: Option<(net::MapId, [u32; 2], u32, (u32, u32))>,
+    /// Scratch buffer for uploading `Place::STILL` + `frame.places` without per-frame allocation.
+    places_scratch: Vec<Place>,
     /// Whether the current viewport overlaps any water cell.
     pub water_in_view: bool,
     /// The map whose water mask is up, and the mask.
@@ -1633,7 +1710,7 @@ pub struct Gfx {
     waiting: u64,
     /// The windows shown, by name, with the last tick each was, as one shown stays, and since
     /// when it is.
-    windows: HashMap<String, (u64, f64)>,
+    windows: HashMap<&'static str, (u64, f64)>,
     clock: f64,
     /// Whether frames follow each other closely enough for a window to fade in.
     flowing: bool,
@@ -1643,7 +1720,7 @@ const WINDOW_FADE_MS: f64 = 110.0;
 
 /// Where a window's draws begin in a [`Frame`], to take them back while it waits for a picture.
 pub struct Window {
-    name: String,
+    name: &'static str,
     waiting: u64,
     draws: usize,
     vertices: usize,
@@ -1663,7 +1740,7 @@ const PIPELINE_THREADS: usize = if WEB { 0 } else { 3 };
 const LOADERS: usize = if WEB { 0 } else { 4 };
 /// The floats of the shaders' `Scene`.
 const SCENE_FLOATS: usize = 40;
-const ATLAS_SIZE: u32 = 1024;
+const ATLAS_SIZE: u32 = 2048;
 pub const GLYPH_ATLAS: &str = "glyph_atlas";
 const WATER_BLOCK: u32 = 4;
 /// The clouds' pictures, in texels; the shaders name them too.
@@ -1894,27 +1971,61 @@ impl GroundCache {
         let mut moved = alive;
         let mut change = |quad: &[Vertex; 4], classify: bool| {
             let r = bounds(quad, camera);
-            ground.push(r);
+            if !alive {
+                ground.push(r);
+            }
             if classify && clip(r, size).is_some() {
                 let [x0, y0, x1, y1] = r;
                 water.push([x0 - reach.x, y0 - reach.y, x1 + reach.x, y1 + reach.y]);
             }
         };
+        let mut by_id: Option<HashMap<u32, Vec<usize>>> = None;
         for tile in &self.tiles {
             let (group, quad) = tile;
-            if let Some(i) = old_tiles[next..].iter().position(|old| old == tile) {
-                next += i + 1;
-                used[next - 1] = true;
+            if let Some(old) = old_tiles.get(next)
+                && old == tile
+            {
+                used[next] = true;
+                next += 1;
                 continue;
             }
-            // A layer behind the ground that rolls or follows the view.
-            let near = |old: &[Vertex; 4]| {
-                let by = Vec2::from_slice(&old[0].pos) - Vec2::from_slice(&quad[0].pos);
-                by.abs().max_element() < 32.0
-            };
-            let same =
-                |(i, (g, old)): (usize, &(u32, [Vertex; 4]))| !used[i] && g == group && near(old);
-            if let Some(i) = old_tiles.iter().enumerate().position(same) {
+            let index = by_id.get_or_insert_with(|| {
+                let mut map: HashMap<u32, Vec<usize>> = HashMap::with_capacity(old_tiles.len());
+                for (i, (g, _)) in old_tiles.iter().enumerate() {
+                    if !used[i] {
+                        map.entry(*g).or_default().push(i);
+                    }
+                }
+                map
+            });
+            let mut exact = None;
+            let mut near_hit = None;
+            if let Some(candidates) = index.get(group) {
+                for &i in candidates {
+                    if used[i] {
+                        continue;
+                    }
+                    let old = &old_tiles[i].1;
+                    if old == quad {
+                        exact = Some(i);
+                        break;
+                    }
+                    if near_hit.is_none() {
+                        let by = Vec2::from_slice(&old[0].pos) - Vec2::from_slice(&quad[0].pos);
+                        if by.abs().max_element() < 32.0 {
+                            near_hit = Some(i);
+                        }
+                    }
+                }
+            }
+            if let Some(i) = exact {
+                used[i] = true;
+                if i >= next {
+                    next = i + 1;
+                }
+                continue;
+            }
+            if let Some(i) = near_hit {
                 used[i] = true;
                 moved = true;
                 change(&old_tiles[i].1, false);
@@ -1938,8 +2049,44 @@ impl GroundCache {
             self.row = view.at.y + top + rows;
             self.stale -= rows;
         }
+        let merge = |mut rects: Vec<Rect>| {
+            loop {
+                let mut changed = false;
+                let mut i = 0;
+                while i < rects.len() {
+                    let mut j = i + 1;
+                    while j < rects.len() {
+                        let (a, b) = (rects[i], rects[j]);
+                        let combined =
+                            if a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3] {
+                                Some(a)
+                            } else if b[0] <= a[0] && b[1] <= a[1] && b[2] >= a[2] && b[3] >= a[3] {
+                                Some(b)
+                            } else if a[1] == b[1] && a[3] == b[3] && a[0] <= b[2] && b[0] <= a[2] {
+                                Some([a[0].min(b[0]), a[1], a[2].max(b[2]), a[3]])
+                            } else if a[0] == b[0] && a[2] == b[2] && a[1] <= b[3] && b[1] <= a[3] {
+                                Some([a[0], a[1].min(b[1]), a[2], a[3].max(b[3])])
+                            } else {
+                                None
+                            };
+                        if let Some(m) = combined {
+                            rects[i] = m;
+                            rects.swap_remove(j);
+                            changed = true;
+                        } else {
+                            j += 1;
+                        }
+                    }
+                    i += 1;
+                }
+                if !changed {
+                    break;
+                }
+            }
+            rects
+        };
         let settle = |rects: Vec<Rect>, zero: &mut IVec2| {
-            let rects: Vec<Rect> = rects.into_iter().filter_map(|r| clip(r, size)).collect();
+            let rects = merge(rects.into_iter().filter_map(|r| clip(r, size)).collect());
             let area = |r: &Rect| i64::from(r[2] - r[0]) * i64::from(r[3] - r[1]);
             if rects.iter().map(area).sum::<i64>() * 4 < area(&all) * 3 {
                 return rects;
@@ -1948,6 +2095,7 @@ impl GroundCache {
             vec![all]
         };
         if alive {
+            ground.clear();
             ground.push(all);
         }
         Redraw {
@@ -2180,6 +2328,9 @@ fn buffer(device: &wgpu::Device, usage: wgpu::BufferUsages, size: u64) -> wgpu::
 
 /// Writes `data` at the start of `to`, or of a larger buffer in its place.
 fn fill(device: &wgpu::Device, queue: &wgpu::Queue, to: &mut wgpu::Buffer, data: &[u8]) {
+    if data.is_empty() {
+        return;
+    }
     if data.len() as u64 > to.size() {
         *to = buffer(device, to.usage(), data.len().next_power_of_two() as u64);
     }
@@ -2282,8 +2433,10 @@ fn begin(
         Some(_) => wgpu::StoreOp::Discard,
         None => wgpu::StoreOp::Store,
     };
-    let attach = |&view| {
-        Some(wgpu::RenderPassColorAttachment {
+    let mut attachments = [const { None }; 3];
+    debug_assert!(views.len() <= attachments.len());
+    for (slot, &view) in attachments.iter_mut().zip(views) {
+        *slot = Some(wgpu::RenderPassColorAttachment {
             view,
             depth_slice: None,
             resolve_target,
@@ -2291,12 +2444,12 @@ fn begin(
                 load: clear.map_or(wgpu::LoadOp::Load, wgpu::LoadOp::Clear),
                 store,
             },
-        })
-    };
+        });
+    }
     encoder
         .begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(label),
-            color_attachments: &views.iter().map(attach).collect::<Vec<_>>(),
+            color_attachments: &attachments[..views.len()],
             depth_stencil_attachment: depth.map(|view| wgpu::RenderPassDepthStencilAttachment {
                 view,
                 depth_ops: Some(wgpu::Operations {
@@ -2415,6 +2568,7 @@ impl Gfx {
             repeat: sampler_group(wgpu::AddressMode::Repeat),
             layers: Vec::new(),
             textures: HashMap::from([(GLYPH_ATLAS.to_string(), atlas_slot)]),
+            loading_count: 0,
             made: 0,
             requests,
             jobs,
@@ -2429,6 +2583,8 @@ impl Gfx {
             water_sky: clouds(WATER_SKY_SIZE, WATER_SKY),
             water_quads: Vec::new(),
             water_quads_buf: buffer(&device, wgpu::BufferUsages::VERTEX, 4096),
+            water_quads_key: None,
+            places_scratch: Vec::new(),
             water_in_view: true,
             water_mask: None,
             noise_group: reads(&device, &layouts.texture, &[&noise]),
@@ -2512,10 +2668,20 @@ impl Gfx {
         self.upload_levels(key, &Levels::rgba(img));
     }
 
+    fn insert_slot(&mut self, key: String, slot: Slot) {
+        let now_loading = matches!(slot, Slot::Loading);
+        let was_loading = matches!(self.textures.insert(key, slot), Some(Slot::Loading));
+        match (was_loading, now_loading) {
+            (false, true) => self.loading_count += 1,
+            (true, false) => self.loading_count -= 1,
+            _ => {}
+        }
+    }
+
     pub fn upload_levels(&mut self, key: &str, levels: &Levels) {
         let size = Vec2::new(levels.width as f32, levels.height as f32);
         let slot = self.slot(levels, size, WHOLE, false);
-        self.textures.insert(key.to_string(), slot);
+        self.insert_slot(key.to_string(), slot);
     }
 
     /// Which glyph atlas this is: a glyph's place holds until it changes.
@@ -2577,33 +2743,49 @@ impl Gfx {
     }
 
     pub fn remove(&mut self, key: &str) {
-        self.textures.remove(key);
-    }
-
-    fn count(&self, which: fn(&Slot) -> bool) -> usize {
-        self.textures.values().filter(|s| which(s)).count()
+        if matches!(self.textures.remove(key), Some(Slot::Loading)) {
+            self.loading_count -= 1;
+        }
     }
 
     pub fn textures(&self) -> usize {
-        self.count(|s| matches!(s, Slot::Ready { .. }))
+        self.textures
+            .values()
+            .filter(|s| matches!(s, Slot::Ready { .. }))
+            .count()
     }
 
     pub fn loading(&self) -> usize {
-        self.count(|s| matches!(s, Slot::Loading))
+        self.loading_count
     }
 
     pub fn receive(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let budget_start = (self.tick > 0).then(std::time::Instant::now);
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut uploaded = 0usize;
         while let Ok((path, img)) = self.loaded.try_recv() {
             let slot = match img {
                 Some((levels, size, uv)) => self.slot(&levels, size, uv, true),
                 None => Slot::Missing,
             };
-            self.textures.insert(path, slot);
+            self.insert_slot(path, slot);
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                uploaded += 1;
+                if let Some(start) = budget_start
+                    && uploaded >= 2
+                    && start.elapsed().as_micros() >= 4_000
+                {
+                    break;
+                }
+            }
         }
-        if self.tick > 180 && self.tick.is_multiple_of(60) {
+        const EVICT_TICKS: u64 = 3600;
+        if self.tick > EVICT_TICKS && self.tick.is_multiple_of(120) {
             let tick = self.tick;
             self.textures.retain(
-                |_, s| !matches!(s, Slot::Ready { used, file: true, .. } if tick - *used > 180),
+                |_, s| !matches!(s, Slot::Ready { used, file: true, .. } if tick - *used > EVICT_TICKS),
             );
             self.windows.retain(|_, (shown, _)| tick - *shown <= 1);
         }
@@ -2619,7 +2801,7 @@ impl Gfx {
             Some(Slot::Missing) => return None,
             Some(Slot::Loading) => {}
             None => {
-                self.textures.insert(path.to_string(), Slot::Loading);
+                self.insert_slot(path.to_string(), Slot::Loading);
                 let _ = self.requests.send(path.to_string());
             }
         }
@@ -2636,9 +2818,9 @@ impl Gfx {
     }
 
     /// Starts window `name` in `f`, a frame of quads over the world: see [`Gfx::end_window`].
-    pub fn begin_window(&self, f: &Frame, name: &str) -> Window {
+    pub fn begin_window(&self, f: &Frame, name: &'static str) -> Window {
         Window {
-            name: name.to_string(),
+            name,
             waiting: self.waiting,
             draws: f.draws.len(),
             vertices: f.vertices.len(),
@@ -3000,8 +3182,8 @@ impl Gfx {
             let limit = self.device.limits().max_texture_dimension_2d;
             let (w, h) = targets.shadows.as_ref().map_or((0, 0), |s| s.size);
             let extent = |v: f32, previous: u32| {
-                let need = (v.ceil() as u32 + 20).next_multiple_of(128).min(limit);
-                if (need..=need + 128).contains(&previous) {
+                let need = (v.ceil() as u32 + 20).next_multiple_of(256).min(limit);
+                if (need..=need + 256).contains(&previous) {
                     previous
                 } else {
                     need
@@ -3021,8 +3203,12 @@ impl Gfx {
             [to, [filter, radius, mask_scale.x, mask_scale.y]]
         };
         for (n, (camera, frame)) in layers.iter().enumerate() {
-            let places = [&[Place::STILL], &*frame.places].concat();
+            self.places_scratch.clear();
+            self.places_scratch.push(Place::STILL);
+            self.places_scratch.extend_from_slice(&frame.places);
+            let places = std::mem::take(&mut self.places_scratch);
             self.upload_layer(n, frame, bytemuck::cast_slice(&places));
+            self.places_scratch = places;
             let cam = camera_uniform(camera.origin, camera.scale);
             let to = &self.layers[n].eye.camera;
             self.queue.write_buffer(to, 0, bytemuck::cast_slice(&cam));
@@ -3090,8 +3276,8 @@ impl Gfx {
         let from = camera.origin * Vec2::new(1.0, 2.0);
         let span = Vec2::new(size.0 as f32, size.1 as f32 * 2.0) / camera.scale;
         let (mut shade_stale, mut shade_min) = (false, Vec2::ZERO);
-        // The finish always reads them; without clouds they change nothing.
-        if finish && !skip_world {
+        // The finish only reads cloud_shade when clouds are enabled.
+        if finish && !skip_world && self.look.clouds > 0.0 {
             let clouds = &mut self.cloud_shade.view;
             (shade_stale, shade_min) = clouds.show(from, span, camera.scale, self.now);
         } else if finish {
@@ -3108,8 +3294,8 @@ impl Gfx {
         let ground = frame.ground.filter(|_| water).unwrap_or(0);
         let ground = ground.min(frame.draws.len());
         let flat = |d: &Draw| {
-            use Kind::{Orb, OrbShield, Soft, SoftAdd, Sprite, XpLiquid};
-            matches!(d.kind, Sprite | Orb | OrbShield | XpLiquid | Soft | SoftAdd)
+            use Kind::{Soft, SoftAdd, Sprite};
+            matches!(d.kind, Sprite | Soft | SoftAdd)
         };
         let ground_2d = water && frame.draws[..ground].iter().all(flat);
         let at = (camera.origin * camera.scale).round().as_ivec2();
@@ -3151,9 +3337,18 @@ impl Gfx {
         };
         if water {
             let mask = self.water_mask.as_ref().unwrap();
-            water_block_quads(&mask.wet, camera, size, &mut self.water_quads);
-            let quads = bytemuck::cast_slice(&self.water_quads);
-            fill(&self.device, &self.queue, &mut self.water_quads_buf, quads);
+            let key = (
+                mask.map,
+                [camera.origin.x.to_bits(), camera.origin.y.to_bits()],
+                camera.scale.to_bits(),
+                size,
+            );
+            if self.water_quads_key != Some(key) {
+                self.water_quads_key = Some(key);
+                water_block_quads(&mask.wet, camera, size, &mut self.water_quads);
+                let quads = bytemuck::cast_slice(&self.water_quads);
+                fill(&self.device, &self.queue, &mut self.water_quads_buf, quads);
+            }
             // Another step is another scale, for which it's all drawn again anyway.
             if targets
                 .prepared
@@ -3201,6 +3396,13 @@ impl Gfx {
         self.queue
             .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
 
+        for &(_, frame) in layers {
+            for d in &frame.draws {
+                if let Some(Slot::Ready { used, .. }) = self.textures.get_mut(frame.texture(d)) {
+                    *used = self.tick;
+                }
+            }
+        }
         let shown: Vec<Shown> = layers
             .iter()
             .enumerate()
@@ -3474,10 +3676,19 @@ impl Gfx {
         let mut pass = begin(encoder, "Reflections", onto, NOTHING, None, None);
         self.bind_layer(&mut pass, world.n, &self.layers[world.n].eye);
         pass.set_pipeline(&self.pipelines.draws[&(Kind::Reflection, 1)]);
+        let mut last_tex: Option<&wgpu::BindGroup> = None;
+        let mut last_clamp: Option<bool> = None;
         for (i, range, place) in &world.frame.reflections {
             if let Some(group) = world.textures[*i] {
-                pass.set_bind_group(1, group, &[]);
-                pass.set_bind_group(2, self.sampler(world.frame.draws[*i].clamp_uv), &[]);
+                if !last_tex.is_some_and(|t| std::ptr::eq(t, group)) {
+                    last_tex = Some(group);
+                    pass.set_bind_group(1, group, &[]);
+                }
+                let clamp = world.frame.draws[*i].clamp_uv;
+                if last_clamp != Some(clamp) {
+                    last_clamp = Some(clamp);
+                    pass.set_bind_group(2, self.sampler(clamp), &[]);
+                }
                 let place = place * COPIES;
                 pass.draw_indexed(range.clone(), 0, place..place + 1);
             }
@@ -4144,12 +4355,6 @@ fn downwind() -> mat2x2<f32> {
     return mat2x2<f32>(vec2<f32>(along.x, -along.y), vec2<f32>(along.y, along.x));
 }
 
-/// 1 on land, 0 on the map's water.
-fn dry(w: vec2<f32>) -> f32 {
-    let uv = clamp((water_cell(w) + 0.5) / scene.map.zw, vec2<f32>(0.0), vec2<f32>(1.0));
-    return 1.0 - step(0.1, textureSampleLevel(mask, smp, uv, 0.0).r);
-}
-
 /// How much sand the wind has picked up by `w`: precomputed per map cell into `carried_tex`.
 fn carried(w: vec2<f32>) -> f32 {
     let uv = clamp((water_cell(w) + 0.5) / scene.map.zw, vec2<f32>(0.0), vec2<f32>(1.0));
@@ -4649,25 +4854,28 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
     if !has_veil || max(veil_over.r, max(veil_over.g, veil_over.b)) > 0.002 {
         let p = vec2<i32>(at);
         let hi = vec2<i32>(textureDimensions(world)) - 1;
-        let e = textureSampleLevel(world, smp, at / size, 0.0).rgb;
-        var wcol = e;
         // The view left behind goes out of focus in an arrival's gust, the new one comes into it;
         // what's out of focus needs no sharpening.
         let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, come) * pow(1.0 - gone, 2.0);
+        var wcol: vec3<f32>;
         if soft > 0.01 {
             wcol = focusing(at, size, soft);
-        } else if scene.look.w > 0.0 {
-            let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
-            let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
-            let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
-            let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
-            let mn = min(min(b, d), min(f, h));
-            let mx = max(max(b, d), max(f, h));
-            let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
-            let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
-            let lobes = max(-hit_min, hit_max);
-            let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
-            wcol = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+        } else {
+            let e = textureSampleLevel(world, smp, at / size, 0.0).rgb;
+            wcol = e;
+            if scene.look.w > 0.0 {
+                let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
+                let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
+                let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
+                let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
+                let mn = min(min(b, d), min(f, h));
+                let mx = max(max(b, d), max(f, h));
+                let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
+                let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
+                let lobes = max(-hit_min, hit_max);
+                let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
+                wcol = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
+            }
         }
 
         // A shaken view smears along its travel.
@@ -4683,9 +4891,11 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
         }
 
         let w = world_at(at);
-        let shade = textureSampleLevel(cloud_shade, smp, (vec2<f32>(w.x, w.y * 2.0) - scene.shade.xy) * scene.shade.zw, 0.0);
-        wcol = wcol * (shade.rgb * (255.0 / 239.0))
-            + vec3<f32>(0.5, 0.55, 0.66) * (dot(wcol, vec3<f32>(0.2126, 0.7152, 0.0722)) * shade.a);
+        if scene.look.y > 0.0 {
+            let shade = textureSampleLevel(cloud_shade, smp, (vec2<f32>(w.x, w.y * 2.0) - scene.shade.xy) * scene.shade.zw, 0.0);
+            wcol = wcol * (shade.rgb * (255.0 / 239.0))
+                + vec3<f32>(0.5, 0.55, 0.66) * (dot(wcol, vec3<f32>(0.2126, 0.7152, 0.0722)) * shade.a);
+        }
         if scene.sun.w > 0.0 {
             wcol = daylight(wcol, at, size, w, t);
         }
@@ -5487,14 +5697,14 @@ fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
 }
 
 fn sample(uv: vec2<f32>) -> vec4<f32> {
-    // Half a level sharper than plain trilinear, which reads soft.
-    let linear = textureSampleBias(tex, smp, uv, -0.5);
     let dims = vec2<f32>(textureDimensions(tex));
-    let st = uv * dims;
+    let dx = dpdx(uv);
+    let dy = dpdy(uv);
     // Texels per screen pixel; near 1:1 the stretched kernel would only blur.
-    let footprint = max(length(dpdx(st)), length(dpdy(st)));
+    let footprint = max(length(dx * dims), length(dy * dims));
     if footprint > 0.75 || dims.x < 2.0 || cam.options.x < 0.5 {
-        return linear;
+        // Half a level sharper than plain trilinear (2^-0.5 == 0.70710678).
+        return textureSampleGrad(tex, smp, uv, dx * 0.70710678, dy * 0.70710678);
     }
     return easu(uv, dims);
 }
