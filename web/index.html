@@ -56,7 +56,7 @@
     </span>
   </div>
   <header>
-    <h1>Fetih</h1>
+    <h1>Fetih <small lang="en">Online</small></h1>
   </header>
   <nav aria-label="{{ t.menu }}">
     {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/download", t.download), ("/register", t.register)] if not (email and url == "/register") %}

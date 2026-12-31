@@ -70,11 +70,32 @@ h1 {
 
 @supports (background-clip: text) {
   h1 {
-    background: linear-gradient(var(--parchment), var(--gold) 40%, var(--earth) 54%, var(--gold) 72%, var(--parchment));
+    background: linear-gradient(var(--parchment), var(--gold) 40%, var(--earth) 54%, var(--gold) 72%, var(--parchment)) 0 0 / 100% 1em no-repeat;
     background-clip: text;
     color: transparent;
   }
 }
+
+h1 small {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  margin-top: .3em;
+  color: var(--parchment);
+  font-size: .31em;
+  font-weight: 700;
+  letter-spacing: .34em;
+}
+
+h1 small::before, h1 small::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold));
+}
+
+/* Takes back the space after the last letter. */
+h1 small::after { margin-left: -.34em; transform: scaleX(-1); }
 
 nav, h2 {
   display: flex;
