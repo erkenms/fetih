@@ -2425,8 +2425,8 @@ pub struct Ui {
     pub(crate) casts: HashMap<u32, (f64, f64)>,
     /// The hero's skills it can't cast whether or not they are cool.
     pub(crate) lacks: HashMap<u32, Lack>,
-    /// When Shadow Step's shadow goes, while it stands.
-    pub(crate) shadow_until: Option<f64>,
+    /// The skills that end what they began when cast again: from when, and until when.
+    pub(crate) again: Vec<(u32, f64, f64)>,
     /// Its ninja went through an enemy just now: a Q opens a wound.
     pub(crate) pierced: bool,
     /// Its warrior parried a heavy blow just now: Dash stuns.
@@ -2793,7 +2793,7 @@ impl Ui {
             gliding: false,
             casts: HashMap::new(),
             lacks: HashMap::new(),
-            shadow_until: None,
+            again: Vec::new(),
             pierced: false,
             parried: false,
             lets_go: false,
@@ -4099,12 +4099,9 @@ impl Ui {
             pen.outline(at, size, kit::BRASS);
             pen.outline(at + 1.0, size - 2.0, kit::BRASS);
         }
-        let shadow = self
-            .shadow_until
-            .filter(|_| id == crate::skill::SHADOW_STEP)
-            .filter(|_| (self.casts.get(&id)).is_none_or(|&(_, ready)| ready <= now));
-        if let Some(until) = shadow.filter(|&until| now < until) {
-            // Pressed again, it goes back: how long it still can.
+        let again = (self.again.iter()).find(|a| a.0 == id && (a.1..a.2).contains(&now));
+        if let Some(&(_, _, until)) = again {
+            // How long it can still be cast again.
             pen.outline(at, size, kit::BRASS);
             pen.outline(at + 1.0, size - 2.0, kit::BRASS);
             let secs = ((until - now) / 1000.0).ceil().to_string();

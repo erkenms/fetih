@@ -2882,6 +2882,30 @@ give = { attack_speed = 9, physical_attack_percent = 5, defense_percent = -8, da
 at = [3280, -1066]
 links = ["super_cyclone"]
 
+[skipping_blade]
+skill = "skipping_blade"
+for = "intern_trojan"
+at = [2310, -1090]
+links = ["trojan"]
+
+[swallow_return]
+skill = "swallow_return"
+for = "intern_trojan"
+at = [2505, -1085]
+links = ["skipping_blade"]
+
+[pounce]
+skill = "pounce"
+for = "intern_trojan"
+at = [2470, -1260]
+links = ["skipping_blade"]
+
+[buried_blade]
+skill = "buried_blade"
+for = "intern_trojan"
+at = [2680, -1240]
+links = ["swallow_return", "pounce"]
+
 [eagle_eye]
 skill = "eagle_eye"
 for = "intern_pirate"

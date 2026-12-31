@@ -484,6 +484,10 @@ impl Monster {
         self.hull = hull.into();
     }
 
+    pub fn facing(&self) -> f32 {
+        self.facing
+    }
+
     pub fn dir(&self) -> u8 {
         crate::role::dir(self.facing)
     }
@@ -669,7 +673,8 @@ impl Monster {
         felt
     }
 
-    /// Takes a blow, turning toward its source when given.
+    /// Takes a blow, rocked by its source when given: only the server turns it, so that its back
+    /// is where it seems.
     pub fn hurt(
         &mut self,
         now: f64,
@@ -684,10 +689,6 @@ impl Monster {
         }
         self.hp = self.hp.saturating_sub(damage);
         if let Some(from) = from.filter(|&from| self.pos != from) {
-            self.aim = facing(from - self.pos);
-            if !self.kind.guard {
-                self.facing = self.aim;
-            }
             if !self.kind.immovable() {
                 self.knock = ((self.pos - from).normalize_or_zero(), now);
             }

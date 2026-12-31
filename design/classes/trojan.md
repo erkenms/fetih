@@ -38,28 +38,31 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 - **BreathFocus**: A skill that misses has a 50-70% chance to give back half its mana.
 - **MortalStrike**: While SuperCyclone lasts, your blows have a 25-45% chance to strike all enemies in front of you for 200-300% damage.
 
+## Daggers
+
+**Whose back do you see?** A form of his own, not a class: with daggers in hand he has these four, and Hercules and BloodDebt stay. Every number is a first guess.
+
+| Key | Skill | What it does | Wait |
+|---|---|---|---|
+| Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 3 paces behind the last one and lies there for 6 seconds. | 11-7 s |
+| W | SwallowReturn | Drop a dagger at your feet and run 30-50% faster for 3 seconds. It lies there for 6 seconds; cast again to fly back to it. | 16-12 s |
+| E | Pounce | Spring up to 8 paces to an enemy's back, or to a dagger of yours on the ground. | 14-10 s |
+| R | BuriedBlade | Drive a dagger into an enemy within 3 paces for 160-240% damage and leave it there. For 6 seconds each of your blows from behind drives it deeper, up to 5 times. Then, or when you cast again, it is torn out for the same damage and 40-60% more for each time. If the enemy dies first, the dagger falls to the ground. | 80-60 s |
+
+- Taking up a dagger, by Pounce or SwallowReturn, makes Pounce ready again.
+- Backstab stays as it is (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
+- R is about one enemy and its back. No spin and no rain of daggers: with W and E that would be Katarina whole.
+- The daggers on the ground, in the air and in a back are the one from his hand.
+- The ninja goes *back* to where she was, the assassin *calls* his knives, and he goes to where his daggers lie.
+- Everybody sees the daggers. The answers: stand on the one on the ground, put your back to a wall, and with one in your back keep your face to him.
+- No hiding and no robbing: together with this they are too much.
+
 ## Want
 
 He plays on six keys, risking his life inside the fight so BloodDebt pays it back among many enemies.
 
 - In a camp he opens BloodDebt just before the great blow, not after. Measured with a trojan of 42 at its last level: beside one bandit he lost 50 and got 10 back, among three 175 and 105, among seven 491 and 441.
-- **Daggers are a form of his own**, not a class. See below.
 - **The answer to him**: go away while he remembers, or kill him with one blow.
-
-### Daggers
-
-**Whose back do you see?** Not built; every number is a first guess. FastBlade wants a blade and ScentSword a sword, so with two daggers his Q is empty now. With a dagger in hand he can choose these two; his other keys stay.
-
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 3 paces behind the last one and lies there for 6 seconds. | 11-7 s |
-| E | Pounce | Spring up to 8 paces to an enemy's back, or to a dagger of yours on the ground. Taking up the dagger makes Pounce ready again. | 14-10 s |
-
-- Backstab stays as it is (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
-- An enemy slashed by Pounce takes a third of the damage from the next ones for 2 seconds.
-- The ninja goes *back* to where she was, the assassin *calls* his knives, and he goes *forward* to his.
-- Everybody sees the dagger on the ground. The answer: stand on it and wait, or put your back to a wall.
-- No hiding and no robbing: together with this they are too much.
 
 ## Weak
 

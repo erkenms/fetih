@@ -3324,6 +3324,15 @@ impl Hero {
         }
     }
 
+    /// Makes a dash under way land on `to`. Whether there is one.
+    pub fn lands_on(&mut self, to: IVec2) -> bool {
+        let Act::Dash { to: end, leap, .. } = &mut self.act else {
+            return false;
+        };
+        (*end, *leap) = (to, leap.map(|(from, _)| (from, to)));
+        true
+    }
+
     /// Where a dash under way lands.
     pub fn dash_dest(&self) -> Option<IVec2> {
         match self.act {

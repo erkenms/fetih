@@ -5,6 +5,22 @@
 name = "DeathBlow"
 about = "Leap up to {distance} paces onto an enemy for {share}% damage, up to twice that the less HP it has left. If it dies, DeathBlow is ready again."
 
+[skipping_blade]
+name = "SkippingBlade"
+about = "With a dagger: throw one at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. For {secs} seconds you can Pounce to it."
+
+[swallow_return]
+name = "SwallowReturn"
+about = "With a dagger: leave one where you stand and run {bonus}% faster for {secs} seconds. Cast it again within {times} seconds to fly back to the dagger."
+
+[pounce]
+name = "Pounce"
+about = "With a dagger: spring up to {distance} paces to an enemy's back, or to a dagger of yours on the ground. Taking up a dagger makes Pounce ready again."
+
+[buried_blade]
+name = "BuriedBlade"
+about = "With a dagger: drive one into an enemy up to {distance} paces away for {share}% damage. For {secs} seconds each of your blows from behind drives it deeper. Then, or when you cast this again, you tear it out for {share}% damage and {close}% more for each blow that drove it, up to {times}. If the enemy dies first, the dagger falls to the ground."
+
 [hercules]
 name = "Hercules"
 about = "Spin and strike all enemies within {range} paces for {share}% damage."

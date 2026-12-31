@@ -1,0 +1,263 @@
+//! The trojan's daggers: on the ground, in an enemy, and his ways to them.
+
+use std::collections::HashMap;
+
+use glam::{IVec2, Vec2};
+
+use crate::gfx::{self, Frame, Gfx};
+use crate::hero::Hero;
+use crate::monster::Monster;
+use crate::role::ItemMesh;
+use crate::skill;
+use crate::world::World;
+use crate::{Aim, Game, Placed, Target, online};
+
+/// How much of it the ground hides.
+const SUNK: f32 = 0.15;
+const FALL_MS: f64 = 260.0;
+/// How long a thrown one takes to turn over.
+const SPIN_MS: f64 = 180.0;
+
+/// The models of the daggers out of their heroes' hands, by item.
+pub(crate) type Models = HashMap<u32, Option<ItemMesh>>;
+
+/// Hero `by`'s dagger in an enemy.
+pub(crate) struct Buried {
+    by: u32,
+    pub(crate) on: net::Target,
+    gear: u32,
+    depth: u32,
+    since: f64,
+}
+
+/// Where Pounce at `aim` lands from `from`, and its leap.
+pub(crate) fn pounce_way(
+    world: &World,
+    hero: &Hero,
+    monsters: &[Monster],
+    peers: &[online::Peer],
+    from: IVec2,
+    aim: Aim,
+) -> Option<(IVec2, Option<(IVec2, IVec2)>)> {
+    let (at, front) = match aim {
+        Aim::Ground(at) => {
+            let to = at.round().as_ivec2();
+            return Some((to, (to != from).then_some((from, to))));
+        }
+        Aim::Hero => (hero.cell, hero.facing()),
+        Aim::Role(Target::Monster(i)) => monsters.get(i).map(|m| (m.cell, m.facing()))?,
+        Aim::Role(Target::Peer(id)) => {
+            (peers.iter().find(|p| p.id == id)).map(|p| (p.hero.cell, p.hero.facing()))?
+        }
+    };
+    let to = rules::skill::back_of(at, front, |c| world.walkable(c))?;
+    Some((to, (to != from).then_some((from, to))))
+}
+
+impl Game {
+    /// The hero's own dagger on the ground under the mouse.
+    pub(crate) fn dagger_at(&self, p: Vec2) -> Option<&Placed> {
+        let at = self.world.cell_at(p);
+        self.placed.iter().find(|placed| {
+            skill::leaves_dagger(placed.skill)
+                && placed.by == self.online.id
+                && rules::geo::within(placed.cell.as_vec2(), at, skill::DAGGER_REACH)
+        })
+    }
+
+    fn return_dagger(&self) -> Option<&Placed> {
+        (self.placed.iter()).find(|p| p.skill == skill::SWALLOW_RETURN && p.by == self.online.id)
+    }
+
+    /// The skills that end what they began when cast again: from when, and until when.
+    pub(crate) fn again(&self) -> Vec<(u32, f64, f64)> {
+        let shadow = (self.status.buffs.iter())
+            .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
+            .map(|buff| (buff.0, self.ready_at(buff.0), buff.2));
+        let lasts = |id, secs: fn(&skill::Rank) -> u32, since: f64| {
+            let (_, _, rank) = self.spell_rank(id)?;
+            let until = since + f64::from(secs(rank)) * 1000.0;
+            Some((id, since + skill::STEP_BACK_MS, until))
+        };
+        let back = (self.return_dagger())
+            .and_then(|p| lasts(skill::SWALLOW_RETURN, |rank| rank.times, p.since));
+        let buried = (self.buried.iter())
+            .find(|b| b.by == self.online.id)
+            .and_then(|b| lasts(skill::BURIED_BLADE, |rank| rank.step_secs, b.since));
+        [shadow, back, buried].into_iter().flatten().collect()
+    }
+
+    /// Swallow's Return again: the hero flies back to its dagger. Whether one lies there.
+    pub(crate) fn fly_back(&mut self, now: f64) -> bool {
+        let Some((cell, since)) = self.return_dagger().map(|p| (p.cell, p.since)) else {
+            return false;
+        };
+        if now < since + skill::STEP_BACK_MS || self.status.held(now) || self.hero.dead() {
+            return true;
+        }
+        if now < self.next_cast {
+            self.steps_back = Some(skill::SWALLOW_RETURN);
+            return true;
+        }
+        self.spell = None;
+        let aim = net::Aim::Ground(cell.as_vec2().to_array());
+        self.send_cast(skill::SWALLOW_RETURN, aim);
+        self.flies_to(None, cell, now);
+        self.chanted(now, skill::STEP, skill::CAST_MS);
+        true
+    }
+
+    /// The hero or a `peer` flies back to its dagger at `cell`.
+    pub(crate) fn flies_to(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
+        let (hero, model) = match peer {
+            Some(id) => match self.online.peer_mut(id) {
+                Some(p) => (&mut p.hero, &mut p.model),
+                None => return,
+            },
+            None => (&mut self.hero, &mut self.model),
+        };
+        let way = (cell, (hero.cell != cell).then_some((hero.cell, cell)));
+        let ahead = self.world.cell_to_world(cell);
+        hero.dash(now, ahead, way, 403, &self.db, model);
+        self.sound
+            .spell(&self.vfs, "sound/jump.wav", now, peer.is_some());
+    }
+
+    /// Buried Blade again: the hero pulls its dagger out. Whether it is in an enemy.
+    pub(crate) fn pull_out(&mut self, now: f64) -> bool {
+        let own = self.buried.iter().find(|b| b.by == self.online.id);
+        let Some((on, since)) = own.map(|b| (b.on, b.since)) else {
+            return false;
+        };
+        if now >= since + skill::STEP_BACK_MS && !self.status.held(now) && !self.hero.dead() {
+            self.send_cast(skill::BURIED_BLADE, net::Aim::Role(on));
+        }
+        true
+    }
+
+    /// Loads the model of dagger `gear`, to be drawn out of a hand.
+    pub(crate) fn know_dagger(&mut self, gear: u32) {
+        if gear / 1000 == skill::DAGGER {
+            let load = || ItemMesh::load(&self.vfs, &self.db, gear);
+            self.daggers.entry(gear).or_insert_with(load);
+        }
+    }
+
+    /// Hero `by`'s dagger is `depth` deep in `on`, or out of it.
+    pub(crate) fn dagger_in(
+        &mut self,
+        (by, gear): (u32, u32),
+        on: net::Target,
+        depth: u32,
+        now: f64,
+    ) {
+        self.know_dagger(gear);
+        let old = self.buried.iter().position(|b| b.by == by);
+        let old = old.map(|i| self.buried.swap_remove(i));
+        if depth > 0 {
+            let since = old
+                .filter(|b| b.on == on && depth > 1)
+                .map_or(now, |b| b.since);
+            self.buried.push(Buried {
+                by,
+                on,
+                gear,
+                depth,
+                since,
+            });
+        }
+    }
+
+    /// The server says where the hero's Pounce lands.
+    pub(crate) fn pounce_lands(&mut self, cell: IVec2, now: f64) {
+        if self.pounced.take() == Some(cell) {
+            return;
+        }
+        if !self.hero.lands_on(cell) && self.hero.cell != cell {
+            self.hero.blink(&self.world, cell, now);
+        }
+        self.online.stands(cell);
+    }
+}
+
+/// Dagger `gear` from its point at `at` up along `up`, but for the `sunk` part of it.
+fn draw(
+    (models, gear): (&Models, u32),
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    at: Vec2,
+    up: Vec2,
+    sunk: f32,
+    depth: f32,
+) {
+    let Some(Some(model)) = models.get(&gear) else {
+        return;
+    };
+    model.stick(at, up, sunk, gfx.look(), &mut f.role);
+    for b in &f.role.batches {
+        gfx.texture_size(&b.texture);
+    }
+    f.take_role(depth);
+}
+
+/// A thrown dagger at `at`, `age` into its flight.
+pub(crate) fn draw_thrown(
+    dagger: (&Models, u32),
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    at: Vec2,
+    depth: f32,
+    age: f64,
+) {
+    let up = Vec2::from_angle((age / SPIN_MS) as f32 * std::f32::consts::TAU);
+    draw(dagger, gfx, f, at - up * 20.0, up, 0.0, depth);
+}
+
+/// A dagger that stands in the ground, or falls there from where it struck last.
+pub(crate) fn draw_fallen(
+    models: &Models,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    world: &World,
+    placed: &Placed,
+    now: f64,
+) {
+    let lies = world.cell_to_world(placed.cell);
+    let left = 1.0 - ((now - placed.since) / FALL_MS).clamp(0.0, 1.0) as f32;
+    let ground = world.point_at(placed.cell.as_vec2() + placed.toward * left);
+    let ground = if left > 0.0 { ground } else { lies };
+    let falls = placed.toward != Vec2::ZERO;
+    let high = if falls {
+        60.0 * left + 50.0 * left * (1.0 - left)
+    } else {
+        0.0
+    };
+    let at = ground - Vec2::Y * (high + world.stacked(placed.cell) as f32);
+    let turn = 0.3
+        + if falls {
+            left * std::f32::consts::TAU
+        } else {
+            0.0
+        };
+    let up = Vec2::from_angle(turn).rotate(Vec2::NEG_Y);
+    let sunk = if left > 0.0 && falls { 0.0 } else { SUNK };
+    let depth = gfx::ground_depth(ground, 0.0);
+    draw((models, placed.gear), gfx, f, at, up, sunk, depth);
+}
+
+/// A dagger in the back of one whose chest is at `chest` and who faces `front`.
+pub(crate) fn draw_buried(
+    models: &Models,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    (chest, front): (Vec2, f32),
+    layer: f32,
+    buried: &Buried,
+) {
+    let back = -crate::role::way(front);
+    let up = (back - Vec2::Y * 0.6).normalize();
+    let sunk = 0.12 + 0.08 * buried.depth as f32;
+    let depth = layer - 60.0 * back.y.signum();
+    let dagger = (models, buried.gear);
+    draw(dagger, gfx, f, chest + back * 10.0, up, sunk, depth);
+}

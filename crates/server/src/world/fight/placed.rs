@@ -13,15 +13,15 @@ const CUT_AGAIN: f64 = 1.0 / 3.0;
 
 pub(in crate::world) struct Placed {
     id: u32,
-    by: u32,
-    skill: u32,
+    pub(super) by: u32,
+    pub(super) skill: u32,
     level: usize,
     map: data::MapId,
     room: Option<u32>,
-    at: Vec2,
+    pub(super) at: Vec2,
     toward: Vec2,
     gear: u32,
-    since: f64,
+    pub(super) since: f64,
     until: f64,
     /// When rain on the ground heals next, or fire burns.
     next: f64,
@@ -33,14 +33,14 @@ pub(in crate::world) struct Placed {
 }
 
 impl Placed {
-    fn cell(&self) -> IVec2 {
+    pub(super) fn cell(&self) -> IVec2 {
         self.at.round().as_ivec2()
     }
 }
 
 impl World {
     /// Hero `by`'s skill leaves something at `at` for `ms`, in place of its oldest over `most`.
-    fn place(
+    pub(super) fn place(
         &mut self,
         (by, skill, level): (u32, u32, usize),
         (at, toward, gear): (Vec2, Vec2, u32),
@@ -76,7 +76,7 @@ impl World {
     }
 
     /// Takes away the `i`th thing placed.
-    fn lift(&mut self, i: usize, spent: bool) -> Placed {
+    pub(super) fn lift(&mut self, i: usize, spent: bool) -> Placed {
         let placed = self.placed.remove(i);
         let seen = placed.seen.iter().copied();
         let seen = seen.filter(|id| self.players.contains_key(id));

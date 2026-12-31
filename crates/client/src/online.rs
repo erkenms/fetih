@@ -1140,17 +1140,26 @@ impl Game {
                 let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
                     return;
                 };
-                let knife = weapon / 1000 == rules::gear::KNIFE;
+                let dagger = Some(weapon).filter(|id| id / 1000 == skill::DAGGER);
+                let knife = dagger.is_some() || weapon / 1000 == rules::gear::KNIFE;
                 let pose = hero.pose(start, model, &self.db);
-                let grip = model
-                    .weapon_grip(&pose, !knife)
-                    .filter(|_| skill != skill::RECALL);
+                let grip = model.weapon_grip(&pose, !knife).filter(|_| match skill {
+                    skill::RECALL => false,
+                    // On from the one it struck.
+                    skill::SKIPPING_BLADE => delay <= rules::skill::THROW_MS,
+                    _ => true,
+                });
                 let origin = grip.unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
                 arrows.push(crate::Arrow {
                     aim: Aim::Role(target),
                     from,
                     origin,
-                    art: self.effects.arrow(weapon, ammo),
+                    art: match dagger {
+                        // It sounds as a throwing knife does.
+                        Some(_) => (self.effects).arrow(rules::gear::KNIFE * 1000, 0),
+                        None => self.effects.arrow(weapon, ammo),
+                    },
+                    dagger,
                     release: start,
                     launched: true,
                     knife,
@@ -1167,6 +1176,17 @@ impl Game {
                 let cell = self.world.world_to_cell(to);
                 return self.leave_shadow(Some(by), cell, now);
             }
+            if skill == skill::SWALLOW_RETURN && aim != Aim::Hero && aim.target().is_none() {
+                let cell = self.world.world_to_cell(to);
+                return self.flies_to(Some(by), cell, now);
+            }
+            let back = (o.peers.iter().find(|p| p.id == by))
+                .filter(|_| skill == skill::POUNCE)
+                .and_then(|p| {
+                    let (hero, monsters) = (&self.hero, &self.monsters);
+                    let from = p.hero.cell;
+                    crate::daggers::pounce_way(&self.world, hero, monsters, &o.peers, from, aim)
+                });
             let Some(p) = o.peer_mut(by) else { return };
             let facing = p.hero.facing_to(to);
             let (from, aim_at) = (p.hero.cell, self.world.cell_at(to));
@@ -1186,7 +1206,9 @@ impl Game {
                 false => art.action,
             };
             let left = (p.hero.pos, p.hero.lift());
-            let way = {
+            let way = if skill == skill::POUNCE {
+                back
+            } else {
                 let ground = |c| self.world.what(c);
                 let mounted = p.hero.mounted;
                 let to = (from.as_vec2(), aim_at);
@@ -1903,6 +1925,9 @@ impl Game {
                 delay,
                 gear,
             } => {
+                if let Some([weapon, _]) = gear {
+                    self.know_dagger(weapon);
+                }
                 let leg = Some((from, delay, gear));
                 self.replay(by, (skill, level), net::Aim::Role(target), leg, now);
             }
@@ -2031,16 +2056,19 @@ impl Game {
                 gear,
                 age,
                 hits,
-            } => self.placed.push(crate::Placed {
-                id,
-                by,
-                skill,
-                cell: IVec2::from_array(cell),
-                toward: Vec2::from_array(toward),
-                gear,
-                hits,
-                since: now - f64::from(age),
-            }),
+            } => {
+                self.know_dagger(gear);
+                self.placed.push(crate::Placed {
+                    id,
+                    by,
+                    skill,
+                    cell: IVec2::from_array(cell),
+                    toward: Vec2::from_array(toward),
+                    gear,
+                    hits,
+                    since: now - f64::from(age),
+                });
+            }
             Down::KegHit { id, hits } => {
                 if let Some(keg) = self.placed.iter_mut().find(|p| p.id == id) {
                     keg.hits = hits;
@@ -2209,6 +2237,12 @@ impl Game {
                         || (m.struck > 0 && !m.blow.falls && m.blow.hall.is_none())
                 });
             }
+            Down::Buried {
+                by,
+                on,
+                gear,
+                depth,
+            } => self.dagger_in((by, gear), on, depth, now),
             Down::Flames { by, on, count } => {
                 self.flames.retain(|f| (f.0, f.1) != (by, on) && now < f.3);
                 let most = rules::skill::BURN_MS * f64::from(rules::skill::FLAME_BITES + 1);
@@ -2245,6 +2279,10 @@ impl Game {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.revive(now);
                 }
+            }
+            Down::Moved { id, cell, .. } if id == o.id => {
+                let cell = IVec2::from_array(cell);
+                self.pounce_lands(cell, now);
             }
             Down::Moved { id, cell, step } => {
                 let Some(p) = o.peer_mut(id) else { return };
@@ -2343,6 +2381,7 @@ impl Game {
                 };
                 self.others_arrows.push(crate::Arrow {
                     aim: target,
+                    dagger: None,
                     art,
                     from,
                     origin,

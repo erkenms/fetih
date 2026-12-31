@@ -2444,6 +2444,30 @@ impl ItemMesh {
         })
     }
 
+    /// Builds it as large as in a hand, its tip at `at` and the rest up along `up`, but for the
+    /// `sunk` share from the tip, which what it is in hides.
+    pub fn stick(&self, at: Vec2, up: Vec2, sunk: f32, look: &Graphics, out: &mut RoleMesh) {
+        let all = self.places.iter().flatten();
+        let (lo, hi) = all.fold((Vec3A::MAX, Vec3A::MIN), |(lo, hi), &p| {
+            (lo.min(p), hi.max(p))
+        });
+        let (mid, sunk) = ((lo + hi) / 2.0, (hi.z - lo.z) * sunk);
+        let mut curves = Curves::default();
+        for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
+            let first = out.indices.len();
+            smooth(sm, q, 1.0, look, tris, &mut curves, out, |p, uv, shade| {
+                let along = (p.z - lo.z).max(sunk) - sunk;
+                let at = at + up * along + Vec2::new(up.y, -up.x) * (p.x - mid.x);
+                Vertex {
+                    pos: [at.x, at.y, p.y - mid.y],
+                    uv: uv.into(),
+                    color: [shade, shade, shade, 1.0],
+                }
+            });
+            out.close(sm.texture.as_deref().unwrap(), first, true, false);
+        }
+    }
+
     /// Builds it as large as fits in the box at `at`, times `ease` of the part of its sides it
     /// then takes, centred, its depths around 0.
     pub fn build(

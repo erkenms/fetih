@@ -916,6 +916,8 @@ pub struct World {
     /// What skills left on the ground.
     placed: Vec<fight::Placed>,
     fires: Vec<fight::Fire>,
+    /// The daggers stuck in enemies.
+    buried: Vec<fight::Buried>,
     next_placed: u32,
     /// When teams next hear how their members are.
     teams_due: f64,
@@ -1019,6 +1021,7 @@ impl World {
             no_jump: HashSet::new(),
             placed: Vec::new(),
             fires: Vec::new(),
+            buried: Vec::new(),
             next_placed: 0,
             teams_due: 0.0,
             fallen: HashMap::new(),
@@ -4050,8 +4053,8 @@ impl World {
                     1.0
                 };
                 // A steed jumps no faster than its rider.
-                // The tree's pace and a slow are to steps, not jumps.
-                let pace = p.gifts().pace() * st.slow(now);
+                // The tree's pace, a slow and a skill's are to steps, not jumps.
+                let pace = p.gifts().pace() * st.pace(now);
                 // Allow two cell crossings to arrive together.
                 let limit = if p.dead() {
                     2.0 * GHOST_CELL_MS

@@ -1708,6 +1708,14 @@ pub enum Down {
         on: Target,
         count: u32,
     },
+    /// Hero `by`'s dagger is so deep in it, or out at 0.
+    Buried {
+        by: u32,
+        on: Target,
+        /// The dagger's item.
+        gear: u32,
+        depth: u32,
+    },
     /// It is gone; `spent` if it did its work.
     Unplaced {
         id: u32,

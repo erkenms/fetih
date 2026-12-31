@@ -2,6 +2,7 @@
 //! what they leave on heroes and monsters. A client asks to swing or cast; what comes of it is
 //! worked out here and told to everyone who sees it.
 
+mod daggers;
 mod flames;
 mod marked;
 mod placed;
@@ -18,6 +19,7 @@ use rules::status::{Poison, Status, Ult};
 use rules::tree::Gifts;
 
 use super::{Player, World};
+pub(super) use daggers::Buried;
 pub(super) use flames::Fire;
 pub(super) use placed::Placed;
 
@@ -1344,6 +1346,7 @@ impl World {
         if !self.alive(target) || !self.players.contains_key(&by) {
             return;
         }
+        self.drive_deeper(by, target);
         for edge in self.players[&by].fitted().edges.clone() {
             match edge {
                 Edge::Bleed => {
@@ -2356,8 +2359,8 @@ impl World {
             delay,
             gear,
         };
-        // Tumble's archer didn't choose its targets, nor where its knives lay.
-        if matches!(sp.id, TUMBLE | RECALL) {
+        // Its hero didn't choose their targets, nor where they lay.
+        if matches!(sp.id, TUMBLE | RECALL | SKIPPING_BLADE) {
             self.tell_near(sp.by, flight);
         } else {
             self.tell_watchers(sp.by, flight);
@@ -3090,6 +3093,11 @@ impl World {
                 return self.step_back(id, level, s, rank, shadow, now);
             }
         }
+        if skill_id == SWALLOW_RETURN && self.fly_back(id, level, now)
+            || skill_id == BURIED_BLADE && self.pull_out(id, now)
+        {
+            return;
+        }
         let st = &self.players[&id].fight.status;
         if let Some(ult) = st
             .ult
@@ -3172,10 +3180,14 @@ impl World {
 
         // Where the caster goes.
         let mounted = self.players[&id].fight.status.mounted && inv.crop().is_some();
-        let way = self.map(map).and_then(|m| {
-            let ground = |c| m.ground(c);
-            way((s.sort, rank.distance), cell, (from, spot), mounted, ground)
-        });
+        let way = if skill_id == POUNCE {
+            self.pounce_way(cell, aim)
+        } else {
+            self.map(map).and_then(|m| {
+                let ground = |c| m.ground(c);
+                way((s.sort, rank.distance), cell, (from, spot), mounted, ground)
+            })
+        };
         if s.sort == LEAP_KICK && way.is_none() {
             return;
         }
@@ -3243,6 +3255,12 @@ impl World {
         if let Some((end, _)) = way {
             spell.dest = Some(end);
             self.carry(id, end);
+        }
+        if skill_id == POUNCE {
+            return self.pounced(id, aim, now);
+        }
+        if s.sort == SKIP {
+            return self.skip_blade(&spell, rank, now);
         }
         if s.sort == MORTAL_DRAG {
             spell.dest = Some(self.walkable_line(map, cell, from - spot, DRAG_PACES));
@@ -3623,6 +3641,7 @@ impl World {
                 .or(Some(Aim::Me)),
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
+            LEAP_KICK if s.kind == POUNCE => hostile().or_else(|| self.own_dagger(id, aim)),
             LEAP_KICK if s.kind == DEATH_BLOW => hostile(),
             LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
@@ -3631,7 +3650,8 @@ impl World {
             | DRAGON_WHIRL | SET => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
-            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE => hostile(),
+            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE | SKIP
+            | STAB => hostile(),
             _ => None,
         }
     }
@@ -3851,6 +3871,8 @@ impl World {
             match sp.id {
                 _ if matches!(s.sort, SET | WALL) => return self.set_down(&sp, s, rank, now),
                 RECALL => return self.call_knives(&sp, now),
+                SKIPPING_BLADE => return self.dagger_falls(&sp, rank, now),
+                SWALLOW_RETURN => return self.leave_dagger(&sp, rank, now),
                 BLOOD_DEBT => {
                     let until = now + f64::from(rank.step_secs) * 1000.0;
                     let st = &mut self.player(by).fight.status;
@@ -4374,6 +4396,7 @@ impl World {
                     self.hold(by, target, (id, sp.level), PARRY_STUN_SECS, false, now);
                 }
             }
+            STAB if sp.settled.is_none() => self.bury(by, target, sp.level, now),
             _ if id == DEATH_BLOW => {
                 if !self.alive(target) {
                     self.player(by).fight.status.cool(DEATH_BLOW, 0.0);
@@ -4608,6 +4631,7 @@ impl World {
         self.land_due(now);
         self.placed_tick(now);
         self.burn(now);
+        self.buried_tick(now);
         let ids: Vec<u32> = self.players.keys().copied().collect();
         for id in ids {
             self.hero_tick(id, now);

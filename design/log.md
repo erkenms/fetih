@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: The trojan's daggers
+
+With daggers a trojan now has four skills of his own: SkippingBlade, SwallowReturn, Pounce and BuriedBlade. A struck monster no longer turns on the screen before it truly turns, so the back you see is its back.
+
+- SwallowReturn is the owner's: Katarina's dagger at her feet and her speed (League of Legends), and the way back of the ninja's ShadowStep.
+- BuriedBlade is the other way from Katarina: one enemy, one dagger left in its back, and what it is worth depends on where you stand. The nearest to it is Kingsbane, the rogue's in World of Warcraft, which also builds up while it lasts.
+- From the owner: no spin with daggers flying about, and the true daggers, not their icons.
+
+Scripted trojans were filmed with all four skills on the practice bandit. No person has played it, and the numbers were not measured in a camp or a duel.
+
 ## 2026-12-31: Breaking a keg
 
 Three normal hits from enemies break a keg without setting it off. Three marks show how many hits it can still take. Red marks the blast, blue shows the time left and a dark trail joins kegs that can set each other off.

@@ -115,6 +115,65 @@ percent = 100
 secs = 30
 cooldown = { base = 120000, step = -7500 }
 
+[skipping_blade]
+type = 31024
+key = "q"
+sort = 95
+target = 0
+weapon = 490
+represent = 1
+levels = 5
+power = { base = 30120, step = 15 }
+distance = 9
+range = 5
+percent = 100
+secs = 6
+times = 2
+cooldown = { base = 11000, step = -1000 }
+
+[swallow_return]
+type = 31026
+key = "w"
+sort = 94
+target = 2
+weapon = 490
+represent = 1
+levels = 5
+power = { base = 30130, step = 5 }
+percent = 100
+secs = 3
+times = 6
+cooldown = { base = 16000, step = -1000 }
+
+[pounce]
+type = 31025
+key = "e"
+sort = 91
+target = 0
+weapon = 490
+represent = 1
+levels = 5
+distance = 8
+percent = 100
+cooldown = { base = 14000, step = -1000 }
+
+[buried_blade]
+type = 31027
+key = "r"
+sort = 96
+target = 0
+weapon = 490
+represent = 1
+levels = 5
+power = { base = 30160, step = 20 }
+close = { base = 40, step = 5 }
+distance = 3
+percent = 100
+secs = 6
+times = 5
+target_delay = 200
+cooldown = { base = 80000, step = -5000 }
+
 [hercules]
 type = 1115
 key = "d"

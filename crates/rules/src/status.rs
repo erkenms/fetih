@@ -451,13 +451,15 @@ impl Status {
         damage.saturating_sub(left)
     }
 
-    /// What its slow makes of its steps' speed.
-    pub fn slow(&self, now: f64) -> f64 {
-        if now < self.slowed_until {
-            1.0 / SLOW_STEP
+    /// What its slow and SwallowReturn make of its steps' speed.
+    pub fn pace(&self, now: f64) -> f64 {
+        let swift = self.buff(SWALLOW_RETURN, now).unwrap_or(100);
+        let slow = if now < self.slowed_until {
+            SLOW_STEP
         } else {
             1.0
-        }
+        };
+        f64::from(swift) / 100.0 / slow
     }
 
     /// Clears all that ails it (Serenity, AzureShield).

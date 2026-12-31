@@ -104,6 +104,9 @@ pub const LEAP_KICK: u32 = 91;
 pub const SET: u32 = 92;
 pub const WALL: u32 = 93;
 pub const OWN: u32 = 94;
+/// Our own: a thrown dagger that skips from enemy to enemy, and a stab that leaves it in.
+pub const SKIP: u32 = 95;
+pub const STAB: u32 = 96;
 pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
 /// Strikes harder the less life its target has left, and is ready again if that kills it.
@@ -142,6 +145,34 @@ pub const POWDER_KEG: u32 = 31019;
 pub const KEG_HITS: u8 = 3;
 /// Its knives lie where they fell until called.
 pub const RECALL: u32 = 31020;
+/// The trojan's with a dagger. Those that SkippingBlade and SwallowReturn leave on the ground he
+/// can spring to with Pounce, and SwallowReturn cast again flies back to its own.
+pub const SKIPPING_BLADE: u32 = 31024;
+pub const POUNCE: u32 = 31025;
+pub const SWALLOW_RETURN: u32 = 31026;
+pub const BURIED_BLADE: u32 = 31027;
+/// How far behind the last it struck the skipping dagger falls, in cells.
+pub const SKIP_PAST: i32 = 3;
+pub const DAGGER: u32 = 490;
+/// How near one of his daggers Pounce must be aimed to spring to it, in cells.
+pub const DAGGER_REACH: i32 = 1;
+/// How long a monster takes to turn on one who sprang to its back.
+pub const POUNCED_MS: f64 = 1000.0;
+
+/// Whether skill `id` leaves a dagger that Pounce springs to.
+pub fn leaves_dagger(id: u32) -> bool {
+    matches!(id, SKIPPING_BLADE | SWALLOW_RETURN)
+}
+
+/// Where Pounce lands: beside `target`, which faces `facing`, as near its back as is `open`.
+pub fn back_of(target: IVec2, facing: f32, open: impl Fn(IVec2) -> bool) -> Option<IVec2> {
+    let off = |c| (geo::facing(target, c) - facing).rem_euclid(360.0) - 180.0;
+    (-1..=1)
+        .flat_map(|y| (-1..=1).map(move |x| target + IVec2::new(x, y)))
+        .filter(|&c| c != target && open(c))
+        .min_by(|&a, &b| off(a).abs().total_cmp(&off(b).abs()))
+}
+
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.
 pub const STEP_BACK_MS: f64 = 1000.0;
 /// How far past where a step lands it still hits, and either side, in cells.
@@ -174,7 +205,7 @@ pub fn walled(middle: Vec2, toward: Vec2, from: Vec2, to: Vec2) -> bool {
 
 /// Whether the server alone says whom it reaches.
 pub fn untold(sort: u32) -> bool {
-    matches!(sort, STEP | LEAP_KICK | SET | WALL | OWN)
+    matches!(sort, STEP | LEAP_KICK | SET | WALL | OWN | SKIP | STAB)
 }
 
 pub fn dashes(sort: u32) -> bool {
@@ -275,7 +306,8 @@ pub fn hit_ms(hit: f64, gap: f64) -> f64 {
 /// How long a spell holds its caster before it may move or strike.
 pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
     let release = match (id, sort, represent) {
-        (MORTAL_WOUND, ..) => THROW_MS,
+        (MORTAL_WOUND | SKIPPING_BLADE, ..) => THROW_MS,
+        (SWALLOW_RETURN, ..) => 0.0,
         (TWOFOLD, ..) => TWOFOLD_MS,
         (SUPER_TWOFOLD, ..) => SUPER_TWOFOLD_MS,
         (_, FOG, _) => FOG_MS,
@@ -455,7 +487,7 @@ pub const FLAME_LEAP: f32 = 4.0;
 /// Whether it reaches one flying: shot, thrown or cast, and no blow of the weapon it needs.
 pub fn reaches_up(s: &data::Skill) -> bool {
     match s.sort {
-        CANNON_BARRAGE | RADIANT_PALM => true,
+        CANNON_BARRAGE | RADIANT_PALM | SKIP => true,
         VORTEX | SPIN | LEAP_KICK => false,
         _ if s.kind == HERCULES => false,
         _ => matches!(s.weapon, 0 | 500 | 612 | 613),
@@ -485,7 +517,7 @@ pub fn harmless(s: &data::Skill) -> bool {
     match s.sort {
         HEAL | SERENITY | SHIELD_BLOCK | WALL | RIDING_SORT => true,
         STATUS => s.target != 0 || for_friends(s.kind),
-        _ => matches!(s.kind, PRAY | HEALING_RAIN),
+        _ => matches!(s.kind, PRAY | HEALING_RAIN | SWALLOW_RETURN),
     }
 }
 
@@ -535,12 +567,12 @@ pub fn set_at(from: Vec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> Vec2 {
 
 /// Skills that can be cast while moving or charging without stopping the caster.
 pub fn casts_while_moving(id: u32) -> bool {
-    id == BLOODY_SCYTHE
+    matches!(id, BLOODY_SCYTHE | SWALLOW_RETURN)
 }
 
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
-    matches!(id, FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
+    matches!(id, FLY | FATAL_STRIKE | SHURIKEN_VORTEX | SWALLOW_RETURN)
         || matches!(
             sort,
             VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG | STEP | LEAP_KICK

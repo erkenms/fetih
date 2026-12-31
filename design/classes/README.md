@@ -15,7 +15,7 @@ Each has its own page here. All have the same body (`../systems/hero.md`); gear 
 | [Pirate](pirate.md) | Both | What did you prepare? | What he set down | Built |
 | [Taoist](taoist.md), fire | Far | When do you stop feeding it? | Time | Built |
 | [Taoist](taoist.md), water | Far | Where does the water lie? | The ground | Built |
-| [Trojan](trojan.md), daggers | Close | Whose back do you see? | His daggers on the ground | Design only |
+| [Trojan](trojan.md), daggers | Close | Whose back do you see? | His daggers on the ground | Built |
 
 ## What the gear of each gives at level 1
 
@@ -82,6 +82,7 @@ What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).
 | Class | Q | W | E | R | D | F |
 |---|---|---|---|---|---|---|
 | Trojan | FastBlade / ScentSword | DeathBlow | DragonWhirl | SuperCyclone | Hercules | BloodDebt |
+| Trojan, daggers | SkippingBlade | SwallowReturn | Pounce | BuriedBlade | Hercules | BloodDebt |
 | Warrior | Dash / FlyingMoon / ViperFang | ShieldBlock / EarthSplitter | ChargingVortex | Superman | Challenge | ShieldWall / Roar |
 | Archer, bow | RapidFire | ScatterFire | StarArrow | ArrowRain | Snare | Fly |
 | Archer, knives | MortalWound | BlisteringWave | Tumble | BladeFlurry | Recall | DaggerStorm |

@@ -48,7 +48,11 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 22] = [
+pub const PICTURES: [(u32, &str); 26] = [
+    (SKIPPING_BLADE, "data/main/skill12.dds"),
+    (SWALLOW_RETURN, "data/main/skill11.dds"),
+    (POUNCE, "data/main/skill13.dds"),
+    (BURIED_BLADE, "data/main/skill3.dds"),
     (DEATH_BLOW, "data/main/skill33.dds"),
     (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
     (CHALLENGE, "data/main/magicskilltype12050.dds"),
@@ -203,6 +207,22 @@ fn dress(id: u32, art: &mut Art) {
             "sound/Hytxj.wav",
             "ws_hytxj_hit",
             "sound/boxing_h01.wav",
+        ),
+        SKIPPING_BLADE => (
+            401,
+            "",
+            "sound/handcasting.wav",
+            "sou_swo_stb",
+            "sound/tknife_m01.wav",
+        ),
+        SWALLOW_RETURN => (0, "", "sound/dropequip.wav", "", ""),
+        POUNCE => (403, "", "sound/jump.wav", "", ""),
+        BURIED_BLADE => (
+            401,
+            "",
+            "sound/knife_m01.wav",
+            "mangle-1",
+            "sound/sunder.wav",
         ),
         DEATH_BLOW => (403, "", "sound/jump.wav", "mangle-1", "sound/sunder.wav"),
         TUMBLE => (130, "", "sound/jump.wav", "Knifespin", "sound/bow2.wav"),

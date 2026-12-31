@@ -4,6 +4,22 @@
 name = "ÖlümDarbesi"
 about = "{distance} adıma kadar uzaktaki bir düşmanın üzerine atlayıp %{share} hasar verirsin; canı azaldıkça bu iki katına kadar çıkar. Düşman ölürse ÖlümDarbesi hemen yeniden hazır olur."
 
+[skipping_blade]
+name = "SekenHançer"
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer fırlatıp %{share} hasar verirsin. Hançer yakındaki {times} düşmana daha seker ve sonuncunun arkasına düşer. {secs} saniye boyunca ona Pusu ile sıçrayabilirsin."
+
+[swallow_return]
+name = "KırlangıçDönüşü"
+about = "Hançerle: durduğun yere bir hançer bırakır, {secs} saniye boyunca %{bonus} daha hızlı koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın."
+
+[pounce]
+name = "Pusu"
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmanın sırtına ya da yerdeki bir hançerine sıçrarsın. Yerden hançer alınca Pusu hemen yeniden hazır olur."
+
+[buried_blade]
+name = "GömülüHançer"
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer saplayıp %{share} hasar verirsin. {secs} saniye boyunca arkadan her vuruşun onu daha derine iter. Süre dolunca ya da yeniden kullanınca hançeri söküp %{share} hasar verirsin; onu iten her vuruş için, en fazla {times} kez, %{close} daha eklenir. Düşman daha önce ölürse hançer yere düşer."
+
 [hercules]
 name = "Herkül"
 about = "Dönerek {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."

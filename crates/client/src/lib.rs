@@ -2,6 +2,7 @@ mod air;
 mod banners;
 mod chasm;
 mod create;
+mod daggers;
 mod editor;
 mod effect;
 mod gfx;
@@ -199,6 +200,8 @@ struct Arrow {
     launched: bool,
     /// A thrown knife, which Kinetic Spark may carry on in Path of Shadow.
     knife: bool,
+    /// The dagger it is, drawn as in the hand.
+    dagger: Option<u32>,
     /// Action whose hand grip releases this projectile (dual-knife 402 uses the left hand).
     action: u32,
 }
@@ -854,10 +857,14 @@ struct Game {
     marks: Vec<reach::Mark>,
     /// On whom fire taoists' flames burn, how many, and until when at most.
     flames: Vec<(u32, net::Target, u32, f64)>,
+    buried: Vec<daggers::Buried>,
+    daggers: daggers::Models,
     next_swing: f64,
     next_cast: f64,
-    /// Asked back to its shadow while still casting: it goes once it may.
-    steps_back: bool,
+    /// The skill that asked it back while still casting: it goes once it may.
+    steps_back: Option<u32>,
+    /// Where its Pounce lands, as the client foresaw.
+    pounced: Option<IVec2>,
     hunted: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
@@ -1230,11 +1237,14 @@ impl Game {
             marks: Vec::new(),
             flames: Vec::new(),
             splinters: Vec::new(),
+            buried: Vec::new(),
+            daggers: Default::default(),
             puffs: Vec::new(),
             placed: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
-            steps_back: false,
+            steps_back: None,
+            pounced: None,
             hunted: 0,
             kills: KillCount::new(),
             minimap,
@@ -1298,6 +1308,7 @@ impl Game {
         self.splinters.clear();
         self.marks.clear();
         self.flames.clear();
+        self.buried.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
@@ -2143,7 +2154,10 @@ impl Game {
                 return false;
             }
         }
-        if id == skill::SHADOW_STEP && self.step_back(now) {
+        if id == skill::SHADOW_STEP && self.step_back(now)
+            || id == skill::SWALLOW_RETURN && self.fly_back(now)
+            || id == skill::BURIED_BLADE && self.pull_out(now)
+        {
             return true;
         }
         let on = self
@@ -2226,6 +2240,10 @@ impl Game {
                 .map(Aim::Role),
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
+            _ if id == skill::POUNCE => foe().map(Aim::Role).or_else(|| {
+                let dagger = self.dagger_at(p)?;
+                Some(Aim::Ground(dagger.cell.as_vec2()))
+            }),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
                 Some(Aim::Ground(self.world.cell_at(p)))
@@ -2236,6 +2254,8 @@ impl Game {
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
             | skill::SHADE
+            | skill::SKIP
+            | skill::STAB
             | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
         };
@@ -2282,8 +2302,8 @@ impl Game {
         if soon || self.status.held(now) || self.hero.dead() {
             return true;
         }
-        self.steps_back = now < self.next_cast;
-        if self.steps_back {
+        if now < self.next_cast {
+            self.steps_back = Some(skill::SHADOW_STEP);
             return true;
         }
         self.spell = None;
@@ -2682,7 +2702,12 @@ impl Game {
             self.wield_epic();
         }
 
-        let way = {
+        let way = if id == skill::POUNCE {
+            let (hero, peers) = (&self.hero, &self.online.peers);
+            let way = daggers::pounce_way(&self.world, hero, &self.monsters, peers, hero.cell, aim);
+            self.pounced = way.map(|way| way.0);
+            way
+        } else {
             let ground = |c| self.world.what(c);
             let mounted = self.hero.mounted;
             skill::way(
@@ -2906,6 +2931,7 @@ impl Game {
             release,
             launched: false,
             knife: weapon / 1000 == rules::gear::KNIFE,
+            dagger: None,
             action,
         }
     }
@@ -3562,6 +3588,13 @@ impl Game {
                 let fading = |at| (SHIELD, at, now - SHIELD_HELD_MS);
                 self.puffs.extend(placed.shields(&self.world).map(fading));
             }
+            id if skill::leaves_dagger(id) && spent => {
+                self.sound.impact(&self.vfs, "sound/dropequip.wav", now);
+                if placed.by == self.online.id {
+                    self.cooldowns.remove(&skill::POUNCE);
+                    self.ui.sync_cast(skill::POUNCE, now, now);
+                }
+            }
             skill::POWDER_KEG if spent => {
                 self.splinters.push((placed.cell, now, keg::Break::Blast));
                 self.sound
@@ -3821,6 +3854,7 @@ impl Game {
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
                 aim: Aim::Role(target),
+                dagger: None,
                 art: self.pistol_art(last),
                 from: self.hero.pos,
                 origin,
@@ -4021,6 +4055,7 @@ impl Game {
         };
         let origin = self.projectile_origin(release, knife, action);
         self.others_arrows.push(Arrow {
+            dagger: None,
             aim: Aim::Ground(cell.as_vec2()),
             art,
             from: self.hero.pos,
@@ -4121,9 +4156,12 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
-        if self.steps_back && now >= self.next_cast {
-            self.steps_back = false;
-            self.step_back(now);
+        if now >= self.next_cast {
+            match self.steps_back.take() {
+                Some(skill::SWALLOW_RETURN) => _ = self.fly_back(now),
+                Some(_) => _ = self.step_back(now),
+                None => {}
+            }
         }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
@@ -4149,7 +4187,7 @@ impl Game {
             self.follow_ride(now);
         }
         let gifts = self.hero.tree.gifts(self.ui.worn_items());
-        self.hero.pace = (gifts.pace() * self.status.slow(now)) as f32;
+        self.hero.pace = (gifts.pace() * self.status.pace(now)) as f32;
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
@@ -6064,6 +6102,11 @@ impl Game {
                 match &extras[i - extra_start] {
                     DrawExtra::Arrow(arrow, pos, angle, depth) => {
                         let age = now - arrow.release;
+                        if let Some(gear) = arrow.dagger {
+                            let dagger = (&self.daggers, gear);
+                            daggers::draw_thrown(dagger, gfx, f, *pos, *depth, age);
+                            continue;
+                        }
                         let trail = arrow.art.trail.as_deref();
                         let glow = trail.filter(|_| arrow.art.bright);
                         // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
@@ -6121,6 +6164,9 @@ impl Game {
                         if hover_keg == Some(p.id) {
                             f.outline(first, p.by != self.online.id);
                         }
+                    }
+                    DrawExtra::Placed(p) if skill::leaves_dagger(p.skill) => {
+                        daggers::draw_fallen(&self.daggers, gfx, f, w, p, now);
                     }
                     DrawExtra::Placed(placed) => {
                         Self::draw_placed(icons, w, gfx, f, placed);
@@ -6244,6 +6290,10 @@ impl Game {
                             let on = net::Target::Hero(id);
                             let burns = flames_on(&self.flames, self.online.id, on, now);
                             draw_flames(gfx, f, at, layer, burns, now);
+                            let back = (at - Vec2::Y * 62.0, hero.facing());
+                            for b in self.buried.iter().filter(|b| b.on == on) {
+                                daggers::draw_buried(&self.daggers, gfx, f, back, layer, b);
+                            }
                         }
                         if !cast_fx.is_empty() {
                             for (_, name, angle, age, repeat, fade, wide) in
@@ -6349,6 +6399,10 @@ impl Game {
                             // Out of a big one's thick body.
                             let front = layer - (m.height() - 100.0).max(0.0);
                             draw_flames(gfx, f, body, front, burns, now);
+                            for b in self.buried.iter().filter(|b| b.on == on) {
+                                let back = (at - Vec2::Y * m.height() * 0.75, m.facing());
+                                daggers::draw_buried(&self.daggers, gfx, f, back, front, b);
+                            }
                         } else if self
                             .marks
                             .iter()
@@ -6552,13 +6606,11 @@ impl Game {
         });
         self.ui.lacks = lacks.collect();
         let sliding = self.zooms();
+        self.ui.again = self.again();
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model, peer_model) =
             (&mut self.model, &mut self.alt_model, &mut self.peer_model);
-        self.ui.shadow_until = (self.status.buffs.iter())
-            .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
-            .map(|buff| buff.2);
         self.ui.pierced = self.status.buff(skill::GAPING_WOUNDS, now).is_some();
         let struck = self.status.buff(skill::OBLIVION_ID, now);
         self.ui.lets_go = struck.is_some_and(|struck| struck > 0);
@@ -7470,9 +7522,11 @@ impl Game {
         })
     }
 
-    /// Whether spell `id` is now the way back to Shadow Step's shadow, which needs no aim.
+    /// Whether spell `id` cast now ends what it began, which needs no aim.
     fn goes_back(&self, id: u32, now: f64) -> bool {
-        id == skill::SHADOW_STEP && self.status.shadow(now).is_some()
+        self.again()
+            .iter()
+            .any(|&(again, _, until)| again == id && now < until)
     }
 
     /// A spell's key pressed with the mouse at `p`: held till it is let go if it is to be, else cast.
@@ -7526,7 +7580,7 @@ impl Game {
             skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
-            skill::LEAP_KICK if id != skill::DEATH_BLOW => {
+            skill::LEAP_KICK if !matches!(id, skill::DEATH_BLOW | skill::POUNCE) => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
             }
             _ => self.hostile_near(p, self.ctrl),
@@ -7555,6 +7609,10 @@ impl Game {
             .flatten();
         keg.map(|keg| keg.cell.as_vec2())
             .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
+            .or_else(|| {
+                let dagger = self.dagger_at(p).filter(|_| id == skill::POUNCE)?;
+                Some(dagger.cell.as_vec2())
+            })
     }
 
     /// The traps, kegs, walls and wards about.
@@ -12457,9 +12515,7 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
         let hit = match (game.bow(), game.knife()) {
             (Some(_), _) => skill::DRAW_MS,
             (_, Some(_)) => skill::THROW_MS,
-            _ => {
-                game.model.stroke(401).meet(2.0, skill::SWING_MS).ms
-            }
+            _ => game.model.stroke(401).meet(2.0, skill::SWING_MS).ms,
         };
         assert_eq!(held(&mut game).0, hit, "class {class}");
     }
