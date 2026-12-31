@@ -51,17 +51,6 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 - **ShadowStep is the heart.** The way back is the skill: strike, wait for the red, and be where you were.
 - **Through is deeper.** The wound is earned by the step, not a lucky 30% on every blow: so it was before, and she felled a king of level 35 in 25 seconds by luck alone.
 - **The scythe is for many**: MortalDrag brings one into the fog, BloodyScythe turns among them.
-- **Two keys with a choice** (`../systems/builds.md`). Not built; first guesses:
-
-| Key | Skill | For | What it does |
-|---|---|---|---|
-| W | ToxicFog | Those with much life, and packs | As now |
-| W | PoisonStar | Those who heal | As now, and the enemy heals 50% less meanwhile. It strikes monsters too, for 120-180% damage |
-| E | ShadowStep | A kill and a safe way out | As now |
-| E | A double dash, no name yet | A chase | Dash up to 5 paces, and once more within 4 seconds, striking all in your way for 50-75% damage each time. No shadow and no way back. Wait: 18 s |
-
-- PoisonStar begins at 50%: with 80%, and no potions, a water taoist would be useless.
-- Either dash through an enemy opens it for GapingWounds, the double one only once a cast.
 - The answer to her: remember where the shadow stands, and wait there.
 
 ## Weak

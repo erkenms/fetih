@@ -26,7 +26,6 @@
 
 ## After opening
 
-- Builds, in the order of `systems/builds.md`: the ninja's two pairs first [ninja-pairs].
 - Two sides and their three-lane battle, `systems/sides.md`. Only once enough people play in the same evening.
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
 - A shop for looks, for real money: the only thing ever sold.
