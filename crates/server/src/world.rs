@@ -4079,7 +4079,7 @@ impl World {
                 p.fight.front = rules::geo::facing(from, to);
                 p.jump = (step == net::Step::Jump).then(|| {
                     p.fight.jumped_at = now + air;
-                    p.fight.status.cylinder.jump(now, now + air);
+                    p.fight.status.cylinder.pause(now, now + air);
                     (from, to, air, now + air + AIR_SLACK_MS)
                 });
                 // A step back is given back, but never past what may be saved.

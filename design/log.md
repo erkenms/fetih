@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: One fights or loads, not both
+
+A pirate with an empty pistol who strikes or casts leaves the loading alone, and goes on where he was one second after the last blow or skill. Before, he began to load between any two blows of the rapier, his hands jumping from one to the other, and the pistol was full again after a few blows.
+
+From the owner: it looked bad and made no sense.
+
 ## 2026-12-31: Who stands still breathes slowly
 
 Heroes, NPCs and monsters at rest take 3 seconds for a breath; bats and robins beat their wings as before. The oldest stands were made with half the frames of the later ones: the big man swung his arm every second, and the ArcherGod and the TaoistMoon every half second. Fight stands keep the original's pace: their motions are too rough to be seen slowly.

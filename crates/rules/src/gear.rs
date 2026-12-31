@@ -1149,19 +1149,21 @@ pub fn thrust(stance: u32) -> u32 {
 }
 
 /// The six rounds of a pistol. Empty, it is loaded again at once; not empty, once the hero has
-/// neither struck nor cast for a while. In the air he doesn't get on with it.
+/// neither struck nor cast for a while. In the air and between blows he doesn't get on with it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Cylinder {
     fired: u32,
     loaded_at: f64,
-    /// Of the last jump, the part in which he would load.
-    air: (f64, f64),
+    /// When he last had no hand free to load it: in a jump or a fight.
+    busy: (f64, f64),
 }
 
 impl Cylinder {
     pub const ROUNDS: u32 = 6;
     pub const LOAD_MS: f64 = 2500.0;
     pub const RESTED_MS: f64 = 8000.0;
+    /// How long after a blow or a skill he goes on loading an empty one.
+    pub const BREATH_MS: f64 = 1000.0;
     /// How long it turns to the next chamber.
     pub const TURN_MS: f64 = 180.0;
 
@@ -1169,7 +1171,7 @@ impl Cylinder {
     pub fn shifted(self, by: f64) -> Self {
         Self {
             loaded_at: self.loaded_at + by,
-            air: (self.air.0 + by, self.air.1 + by),
+            busy: (self.busy.0 + by, self.busy.1 + by),
             ..self
         }
     }
@@ -1196,9 +1198,9 @@ impl Cylinder {
         }
     }
 
-    /// How much is left to do, in ms on the ground.
+    /// How much is left to do, in ms with his hands free.
     fn left(&self, now: f64) -> f64 {
-        let (from, to) = self.air;
+        let (from, to) = self.busy;
         let still = (to - now.max(from)).max(0.0);
         (self.loaded_at - now - still).max(0.0)
     }
@@ -1207,6 +1209,11 @@ impl Cylinder {
     pub fn loading(&self, now: f64) -> Option<(u32, f64)> {
         let through = 1.0 - self.left(now) / Self::LOAD_MS;
         (self.fired > 0 && (0.0..1.0).contains(&through)).then_some((self.fired, through))
+    }
+
+    /// Whether he has no hand free to load it.
+    pub fn paused(&self, now: f64) -> bool {
+        (self.busy.0..self.busy.1).contains(&now)
     }
 
     /// How many of `fired` rounds went in as he is `through`, all while he rams them down, and how
@@ -1219,7 +1226,7 @@ impl Cylinder {
         (put as u32, (gone - put) * each * Self::LOAD_MS)
     }
 
-    /// The hero fights until then. An empty one is loaded all the same.
+    /// The hero fights until then. An empty one waits for a breath, and is loaded on from there.
     pub fn hold(&mut self, now: f64, until: f64) {
         if self.fired < Self::ROUNDS || now >= self.loaded_at {
             *self = Self {
@@ -1227,11 +1234,14 @@ impl Cylinder {
                 loaded_at: until + Self::RESTED_MS + Self::LOAD_MS,
                 ..Self::default()
             };
+        } else {
+            self.pause(now, until + Self::BREATH_MS);
         }
     }
 
-    /// The hero is in the air from `now` to `until`.
-    pub fn jump(&mut self, now: f64, until: f64) {
+    /// The hero has no hand free from `now` to `until`, as in the air.
+    pub fn pause(&mut self, now: f64, until: f64) {
+        let until = until.max(self.busy.1);
         let left = self.left(now);
         let turn =
             self.loading(now)
@@ -1239,13 +1249,13 @@ impl Cylinder {
                     (0, _) => 0.0,
                     (_, since) => (Self::TURN_MS - since).max(0.0),
                 });
-        // The round that goes in as he leaves the ground still does.
+        // The round that goes in as it begins still does.
         let from = now + (left - Self::LOAD_MS).max(0.0) + turn;
         if self.fired == 0 || left <= 0.0 || from >= until {
             return;
         }
         self.loaded_at = now + left + until - from;
-        self.air = (from, until);
+        self.busy = (from, until);
     }
 
     /// Fires a round, the next one `gap` ms off. Whether it was the last.

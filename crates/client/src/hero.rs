@@ -2046,11 +2046,15 @@ impl Hero {
         const LOADS_MS: f32 = 200.0;
         self.loads = match self.act {
             _ if self.cylinder.loading(now).is_none() => 0.0,
-            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { action: SIT, .. } => {
+            Act::Stand { .. } | Act::Move { .. } | Act::Gesture { action: SIT, .. }
+                if !self.cylinder.paused(now) =>
+            {
                 (self.loads + elapsed / LOADS_MS).min(1.0)
             }
             // Gone before it turns over in the air.
-            Act::Jump { .. } => (self.loads - elapsed / (0.5 * LOADS_MS)).max(0.0),
+            Act::Jump { .. } | Act::Stand { .. } | Act::Move { .. } | Act::Gesture { .. } => {
+                (self.loads - elapsed / (0.5 * LOADS_MS)).max(0.0)
+            }
             _ => 0.0,
         };
         if !matches!(self.act, Act::Stand { .. } | Act::Gesture { .. }) {
@@ -2274,7 +2278,7 @@ impl Hero {
                 round: None,
             };
             let ms = model.frames(&db.vfs, db, JUMP) as f32 * frame_ms;
-            self.cylinder.jump(now, now + f64::from(ms));
+            self.cylinder.pause(now, now + f64::from(ms));
             self.follow(now, world);
             return Some(JUMP);
         }
