@@ -14,7 +14,7 @@ use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
 use crate::kit::{self, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
-use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
+use crate::role::{Model, Poise, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
 use crate::text::Font;
 use crate::ui::Question;
@@ -62,15 +62,8 @@ const MENU_SHEET: Vec2 = Vec2::new(256.0, 32.0);
 const MENU_SIDE: f32 = 34.0;
 const MENU_LEAST: f32 = 32.0;
 const MENU_PX: f32 = 12.0;
-/// A hero draws itself up and looks at the player while the mouse is on it: how far its head
-/// goes up, in radians, and how long each turn of it takes.
-const LOOK_UP: f32 = 0.4;
-const LOOK_MS: f32 = 420.0;
-/// The mouse gone, it first looks after it: how far aside, how long, and how much of the way
-/// up its head stays meanwhile.
-const ASIDE: f32 = 0.55;
+/// How long a hero looks after the mouse as it leaves.
 const ASIDE_MS: f64 = 650.0;
-const ASIDE_UP: f32 = 0.7;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -221,45 +214,95 @@ impl Held {
     }
 }
 
-/// How a hero holds its head: up and to the right, as shares of `LOOK_UP` and `ASIDE`.
+#[derive(Clone, Copy, Default)]
+struct Spring {
+    at: f32,
+    speed: f32,
+}
+
+impl Spring {
+    /// `dt` ms on toward `to`, about there after `ms`; with a `damp` under 1 it goes a little
+    /// past first.
+    fn step(&mut self, to: f32, ms: f32, damp: f32, dt: f32) {
+        let rate = 4.5 / ms;
+        let steps = (dt / 4.0).ceil().max(1.0);
+        let dt = dt / steps;
+        for _ in 0..steps as u32 {
+            self.speed += ((to - self.at) * rate - 2.0 * damp * self.speed) * rate * dt;
+            self.at += self.speed * dt;
+        }
+        if (self.at - to).abs() < 0.001 && self.speed.abs() < 0.00001 {
+            (self.at, self.speed) = (to, 0.0);
+        }
+    }
+}
+
+/// How a hero answers the mouse as a person would a look: the eyes meet it first, then the
+/// weight, the breath, the shoulders and the hands follow, each a moment later, and settle.
 #[derive(Clone, Copy, Default)]
 struct Gaze {
-    at: Vec2,
-    speed: Vec2,
+    look: Spring,
+    aside: Spring,
+    tilt: Spring,
+    breath: Spring,
+    square: Spring,
+    weight: Spring,
+    grip: Spring,
     /// The mouse is on it.
     met: bool,
-    /// Where it looks after the mouse, and until when.
+    /// Since when it is, or is not.
+    since: f64,
+    /// Which way it looks after the mouse, 0 for one that had not looked up.
     after: f32,
-    until: f64,
 }
 
 impl Gaze {
     /// `dt` ms on, the mouse on the hero or `aside` of it.
     fn step(&mut self, met: bool, aside: f32, now: f64, dt: f32) {
-        if self.met && !met {
-            // Only one that had looked up: a mouse passing by turns no heads.
-            let looks = self.at.x > 0.5;
-            self.after = aside.signum();
-            self.until = if looks { now + ASIDE_MS } else { now };
+        if self.met != met {
+            // A mouse passing by turns no heads.
+            let looks = !met && self.look.at > 0.5;
+            self.after = if looks { aside.signum() } else { 0.0 };
+            (self.met, self.since) = (met, now);
         }
-        self.met = met;
-        let to = if met {
-            Vec2::X
-        } else if now < self.until {
-            Vec2::new(ASIDE_UP, self.after)
+        let dt = dt.min(100.0);
+        let t = now - self.since;
+        let from = |ms: f64, to: f32| if t >= ms { to } else { 0.0 };
+        if met {
+            self.look.step(from(50.0, 1.0), 380.0, 0.8, dt);
+            self.aside.step(0.0, 380.0, 1.0, dt);
+            self.weight.step(from(140.0, 1.0), 720.0, 0.85, dt);
+            // In, then half out again.
+            let breath = if t < 760.0 { from(180.0, 1.0) } else { 0.25 };
+            self.breath.step(breath, 620.0, 1.0, dt);
+            self.square.step(from(260.0, 1.0), 640.0, 0.8, dt);
+            let grip = if t < 820.0 { from(400.0, 1.0) } else { 0.6 };
+            self.grip.step(grip, 460.0, 0.8, dt);
+            self.tilt.step(from(620.0, 1.0), 800.0, 1.0, dt);
         } else {
-            Vec2::ZERO
-        };
-        // A spring that never overshoots, nearly there after `LOOK_MS`.
-        let rate = 4.0 / LOOK_MS;
-        let off = self.at - to;
-        let pull = self.speed + off * rate;
-        let fade = (-rate * dt).exp();
-        self.at = to + (off + pull * dt) * fade;
-        self.speed = (self.speed - pull * rate * dt) * fade;
-        if to == Vec2::ZERO && self.at.abs().max_element() < 0.002 {
-            (self.at, self.speed) = (Vec2::ZERO, Vec2::ZERO);
+            let after = t < ASIDE_MS && self.after != 0.0;
+            let (look, aside) = if after { (0.7, self.after) } else { (0.0, 0.0) };
+            self.look.step(look, 620.0, 1.0, dt);
+            self.aside.step(aside, 560.0, 1.0, dt);
+            self.tilt.step(0.0, 500.0, 1.0, dt);
+            self.breath.step(0.0, 700.0, 1.0, dt);
+            self.grip.step(0.0, 700.0, 1.0, dt);
+            self.square.step(0.0, 1000.0, 1.0, dt);
+            self.weight.step(0.0, 1100.0, 1.0, dt);
         }
+    }
+
+    fn poise(&self) -> Option<Poise> {
+        let poise = Poise {
+            look: self.look.at,
+            aside: self.aside.at,
+            tilt: self.tilt.at,
+            breath: self.breath.at,
+            square: self.square.at,
+            weight: self.weight.at,
+            grip: self.grip.at,
+        };
+        (poise != Poise::default()).then_some(poise)
     }
 }
 
@@ -1173,8 +1216,7 @@ impl Select {
                 let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
                 model.dangle = held.map(|h| h.dangle(now));
-                model.glance = self.gazes[i].at * Vec2::new(LOOK_UP, ASIDE);
-                model.drawn_up = self.gazes[i].at.x;
+                model.poise = self.gazes[i].poise();
                 let (action, frame, facing_deg) = if let Some(held) = held {
                     model.ensure_hold_clip(vfs, db);
                     (STAND, 0.0, held.facing)

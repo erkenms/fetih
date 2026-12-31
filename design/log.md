@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A hero notices who looks at it
+
+With the mouse on it, a hero looks up, moves its weight onto one leg, breathes in, straightens its back and closes its hands, one a moment after the other, and then settles. When the mouse leaves it looks after it and eases off. The feet stay where they are.
+
+From the owner: what a person does when somebody looks at them, small and natural. Class salutes made of fighting moves were tried first and thrown out as overdone.
+
 ## 2026-12-31: A skill goes where the mouse is
 
 MortalDrag, ShadowStep, FlameStep and the other steps no longer jump to an enemy near the mouse, neither in the drawn reach nor in the cast. From the owner: a skill never takes the aim out of the player's hand. ShadowStep no longer comes out three paces behind an enemy by itself: aim past it. Skills that take one enemy still take the one under the mouse, or the nearest right beside it.

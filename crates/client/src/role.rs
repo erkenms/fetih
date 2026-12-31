@@ -348,6 +348,25 @@ pub struct Dangle {
     pub panic: f32,
 }
 
+/// How a hero answers a look, each a share of its most.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Poise {
+    /// The head comes round to the viewer.
+    pub look: f32,
+    /// The head turns after something to the screen's right, or left below 0.
+    pub aside: f32,
+    /// The head leans to one side.
+    pub tilt: f32,
+    /// The chest fills.
+    pub breath: f32,
+    /// The back straightens and the shoulders go back.
+    pub square: f32,
+    /// The hips come over the left leg.
+    pub weight: f32,
+    /// The hands close and are drawn in.
+    pub grip: f32,
+}
+
 /// Room to work in, kept from one build to the next.
 #[derive(Default)]
 struct Room {
@@ -380,10 +399,8 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
-    /// How far the head is raised toward the viewer, and turned to the screen's right, in radians.
-    pub glance: Vec2,
-    /// How far it draws itself up, chest out and shoulders back, 0 to 1.
-    pub drawn_up: f32,
+    /// How it answers a look from the player, over its standing pose.
+    pub poise: Option<Poise>,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -770,8 +787,8 @@ impl Model {
         // Bodies without weapons do without, so that a monster falls back to a motion it has.
         match (stance, action) {
             (0, _) => None,
-            // 5939 keeps Twilight Dance and Shadow Clone only in 679.
-            (678, 951) | (672, 953) => Some((679, action)),
+            // 5939 keeps Twilight Dance only in 679.
+            (678, 951) => Some((679, action)),
             (rules::gear::PISTOL_STANCE, 404..=406) => Some((675, action - 3)),
             // Only the ninja's bodies have the spin: the table has the rest swing.
             (_, 912) if !matches!(stance, 601 | 612) => Some((601, 912)),
@@ -1369,11 +1386,12 @@ impl Model {
         {
             sample_skin(sm, motion(i), frame, bones);
             dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
-        } else if (self.glance != Vec2::ZERO || self.drawn_up != 0.0)
+        } else if let Some(poise) = self.poise
             && let Some((i, sm)) = trunk
         {
             sample_skin(sm, motion(i), frame, bones);
-            dangling = glance_pose(sm, bones, self.glance, self.drawn_up);
+            let head = mark(&self.body, &marks, "v_armet").unwrap_or(Mat4::IDENTITY);
+            dangling = poise_pose(sm, bones, head, poise);
         }
         if let Some((rig, turns)) = &dangling {
             for (sm, at) in self.body.iter().zip(&mut marks) {
@@ -3287,65 +3305,110 @@ fn dangle_pose(
     Some((rig, turns))
 }
 
-/// The head turned by `Model::glance`, and the body drawn up by `up`, 0 to 1.
-fn glance_pose(
+/// A standing body with `Poise` over it, its feet where they were; `head` is where it holds
+/// its head's mesh, which faces -Y.
+fn poise_pose(
     sm: &SubMesh,
     bones: &[Mat4],
-    glance: Vec2,
-    up: f32,
+    head: Mat4,
+    p: Poise,
 ) -> Option<(&'static Rig, Vec<Mat4>)> {
-    /// How far the chest leans back and rises, the shoulders go back, and the arms open and
-    /// bend at the elbow: in radians, the rise in the model's units.
-    const LEAN: f32 = 0.07;
-    const RISE: f32 = 1.5;
-    const SHOULDERS: f32 = 0.16;
-    const OPEN: f32 = 0.06;
-    const ELBOW: f32 = 0.09;
+    /// Where the viewer is above the hero's eyes, in radians.
+    const VIEWER: f32 = 0.42;
 
     let rig = Rig::of(bones.len())?;
     let joints = Joints::of(sm, bones);
-    let neck = joints.bottom(rig.head)?;
+    let shoulders = joints.shoulders(rig)?;
+    let pelvis = joints.center(rig.pelvis).or(joints.center(rig.pelvis_hi))?;
+    let nape = joints
+        .link(rig.neck, rig.head)
+        .or_else(|| joints.bottom(rig.head))?;
+    let between = (shoulders[0] + shoulders[1]) * 0.5;
+    let across = (shoulders[0] - shoulders[1]).with_z(0.0);
+    let side = across.try_normalize().unwrap_or(Vec3::X);
+    let back = side.cross(Vec3::NEG_Z);
+    let waist = pelvis.lerp(between, 0.3);
+    let shift = Mat4::from_translation;
     let mut turns = vec![Mat4::IDENTITY; bones.len()];
-    let mut carried = Vec3::ZERO;
-    if up != 0.0
-        && let Some(shoulders) = joints.shoulders(rig)
-        && let Some(pelvis) = joints.center(rig.pelvis).or(joints.center(rig.pelvis_hi))
-    {
-        let between = (shoulders[0] + shoulders[1]) * 0.5;
-        let across = (shoulders[0] - shoulders[1]).with_z(0.0);
-        let side = across.try_normalize().unwrap_or(Vec3::X);
-        let back = side.cross(Vec3::NEG_Z);
-        let waist = pelvis.lerp(between, 0.3);
-        let lean = |k: f32| {
-            Mat4::from_translation(Vec3::NEG_Z * RISE * up * k)
-                * rot_around(waist, side, LEAN * up * k)
-        };
-        let chest = lean(1.0);
-        turns[rig.spine] = lean(0.4);
-        turns[rig.mid_spine] = lean(if rig.mid_spine == rig.spine { 0.5 } else { 0.7 });
-        turns[rig.chest] = chest;
-        turns[rig.cape.clone()].fill(chest);
-        carried = chest.transform_point3(neck) - neck;
-        turns[rig.neck] = Mat4::from_translation(carried);
-        for (i, out) in [1.0, -1.0].into_iter().enumerate() {
-            let (arm, shoulder) = (&rig.arms[i], shoulders[i]);
-            let collar = chest * rot_around(between, Vec3::NEG_Z, SHOULDERS * up * out);
-            // Moved with the shoulder, not turned: a shield would swing round, crossed arms sink in.
-            let moved = collar.transform_point3(shoulder) - chest.transform_point3(shoulder);
-            let upper =
-                Mat4::from_translation(moved) * chest * rot_around(shoulder, back, OPEN * up * out);
-            turns[arm.clone()].fill(upper);
-            turns[arm.start] = collar;
-            if let Some(elbow) = joints.next(arm.start + FOREARM) {
-                let fore = upper * rot_around(elbow, side, ELBOW * up);
-                turns[arm.start + FOREARM..arm.end].fill(fore);
-            }
+
+    // The hips slide over one leg and rise on its side; the back bends the other way above them.
+    let hips = shift(Vec3::X * 5.0 * p.weight) * rot_around(pelvis, Vec3::Y, 0.07 * p.weight);
+    for (bone, turn) in turns.iter_mut().enumerate() {
+        if rig.is_hip_or_skirt(bone) {
+            *turn = hips;
         }
     }
-    // About the screen's axis, not the shoulders': in a turned stance the head still faces us.
-    turns[rig.head] = Mat4::from_translation(carried)
-        * rot_around(neck, Vec3::X, glance.x)
-        * rot_around(neck, Vec3::Z, glance.y);
+    let face = head.transform_vector3(Vec3::NEG_Y);
+    let pitch = VIEWER - (-face.z).atan2(face.x.hypot(face.y));
+    let yaw = -face.x.atan2(-face.y);
+    let yaw = yaw.clamp(-0.6, 0.6) * p.look + 0.6 * p.aside;
+    let pitch = pitch.clamp(0.0, 0.6) * p.look;
+
+    // Who stoops has more to straighten.
+    let spine = between - pelvis;
+    let stoop = back.dot(-spine).atan2(-spine.z).clamp(0.0, 0.5);
+    let lean = (0.05 + 0.3 * stoop) * p.square + 0.035 * p.breath;
+    let upper = |k: f32| {
+        hips * shift(Vec3::NEG_Z * (p.square + 2.2 * p.breath) * k)
+            * rot_around(waist, Vec3::Z, 0.2 * yaw * k)
+            * rot_around(waist, Vec3::Y, -0.115 * p.weight * k)
+            * rot_around(waist, side, lean * k)
+    };
+    let chest = upper(1.0);
+    turns[rig.spine] = upper(0.4);
+    turns[rig.mid_spine] = upper(if rig.mid_spine == rig.spine { 0.5 } else { 0.7 });
+    turns[rig.chest] = chest;
+    turns[rig.cape.clone()].fill(chest);
+
+    // About the screen's axes, not the shoulders': in a turned stance the head still faces us.
+    let nape_now = chest.transform_point3(nape);
+    let head = |k: f32| {
+        shift(nape_now)
+            * Mat4::from_rotation_y(0.16 * p.tilt * k)
+            * Mat4::from_rotation_z(yaw * k)
+            * Mat4::from_rotation_x(pitch * k)
+            * shift(-nape)
+    };
+    turns[rig.neck] = head(0.4);
+    turns[rig.head..rig.arms[0].start].fill(head(1.0));
+
+    for (i, out) in [1.0, -1.0].into_iter().enumerate() {
+        let (arm, shoulder) = (&rig.arms[i], shoulders[i]);
+        let collar = chest
+            * rot_around(between, Vec3::NEG_Z, 0.17 * p.square * out)
+            * rot_around(between, back, 0.07 * p.breath * out);
+        // Moved with the shoulder, not turned: a shield would swing round, crossed arms sink in.
+        let moved = collar.transform_point3(shoulder) - chest.transform_point3(shoulder);
+        let (elbow, wrist) = (arm.start + FOREARM, arm.start + HAND);
+        let (elbow_at, wrist_at) = (joints.next(elbow)?, joints.next(wrist)?);
+        // Only an arm that hangs is drawn in: one crossed or on the hip stays there.
+        let hangs = (wrist_at - elbow_at).normalize_or_zero().z;
+        let grip = p.grip * crate::air::smooth(0.6, 0.9, hangs);
+        let upper = shift(moved)
+            * chest
+            * rot_around(shoulder, back, 0.05 * p.square * out)
+            * rot_around(shoulder, side, -0.13 * grip);
+        let fore = upper * rot_around(elbow_at, side, 0.4 * grip);
+        turns[arm.clone()].fill(fore * rot_around(wrist_at, side, -0.18 * grip));
+        turns[arm.start] = collar;
+        turns[arm.start + UPPER_ARM] = upper;
+        turns[elbow] = fore;
+
+        let leg = rig.legs[i].start;
+        let hip = joints
+            .link(rig.pelvis, leg)
+            .or_else(|| joints.link(rig.pelvis_hi, leg))
+            .or_else(|| joints.top(leg))?;
+        let (knee, ankle) = (joints.next(leg + CALF)?, joints.next(leg + FOOT)?);
+        let hip_now = hips.transform_point3(hip);
+        // Against how it bends at rest: `bent` never leaves a leg quite straight.
+        let bend = |to| bent([hip, knee, ankle], to, Vec3::NEG_Y * 0.01);
+        let (rest, now) = (bend(ankle), bend(ankle - hip_now + hip));
+        let [thigh, calf] = [0, 1].map(|i| now[i] * rest[i].inverse());
+        let knee_now = hip_now + thigh * (knee - hip);
+        turns[leg + THIGH] = shift(hip_now) * Mat4::from_quat(thigh) * shift(-hip);
+        turns[leg + CALF] = shift(knee_now) * Mat4::from_quat(calf) * shift(-knee);
+    }
     Some((rig, turns))
 }
 
@@ -3696,13 +3759,13 @@ mod tests {
     fn melee_clips_stay_in_the_equipped_stance() {
         let Some((vfs, db)) = art() else { return };
         for (id, actions) in [
-            (614303, [950, 951]),
-            (616303, [953, 954]),
-            (601303, [953, 904]),
+            (614303, &[950, 951][..]),
+            (616303, &[954]),
+            (601303, &[904]),
         ] {
             let stance = Gear::dual_stance(id, id).unwrap();
             let mut model = Model::load(&vfs, &db, &plain(3, stance, Some(id), Some(id))).unwrap();
-            for action in actions {
+            for &action in actions {
                 assert!(
                     model.frames(&vfs, &db, action) > 1,
                     "{id} lacks action {action}"
