@@ -651,6 +651,8 @@ pub struct Hero {
     pub vortex_until: f64,
     /// When it began Dragon Whirl.
     pub whirl: Option<f64>,
+    /// When it began the one turn it makes as it takes up a dagger.
+    pub twirl: Option<f64>,
     /// Which way the vortex has it face, in degrees.
     pub spin: Option<f32>,
     pub haste_until: f64,
@@ -835,6 +837,14 @@ impl Hero {
     fn whirling(&self, now: f64) -> Option<f64> {
         let age = now - self.whirl?;
         (0.0..rules::skill::SPIN_MS).contains(&age).then_some(age)
+    }
+
+    /// How far it is through the turn with which it takes up a dagger.
+    pub fn twirled(&self, now: f64) -> Option<f32> {
+        let t = (now - self.twirl?) / rules::skill::TWIRL_MS;
+        (0.0..1.0)
+            .contains(&t)
+            .then(|| (1.0 - (1.0 - t).powi(2)) as f32)
     }
 
     /// Whether it spins or is about to, and so can only walk.
@@ -3105,6 +3115,11 @@ impl Hero {
                 facing_deg += turned * 360.0;
             }
             (SPIN, turned * frames)
+        } else if let Some(turned) = self.twirled(now).filter(|_| !self.dead() && !self.mounted)
+            && model.clip(&db.vfs, db, SPIN).is_some()
+        {
+            facing_deg += turned * 360.0;
+            (SPIN, turned * model.frames(&db.vfs, db, SPIN).max(1) as f32)
         } else if let Some(Overlay {
             action: cast_action,
             start,

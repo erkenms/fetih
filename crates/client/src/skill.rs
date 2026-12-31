@@ -215,7 +215,7 @@ fn dress(id: u32, art: &mut Art) {
             "sou_swo_stb",
             "sound/tknife_m01.wav",
         ),
-        SWALLOW_RETURN => (0, "", "sound/dropequip.wav", "", ""),
+        SWALLOW_RETURN => (401, "", "sound/handcasting.wav", "", ""),
         POUNCE => (403, "", "sound/jump.wav", "", ""),
         BURIED_BLADE => (
             401,

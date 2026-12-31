@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: The trojan takes up his daggers
+
+SwallowReturn tosses its dagger up, and it falls a second later. Daggers stand upright in a ring that always shows. Coming to one, on foot or by a leap, takes it up with one turn that cuts all near.
+
+- All of it is the owner's word, after Katarina (League of Legends): her daggers fall from the air, and she cuts around her as she takes one up.
+
+Seen in scripted films only. The turn's damage and reach are first guesses.
+
 ## 2026-12-31: The trojan's daggers
 
 With daggers a trojan now has four skills of his own: SkippingBlade, SwallowReturn, Pounce and BuriedBlade. A struck monster no longer turns on the screen before it truly turns, so the back you see is its back.

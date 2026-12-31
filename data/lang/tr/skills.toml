@@ -6,11 +6,11 @@ about = "{distance} adıma kadar uzaktaki bir düşmanın üzerine atlayıp %{sh
 
 [skipping_blade]
 name = "SekenHançer"
-about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer fırlatıp %{share} hasar verirsin. Hançer yakındaki {times} düşmana daha seker ve sonuncunun arkasına düşer. {secs} saniye boyunca ona Pusu ile sıçrayabilirsin."
+about = "Hançerle: {distance} adıma kadar uzaktaki bir düşmana hançer fırlatıp %{share} hasar verirsin. Hançer yakındaki {times} düşmana daha seker ve sonuncunun arkasına düşer. {secs} saniye orada kalır."
 
 [swallow_return]
 name = "KırlangıçDönüşü"
-about = "Hançerle: durduğun yere bir hançer bırakır, {secs} saniye boyunca %{bonus} daha hızlı koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın."
+about = "Hançerle: durduğun yere düşecek bir hançeri havaya atar, {secs} saniye boyunca %{bonus} daha hızlı koşarsın. {times} saniye içinde yeniden kullanırsan hançerine geri uçarsın. Yerdeki bir hançerine varınca onu alır, bir tur dönüp çevrendeki herkese %{close} hasar verirsin."
 
 [pounce]
 name = "Pusu"

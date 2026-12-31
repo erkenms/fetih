@@ -7,11 +7,11 @@ about = "Leap up to {distance} paces onto an enemy for {share}% damage, up to tw
 
 [skipping_blade]
 name = "SkippingBlade"
-about = "With a dagger: throw one at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. For {secs} seconds you can Pounce to it."
+about = "With a dagger: throw one at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. It lies there for {secs} seconds."
 
 [swallow_return]
 name = "SwallowReturn"
-about = "With a dagger: leave one where you stand and run {bonus}% faster for {secs} seconds. Cast it again within {times} seconds to fly back to the dagger."
+about = "With a dagger: toss one up, to fall where you stand, and run {bonus}% faster for {secs} seconds. Cast it again within {times} seconds to fly back to the dagger. Coming to any dagger of yours on the ground takes it up: you turn once and cut all around you for {close}% damage."
 
 [pounce]
 name = "Pounce"

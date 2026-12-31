@@ -3641,7 +3641,7 @@ impl World {
                 .or(Some(Aim::Me)),
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
-            LEAP_KICK if s.kind == POUNCE => hostile().or_else(|| self.own_dagger(id, aim)),
+            LEAP_KICK if s.kind == POUNCE => hostile().or_else(|| self.own_dagger(id, aim, now)),
             LEAP_KICK if s.kind == DEATH_BLOW => hostile(),
             LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP

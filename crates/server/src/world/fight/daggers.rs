@@ -26,17 +26,59 @@ impl World {
     }
 
     /// Hero `id`'s dagger on the ground where it aims.
-    pub(super) fn own_dagger(&self, id: u32, aim: Aim) -> Option<Aim> {
+    pub(super) fn own_dagger(&self, id: u32, aim: Aim, now: f64) -> Option<Aim> {
         let Aim::Ground(at) = aim else { return None };
-        let i = self.dagger(id, |p| geo::within(p.at, at.into(), DAGGER_REACH))?;
+        let i = self.dagger(id, |p| {
+            geo::within(p.at, at.into(), DAGGER_REACH)
+                && now + SLACK_MS >= p.since + falls_ms(p.skill)
+        })?;
         Some(Aim::Ground(self.placed[i].at.to_array()))
     }
 
-    /// Hero `by` takes up its `i`th thing on the ground, a dagger: it can pounce again.
-    fn take_up(&mut self, by: u32, i: usize) {
-        self.lift(i, true);
-        self.player(by).fight.status.cool(POUNCE, 0.0);
-        self.send_me(by);
+    /// Each hero takes up the daggers of its own that it came to: it can pounce again, and turns
+    /// once, cutting all near.
+    pub(super) fn take_up(&mut self, now: f64) {
+        let near = |p: &Placed| {
+            let hero = &self.players[&p.by];
+            leaves_dagger(p.skill)
+                && now >= p.since + falls_ms(p.skill)
+                && now >= hero.fight.jumped_at
+                && !hero.dead()
+                && (hero.hero.map, hero.room()) == (p.map, p.room)
+                && geo::within(hero.cell().as_vec2(), p.at, DAGGER_REACH)
+                && self.in_hand(p.by) / 1000 == DAGGER
+        };
+        let here = self
+            .placed
+            .iter()
+            .filter(|p| self.players.contains_key(&p.by));
+        let taken: Vec<u32> = here.filter(|p| near(p)).map(|p| p.id).collect();
+        for id in taken {
+            let i = self.placed.iter().position(|p| p.id == id).unwrap();
+            let Placed {
+                by,
+                skill: from,
+                level,
+                ..
+            } = self.lift(i, true);
+            self.player(by).fight.status.cool(POUNCE, 0.0);
+            self.send_me(by);
+            let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
+                continue;
+            };
+            let cell = self.players[&by].cell();
+            for on in self.around(by, cell.as_vec2(), TWIRL_REACH, geo::MOST, None, now) {
+                let roll = self.blow(by, rank.close_share, on, now);
+                let sp = Spell::new(by, SKIPPING_BLADE, level, Aim::Role(on), cell);
+                self.schedule_hit(now + TWIRL_CUT_MS, &sp, on, Some(roll));
+            }
+        }
+    }
+
+    /// Hero `by` leaps to its `i`th thing on the ground, a dagger, which waits for it to land.
+    fn leap_to(&mut self, by: u32, i: usize, now: f64) {
+        self.player(by).fight.jumped_at = now + POUNCE_LANDS_MS;
+        self.placed[i].until = self.placed[i].until.max(now + 2.0 * POUNCE_LANDS_MS);
     }
 
     /// Where Pounce from `cell` lands: at the back of the one it is aimed at, or on the dagger.
@@ -67,10 +109,11 @@ impl World {
             Aim::Role(Target::Monster(m)) => {
                 let m = self.monster(m);
                 m.next_swing = m.next_swing.max(now + LEAP_MS + POUNCED_MS);
+                self.player(id).fight.jumped_at = now + POUNCE_LANDS_MS;
             }
             Aim::Ground(at) => {
                 if let Some(i) = self.dagger(id, |p| p.at == Vec2::from_array(at)) {
-                    self.take_up(id, i);
+                    self.leap_to(id, i, now);
                 }
             }
             _ => {}
@@ -122,7 +165,7 @@ impl World {
         }
     }
 
-    /// SwallowReturn: hero `sp.by` leaves a dagger at its feet and runs.
+    /// SwallowReturn: hero `sp.by` tosses up a dagger, which falls at its feet, and runs.
     pub(super) fn leave_dagger(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
         let p = self.player(sp.by);
         let at = p.cell().as_vec2();
@@ -131,7 +174,13 @@ impl World {
         p.fight.status.give_buff(sp.id, share, swift);
         let ms = f64::from(rank.times) * 1000.0;
         let gear = self.in_hand(sp.by);
-        self.place((sp.by, sp.id, sp.level), (at, Vec2::ZERO, gear), ms, Some(1), now);
+        self.place(
+            (sp.by, sp.id, sp.level),
+            (at, Vec2::ZERO, gear),
+            ms,
+            Some(1),
+            now,
+        );
         self.send_me(sp.by);
     }
 
@@ -151,7 +200,7 @@ impl World {
         p.fight.chanted(now, STEP, CAST_MS);
         self.tell_watchers(id, cast_told(id, SWALLOW_RETURN, level, aim));
         self.carry(id, cell);
-        self.take_up(id, i);
+        self.leap_to(id, i, now);
         true
     }
 

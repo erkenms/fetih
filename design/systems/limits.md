@@ -14,6 +14,8 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Seven skills | Other numbers against monsters than against heroes |
 | A monk's blow on one he has thrown | +33% on a monster, +80% on a hero, for 1.2 seconds |
 | A monster a trojan pounces on | Strikes again after 1 second at the soonest |
+| A dagger SwallowReturn tossed up | Can be taken up after 1 second, when it is down |
+| A dagger on the ground | Taken up within 3 paces, with a turn that cuts within 5 |
 | SwallowReturn and BuriedBlade, cast again | After 1 second at the soonest |
 | Kings, bosses, guards | Cannot be stunned, slowed or moved |
 | Last breath, from the tree | Once in 3 minutes |

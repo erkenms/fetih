@@ -124,6 +124,7 @@ weapon = 490
 represent = 1
 levels = 5
 power = { base = 30120, step = 15 }
+close = { base = 60, step = 10 }
 distance = 9
 range = 5
 percent = 100
@@ -140,6 +141,7 @@ weapon = 490
 represent = 1
 levels = 5
 power = { base = 30130, step = 5 }
+close = { base = 60, step = 10 }
 percent = 100
 secs = 3
 times = 6

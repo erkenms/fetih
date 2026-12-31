@@ -2241,7 +2241,7 @@ impl Game {
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
             _ if id == skill::POUNCE => foe().map(Aim::Role).or_else(|| {
-                let dagger = self.dagger_at(p)?;
+                let dagger = self.dagger_at(p, now)?;
                 Some(Aim::Ground(dagger.cell.as_vec2()))
             }),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
@@ -3590,8 +3590,12 @@ impl Game {
                 self.puffs.extend(placed.shields(&self.world).map(fading));
             }
             id if skill::leaves_dagger(id) && spent => {
-                self.sound.impact(&self.vfs, "sound/dropequip.wav", now);
+                self.sound.impact(&self.vfs, "sound/twoknife_hit.wav", now);
+                if let Some(p) = self.online.peer_mut(placed.by) {
+                    p.hero.twirl = Some(now);
+                }
                 if placed.by == self.online.id {
+                    self.hero.twirl = Some(now);
                     self.cooldowns.remove(&skill::POUNCE);
                     self.ui.sync_cast(skill::POUNCE, now, now);
                 }
@@ -5454,6 +5458,16 @@ impl Game {
             ));
         }
         let mut cast_fx = Vec::new();
+        // The last turn of Dragon Whirl's light goes round with him who takes up a dagger.
+        let peers = self.online.peers.iter();
+        let heroes = peers.map(|p| (Some(Target::Peer(p.id)), &p.hero));
+        for (who, hero) in heroes.chain([(None, &self.hero)]) {
+            if let Some(turned) = hero.twirled(now) {
+                let age = skill::SPIN_MS - (1.0 - f64::from(turned)) * skill::SPIN_TURN_MS;
+                let wide = skill::TWIRL_REACH as f32 / effect::SPIN_LIGHT;
+                cast_fx.push((who, "zhtx_attack", 0.0, age, false, 0.0, wide));
+            }
+        }
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
@@ -7201,7 +7215,7 @@ impl Game {
         } else if let Some((id, _)) = self.aiming {
             if !self.reach_shape(id).is_some_and(reach::Shape::picks) {
                 Pointer::Normal
-            } else if self.in_reach(id, world_mouse) {
+            } else if self.in_reach(id, world_mouse, now) {
                 Pointer::Locked
             } else {
                 Pointer::Sight
@@ -7589,7 +7603,7 @@ impl Game {
     }
 
     /// Whether spell `id` takes someone at `p` from where the hero stands.
-    fn in_reach(&self, id: u32, p: Vec2) -> bool {
+    fn in_reach(&self, id: u32, p: Vec2, now: f64) -> bool {
         let hero = self.world.cell_at(self.hero.pos);
         let rank = self.spell_rank(id).map(|(_, _, rank)| {
             if id == skill::EAGLE_EYE {
@@ -7598,20 +7612,20 @@ impl Game {
                 rank.distance
             }
         });
-        let at = self.picked_at(id, p);
+        let at = self.picked_at(id, p, now);
         at.zip(rank)
             .is_some_and(|(at, reach)| rules::geo::within(at, hero, reach))
     }
 
     /// Where the one it would take stands, or the hero's own keg for Eagle Eye.
-    fn picked_at(&self, id: u32, p: Vec2) -> Option<Vec2> {
+    fn picked_at(&self, id: u32, p: Vec2, now: f64) -> Option<Vec2> {
         let keg = (id == skill::EAGLE_EYE)
             .then(|| self.keg_at(p, true))
             .flatten();
         keg.map(|keg| keg.cell.as_vec2())
             .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
             .or_else(|| {
-                let dagger = self.dagger_at(p).filter(|_| id == skill::POUNCE)?;
+                let dagger = self.dagger_at(p, now).filter(|_| id == skill::POUNCE)?;
                 Some(dagger.cell.as_vec2())
             })
     }
@@ -7620,6 +7634,17 @@ impl Game {
     fn standing(&self, now: f64) -> Vec<reach::Standing> {
         let shown = self.placed.iter().filter_map(|placed| {
             let own = placed.by == self.online.id;
+            if skill::leaves_dagger(placed.skill) {
+                return Some(reach::Standing {
+                    at: placed.cell.as_vec2(),
+                    radius: Some(skill::DAGGER_REACH),
+                    toward: Vec2::ZERO,
+                    ours: own || self.ui.teammate(placed.by),
+                    ward: false,
+                    keg: None,
+                    left: 1.0,
+                });
+            }
             let magic = self.ui.magics.get(&placed.skill)?;
             let level = self.spell_rank(placed.skill).filter(|_| own);
             let level = level.map_or(0, |(skill, ..)| skill.level);
@@ -7675,7 +7700,7 @@ impl Game {
         let (skill, magic, rank) = self.spell_rank(id)?;
         let target = mouse
             .filter(|_| shape.picks())
-            .and_then(|p| self.picked_at(id, p));
+            .and_then(|p| self.picked_at(id, p, now));
         Some(reach::View {
             shape,
             hero: self.world.cell_at(self.hero.pos),

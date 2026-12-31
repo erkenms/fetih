@@ -11,17 +11,17 @@ const SNARE_OPENS_MS: f64 = 500.0;
 const CUT_AGAIN: f64 = 1.0 / 3.0;
 
 pub(in crate::world) struct Placed {
-    id: u32,
+    pub(super) id: u32,
     pub(super) by: u32,
     pub(super) skill: u32,
-    level: usize,
-    map: data::MapId,
-    room: Option<u32>,
+    pub(super) level: usize,
+    pub(super) map: data::MapId,
+    pub(super) room: Option<u32>,
     pub(super) at: Vec2,
     toward: Vec2,
     gear: u32,
     pub(super) since: f64,
-    until: f64,
+    pub(super) until: f64,
     /// When rain on the ground heals next, or fire burns.
     next: f64,
     /// When a keg goes off, once lit.
@@ -131,6 +131,7 @@ impl World {
         if self.placed.is_empty() {
             return;
         }
+        self.take_up(now);
         let mut i = 0;
         while i < self.placed.len() {
             let placed = &self.placed[i];

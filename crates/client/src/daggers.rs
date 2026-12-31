@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 
 use glam::{IVec2, Vec2};
+use rules::geo::within;
 
 use crate::gfx::{self, Frame, Gfx};
 use crate::hero::Hero;
@@ -14,7 +15,11 @@ use crate::{Aim, Game, Placed, Target, online};
 
 /// How much of it the ground hides.
 const SUNK: f32 = 0.15;
-const FALL_MS: f64 = 260.0;
+/// How high one stands on the ground.
+const TALL: f32 = 50.0;
+/// How high he tosses one, and how often it turns over on its way.
+const TOSS_HIGH: f32 = 170.0;
+const TOSS_TURNS: f32 = 3.0;
 /// How long a thrown one takes to turn over.
 const SPIN_MS: f64 = 180.0;
 
@@ -56,12 +61,15 @@ pub(crate) fn pounce_way(
 
 impl Game {
     /// The hero's own dagger on the ground under the mouse.
-    pub(crate) fn dagger_at(&self, p: Vec2) -> Option<&Placed> {
-        let at = self.world.cell_at(p);
+    pub(crate) fn dagger_at(&self, p: Vec2, now: f64) -> Option<&Placed> {
+        let ats = [p, p + Vec2::Y * TALL].map(|p| self.world.cell_at(p));
         self.placed.iter().find(|placed| {
             skill::leaves_dagger(placed.skill)
                 && placed.by == self.online.id
-                && rules::geo::within(placed.cell.as_vec2(), at, skill::DAGGER_REACH)
+                && ats
+                    .iter()
+                    .any(|&at| within(placed.cell.as_vec2(), at, skill::DAGGER_REACH))
+                && now >= placed.since + skill::falls_ms(placed.skill)
         })
     }
 
@@ -213,7 +221,7 @@ pub(crate) fn draw_thrown(
     draw(dagger, gfx, f, at - up * 20.0, up, 0.0, depth);
 }
 
-/// A dagger that stands in the ground, or falls there from where it struck last.
+/// A dagger that stands in the ground, or falls there from his hand or from where it struck last.
 pub(crate) fn draw_fallen(
     models: &Models,
     gfx: &mut Gfx,
@@ -223,24 +231,22 @@ pub(crate) fn draw_fallen(
     now: f64,
 ) {
     let lies = world.cell_to_world(placed.cell);
-    let left = 1.0 - ((now - placed.since) / FALL_MS).clamp(0.0, 1.0) as f32;
+    let left = 1.0 - ((now - placed.since) / skill::falls_ms(placed.skill)).clamp(0.0, 1.0) as f32;
     let ground = world.point_at(placed.cell.as_vec2() + placed.toward * left);
     let ground = if left > 0.0 { ground } else { lies };
-    let falls = placed.toward != Vec2::ZERO;
-    let high = if falls {
-        60.0 * left + 50.0 * left * (1.0 - left)
+    let (high, turns) = if placed.skill == skill::SWALLOW_RETURN {
+        (
+            60.0 * left + 4.0 * TOSS_HIGH * left * (1.0 - left),
+            TOSS_TURNS,
+        )
+    } else if placed.toward != Vec2::ZERO {
+        (60.0 * left + 50.0 * left * (1.0 - left), 1.0)
     } else {
-        0.0
+        (0.0, 0.0)
     };
     let at = ground - Vec2::Y * (high + world.stacked(placed.cell) as f32);
-    let turn = 0.3
-        + if falls {
-            left * std::f32::consts::TAU
-        } else {
-            0.0
-        };
-    let up = Vec2::from_angle(turn).rotate(Vec2::NEG_Y);
-    let sunk = if left > 0.0 && falls { 0.0 } else { SUNK };
+    let up = Vec2::from_angle(left * turns * std::f32::consts::TAU).rotate(Vec2::NEG_Y);
+    let sunk = if high > 0.0 { 0.0 } else { SUNK };
     let depth = gfx::ground_depth(ground, 0.0);
     draw((models, placed.gear), gfx, f, at, up, sunk, depth);
 }

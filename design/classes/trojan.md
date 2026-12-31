@@ -45,13 +45,15 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 3 paces behind the last one and lies there for 6 seconds. | 11-7 s |
-| W | SwallowReturn | Drop a dagger at your feet and run 30-50% faster for 3 seconds. It lies there for 6 seconds; cast again to fly back to it. | 16-12 s |
+| W | SwallowReturn | Toss a dagger up and run 30-50% faster for 3 seconds. After 1 second it falls where you stood, and until 6 seconds after the cast you can cast again to fly back to it. | 16-12 s |
 | E | Pounce | Spring up to 8 paces to an enemy's back, or to a dagger of yours on the ground. | 14-10 s |
 | R | BuriedBlade | Drive a dagger into an enemy within 3 paces for 160-240% damage and leave it there. For 6 seconds each of your blows from behind drives it deeper, up to 5 times. Then, or when you cast again, it is torn out for the same damage and 40-60% more for each time. If the enemy dies first, the dagger falls to the ground. | 80-60 s |
 
-- Taking up a dagger, by Pounce or SwallowReturn, makes Pounce ready again.
+- He takes up a dagger on the ground when he comes within 3 paces of it: on foot, by a jump, by Pounce or by SwallowReturn. One still in the air he cannot take.
+- As he takes one up he turns once and cuts all within 5 paces of him for 60-100% damage, and Pounce is ready again.
+- The daggers stand upright, and a ring always shows from where they are taken: blue for his side, red for the others.
 - Backstab stays as it is (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
-- R is about one enemy and its back. No spin and no rain of daggers: with W and E that would be Katarina whole.
+- R is about one enemy and its back. No spin and no rain of daggers in it: the turn at a dagger is Katarina's already.
 - The daggers on the ground, in the air and in a back are the one from his hand.
 - The ninja goes *back* to where she was, the assassin *calls* his knives, and he goes to where his daggers lie.
 - Everybody sees the daggers. The answers: stand on the one on the ground, put your back to a wall, and with one in your back keep your face to him.
