@@ -894,6 +894,8 @@ pub enum Command {
     SpeedPreview(bool),
     /// Whether others see that the hero is a game master's.
     ShowRole(bool),
+    /// The hero's skills wait for nothing, to test them.
+    NoCooldowns(bool),
     /// Puts the hero beside the one of this name.
     GoTo(String),
     /// Puts the hero of this name beside this one.

@@ -2420,6 +2420,7 @@ impl Game {
         let sort = self.ui.magics.get(&id).map_or(0, |magic| magic.sort);
         self.chanted(now, sort, root);
         let id = skill::wait(id);
+        let cooldown = if self.gm.no_cooldowns { 0.0 } else { cooldown };
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_cast.max(now + cooldown));
     }

@@ -646,6 +646,9 @@ impl Player {
 
     /// `ms` less what its cooldown reduction takes off.
     pub(super) fn cooldown(&self, ms: f64) -> f64 {
+        if self.no_cooldowns {
+            return 0.0;
+        }
         let cut = self
             .gift(data::Gift::CooldownReduction)
             .clamp(0, MOST_COOLDOWN_CUT);

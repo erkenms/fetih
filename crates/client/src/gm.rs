@@ -278,6 +278,7 @@ pub(crate) enum Action {
     ResetMovement,
     /// Others see that the hero is a game master's, or do not.
     ShowRole,
+    NoCooldowns,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -328,6 +329,8 @@ pub(crate) struct Gm {
     sure: bool,
     /// Brings what is picked into view on the list.
     pub reveal: bool,
+    /// The hero's skills wait for nothing.
+    pub no_cooldowns: bool,
     toast: Option<(String, Option<f64>)>,
     pub overview_key: String,
 }
@@ -357,6 +360,7 @@ impl Default for Gm {
             item: None,
             sure: false,
             reveal: false,
+            no_cooldowns: false,
             toast: None,
             overview_key: String::new(),
         }
@@ -1028,6 +1032,13 @@ impl Game {
             Action::ResetGraphics => self.gm.graphics = Graphics::default(),
             Action::ResetMovement => self.hero.movement = Default::default(),
             Action::ShowRole => self.show_role(!self.online.shows_role),
+            Action::NoCooldowns => {
+                self.gm.no_cooldowns ^= true;
+                if self.gm.no_cooldowns {
+                    self.cooldowns.clear();
+                }
+                self.send_command(net::Command::NoCooldowns(self.gm.no_cooldowns));
+            }
         }
         Ok(())
     }
@@ -1850,6 +1861,11 @@ impl Game {
                     Row::Input("Level", Field::Level, Some(("Set", Action::SetLevel))),
                     Row::Input("Silver", Field::Silver, Some(("Give", Action::GiveSilver))),
                     Row::Buttons(vec![("Fill life & mana", Action::Refill)]),
+                    Row::Checks(vec![(
+                        "No cooldowns",
+                        Action::NoCooldowns,
+                        self.gm.no_cooldowns,
+                    )]),
                 ]
             }
             Win::Items | Win::Monsters => {

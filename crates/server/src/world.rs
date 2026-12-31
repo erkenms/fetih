@@ -650,6 +650,7 @@ struct Player {
     jump: Option<(IVec2, IVec2, f64, f64)>,
     speed_preview: bool,
     editing: bool,
+    no_cooldowns: bool,
     dirty: bool,
     fight: fight::Fighter,
     fit: fight::Fit,
@@ -1137,6 +1138,7 @@ impl World {
             p.hero.role = role;
             p.editing &= role.commands();
             p.speed_preview &= role.commands();
+            p.no_cooldowns &= role.commands();
             if role == net::Role::Banned {
                 p.tell(Down::Refused("banned".into()));
                 self.depart(id);
@@ -1612,6 +1614,7 @@ impl World {
             jump: None,
             speed_preview: false,
             editing: false,
+            no_cooldowns: false,
             dirty: false,
             fight: fight::Fighter::new(self.now()),
             trade: None,
@@ -5148,6 +5151,14 @@ impl World {
         match command {
             SpeedPreview(active) => self.player(id).speed_preview = active,
             Editing(active) => self.player(id).editing = active,
+            NoCooldowns(on) => {
+                let p = self.player(id);
+                p.no_cooldowns = on;
+                if on {
+                    p.fight.status.cooldowns.clear();
+                }
+                self.send_me(id);
+            }
             ShowRole(shows) => {
                 let p = self.player(id);
                 (p.hero.shows_role, p.dirty) = (shows, true);
