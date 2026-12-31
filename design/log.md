@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Knees stay as a body has them
+
+A hero turned round where it stands turns as one piece, legs and all. Before, the body was round in a moment while the feet stayed behind and stepped after it, so the legs crossed and the knees worked for a third of a second. Out of a run into a turn, the feet now go round with the body too.
+
+Heroes at rest no longer put their weight on one leg with bent knees, nor do they on the first screen under the mouse. They look about or take a deep breath about half as often.
+
+From the owner: the knees did what no body can, and the bent stand was too much.
+
+A scripted trojan and ninja were filmed. No person has played it.
+
 ## 2026-12-31: The trojan takes up his daggers
 
 SwallowReturn tosses its dagger up, and it falls a second later. Daggers stand upright in a ring that always shows. Coming to one, on foot or by a leap, takes it up with one turn that cuts all near. Pounce lands where you point in the ring, so SkippingBlade, whose dagger falls 4 paces behind, still leads into a cut at the one it struck.

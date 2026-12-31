@@ -93,9 +93,6 @@ const LAST_STEP_MS: f32 = 420.0;
 const STEP: f32 = 1.6;
 const STEP_HEAVE_MS: f32 = 110.0;
 const STEP_HEAVE: f32 = 48.0;
-/// Turned this far where it stands, in degrees, it steps round.
-const STEP_ROUND: f32 = 35.0;
-const STEP_ROUND_MS: f32 = 380.0;
 /// Setting off, the chest and arms come into the run after the legs, in this long.
 const LATE_MS: f32 = 330.0;
 /// On foot the body comes round to its way in about this long, after the head.
@@ -1660,8 +1657,7 @@ impl Hero {
                 }
             }
             _ if self.in_battle(now) => Ease::Busy,
-            Act::Stand { .. } => Ease::Stands,
-            Act::Gesture { action: SIT, .. } => Ease::Sits,
+            Act::Stand { .. } | Act::Gesture { action: SIT, .. } => Ease::Rests,
             _ => Ease::Busy,
         };
         let notice = self.notice.get_or_insert_with(|| Notice::new(me));
@@ -2091,18 +2087,13 @@ impl Hero {
         );
         let stands = !self.mounted && self.fly_height == 0.0 && self.lowering.is_none();
         let stands = stands && matches!(shown.0, STAND | BATTLE_STAND);
-        // It steps along or round where it stands: the clip goes on, the feet do not slide.
-        let shifts = |at: Vec2, facing: f32| {
-            let steps = self.step.is_some_and(|(_, since)| since == now);
-            let round = off_by(facing, self.aim).abs() > STEP_ROUND;
-            (steps || round && self.fade.is_none_or(|f| f.weight(now) == 0.0))
-                .then_some((at, facing))
-        };
-        let shifts = (self.shown.filter(|was| stands && was.0 == shown.0))
-            .and_then(|_| shifts(self.stood.0, self.stood.1));
+        // It steps along where it stands: the clip goes on, the feet do not slide.
+        let steps = self.step.is_some_and(|(_, since)| since == now);
+        let steps = steps && stands && self.shown.is_some_and(|was| was.0 == shown.0);
         self.turned += off_by(self.stood.1, self.facing + self.veer);
         if let Some(was) = self.shown
-            && let Some((from, frame)) = role::fade_from(was, shown, action).or(shifts.map(|_| was))
+            && let Some((from, frame)) =
+                role::fade_from(was, shown, action).or(steps.then_some(was))
         {
             // It ends the step it is on while it comes to stand.
             let stops = !self.mounted
@@ -2123,7 +2114,7 @@ impl Hero {
                 && matches!(from, STAND | BATTLE_STAND)
                 && shown.0 != from;
             let ms = match self.act {
-                _ if shifts.is_some() => self.step.map_or(STEP_ROUND_MS, |_| LAST_STEP_MS),
+                _ if steps => LAST_STEP_MS,
                 _ if sits => part(SIT_DOWN_MS, SEAT),
                 _ if sets_off && lay => OFF_ITS_BACK_MS,
                 _ if sets_off && sat => OFF_THE_GROUND_MS,

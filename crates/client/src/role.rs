@@ -365,8 +365,6 @@ pub struct Poise {
     pub breath: f32,
     /// The back straightens and the shoulders go back.
     pub square: f32,
-    /// The hips come over the left leg.
-    pub weight: f32,
     /// The hands close and are drawn in.
     pub grip: f32,
     /// The head goes down.
@@ -3009,7 +3007,7 @@ impl<'a> Between<'a> {
             long: f32,
         }
         /// A foot on the ground turns no further than this against the body.
-        const TWIST: f32 = 50.0;
+        const TWIST: f32 = 15.0;
         let rig = Rig::of(self.now.len())
             .filter(|_| [still, was].map(<[_]>::len) == [self.now.len(); 2])?;
         let hung = |bone| self.joints.iter().find(|j| j.bone == bone).map(|j| j.at);
@@ -4110,13 +4108,6 @@ fn poise_pose(
     let shift = Mat4::from_translation;
     let mut turns = vec![Mat4::IDENTITY; bones.len()];
 
-    // The hips slide over one leg and rise on its side; the back bends the other way above them.
-    let hips = shift(Vec3::X * 5.0 * p.weight) * rot_around(pelvis, Vec3::Y, 0.07 * p.weight);
-    for (bone, turn) in turns.iter_mut().enumerate() {
-        if rig.is_hip_or_skirt(bone) {
-            *turn = hips;
-        }
-    }
     let face = head.transform_vector3(Vec3::NEG_Y);
     let up = (-face.z).atan2(face.x.hypot(face.y));
     let yaw = -face.x.atan2(-face.y);
@@ -4129,9 +4120,9 @@ fn poise_pose(
     let stoop = back.dot(-spine).atan2(-spine.z).clamp(0.0, 0.5);
     let lean = (0.05 + 0.3 * stoop) * p.square + 0.035 * p.breath;
     let upper = |k: f32| {
-        hips * shift(Vec3::NEG_Z * (p.square + 2.2 * p.breath) * k)
+        shift(Vec3::NEG_Z * (p.square + 2.2 * p.breath) * k)
             * rot_around(waist, Vec3::Z, 0.2 * yaw * k)
-            * rot_around(waist, Vec3::Y, (-0.115 * p.weight - p.bank) * k)
+            * rot_around(waist, Vec3::Y, -p.bank * k)
             * rot_around(waist, Vec3::X, -p.lean * k)
             * rot_around(waist, side, lean * k)
     };
@@ -4174,21 +4165,6 @@ fn poise_pose(
         turns[arm.start] = collar;
         turns[arm.start + UPPER_ARM] = upper;
         turns[elbow] = fore;
-
-        let leg = rig.legs[i].start;
-        let hip = joints
-            .link(rig.pelvis, leg)
-            .or_else(|| joints.link(rig.pelvis_hi, leg))
-            .or_else(|| joints.top(leg))?;
-        let (knee, ankle) = (joints.next(leg + CALF)?, joints.next(leg + FOOT)?);
-        let hip_now = hips.transform_point3(hip);
-        // Against how it bends at rest: `bent` never leaves a leg quite straight.
-        let bend = |to| bent([hip, knee, ankle], to, Vec3::NEG_Y * 0.01);
-        let (rest, now) = (bend(ankle), bend(ankle - hip_now + hip));
-        let [thigh, calf] = [0, 1].map(|i| now[i] * rest[i].inverse());
-        let knee_now = hip_now + thigh * (knee - hip);
-        turns[leg + THIGH] = shift(hip_now) * Mat4::from_quat(thigh) * shift(-hip);
-        turns[leg + CALF] = shift(knee_now) * Mat4::from_quat(calf) * shift(-knee);
     }
     Some((rig, turns))
 }

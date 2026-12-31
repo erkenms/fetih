@@ -61,8 +61,8 @@ pub struct Seen {
 /// What a hero's body is free for.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Ease {
-    Stands,
-    Sits,
+    /// Stands or sits.
+    Rests,
     /// Walks or runs, the way it goes next so many radians to its left, `climb` pixels up a cell.
     Goes {
         runs: bool,
@@ -90,11 +90,9 @@ pub struct Notice {
     /// When it next moves by itself.
     stirs: f64,
     breathes_until: f64,
-    leg: f32,
     last: f64,
     meet: Spring,
     aside: Spring,
-    weight: Spring,
     breath: Spring,
     square: Spring,
     grip: Spring,
@@ -114,11 +112,9 @@ impl Notice {
             checked: 0.0,
             stirs: 0.0,
             breathes_until: 0.0,
-            leg: 0.0,
             last: 0.0,
             meet: Spring::default(),
             aside: Spring::default(),
-            weight: Spring::default(),
             breath: Spring::default(),
             square: Spring::default(),
             grip: Spring::default(),
@@ -164,13 +160,12 @@ impl Notice {
             }
         }
         if matches!(ease, Ease::Busy | Ease::Goes { .. }) {
-            (self.known, self.look, self.leg) = (None, None, 0.0);
+            (self.known, self.look) = (None, None);
             if ease == Ease::Busy {
                 self.aside.step(0.0, 200.0, 1.0, dt);
             }
             for s in [
                 &mut self.meet,
-                &mut self.weight,
                 &mut self.breath,
                 &mut self.square,
                 &mut self.grip,
@@ -190,9 +185,9 @@ impl Notice {
         }
         if self.known.is_some() && now >= self.stirs {
             let first = self.stirs == 0.0;
-            self.stirs = now + self.between(3500.0, 8500.0);
+            self.stirs = now + self.between(6000.0, 14000.0);
             if !first {
-                self.stir(now, ease, others(), pos, yaw);
+                self.stir(now, others(), pos, yaw);
             }
         }
 
@@ -207,7 +202,6 @@ impl Notice {
         let (meet, aside) = to.map_or((0.0, 0.0), |t| (1.0, t.clamp(-ROUND, ROUND) / 0.6));
         self.meet.step(meet, 560.0, 1.0, dt);
         self.aside.step(aside, 560.0, 0.9, dt);
-        self.weight.step(self.leg, 1100.0, 0.9, dt);
         let full = if now < self.breathes_until { 1.0 } else { 0.0 };
         self.breath.step(full, 900.0, 1.0, dt);
         self.square.step(0.8 * full, 1000.0, 1.0, dt);
@@ -261,11 +255,10 @@ impl Notice {
         self.known = Some(known);
     }
 
-    /// Moves a little by itself: looks about, changes legs, or breathes in deep.
+    /// Moves a little by itself: looks about or breathes in deep.
     fn stir<'a>(
         &mut self,
         now: f64,
-        ease: Ease,
         folk: impl Iterator<Item = &'a Seen>,
         pos: Vec2,
         yaw: impl Fn(Vec2) -> f32,
@@ -273,8 +266,8 @@ impl Notice {
         if self.look.is_some_and(|(.., until)| now < until) {
             return;
         }
-        match self.rng.below(10) {
-            0..=3 => {
+        match self.rng.below(3) {
+            0 | 1 => {
                 let near: Vec<Who> = folk
                     .filter(|f| cells_between(pos, f.pos) < NEAR && yaw(f.pos).abs() < SEEN)
                     .map(|f| f.who)
@@ -287,13 +280,6 @@ impl Notice {
                 };
                 self.look = Some((at, now, now + self.between(1100.0, 2400.0)));
             }
-            4..=7 if ease == Ease::Stands => {
-                self.leg = if self.leg == 0.0 {
-                    if self.rng.below(2) == 0 { 0.9 } else { -0.9 }
-                } else {
-                    0.0
-                };
-            }
             _ => self.breathes_until = now + 900.0,
         }
     }
@@ -302,7 +288,6 @@ impl Notice {
         let poise = Poise {
             meet: self.meet.at,
             aside: self.aside.at,
-            weight: self.weight.at,
             breath: self.breath.at,
             square: self.square.at,
             grip: self.grip.at,

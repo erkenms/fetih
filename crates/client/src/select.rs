@@ -220,7 +220,7 @@ impl Held {
 }
 
 /// How a hero answers the mouse as a person would a look: the eyes meet it first, then the
-/// weight, the breath, the shoulders and the hands follow, each a moment later, and settle.
+/// breath, the shoulders and the hands follow, each a moment later, and settle.
 #[derive(Clone, Copy, Default)]
 struct Gaze {
     look: Spring,
@@ -228,7 +228,6 @@ struct Gaze {
     tilt: Spring,
     breath: Spring,
     square: Spring,
-    weight: Spring,
     grip: Spring,
     nod: Spring,
     /// The mouse is on it.
@@ -258,7 +257,6 @@ impl Gaze {
         if met {
             self.look.step(from(50.0, 1.0), 380.0, 0.8, dt);
             self.aside.step(0.0, 380.0, 1.0, dt);
-            self.weight.step(from(140.0, 1.0), 720.0, 0.85, dt);
             // In, then half out again.
             let breath = if t < 760.0 { from(180.0, 1.0) } else { 0.25 };
             self.breath.step(breath, 620.0, 1.0, dt);
@@ -275,7 +273,6 @@ impl Gaze {
             self.breath.step(0.0, 700.0, 1.0, dt);
             self.grip.step(0.0, 700.0, 1.0, dt);
             self.square.step(0.0, 1000.0, 1.0, dt);
-            self.weight.step(0.0, 1100.0, 1.0, dt);
         }
     }
 
@@ -286,7 +283,6 @@ impl Gaze {
             tilt: self.tilt.at,
             breath: self.breath.at,
             square: self.square.at,
-            weight: self.weight.at,
             grip: self.grip.at,
             nod: self.nod.at,
             ..Poise::default()
