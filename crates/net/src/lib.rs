@@ -1086,8 +1086,12 @@ pub enum Up {
     },
     /// Throws a rope toward a point, at a thief or a horse that is there for the hero.
     Rope(Point),
-    /// Shoots at the hero's own keg, as `Down::Placed` numbers it.
-    ShootKeg(u32),
+    /// A normal attack on a keg, as `Down::Placed` numbers it.
+    HitKeg {
+        id: u32,
+        action: u32,
+        from: Point,
+    },
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
     CutJump(Cell),
     /// Casts skill `skill` (a magic type) at `aim`, standing at `from`; `guards` as for `Swing`.
@@ -1419,7 +1423,7 @@ pub enum Down {
         facing: f32,
         far: f32,
         gap: f32,
-        shot: Option<(Target, [u32; 2])>,
+        shot: Option<(Aim, [u32; 2])>,
     },
     Gestured {
         id: u32,
@@ -1679,6 +1683,12 @@ pub enum Down {
         cell: Cell,
         toward: Point,
         gear: u32,
+        age: u32,
+        hits: u8,
+    },
+    KegHit {
+        id: u32,
+        hits: u8,
     },
     /// Monster `id`, a `kind`, shows where its `blow` of that number will strike, or has since
     /// `age` ms.

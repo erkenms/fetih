@@ -34,7 +34,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. | 11-8 s |
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
 | D | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
-| F | PowderKeg | Sets down a keg for 25 seconds; three may stand. Shoot it: it blasts all enemies within 4 paces for 220-300% damage, throws them back and sets off the kegs its blast touches, a quarter second later. A chain strikes each enemy once. EagleEye is then ready again. | 8-6 s |
+| F | PowderKeg | Up to three kegs may stand. An enemy can break one without a blast in three normal hits. Each explodes when its owner shoots it or when its 25-second fuse burns out. It blasts all enemies within 4 paces for 220-300% damage, throws them back and sets off the kegs its blast touches, a quarter second later. A chain strikes each enemy once. EagleEye is then ready again. | 8-6 s |
 
 **By themselves**
 

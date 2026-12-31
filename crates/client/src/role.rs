@@ -12,7 +12,7 @@ use crate::gfx::{Graphics, RoleMesh, Vertex};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
-const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
+pub(crate) const SHADOW_LIGHT: Vec3 = Vec3::new(-300.0, -300.0, -1000.0);
 /// View-space depth bias pulling hair/helmets slightly ahead of the scalp: several Conquer
 /// hair meshes (including 321, scaled to 0.928 in its own motion) sit ~0.1–0.7 units inside
 /// the low-poly back of the head on starter/naked bodies.

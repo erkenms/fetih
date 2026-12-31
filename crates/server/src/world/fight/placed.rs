@@ -27,6 +27,7 @@ pub(in crate::world) struct Placed {
     next: f64,
     /// When a keg goes off, once lit.
     lit: Option<f64>,
+    hits: u8,
     /// The heroes who were told of it.
     seen: Vec<u32>,
 }
@@ -68,9 +69,10 @@ impl World {
             until: now + ms,
             next: now,
             lit: None,
+            hits: if skill == POWDER_KEG { KEG_HITS } else { 0 },
             seen: Vec::new(),
         });
-        self.show_placed();
+        self.show_placed(now);
     }
 
     /// Takes away the `i`th thing placed.
@@ -89,7 +91,7 @@ impl World {
     }
 
     /// Tells each hero of what it came to see: a trap only its archer's team sees.
-    fn show_placed(&mut self) {
+    fn show_placed(&mut self, now: f64) {
         let mut all = std::mem::take(&mut self.placed);
         for placed in &mut all {
             let team = self.players.get(&placed.by).and_then(|p| p.team);
@@ -110,6 +112,8 @@ impl World {
                 cell: placed.cell().to_array(),
                 toward: placed.toward.to_array(),
                 gear: placed.gear,
+                age: (now - placed.since) as u32,
+                hits: placed.hits,
             };
             self.tell_heroes(new.copied(), told);
             let left = placed.seen.iter().filter(|id| !sees.contains(id));
@@ -130,11 +134,15 @@ impl World {
         while i < self.placed.len() {
             let placed = &self.placed[i];
             let hero = self.players.get(&placed.by);
-            if placed.lit.is_none() && now >= placed.until
+            if (placed.skill != POWDER_KEG && now >= placed.until)
                 || hero.is_none_or(|p| p.dead() || p.hero.map != placed.map)
             {
                 self.lift(i, false);
             } else {
+                if now >= placed.until && placed.lit.is_none() {
+                    self.begin_chain(placed.by);
+                    self.placed[i].lit = Some(now);
+                }
                 i += 1;
             }
         }
@@ -159,7 +167,7 @@ impl World {
         }
         self.burn_walls(now);
         self.rain(now);
-        self.show_placed();
+        self.show_placed(now);
     }
 
     /// What `placed` does where it lies.
@@ -383,13 +391,17 @@ impl World {
     /// Hero `by`'s shot or bomb lands at `centre`: its kegs within `reach` go off, and then those
     /// whose blasts touch theirs. Returns whether any did.
     pub(super) fn light_kegs(&mut self, by: u32, centre: Vec2, reach: i32, now: f64) -> bool {
+        self.begin_chain(by);
+        let lit = self.light_near(by, centre, reach, now);
+        self.burn_kegs(now);
+        lit
+    }
+
+    fn begin_chain(&mut self, by: u32) {
         let own = |p: &&Placed| p.by == by && p.skill == POWDER_KEG;
         if !self.placed.iter().filter(own).any(|p| p.lit.is_some()) {
             self.player(by).fight.blasted.clear();
         }
-        let lit = self.light_near(by, centre, reach, now);
-        self.burn_kegs(now);
-        lit
     }
 
     /// Lights hero `by`'s kegs within `reach` of `centre`, to go off at `at`.
@@ -425,49 +437,53 @@ impl World {
         }
     }
 
-    /// Hero `id` shoots its own keg with a round of its pistol.
-    pub(in crate::world) fn shoot_keg(&mut self, id: u32, keg: u32) {
-        let now = self.now();
-        let p = &self.players[&id];
-        let own = |q: &&Placed| q.id == keg && q.by == id && q.skill == POWDER_KEG;
-        let Some(at) = self.placed.iter().find(own).map(Placed::cell) else {
+    pub(in crate::world) fn attack_keg(&mut self, by: u32, id: u32, action: u32, from: net::Point) {
+        let Some(keg) = self
+            .placed
+            .iter()
+            .find(|p| p.id == id && p.skill == POWDER_KEG && p.seen.contains(&by))
+        else {
             return;
         };
-        let cell = p.cell();
+        self.swing(
+            by,
+            Target::Hero(keg.by),
+            action,
+            from,
+            Some((id, keg.cell())),
+        );
+    }
+
+    pub(super) fn hit_keg(&mut self, by: u32, id: u32, reach: i32, now: f64) {
+        let Some(i) = self
+            .placed
+            .iter()
+            .position(|p| p.id == id && p.skill == POWDER_KEG)
+        else {
+            return;
+        };
+        let keg = &self.placed[i];
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
         if p.dead()
-            || p.fight.status.vortex(now)
-            || p.fight.status.held(now)
-            || p.look.stance != rules::gear::PISTOL_STANCE
-            || now + SLACK_MS < p.fight.next_swing
-            || p.fight.status.cylinder.rounds(now + SLACK_MS) == 0
-            || !geo::near(
-                at,
-                cell,
-                rules::gear::PISTOL_RANGE + p.gifts().reach() + SLACK_CELLS,
-            )
+            || p.hero.map != keg.map
+            || p.room() != keg.room
+            || !geo::near(keg.cell(), p.cell(), reach)
         {
             return;
         }
-        let (gap, _) = swing_timing(p.gifts().swing_scale(), p.fight.status.hasted(now));
-        let hit = hit_ms(rules::gear::PISTOL_MS, gap);
-        let p = self.player(id);
-        p.gesture = 0;
-        p.fight.swung(now, gap, hit);
-        p.fight.status.cylinder.fire(now, gap);
-        self.expose(id, now);
-        self.tell_watchers(
-            id,
-            Down::Acted {
-                id,
-                action: rules::gear::PISTOL_CLIP,
-                facing: geo::facing(cell, at),
-                far: (at - cell).as_vec2().length(),
-                gap: gap as f32,
-                shot: None,
-            },
-        );
-        let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
-        self.schedule(now + hit + flight, Pending::Keg { by: id, at });
+        if keg.by == by {
+            self.light_kegs(by, keg.at, KEG_REACH, now);
+        } else if self.hostile(by, Target::Hero(keg.by), now) {
+            let hits = keg.hits - 1;
+            self.tell_heroes(keg.seen.iter().copied(), Down::KegHit { id, hits });
+            if hits == 0 {
+                self.lift(i, false);
+            } else {
+                self.placed[i].hits = hits;
+            }
+        }
     }
 
     /// Hero `by`'s keg nearest to `cell`, if Gale Bomb throws an enemy there towards it.

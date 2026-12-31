@@ -1147,7 +1147,7 @@ impl Game {
                     .filter(|_| skill != skill::RECALL);
                 let origin = grip.unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
                 arrows.push(crate::Arrow {
-                    target,
+                    aim: Aim::Role(target),
                     from,
                     origin,
                     art: self.effects.arrow(weapon, ammo),
@@ -2028,6 +2028,8 @@ impl Game {
                 cell,
                 toward,
                 gear,
+                age,
+                hits,
             } => self.placed.push(crate::Placed {
                 id,
                 by,
@@ -2035,8 +2037,20 @@ impl Game {
                 cell: IVec2::from_array(cell),
                 toward: Vec2::from_array(toward),
                 gear,
-                since: now,
+                hits,
+                since: now - f64::from(age),
             }),
+            Down::KegHit { id, hits } => {
+                if let Some(keg) = self.placed.iter_mut().find(|p| p.id == id) {
+                    keg.hits = hits;
+                    let kind = if hits == 0 {
+                        crate::keg::Break::Shatter
+                    } else {
+                        crate::keg::Break::Chip
+                    };
+                    self.splinters.push((keg.cell, now, kind));
+                }
+            }
             Down::Unplaced { id, spent } => {
                 if let Some(i) = self.placed.iter().position(|p| p.id == id) {
                     let placed = self.placed.remove(i);
@@ -2313,14 +2327,21 @@ impl Game {
                 let origin = grip.unwrap_or(pose.feet - Vec2::Y * (pose.lift + 60.0));
                 let from = p.hero.pos;
                 let target = match target {
-                    net::Target::Hero(id) => Target::Peer(id),
-                    net::Target::Monster(id) => match self.online.monster(id) {
-                        Some(i) => Target::Monster(i),
-                        None => return,
-                    },
+                    net::Aim::Ground(at) => crate::Aim::Ground(at.into()),
+                    net::Aim::Role(net::Target::Hero(id)) if id == self.online.id => {
+                        crate::Aim::Hero
+                    }
+                    net::Aim::Role(net::Target::Hero(id)) => crate::Aim::Role(Target::Peer(id)),
+                    net::Aim::Role(net::Target::Monster(id)) => {
+                        let Some(i) = self.online.monster(id) else {
+                            return;
+                        };
+                        crate::Aim::Role(Target::Monster(i))
+                    }
+                    net::Aim::Me => return,
                 };
                 self.others_arrows.push(crate::Arrow {
-                    target,
+                    aim: target,
                     art,
                     from,
                     origin,

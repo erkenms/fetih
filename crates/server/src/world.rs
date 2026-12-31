@@ -4192,15 +4192,15 @@ impl World {
                 self.close_booth(conn);
                 let f = &mut self.player(conn).fight;
                 f.guards = guards;
-                self.swing(conn, target, action, from);
+                self.swing(conn, target, action, from, None);
             }
             Up::Rope(at) => {
                 self.close_booth(conn);
                 self.throw_rope(conn, at.into());
             }
-            Up::ShootKeg(keg) => {
+            Up::HitKeg { id, action, from } => {
                 self.close_booth(conn);
-                self.shoot_keg(conn, keg);
+                self.attack_keg(conn, id, action, from);
             }
             Up::Cast {
                 skill,

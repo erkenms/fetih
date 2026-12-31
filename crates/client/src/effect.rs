@@ -765,7 +765,7 @@ impl EffectDb {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_parts(
+    pub(super) fn draw_parts(
         &mut self,
         vfs: &Vfs,
         gfx: &mut Gfx,

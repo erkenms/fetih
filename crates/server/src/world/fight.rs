@@ -126,10 +126,10 @@ pub(super) enum Pending {
         way: Vec2,
         flown: f32,
     },
-    /// A round reaches the keg it was shot at.
     Keg {
         by: u32,
-        at: IVec2,
+        id: u32,
+        reach: i32,
     },
     /// A monster's swing, a guard's maybe at another monster.
     MonsterBlow {
@@ -2459,7 +2459,14 @@ impl World {
     }
 
     /// Hero `id` swings at `target`: a blow, a shot or a thrown knife, if it may.
-    pub(super) fn swing(&mut self, id: u32, target: Target, action: u32, from: net::Point) {
+    pub(super) fn swing(
+        &mut self,
+        id: u32,
+        target: Target,
+        action: u32,
+        from: net::Point,
+        keg: Option<(u32, IVec2)>,
+    ) {
         let now = self.now();
         // Its client foresaw the blow; whatever comes of it, it's told again how it stands.
         self.player(id).fight.sent = None;
@@ -2467,16 +2474,22 @@ impl World {
         if p.dead()
             || p.fight.status.vortex(now)
             || p.fight.status.held(now)
-            || !self.hostile(id, target, now)
+            || (target != Target::Hero(id) && !self.hostile(id, target, now))
+            || (target == Target::Hero(id)
+                && (keg.is_none() || !rules::gear::shoots_pistol(p.look.stance, action)))
             || now + SLACK_MS < p.fight.next_swing
         {
             return;
         }
-        let (Some(at), cell) = (self.target_cell(target), p.cell()) else {
+        let (Some(at), cell) = (
+            keg.map(|(_, at)| at).or_else(|| self.target_cell(target)),
+            p.cell(),
+        ) else {
             return;
         };
         let near = |reach: i32| geo::near(at, cell, reach + SLACK_CELLS);
-        if let Some((reach, share)) = self.fatal_strike(id, target, now)
+        if keg.is_none()
+            && let Some((reach, share)) = self.fatal_strike(id, target, now)
             && near(reach)
         {
             self.expose(id, now);
@@ -2490,7 +2503,7 @@ impl World {
             return;
         }
         let shoots = pistol || bow.or(knife).is_some();
-        if !shoots && self.flies(target, now) {
+        if !shoots && keg.is_none() && self.flies(target, now) {
             return;
         }
         let ammo = if bow.is_some() {
@@ -2516,8 +2529,9 @@ impl World {
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
         let (gap, scale) = swing_timing(p.gifts().swing_scale(), hasted);
-        let far = self
-            .target_at(target, now)
+        let far = keg
+            .map(|(_, at)| at.as_vec2())
+            .or_else(|| self.target_at(target, now))
             .map_or(0.0, |at| at.distance(self.stands(id, from)));
         let shot = |ms| (hit_ms(ms, gap), hit_ms(ms, gap));
         let (hit, free) = match (bow, knife) {
@@ -2535,7 +2549,7 @@ impl World {
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
         }
-        let combo = (!shoots).then(|| {
+        let combo = (!shoots && keg.is_none()).then(|| {
             let p = &self.players[&id];
             (p.hero.skills.iter().copied()).find(|&(kind, _)| {
                 skill(kind).is_some_and(|s| s.sort == TRIPLE_HIT && held(s.weapon, p.hands()))
@@ -2570,11 +2584,40 @@ impl World {
                 facing: geo::facing(cell, at),
                 far,
                 gap: gap as f32,
-                shot: shot_with.map(|gear| (target, gear)),
+                shot: shot_with.map(|gear| {
+                    (
+                        if keg.is_some() {
+                            Aim::Ground(at.as_vec2().to_array())
+                        } else {
+                            Aim::Role(target)
+                        },
+                        gear,
+                    )
+                }),
             },
         );
         if let Some((kind, level)) = combo {
             self.tell_watchers(id, cast_told(id, kind, level, Aim::Role(target)));
+        }
+        if let Some((keg, _)) = keg {
+            let flight = if shoots {
+                ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at))
+            } else {
+                0.0
+            };
+            let reach = if shoots {
+                i32::MAX
+            } else {
+                range + SLACK_CELLS
+            };
+            return self.schedule(
+                now + hit + flight,
+                Pending::Keg {
+                    by: id,
+                    id: keg,
+                    reach,
+                },
+            );
         }
         let damage = if shoots {
             let mut roll = match pistol {
@@ -4534,11 +4577,7 @@ impl World {
                     way,
                     flown,
                 } => self.rope_flies(by, from, way, flown, at),
-                Pending::Keg { by, at } => {
-                    if self.players.contains_key(&by) {
-                        self.light_kegs(by, at.as_vec2(), KEG_REACH, now);
-                    }
-                }
+                Pending::Keg { by, id, reach } => self.hit_keg(by, id, reach, now),
                 Pending::MonsterBlow { monster, target } => {
                     self.land_monster_blow(monster, target, now)
                 }

@@ -139,6 +139,7 @@ pub const CHALLENGE: u32 = 31016;
 pub const SHIELD_WALL: u32 = 31017;
 pub const SNARE: u32 = 31018;
 pub const POWDER_KEG: u32 = 31019;
+pub const KEG_HITS: u8 = 3;
 /// Its knives lie where they fell until called.
 pub const RECALL: u32 = 31020;
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.

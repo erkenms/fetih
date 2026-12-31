@@ -154,6 +154,7 @@ pub struct Standing {
     pub ours: bool,
     /// The circle of a monster within which nothing hurts the others.
     pub ward: bool,
+    pub keg: Option<u32>,
     /// How much of its time is left, where the hero knows.
     pub left: f32,
 }
@@ -695,7 +696,66 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
     }
     let mut pen = Pen::new(gfx, world, f64::MIN, now);
     pen.strength = 0.6;
-    for it in all {
+    for (index, it) in all.iter().enumerate() {
+        if let (Some(owner), Some(radius)) = (it.keg, it.radius) {
+            for other in &all[..index] {
+                if other.keg != Some(owner) || !rules::geo::within(it.at, other.at, 2 * radius) {
+                    continue;
+                }
+                let (a, b) = (it.at, other.at);
+                let side = (b - a).normalize_or_zero().perp();
+                let lift = (pen.lift(a), pen.lift(b));
+                let mut prev = a;
+                for j in 1..=12 {
+                    let t = j as f32 / 12.;
+                    let next = a.lerp(b, t)
+                        + side * (j as f32 * 3.7).sin() * (TAU * 0.5 * t).sin() * 0.085;
+                    for (width, alpha) in [(0.46, 0.6), (0.19, 1.)] {
+                        let strip =
+                            [(prev, -1.), (next, -1.), (next, 1.), (prev, 1.)].map(|(c, dir)| {
+                                let height = lift.0
+                                    + (lift.1 - lift.0)
+                                        * ((c - a).length() / (b - a).length().max(1.));
+                                pen.vertex(
+                                    c + side * width * dir,
+                                    height,
+                                    [0.5, 0.5 + dir * 0.5],
+                                    SHADOW,
+                                    alpha,
+                                )
+                            });
+                        pen.shades.extend(strip);
+                    }
+                    prev = next;
+                }
+            }
+            let blast = Ink {
+                tone: Tone {
+                    line: [1., 0.16, 0.09],
+                    glow: [0.72, 0.02, 0.0],
+                },
+                line: 1.,
+                glow: (0.23, 0.25),
+                fill: (0.0, 0.08),
+            };
+            pen.figure((it.at, it.at), &circle(it.at, edge(radius)), blast, |_| 1.);
+            let timer = Ink {
+                tone: Tone {
+                    line: [0.22, 0.72, 1.],
+                    glow: [0.0, 0.26, 1.],
+                },
+                line: 1.,
+                glow: (0.68, 0.33),
+                fill: (0., 0.),
+            };
+            pen.strength = 1.;
+            pen.figure((it.at, it.at), &circle(it.at, 0.78), timer, |c| {
+                let t = ((c - it.at).to_angle() + TAU * 0.875).rem_euclid(TAU) / TAU;
+                if t < it.left { 1. } else { 0.08 }
+            });
+            pen.strength = 0.6;
+            continue;
+        }
         let tone = match it.ours {
             _ if it.ward => GOLD,
             true => ICE,

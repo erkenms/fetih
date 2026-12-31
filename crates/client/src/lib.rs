@@ -7,6 +7,7 @@ mod effect;
 mod gfx;
 mod gm;
 mod hero;
+mod keg;
 mod kit;
 mod login;
 mod monster;
@@ -168,6 +169,7 @@ struct Placed {
     cell: IVec2,
     toward: Vec2,
     gear: u32,
+    hits: u8,
     since: f64,
 }
 
@@ -189,7 +191,7 @@ struct GroundItem {
 }
 
 struct Arrow {
-    target: Target,
+    aim: Aim,
     art: ArrowArt,
     from: Vec2,
     origin: Vec2,
@@ -400,6 +402,22 @@ fn arrow_destination(pos: Vec2, lift: f32) -> Vec2 {
 }
 
 impl Arrow {
+    fn destination(
+        &self,
+        world: &World,
+        hero: &Hero,
+        monsters: &[Monster],
+        peers: &[online::Peer],
+    ) -> Option<(Vec2, Vec2)> {
+        let (pos, lift) = self.aim.point(world, hero, monsters, peers)?;
+        let to = if matches!(self.aim, Aim::Ground(_)) {
+            pos - Vec2::Y * (lift + 22.0)
+        } else {
+            arrow_destination(pos, lift)
+        };
+        Some((pos, to))
+    }
+
     fn flight(&self, to: Vec2, now: f64) -> (Vec2, f32) {
         // S2DBMGetPos flies at 1600 px/s. Give a close throw one full Knifespin cycle.
         let delta = to - self.origin;
@@ -772,8 +790,8 @@ struct Game {
     shot_at: f64,
     /// Whether the pistol being loaded was heard to be ready.
     loaded_heard: bool,
-    /// The keg the hero was told to shoot.
-    keg_shot: Option<u32>,
+    /// The keg the hero is attacking.
+    keg_target: Option<u32>,
     ropes: Vec<Rope>,
     pickup: Option<u32>,
     /// What the pick-up key last went for.
@@ -830,6 +848,7 @@ struct Game {
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
+    splinters: Vec<(IVec2, f64, keg::Break)>,
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
     marks: Vec<reach::Mark>,
@@ -1172,7 +1191,7 @@ impl Game {
             ground_names: Vec::new(),
             shot_at: f64::NEG_INFINITY,
             loaded_heard: false,
-            keg_shot: None,
+            keg_target: None,
             ropes: Vec::new(),
             pickup: None,
             picked: None,
@@ -1210,6 +1229,7 @@ impl Game {
             last_ghost: 0.0,
             marks: Vec::new(),
             flames: Vec::new(),
+            splinters: Vec::new(),
             puffs: Vec::new(),
             placed: Vec::new(),
             next_swing: 0.0,
@@ -1256,6 +1276,7 @@ impl Game {
 
     /// Lets go of whom and what the hero is after.
     fn leave_be(&mut self) {
+        self.keg_target = None;
         self.target = None;
         self.foe = None;
         self.pickup = None;
@@ -1263,6 +1284,7 @@ impl Game {
 
     /// Drops what the hero was about to do, and its blows and arrows on their way.
     fn drop_orders(&mut self) {
+        self.keg_target = None;
         self.target = None;
         self.foe = None;
         self.strikes.clear();
@@ -1273,6 +1295,7 @@ impl Game {
         self.hit_fx.clear();
         self.combo_images.clear();
         self.puffs.clear();
+        self.splinters.clear();
         self.marks.clear();
         self.flames.clear();
         self.pending_jump_mark = None;
@@ -1489,16 +1512,14 @@ impl Game {
         self.landing_action = None;
         self.spell = None;
         self.foe = None;
-        self.keg_shot = None;
+        self.keg_target = None;
         if self.hero.dead() {
             self.target = None;
             return false;
         }
-        if self.pistol()
-            && let Some(keg) = self.keg_at(p).map(|keg| keg.id)
-        {
+        if let Some(keg) = self.attackable_keg(p) {
             self.leave_be();
-            self.keg_shot = Some(keg);
+            self.keg_target = Some(keg);
             return true;
         }
         let meant = self.meant_guards;
@@ -2190,9 +2211,9 @@ impl Game {
                     self.rides(foe) && rules::geo::near(cell, self.hero.cell, rank.range)
                 })
                 .then_some(Aim::Hero),
-            skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p).is_some() => {
-                self.keg_at(p).map(|keg| Aim::Ground(keg.cell.as_vec2()))
-            }
+            skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p, true).is_some() => self
+                .keg_at(p, true)
+                .map(|keg| Aim::Ground(keg.cell.as_vec2())),
             skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             _ if id == skill::CHALLENGE => Some(
@@ -2226,6 +2247,7 @@ impl Game {
         };
         self.landing_action = None;
         self.pickup = None;
+        self.keg_target = None;
         self.spell = Some((id, aim));
         self.spell_guards = meant;
         true
@@ -2876,7 +2898,7 @@ impl Game {
         action: u32,
     ) -> Arrow {
         Arrow {
-            target,
+            aim: Aim::Role(target),
             art: self.effects.arrow(weapon, ammo),
             from: self.hero.pos,
             origin,
@@ -3310,7 +3332,10 @@ impl Game {
             let sound = rank.art.sound.clone();
             let volley = magic.represent == skill::VOLLEY;
             for mut arrow in std::mem::take(&mut self.casts[c].arrows) {
-                let Some((pos, lift)) = self.target_point(arrow.target) else {
+                let Some(target) = arrow.aim.target() else {
+                    continue;
+                };
+                let Some((pos, lift)) = self.target_point(target) else {
                     if volley && !arrow.launched {
                         self.loose_held(1);
                     }
@@ -3331,11 +3356,11 @@ impl Game {
                     continue;
                 }
                 if !arrow.knife {
-                    self.casts[c].struck.push((Some(arrow.target), now));
+                    self.casts[c].struck.push((Some(target), now));
                 }
                 self.sound.impact(&self.vfs, &sound, now);
-                if arrow.knife && self.target_alive(arrow.target) {
-                    self.spark(arrow.target, now);
+                if arrow.knife && self.target_alive(target) {
+                    self.spark(target, now);
                 }
             }
             if self.casts[c].targets.is_none() && now >= land {
@@ -3503,15 +3528,30 @@ impl Game {
         self.ui.sync_cast(skill::EAGLE_EYE, now, now);
     }
 
-    /// The hero's keg under the mouse.
-    fn keg_at(&self, p: Vec2) -> Option<&Placed> {
-        let at = self.world.cell_at(p);
-        let mut own = self.placed.iter().filter(|placed| {
-            placed.skill == skill::POWDER_KEG
-                && placed.by == self.online.id
-                && rules::geo::within(placed.cell.as_vec2(), at, skill::KEG_REACH)
-        });
-        own.next()
+    fn keg_at(&self, p: Vec2, own_only: bool) -> Option<&Placed> {
+        self.placed.iter().rev().find(|k| {
+            if k.skill != skill::POWDER_KEG || (own_only && k.by != self.online.id) {
+                return false;
+            }
+            let at = self.world.cell_to_world(k.cell) - Vec2::Y * self.world.stacked(k.cell) as f32;
+            let d = (p - at) * Vec2::new(1.0, 2.0);
+            Vec2::new(d.x, d.y - d.y.clamp(-78.0, 0.0)).length() <= 25.0
+        })
+    }
+
+    fn can_hit_keg(&self, by: u32) -> bool {
+        if by == self.online.id {
+            self.pistol()
+        } else {
+            self.peer(by)
+                .is_some_and(|p| !p.hero.dead() && self.may_attack(p))
+        }
+    }
+
+    fn attackable_keg(&self, p: Vec2) -> Option<u32> {
+        self.keg_at(p, false)
+            .filter(|k| self.can_hit_keg(k.by))
+            .map(|k| k.id)
     }
 
     /// A thing on the ground goes, by what it did if `spent`.
@@ -3522,8 +3562,7 @@ impl Game {
                 self.puffs.extend(placed.shields(&self.world).map(fading));
             }
             skill::POWDER_KEG if spent => {
-                let at = self.world.cell_to_world(placed.cell);
-                self.puffs.push(("pro_tir_assflo", at, now));
+                self.splinters.push((placed.cell, now, keg::Break::Blast));
                 self.sound
                     .impact(&self.vfs, "sound/ShockGrenadeHit.wav", now);
                 if placed.by == self.online.id {
@@ -3624,18 +3663,18 @@ impl Game {
 
     fn fly_others_arrows(&mut self, now: f64) {
         for mut arrow in std::mem::take(&mut self.others_arrows) {
-            let at = match arrow.target {
-                Target::Peer(id) if id == self.online.id => Some((self.hero.pos, self.hero.lift())),
-                other => self.target_point(other),
+            let Some((_, to)) =
+                arrow.destination(&self.world, &self.hero, &self.monsters, &self.online.peers)
+            else {
+                continue;
             };
-            let Some((pos, lift)) = at else { continue };
             if now >= arrow.release && !arrow.launched {
                 arrow.launched = true;
                 if let Some(sound) = &arrow.art.sound {
                     self.sound.impact(&self.vfs, sound, now);
                 }
             }
-            if !arrow.launched || arrow.flight(arrow_destination(pos, lift), now).1 < 1.0 {
+            if !arrow.launched || arrow.flight(to, now).1 < 1.0 {
                 self.others_arrows.push(arrow);
             }
         }
@@ -3661,8 +3700,11 @@ impl Game {
             }
         }
         for mut arrow in std::mem::take(&mut self.arrows) {
-            let alive = self.target_alive(arrow.target);
-            let Some((pos, lift)) = self.target_point(arrow.target).filter(|_| alive) else {
+            let Some(target) = arrow.aim.target() else {
+                continue;
+            };
+            let alive = self.target_alive(target);
+            let Some((pos, lift)) = self.target_point(target).filter(|_| alive) else {
                 continue;
             };
             if now >= arrow.release && !arrow.launched {
@@ -3674,13 +3716,13 @@ impl Game {
                 continue;
             }
             if let Some(effect) = arrow.art.target_effect {
-                self.hit_fx.push((Some(arrow.target), effect, now));
+                self.hit_fx.push((Some(target), effect, now));
             }
-            if let Target::Monster(i) = arrow.target {
+            if let Target::Monster(i) = target {
                 self.touch(i, now);
             }
             if arrow.knife {
-                self.spark(arrow.target, now);
+                self.spark(target, now);
             }
         }
         if self.hero.vortex(now) {
@@ -3777,7 +3819,7 @@ impl Game {
             self.shot_at = release;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
-                target,
+                aim: Aim::Role(target),
                 art: self.pistol_art(last),
                 from: self.hero.pos,
                 origin,
@@ -3920,41 +3962,73 @@ impl Game {
         lines
     }
 
-    /// Fires at the keg it was told to, as soon as it can.
-    fn shoot_keg(&mut self, now: f64) {
-        let Some(id) = self.keg_shot else { return };
-        let Some(cell) = self.placed.iter().find(|p| p.id == id).map(|p| p.cell) else {
-            self.keg_shot = None;
-            return;
-        };
-        let gifts = self.hero.tree.gifts(self.ui.worn_items());
-        let reach = rules::gear::PISTOL_RANGE + gifts.reach();
-        if !self.pistol() || self.hero.dead() || !rules::geo::near(cell, self.hero.cell, reach) {
-            self.keg_shot = None;
-            return;
-        }
+    fn hit_keg(&mut self, now: f64, id: u32, cell: IVec2, bow: Option<(u32, Stack)>) {
+        let pistol = self.pistol();
         if self.hero.busy()
             || self.status.held(now)
             || now < self.next_swing.max(self.next_cast)
-            || self.status.cylinder.rounds(now) == 0
+            || (pistol && self.status.cylinder.rounds(now) == 0)
         {
             return;
         }
-        self.keg_shot = None;
+        if self.ui.inv.crop().is_none() {
+            self.fight_off(now);
+        }
+        let gifts = self.hero.tree.gifts(self.ui.worn_items());
         let (gap, _) = skill::swing_timing(gifts.swing_scale(), now < self.hero.haste_until);
         let at = self.world.cell_to_world(cell);
-        let (model, rng) = (&mut self.model, &mut self.rng);
-        let (_, hit, free) = self
-            .hero
-            .attack(now, at, gap, &self.db, model, rng, true, None);
-        self.send_synced(net::Up::ShootKeg(id));
+        let (action, hit, free) = self.hero.attack(
+            now,
+            at,
+            gap,
+            &self.db,
+            &mut self.model,
+            &mut self.rng,
+            pistol,
+            None,
+        );
+        if self
+            .placed
+            .iter()
+            .any(|p| p.id == id && p.by == self.online.id)
+        {
+            self.keg_target = None;
+        }
+        self.send_synced(net::Up::HitKeg {
+            id,
+            action,
+            from: self.world.cell_at(self.hero.pos).to_array(),
+        });
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
-        self.fire_pistol(now, gap);
-        self.shot_at = now + hit;
-        if let Some(sound) = self.pistol_art(false).sound {
-            self.sound.impact(&self.vfs, &sound, now + hit);
-        }
+        self.ui.fought_at = now;
+        let release = now + hit;
+        let (art, knife) = if pistol {
+            self.shot_at = release;
+            let last = self.fire_pistol(now, gap);
+            (self.pistol_art(last), false)
+        } else {
+            self.status.cylinder.hold(now, now + gap);
+            self.sound
+                .action(&self.vfs, self.hero.body, self.model.stance(), action);
+            let Some((weapon, ammo)) = bow else { return };
+            let knife = !is_arrow(ammo.id);
+            if !knife {
+                self.ui.inv.spend_arrow();
+            }
+            (self.effects.arrow(weapon, ammo.id), knife)
+        };
+        let origin = self.projectile_origin(release, knife, action);
+        self.others_arrows.push(Arrow {
+            aim: Aim::Ground(cell.as_vec2()),
+            art,
+            from: self.hero.pos,
+            origin,
+            release,
+            launched: false,
+            knife,
+            action,
+        });
     }
 
     /// Fires a round, the next `gap` ms off. Whether it was the last.
@@ -4084,7 +4158,9 @@ impl Game {
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
             Some(knife) if !is_bow(knife) => Some(stack(knife, 1)),
-            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero, 1),
+            Some(_) if self.attack_target().is_some() || self.keg_target.is_some() => {
+                self.ui.ready_arrows(&self.hero, 1)
+            }
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
@@ -4094,7 +4170,7 @@ impl Game {
         if self.ui.cylinder.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
-        self.shoot_keg(now);
+
         self.ui.rope = self.quarry().is_some();
         let mut chase = None;
         let mut onward = None;
@@ -4132,6 +4208,26 @@ impl Game {
                         self.hero.halt();
                     }
                 }
+            }
+        } else if let Some(id) = self.keg_target {
+            let keg = self
+                .placed
+                .iter()
+                .find(|k| k.id == id && self.can_hit_keg(k.by));
+            if let Some(k) = keg
+                && !self.hero.dead()
+                && !self.hero.vortex(now)
+                && (bow.is_none() || ammo.is_some())
+            {
+                let cell = k.cell;
+                if rules::geo::near(cell, self.hero.cell, range) {
+                    self.hero.halt();
+                    self.hit_keg(now, id, cell, bow.zip(ammo));
+                } else {
+                    chase = Some((cell, range));
+                }
+            } else {
+                self.keg_target = None;
             }
         } else if self.attack_key.is_some()
             && self.attack_target().is_none()
@@ -4351,6 +4447,7 @@ impl Game {
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
+        self.splinters.retain(|&(_, start, _)| now - start < 1000.0);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.ropes
             .retain(|r| r.holds.is_some() || now - r.since < 1000.0);
@@ -4621,7 +4718,6 @@ impl Game {
         let section = Self::ground_item_section(map_icons, placed.gear);
         let (path, wide, up) = match placed.skill {
             skill::SNARE => (Some("data/mapitemicon/724390.dds"), 76.0, 0.0),
-            skill::POWDER_KEG => (Some("data/mapitemicon/724197.dds"), 60.0, 22.0),
             _ => (
                 section.as_ref().and_then(|s| map_icons.get(s, 0)),
                 64.0,
@@ -4957,6 +5053,10 @@ impl Game {
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
         let live_mouse = self.game_mouse(camera);
+        let hover_keg = live_mouse
+            .filter(|_| !self.ui.over_ui() && !editing)
+            .and_then(|p| self.keg_at(p, false))
+            .map(|k| k.id);
         let reach = self.reach_view(live_mouse, now);
         let standing = self.standing(now);
         let outline = self
@@ -5286,6 +5386,7 @@ impl Game {
             Placed(&'a Placed),
             Flame(Vec2, u32, f64),
             Crack(Vec2, u32, f64),
+            Wood(Vec2, f32, keg::Break),
         }
         let extra_start = bases.len();
         let mut extras: Vec<DrawExtra<'_>> = Vec::new();
@@ -5293,14 +5394,11 @@ impl Game {
             if !arrow.launched || now < arrow.release {
                 continue;
             }
-            let Some((target, lift)) = (if arrow.target == Target::Peer(self.online.id) {
-                Some((self.hero.pos, self.hero.lift()))
-            } else {
-                arrow.target.point(&self.monsters, &self.online.peers)
-            }) else {
+            let Some((target, to)) =
+                arrow.destination(&self.world, &self.hero, &self.monsters, &self.online.peers)
+            else {
                 continue;
             };
-            let to = arrow_destination(target, lift);
             let (pos, progress) = arrow.flight(to, now);
             if progress >= 1.0 {
                 continue;
@@ -5319,6 +5417,12 @@ impl Game {
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
+        for &(cell, since, burst) in &self.splinters {
+            let at = w.cell_to_world(cell) - Vec2::Y * w.stacked(cell) as f32;
+            wraps.push((bases.len(), cell, WRAP_CELLS));
+            extras.push(DrawExtra::Wood(at, (now - since) as f32, burst));
+            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+        }
         for &(name, at, since) in &self.puffs {
             let cell = w.world_to_cell(at);
             let at = at - Vec2::Y * w.stacked(cell) as f32;
@@ -6007,8 +6111,39 @@ impl Game {
                             1.0,
                         );
                     }
+                    DrawExtra::Placed(p) if p.skill == skill::POWDER_KEG => {
+                        let ground = w.cell_to_world(p.cell);
+                        let at = ground - Vec2::Y * w.stacked(p.cell) as f32;
+                        let first = f.marks().0;
+                        keg::draw(gfx, f, at, ground, (now - p.since) as f32);
+                        reflect_role(f, first, at);
+                        if hover_keg == Some(p.id) {
+                            f.outline(first, p.by != self.online.id);
+                        }
+                    }
                     DrawExtra::Placed(placed) => {
                         Self::draw_placed(icons, w, gfx, f, placed);
+                    }
+                    DrawExtra::Wood(at, age, burst) => {
+                        if matches!(burst, keg::Break::Blast) {
+                            fx.draw_parts(
+                                vfs,
+                                gfx,
+                                f,
+                                "pro_tir_assflo",
+                                Vec3::ONE,
+                                Mat4::IDENTITY,
+                                0.0,
+                                *at,
+                                0.52,
+                                Some(gfx::ground_depth(*at, 0.0)),
+                                f64::from(*age),
+                                false,
+                                0.0,
+                                0.78,
+                            );
+                        }
+                        keg::splinters(gfx, f, *at, *age, *burst);
                     }
                     DrawExtra::Crack(pos, i, age) => draw_crack(gfx, f, *pos, *i, *age),
                     DrawExtra::Flame(pos, i, age) => {
@@ -6514,6 +6649,38 @@ impl Game {
         };
         // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
         if !hide_tags {
+            for keg in self.placed.iter().filter(|k| k.skill == skill::POWDER_KEG) {
+                let at = self.world.cell_to_world(keg.cell);
+                let rise = keg::lift((now - keg.since) as f32);
+                let head =
+                    to_screen(at - Vec2::Y * (self.world.stacked(keg.cell) as f32 + 69.0 + rise));
+                if !on_screen(head) {
+                    continue;
+                }
+                let step = snap(bar.x * dpi * 0.24);
+                let width = step * f32::from(skill::KEG_HITS);
+                let corner = head - Vec2::X * (width / 2.0);
+                let pixel = 1.0 / dpi;
+                kit::fill(
+                    &mut self.ui_frame,
+                    corner - Vec2::splat(pixel),
+                    Vec2::new(width + pixel, bar.y + 2.0 * pixel),
+                    argb(0xe0100907),
+                );
+                let color = if keg.by == self.online.id || self.ui.teammate(keg.by) {
+                    0xff389ced
+                } else {
+                    0xffcb281e
+                };
+                for i in 0..keg.hits {
+                    kit::fill(
+                        &mut self.ui_frame,
+                        corner + Vec2::X * (step * f32::from(i)),
+                        Vec2::new(step - pixel, bar.y),
+                        argb(color),
+                    );
+                }
+            }
             let tag = |i: usize| {
                 let g = &self.ground[i];
                 let icon_h = Self::ground_item_section(&self.map_icons, g.type_id)
@@ -6985,6 +7152,8 @@ impl Game {
             } else {
                 Pointer::Sight
             }
+        } else if self.attackable_keg(world_mouse).is_some() {
+            Pointer::Locked
         } else if let Some(u) = self.unit_at(world_mouse, |u| self.clickable(u, self.ctrl)) {
             let fights = self.hostile(u, self.ctrl).is_some();
             if fights {
@@ -7380,7 +7549,9 @@ impl Game {
 
     /// Where the one it would take stands, or the hero's own keg for Eagle Eye.
     fn picked_at(&self, id: u32, p: Vec2) -> Option<Vec2> {
-        let keg = (id == skill::EAGLE_EYE).then(|| self.keg_at(p)).flatten();
+        let keg = (id == skill::EAGLE_EYE)
+            .then(|| self.keg_at(p, true))
+            .flatten();
         keg.map(|keg| keg.cell.as_vec2())
             .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
     }
@@ -7408,7 +7579,8 @@ impl Game {
                 toward: placed.toward,
                 ours: own || self.ui.teammate(placed.by),
                 ward: false,
-                left: if own {
+                keg: (placed.skill == skill::POWDER_KEG).then_some(placed.by),
+                left: if own || placed.skill == skill::POWDER_KEG {
                     1.0 - gone.clamp(0.0, 1.0) as f32
                 } else {
                     1.0
@@ -7423,6 +7595,7 @@ impl Game {
                 toward: Vec2::ZERO,
                 ours: false,
                 ward: true,
+                keg: None,
                 left: 1.0,
             })
         });
@@ -11442,7 +11615,11 @@ fn scatter_shoots_the_nearest_in_its_fan_it_has_arrows_for() {
         place(&mut game, &[(6, 0), (4, 3), (-5, 0), (20, 0)]);
         game.spell = Some((8001, ground(&game, 8, 0)));
         game.update(0.0);
-        let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
+        let shots: Vec<_> = game.casts[0]
+            .arrows
+            .iter()
+            .map(|a| a.aim.target().unwrap())
+            .collect();
         let foes: Vec<_> = shot.into_iter().map(Target::Monster).collect();
         assert_eq!(shots, foes);
         assert_eq!(game.ui.inv.arrows().map(|a| a.amount), left);

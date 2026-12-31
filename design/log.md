@@ -2,6 +2,20 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Breaking a keg
+
+Three normal hits from enemies break a keg without setting it off. Three marks show how many hits it can still take. Red marks the blast, blue shows the time left and a dark trail joins kegs that can set each other off.
+
+- Players can attack an opponent’s object in [Conquer’s Guild War](https://co.99.com/guide/prize_upgrade/guild_war.shtml), [Guild Wars](https://wiki.guildwars.com/wiki/Spirit) and [Guild Wars 2](https://wiki.guildwars2.com/wiki/Siege_weapon).
+- The owner wanted a way to stop a chain before the pirate shoots.
+
+## 2026-12-31: PowderKeg burns down
+
+A keg now explodes after 25 seconds if nobody sets it off sooner. Its fuse shortens as it burns. The blast hits, throws enemies back, lights nearby kegs and readies EagleEye just as a shot does.
+
+- [Conquer’s Gale Bomb](https://co.99.com/guide/skills/m_pirate.shtml), [Path of Exile’s Explosive Arrow](https://poedb.tw/us/Explosive_Arrow) and [Guild Wars 2’s Bomb](https://wiki.guildwars2.com/wiki/Bomb) hit an area. The latter two can go off on a timer.
+- The owner wanted the fuse to show how long remains and the keg to go off when it runs out.
+
 ## 2026-12-31: A pistol kicks
 
 As a pirate's pistol goes off, the barrel flies up, his elbow gives and he rocks back, then he levels it again: in a plain shot, EagleEye and Blackbeard'sRage, on foot and on a steed. Before, the arm stayed stiff, and the bullet left as the hand was already going forward again.
