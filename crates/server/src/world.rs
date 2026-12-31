@@ -1631,10 +1631,30 @@ impl World {
         own.alt.resize(net::WORN_SLOTS, None);
         own.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
         own.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
+        let bag = std::mem::take(&mut own.bag);
         let mut inv = player.inv();
+        let overflow = inv.restore_bag(&bag);
+        let bank_changed = !overflow.is_empty();
+        for item in overflow {
+            let tabs = &mut player.hero.bank.tabs;
+            let Some((tab, cell)) = tabs.iter_mut().find_map(|tab| {
+                let cell = tab.free_spot(item[0])?;
+                Some((tab, cell))
+            }) else {
+                eprintln!("loading {name}: no room in bag or bank for {}", item[0]);
+                player.tell(Down::Refused("cant_load_hero".into()));
+                return;
+            };
+            tab.slots[cell] = Some(item);
+        }
         // Its tree may have come back since it left, and Perseverance with it.
         inv.free_left_hands();
         player.set_inv(&inv);
+        if bank_changed && !self.save_transfer(&[&player.hero], Some((account, &player.hero.bank)))
+        {
+            player.tell(Down::Refused("cant_load_hero".into()));
+            return;
+        }
         player.refit();
         for (skill, level) in rules::skill::starter() {
             if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
@@ -1695,6 +1715,9 @@ impl World {
         }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
+        if bank_changed {
+            self.sync_bank(conn);
+        }
         self.expected(conn);
         self.refresh(conn);
         self.show_marks(conn);

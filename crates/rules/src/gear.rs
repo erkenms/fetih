@@ -468,8 +468,7 @@ impl Inventory {
         (out(&self.bag), out(&self.worn), out(&self.alt))
     }
 
-    /// From slots as they are sent and stored; none for a hero yet to play. A stack that
-    /// doesn't fit where it was kept (a bag from before the grid) goes where it fits.
+    /// From slots as they are sent and stored; none for a hero yet to play.
     pub fn from_stacks(bag: &[Slot], main: &[Slot], alt: &[Slot], alt_on: bool) -> Self {
         let stack = |s: &Slot| s.map(Stack::from);
         let worn = std::array::from_fn(|i| main.get(i).and_then(stack));
@@ -484,19 +483,26 @@ impl Inventory {
             alt_on,
             ..Self::default()
         };
-        for (i, stack) in bag
-            .iter()
-            .enumerate()
-            .filter_map(|(i, s)| Some((i, stack(s)?)))
-        {
+        inv.restore_bag(bag);
+        inv
+    }
+
+    /// Item sizes can change between logins. Return what no longer fits anywhere.
+    pub fn restore_bag(&mut self, bag: &[Slot]) -> Vec<[u32; 3]> {
+        let mut overflow = Vec::new();
+        for (i, slot) in bag.iter().enumerate() {
+            let Some(item) = *slot else { continue };
+            let id = item[0];
             if let Some(cell) = Some(i)
-                .filter(|&i| i < BAG_SLOTS && inv.fits(i, stack.id))
-                .or_else(|| inv.free_spot(stack.id))
+                .filter(|&i| i < BAG_SLOTS && self.fits(i, id))
+                .or_else(|| self.free_spot(id))
             {
-                inv.bag[cell] = Some(stack);
+                self.bag[cell] = Some(item.into());
+            } else {
+                overflow.push(item);
             }
         }
-        inv
+        overflow
     }
 
     /// What a new hero of `profession` wears and carries, all bound to it.

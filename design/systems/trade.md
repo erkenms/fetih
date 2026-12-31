@@ -37,6 +37,8 @@ So a finished weapon has a price, and who found a +1 armor of another class sell
 | Ground | What you drop, anybody takes |
 | Warehouse | 8 tabs, shared by all heroes of an account |
 
+When an item changes size, the next login tries its saved position, then the first free space in the bag, then the first warehouse tab with room. If neither can hold it, login stops and the saved items stay untouched.
+
 Press T or click Trade, then click another player. A request to trade lasts 30 seconds. The same player can be asked again only after that, or at once after a trade.
 
 **Nobody passes for the team.** A new hero can't be called GMAli, Adm1n or OyunYöneticisi, nor by a keeper's name such as RüzgarUsta.
