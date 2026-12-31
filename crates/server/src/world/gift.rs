@@ -117,14 +117,14 @@ impl World {
         }));
     }
 
-    fn flower_marks(&self) -> Vec<(u32, Option<net::FlowerMark>)> {
+    pub(super) fn flower_marks(&self) -> Vec<(u32, Option<net::FlowerMark>)> {
         self.players
             .iter()
             .map(|(&id, p)| (id, self.gifts.mark(&p.hero)))
             .collect()
     }
 
-    fn tell_changed_marks(&self, before: Vec<(u32, Option<net::FlowerMark>)>) {
+    pub(super) fn tell_changed_marks(&self, before: Vec<(u32, Option<net::FlowerMark>)>) {
         for (id, old) in before {
             let mark = self.gifts.mark(&self.players[&id].hero);
             if mark != old {

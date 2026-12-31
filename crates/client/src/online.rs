@@ -1362,6 +1362,20 @@ impl Game {
                 let won = (!drawn).then_some(won);
                 self.ui.arena.result(won, points, change);
             }
+            Down::Role(id, role) => {
+                if o.id == id {
+                    o.role = role;
+                    if !role.commands() {
+                        o.sent.speed_preview = false;
+                        self.hero.movement = Default::default();
+                        if self.gm.open {
+                            self.toggle_gm();
+                        }
+                    }
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.hero.name = format!("{}{}", p.name, role.tag());
+                }
+            }
             Down::Title(id, title) => {
                 if let Some(peer) = o.peer_mut(id) {
                     peer.title = title;
@@ -2100,13 +2114,14 @@ impl Game {
             }
             Down::Marked {
                 id,
+                kind,
                 blow,
+                age,
                 at,
                 toward,
             } => {
-                let Some(i) = o.monster(id) else { return };
-                let m = &mut self.monsters[i];
-                let Some(&blow) = m.kind.blows.get(blow) else {
+                let kind = self.kinds.get(&kind);
+                let Some(&blow) = kind.and_then(|k| k.blows.get(blow)) else {
                     return;
                 };
                 let (at, toward) = (Vec2::from_array(at), Vec2::from_array(toward));
@@ -2115,8 +2130,13 @@ impl Game {
                     _ => at + toward,
                 };
                 let aim = self.world.point_at(aim);
-                if blow.hall.is_none() {
-                    m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
+                let left = blow.warn.saturating_sub(age);
+                if blow.hall.is_none()
+                    && left > 0
+                    && let Some(i) = o.monster(id)
+                {
+                    let m = &mut self.monsters[i];
+                    m.strike(now, aim, left as f32, &self.vfs, &self.db);
                     if m.kind.messenger {
                         self.hit_fx
                             .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
@@ -2127,8 +2147,8 @@ impl Game {
                     blow,
                     at,
                     toward,
-                    since: now,
-                    struck: 0,
+                    since: now - f64::from(age),
+                    struck: age.checked_sub(blow.warn).map_or(0, |past| 1 + past / 1000),
                 });
             }
             Down::Unmarked(id) => {

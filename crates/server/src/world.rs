@@ -1125,6 +1125,12 @@ impl World {
             if role == net::Role::Banned {
                 p.tell(Down::Refused("banned".into()));
                 self.depart(id);
+                continue;
+            }
+            self.tell_near(id, Down::Role(id, role));
+            if role.commands() {
+                let p = &self.players[&id];
+                p.tell(self.editable(p.hero.map));
             }
         }
     }
@@ -1675,6 +1681,7 @@ impl World {
         self.players.insert(conn, player);
         self.expected(conn);
         self.refresh(conn);
+        self.show_marks(conn);
         self.enters_cave(conn);
     }
 
@@ -1765,8 +1772,23 @@ impl World {
                 self.wed(id, None);
             }
         }
+        // Whoever was behind them moves up.
+        let titles = self
+            .players
+            .iter()
+            .map(|(&id, p)| (id, self.title(&p.hero)));
+        let titles: Vec<_> = titles.collect();
+        let marks = self.flower_marks();
         self.donors = self.db.donors()?;
         self.gifts = gift::Board::load(&self.db, self.gifts.day)?;
+        for (id, old) in titles {
+            let p = &self.players[&id];
+            if self.title(&p.hero) != old {
+                self.send_nobility(p);
+                self.tell_title(id);
+            }
+        }
+        self.tell_changed_marks(marks);
         Ok(())
     }
 
@@ -3430,6 +3452,7 @@ impl World {
             self.player(q).heroes.remove(&id);
         }
         self.refresh(id);
+        self.show_marks(id);
         if old_map != map {
             if old_map.copy_of() == Some(id) {
                 self.clear_room(old_map);

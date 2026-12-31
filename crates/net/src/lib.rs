@@ -1611,10 +1611,13 @@ pub enum Down {
         toward: Point,
         gear: u32,
     },
-    /// Monster `id` shows where its `blow` of that number will strike.
+    /// Monster `id`, a `kind`, shows where its `blow` of that number will strike, or has since
+    /// `age` ms.
     Marked {
         id: u32,
+        kind: String,
         blow: usize,
+        age: u32,
         at: Point,
         toward: Point,
     },
@@ -1715,6 +1718,8 @@ pub enum Down {
     Donors(Vec<Donor>),
     /// Hero `0` has another [`noble_title`] now.
     Title(u32, u8),
+    /// What the account of hero `0` may do changed; the hero's own too.
+    Role(u32, Role),
     /// Whom the most of a present was given, ever.
     GiftRanks {
         present: data::Present,

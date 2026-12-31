@@ -1303,6 +1303,7 @@ impl Game {
     /// those round where the hero now stands.
     fn forget_monsters(&mut self) {
         self.monsters.clear();
+        self.marks.clear();
         self.drop_orders();
         self.casts
             .retain(|cast| cast.id == skill::SHURIKEN_VORTEX && !cast.wounded);
