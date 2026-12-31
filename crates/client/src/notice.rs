@@ -63,10 +63,11 @@ pub struct Seen {
 pub enum Ease {
     Stands,
     Sits,
-    /// Walks or runs, the way it goes next so many radians to its left.
+    /// Walks or runs, the way it goes next so many radians to its left, `climb` pixels up a cell.
     Goes {
         runs: bool,
         turn: f32,
+        climb: f32,
     },
     Busy,
 }
@@ -142,12 +143,14 @@ impl Notice {
     ) -> Option<Poise> {
         let dt = (now - std::mem::replace(&mut self.last, now)).clamp(0.0, 100.0) as f32;
         match ease {
-            Ease::Goes { runs, turn } => {
+            Ease::Goes { runs, turn, climb } => {
                 let gone = now - *self.went.get_or_insert(now);
                 // Hard into the first steps, then nearly upright.
                 let lean = if gone < SET_OFF_MS { 0.17 } else { 0.04 };
                 let pace = if runs { 1.4 } else { 0.8 };
-                self.lean.step(lean * pace, 240.0, 0.8, dt);
+                // Into a stair as it climbs, and a little back from it going down.
+                let slope = climb * if climb > 0.0 { 0.007 } else { 0.004 };
+                self.lean.step(lean * pace + slope, 240.0, 0.8, dt);
                 let bank = (0.12 * pace * turn).clamp(-0.14, 0.14);
                 self.bank.step(bank, 200.0, 0.8, dt);
                 self.aside

@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: Feet step, and stairs are felt
+
+On foot, going from one stance to another (an emote, a blow, a landing, and back to standing), the feet no longer slide: one stays where it is while the other lifts and steps over, then the other follows. The one with farther to go steps first. Strides have their own steps, and one who sits, lies or rides is left alone.
+
+Every stair and slope a hero can walk on is painted flat into the ground, and a foot already lands on the painted step, so the feet are not moved there. The body feels them instead: it leans into a climb and a little back going down, by the map's own heights.
+
+From the owner: stop feet sliding between poses, and make them follow stairs and slopes.
+
 ## 2026-12-31: Walking has weight
 
 On foot a hero leans into its first steps, more in a run, and then goes nearly upright. The head turns first, already before a corner of the way, and the body comes round after it and leans into the turn. Stopping, it ends the step it is on and rises past upright. The body, its name and the camera come up to the pace and lose it a little after the hero does, at most 16 pixels behind. The hero itself starts, goes and stops as fast as before, so orders and fights feel no delay. Riders, and those who jump or fly, move as they did.

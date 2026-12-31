@@ -730,6 +730,19 @@ impl World {
         })
     }
 
+    /// How many pixels a cell the ground rises at `p` toward `facing`, as painted.
+    pub fn climb(&self, p: Vec2, facing: f32) -> f32 {
+        let way = 1.5 * cell_delta(crate::role::way(facing)).normalize();
+        let at = self.cell_at(p);
+        let [ahead, behind] = [at + way, at - way].map(|c| c.round().as_ivec2());
+        if !self.walkable(ahead) || !self.walkable(behind) {
+            return 0.0;
+        }
+        let steep = rules::geo::STEP as f32;
+        let rise = self.altitude(ahead) - self.altitude(behind);
+        (rise as f32 / 3.0).clamp(-steep, steep)
+    }
+
     pub fn what(&self, c: IVec2) -> rules::geo::Ground {
         use rules::geo::Ground;
         match self.at(c) {

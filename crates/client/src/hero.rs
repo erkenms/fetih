@@ -666,6 +666,8 @@ pub struct Hero {
     lag: Vec2,
     /// Which way it goes next, as a facing.
     next_aim: f32,
+    /// How steep its way is, in pixels up a cell.
+    climb: f32,
     /// Passing through heroes and NPCs, with no way round them.
     phasing: bool,
     /// When it next looks whether someone has come into its way.
@@ -1536,6 +1538,7 @@ impl Hero {
                 Ease::Goes {
                     runs: self.running(),
                     turn: off_by(self.facing, self.next_aim).to_radians(),
+                    climb: self.climb,
                 }
             }
             _ if self.in_battle(now) => Ease::Busy,
@@ -2343,6 +2346,7 @@ impl Hero {
                 }
             }
             self.cell = world.world_to_cell(self.pos);
+            self.climb = world.climb(self.pos, self.facing);
             // Bridges and stairs rise at most 25 a cell; ease up them rather than pop.
             let h = world.stacked(self.cell) as f32;
             self.ground = h;
