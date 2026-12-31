@@ -52,8 +52,8 @@ He plays on six keys, risking his life inside the fight so BloodDebt pays it bac
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 3 paces behind the last one and lies there for 6 seconds. | 5-4 s |
-| E | Pounce | Spring up to 8 paces to an enemy's back, or to a dagger of yours on the ground, and slash all enemies within 3 paces for 100-140% damage. Taking up the dagger makes Pounce ready again. | 14-10 s |
+| Q | SkippingBlade | Throw a dagger at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 3 paces behind the last one and lies there for 6 seconds. | 11-7 s |
+| E | Pounce | Spring up to 8 paces to an enemy's back, or to a dagger of yours on the ground. Taking up the dagger makes Pounce ready again. | 14-10 s |
 
 - Backstab stays as it is (`../systems/gear.md`). A monster needs a second to turn after a Pounce, so he finds backs when alone too.
 - An enemy slashed by Pounce takes a third of the damage from the next ones for 2 seconds.
