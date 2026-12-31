@@ -1171,15 +1171,18 @@ impl Ui {
         Some(data::text(key).to_string())
     }
 
-    /// Draws the PM dock (`CSConceal` + up to 6 `32×32` face icons + `CSMore`) above the
-    /// broadcast line with clear spacing.
+    /// Draws the PM dock (`CSConceal` + up to 6 `32×32` face icons + `CSMore`) right of the
+    /// chat's slider, in its row.
     pub(super) fn pm_dock(&mut self, pen: &mut Pen) {
         let now = self.clock;
         if self.pm.sessions.is_empty() {
             return;
         }
-        let banner = self.broadcast_banner_at();
-        let origin = Vec2::new(8.0, (banner.y - DOCK_ICON - 12.0).max(4.0));
+        let Some(slider) = self.chat_slider_at() else {
+            return;
+        };
+        // The slider's picture hangs under its box: its middle is 3 px lower.
+        let origin = slider + Vec2::new(self.size("357-1198").x + DOCK_GAP, 3.0);
         let mut x = origin.x;
 
         // `CSConceal` (`CChatInfoMgr::SwitchShowAllChatDlg`): shown only when there is an open

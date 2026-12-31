@@ -388,10 +388,11 @@ const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
 /// A line of the team leader's options.
 const TEAM_RULE: Vec2 = Vec2::new(118.0, 25.0);
-/// The lines the slider (`357-1198`) gives the messages at first and at most. It stands on the
-/// top one.
+/// The lines the slider (`357-1198`) gives the messages at first and at most. It stands
+/// `CHAT_SLIDER_GAP` over the top one.
 const CHAT_LINES: usize = 5;
 const CHAT_LINES_MOST: usize = 18;
+const CHAT_SLIDER_GAP: f32 = 9.0;
 /// Between the last message and the bar.
 const CHAT_FOOT: f32 = 4.0;
 /// How long a message stays while the bar is shut, and how long it then takes to go.
@@ -2285,9 +2286,7 @@ impl Question {
         let y = (top + self.size.y - self.bottom - button.y - height + line) / 2.0;
         for (i, row) in self.rows.iter().enumerate() {
             let middle = self.at + Vec2::new(self.size.x / 2.0, y + i as f32 * line);
-            let row_at = pen
-                .f
-                .snap_point(middle - font.ink_center(row, px, pen.dpi));
+            let row_at = pen.f.snap_point(middle - font.ink_center(row, px, pen.dpi));
             pen.text(font, row, row_at, px, MSG_BODY);
         }
     }
@@ -4532,8 +4531,8 @@ impl Ui {
 
     pub(super) fn chat_slider_at(&self) -> Option<Vec2> {
         let bar = self.at("0-145")?;
-        let up = CHAT_FOOT + self.chat_room as f32 * CHAT_LINE + self.size("357-1198").y;
-        Some(Vec2::new(0.0, bar.y - up))
+        let up = CHAT_FOOT + self.chat_room as f32 * CHAT_LINE + CHAT_SLIDER_GAP;
+        Some(Vec2::new(0.0, bar.y - up - self.size("357-1198").y))
     }
 
     /// The names whispered to that the `@name` being typed could be, over the line at `at`.
