@@ -29,6 +29,18 @@ pub(in crate::world) struct Twirl {
     met: Vec<Target>,
 }
 
+/// Where `hero` is, on its way too when it jumps.
+fn spot(hero: &Player, now: f64) -> Vec2 {
+    let cell = hero.cell();
+    match hero.jump.filter(|&(_, to, ..)| to == cell) {
+        Some((from, to, air, until)) => {
+            let left = ((until - crate::world::AIR_SLACK_MS - now) / air).clamp(0.0, 1.0) as f32;
+            to.as_vec2().lerp(from.as_vec2(), left)
+        }
+        None => cell.as_vec2(),
+    }
+}
+
 impl World {
     /// The dagger worn in `place` is out of hero `by`'s hands until then, or back in them if 0.
     fn hand_keeps(&mut self, by: u32, place: Gear, until: f64) {
@@ -158,7 +170,7 @@ impl World {
                 by,
                 skill: (from, level),
                 since: now,
-                was: self.players[&by].cell().as_vec2(),
+                was: spot(&self.players[&by], now),
                 met: Vec::new(),
             };
             self.twirl(twirl, now, now);
@@ -174,12 +186,12 @@ impl World {
         let Some(rank) = skill(from).and_then(|s| s.ranks.get(level)) else {
             return;
         };
-        // A leap takes it out of the turn.
-        if now < hero.fight.jumped_at {
+        // Pounce takes it out of the turn.
+        if hero.jump.is_none_or(|(_, to, ..)| to != hero.cell()) && now < hero.fight.jumped_at {
             return;
         }
-        let cell = hero.cell();
-        let (was, is) = (twirl.was, cell.as_vec2());
+        let (cell, is) = (hero.cell(), spot(hero, now));
+        let was = twirl.was;
         let meets = |at: Vec2| geo::way(was, is).any(|hero| geo::within(at, hero, TWIRL_REACH));
         let met: Vec<Target> = self
             .hostiles(by, now)
@@ -203,6 +215,34 @@ impl World {
         if stabs_back(skill_id) {
             self.players[&id].put_back();
             self.send_me(id);
+        }
+    }
+
+    /// Hero `by` jumps: it takes up the daggers it lands at as it lands, even if it is off again
+    /// at once.
+    pub(in crate::world) fn jump_to_daggers(&mut self, by: u32) {
+        let hero = &self.players[&by];
+        let (lands, at) = (hero.fight.jumped_at, hero.cell().as_vec2());
+        let mut any = false;
+        for p in &mut self.placed {
+            if p.by == by
+                && leaves_dagger(p.skill)
+                && p.takes.is_none()
+                && lands >= p.since + falls_ms(p.skill)
+                && geo::within(at, p.at, DAGGER_REACH)
+            {
+                (p.takes, any) = (Some(lands), true);
+            }
+        }
+        if any {
+            self.schedule(lands, Pending::Takes { by });
+        }
+    }
+
+    /// Hero `by` broke off its jump, and does not land where it was to.
+    pub(in crate::world) fn leave_daggers(&mut self, by: u32) {
+        for p in self.placed.iter_mut().filter(|p| p.by == by) {
+            p.takes = None;
         }
     }
 

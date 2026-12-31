@@ -4137,6 +4137,9 @@ impl World {
                     },
                 );
                 self.refresh(conn);
+                if step == net::Step::Jump {
+                    self.jump_to_daggers(conn);
+                }
                 self.take_up(now);
             }
             Up::CutJump(cell) => {
@@ -4160,6 +4163,7 @@ impl World {
                     return;
                 }
                 self.place_player(conn, map, cell).move_savings += rest;
+                self.leave_daggers(conn);
                 self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }

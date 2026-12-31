@@ -15,7 +15,8 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | A monk's blow on one he has thrown | +33% on a monster, +80% on a hero, for 1.2 seconds |
 | A monster a trojan leaps on, by Pounce or BuriedBlade | Strikes again after 1 second at the soonest |
 | A dagger SwallowReturn tossed up | Can be taken up after 1 second, when it is down |
-| A dagger on the ground | Taken up within 2 paces, with a turn that cuts within 3 |
+| A dagger on the ground | Taken up within 2 paces, with a turn that cuts within 3, also while he jumps on |
+| A dagger he jumps to | Taken up as he lands, even if he jumps on at once |
 | A dagger nobody takes up | Is back in the hand when its 6 seconds on the ground end |
 | A dagger out of the hand | The weapons in both sets cannot be changed till it is back |
 | Dagger skills with daggers out | As strong as the daggers in hand; BuriedBlade always as with both |
