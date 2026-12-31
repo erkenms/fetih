@@ -24,6 +24,12 @@ pub const KEY_CAP: [f32; 4] = [0.003, 0.006, 0.0116, 0.9];
 const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
 const TITLE_PX: f32 = 13.0;
 
+/// A fill's colour from the one on the screen.
+pub fn on_screen(rgb: [f32; 3]) -> [f32; 4] {
+    let [r, g, b] = rgb.map(|c| (c / 255.0).powf(2.2));
+    [r, g, b, 1.0]
+}
+
 pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
@@ -82,6 +88,72 @@ impl<'a> Pen<'a> {
         self.fill(at + Vec2::Y * (size.y - width), across, color);
         self.fill(at, down, color);
         self.fill(at + Vec2::X * (size.x - width), down, color);
+    }
+
+    /// What a box standing off the ground casts round it, more down and right: the light comes
+    /// from the upper left, as on the orbs.
+    pub fn shadow(&mut self, at: Vec2, size: Vec2) {
+        const KEY: &str = "box shadow";
+        /// Texels to a unit.
+        const FINE: f32 = 2.0;
+        const REACH: f32 = 13.0;
+        const SIDE: u32 = (4.0 * REACH * FINE) as u32;
+        if !self.gfx.has(KEY) {
+            let pixels = (0..SIDE * SIDE).flat_map(|i| {
+                let at = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) + 0.5;
+                let off = (at / FINE - 2.0 * REACH).abs() - REACH;
+                let far = (off.max(Vec2::ZERO).length() / REACH).min(1.0);
+                [0, 0, 0, (245.0 * (1.0 - far).powf(1.5)).round() as u8]
+            });
+            let pixels = pixels.collect();
+            let (width, height) = (SIDE, SIDE);
+            let shadow = Rgba {
+                width,
+                height,
+                pixels,
+            };
+            self.gfx.upload(KEY, &shadow);
+        }
+        let at = at + Vec2::new(1.5, 2.5) - REACH;
+        let size = size + 2.0 * REACH;
+        let cap = (2.0 * REACH).min(size.min_element() / 2.0);
+        let share = Vec2::splat(cap / (4.0 * REACH));
+        self.nine(KEY, at, size, cap, share, WHITE);
+    }
+
+    /// The same for the part `uv` of a picture of any shape.
+    pub fn cast(&mut self, path: &str, at: Vec2, size: Vec2, uv: [f32; 4]) {
+        for (ring, reach, dark) in [(0.0, 1.2, 0.3), (0.5, 3.0, 0.17), (0.0, 5.2, 0.1)] {
+            for i in 0..8 {
+                let turn = (i as f32 + ring) * std::f32::consts::FRAC_PI_4;
+                let off = Vec2::new(1.0, 1.8) + Vec2::from_angle(turn) * reach;
+                self.f
+                    .glyph(path, at + off, size, uv, [0.0, 0.0, 0.0, dark]);
+            }
+        }
+    }
+
+    /// A menu button's painted frame and its well at any size, `FRAME` wide.
+    pub fn button_frame(&mut self, at: Vec2, size: Vec2, tint: [f32; 4]) {
+        const CORNER: f32 = 7.0;
+        if self.gfx.texture_size(EMPTY_BUTTON).is_some() {
+            self.nine(EMPTY_BUTTON, at, size, CORNER, CORNER / BUTTON, tint);
+        }
+    }
+
+    /// A picture stretched but for its corners, `cap` wide and `share` of the picture.
+    fn nine(&mut self, path: &str, at: Vec2, size: Vec2, cap: f32, share: Vec2, tint: [f32; 4]) {
+        let (from, to) = (self.f.snap_point(at), self.f.snap_point(at + size));
+        let xs = [from.x, from.x + cap, to.x - cap, to.x];
+        let ys = [from.y, from.y + cap, to.y - cap, to.y];
+        let us = [0.0, share.x, 1.0 - share.x, 1.0];
+        let vs = [0.0, share.y, 1.0 - share.y, 1.0];
+        for (i, j) in (0..9).map(|n| (n % 3, n / 3)) {
+            let at = Vec2::new(xs[i], ys[j]);
+            let size = Vec2::new(xs[i + 1], ys[j + 1]) - at;
+            let uv = [us[i], vs[j], us[i + 1], vs[j + 1]];
+            self.f.quad(path, at, size, uv, tint);
+        }
     }
 
     /// A box set into a window: darker, in a brass line.
@@ -169,6 +241,7 @@ pub fn fill(f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
 
 /// A menu button's size, and the one with nothing in it.
 pub const BUTTON: Vec2 = Vec2::new(51.0, 49.0);
+pub const FRAME: f32 = 4.0;
 pub const EMPTY_BUTTON: &str = "art/menu_empty.png";
 
 /// A drag tab, a menu button's frame made narrow, with a move icon.
@@ -335,17 +408,7 @@ impl Pill {
         };
         if let Some(whole) = pen.gfx.texture_size(art) {
             let cap = CAP / PILL_H * whole.y / whole;
-            let (from, to) = (pen.f.snap_point(at), pen.f.snap_point(at + size));
-            let xs = [from.x, from.x + CAP, to.x - CAP, to.x];
-            let ys = [from.y, from.y + CAP, to.y - CAP, to.y];
-            let us = [0.0, cap.x, 1.0 - cap.x, 1.0];
-            let vs = [0.0, cap.y, 1.0 - cap.y, 1.0];
-            for (i, j) in (0..9).map(|n| (n % 3, n / 3)) {
-                let at = Vec2::new(xs[i], ys[j]);
-                let size = Vec2::new(xs[i + 1], ys[j + 1]) - at;
-                pen.f
-                    .quad(art, at, size, [us[i], vs[j], us[i + 1], vs[j + 1]], WHITE);
-            }
+            pen.nine(art, at, size, CAP, cap, WHITE);
         }
         let px = (TITLE_PX * size.y / PILL_H).min(17.0);
         let px = self.font.fit(label, size.x - 2.0 * CAP, px);
@@ -705,16 +768,16 @@ fn brass_shadow(src: &Rgba) -> Rgba {
     for (i, p) in src.pixels.as_chunks::<4>().0.iter().enumerate() {
         alpha[(i / w + pad) * stride + i % w + pad] = p[3] as f32 / 255.0;
     }
-    let soft = blur(&alpha, stride, texels(12.0, w));
+    let soft = blur(&alpha, stride, texels(14.0, w));
     let wide = blur(&alpha, stride, texels(46.0, w));
-    let (ox, oy) = (texels(10.0, w), texels(18.0, w));
+    let (ox, oy) = (texels(12.0, w), texels(24.0, w));
     let mut out = Vec::with_capacity(stride * rows * 4);
     for y in 0..rows {
         for x in 0..stride {
             let off = (Vec2::new(x as f32, y as f32) + 0.5 - pad as f32) / w as f32 - HOLE_CENTRE;
             let depth = (HOLE_R - off.length()) / HOLE_R;
             let cast = if x >= ox && y >= oy {
-                soft[(y - oy) * stride + x - ox] * 0.85
+                soft[(y - oy) * stride + x - ox] * 0.92
             } else {
                 0.0
             };

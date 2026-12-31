@@ -260,6 +260,11 @@ impl Ui {
             } else {
                 (at, size)
             };
+            if card.face == Face::Lucky {
+                pen.cast(MOON, draw_at, draw_size, WHOLE);
+            } else {
+                pen.shadow(at, size);
+            }
             if let (Some(path), Face::Gift(_, ready)) = (&path, card.face) {
                 if pen.gfx.texture_size(path).is_some() {
                     let shade = if ready { 1.0 } else { 0.35 };

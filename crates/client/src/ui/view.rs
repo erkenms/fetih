@@ -107,13 +107,9 @@ impl Ui {
             "data/main/NpcEquip.dds"
         };
         if let Some(tex) = pen.gfx.texture_size(path) {
-            pen.f.quad(
-                path,
-                at,
-                BTN_SIZE,
-                [0.0, 0.0, BTN_SIZE.x / tex.x, BTN_SIZE.y / tex.y],
-                WHITE,
-            );
+            let uv = [0.0, 0.0, BTN_SIZE.x / tex.x, BTN_SIZE.y / tex.y];
+            pen.cast(path, at, BTN_SIZE, uv);
+            pen.f.quad(path, at, BTN_SIZE, uv, WHITE);
         }
         self.touch(BTN_KEY, at, BTN_SIZE, true);
     }

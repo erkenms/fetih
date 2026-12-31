@@ -251,6 +251,7 @@ impl Ui {
         }
         let on = self.path.menu.is_some() || self.held("path-button");
         let at = self.path.at;
+        pen.shadow(at, BUTTON);
         self.picture_button(pen, "path-button", "path_auto", at, BUTTON, on);
         let (middle, room) = (at + Vec2::new(40.5, 13.0), (BUTTON.x - 14.0, 14.0));
         self.heading(pen, data::text("bind_path"), middle, room, BRASS);

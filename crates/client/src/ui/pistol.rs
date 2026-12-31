@@ -39,6 +39,8 @@ pub(super) fn draw(pen: &mut Pen, foot: Vec2, cylinder: &Cylinder, shot: f64, no
     if pen.gfx.texture_size(ART).is_none() {
         return;
     }
+    let drum = [0.0, 0.0, 1.0 / 3.0, 0.5];
+    pen.cast(ART, foot - Vec2::Y * WIDE, Vec2::splat(WIDE), drum);
     let mut part = |n: usize, middle: Vec2, half: f32| {
         let at = Vec2::new((n % 3) as f32, (n / 3) as f32);
         let uv = [

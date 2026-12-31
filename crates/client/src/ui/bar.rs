@@ -8,18 +8,20 @@ use crate::skill;
 
 pub const SLOTS: usize = 6;
 const COLUMNS: usize = 3;
-/// The mana orb's hole, the bar's height and the steed button's width go down by the golden
-/// ratio: 119, 73 and 45. Both stand on the rows' foot line, as far from the orbs.
+/// The bar and the steed's button stand on the rows' foot line, as far from the orbs.
 const CELL: f32 = 35.0;
-/// The brass round the slots and between them.
-pub(super) const LINE: f32 = 1.0;
+/// Between the slots: a bronze line and its shade.
+pub(super) const LINE: f32 = 2.0;
 const STEP: f32 = CELL + LINE;
-pub(super) const STEED: f32 = 39.0;
-pub(super) const SIZE: Vec2 = Vec2::new(COLUMNS as f32 * STEP + LINE, 2.0 * STEP + LINE);
+pub(super) const STEED: f32 = 45.0;
+pub(super) const SIZE: Vec2 = Vec2::new(
+    COLUMNS as f32 * STEP - LINE + 2.0 * kit::FRAME,
+    2.0 * STEP - LINE + 2.0 * kit::FRAME,
+);
 pub(super) const ORB_GAP: f32 = 10.0;
 /// At least between the rows and the bar.
 pub(super) const ROW_GAP: f32 = 4.0;
-/// Outside the brass, so it stands out on any ground, and under what is drawn in it.
+/// Behind a key's letter.
 const GROUND: [f32; 4] = [0.0, 0.001, 0.003, 0.96];
 /// An item's picture without the empty edge of its 64 px.
 const ITEM_ICON: (f32, f32) = (6.0, 58.0);
@@ -164,33 +166,15 @@ impl Ui {
     }
 }
 
-/// A dark plate with a black line outside it.
-pub(super) fn plate(pen: &mut Pen, at: Vec2, size: Vec2) {
-    pen.outline(at - 1.0, size + 2.0, GROUND);
-    pen.fill(at, size, GROUND);
-}
-
-/// The brass over a plate: round it, and down and across it this far in.
-pub(super) fn brass(
-    pen: &mut Pen,
-    (at, size): (Vec2, Vec2),
-    down: &[f32],
-    across: &[f32],
-    color: [f32; 4],
-) {
-    let width = pen.f.hairline();
-    let (start, span) = pen.f.snap_rect(at, size);
-    for x in down {
-        let x = pen.f.snap_point(at + Vec2::X * *x).x;
-        let line = Vec2::new(width, span.y);
-        pen.fill(Vec2::new(x, start.y), line, color);
-    }
-    for y in across {
-        let y = pen.f.snap_point(at + Vec2::Y * *y).y;
-        let line = Vec2::new(span.x, width);
-        pen.fill(Vec2::new(start.x, y), line, color);
-    }
-    pen.outline(at, size, color);
+/// A line between two wells, as thick as the smaller side of `size`: bronze, then its shade.
+pub(super) fn rule(pen: &mut Pen, at: Vec2, size: Vec2) {
+    let (along, half) = if size.x < size.y {
+        (Vec2::X, Vec2::new(size.x / 2.0, size.y))
+    } else {
+        (Vec2::Y, Vec2::new(size.x, size.y / 2.0))
+    };
+    pen.fill(at, half, kit::on_screen([140.0, 122.0, 82.0]));
+    pen.fill(at + along * half, half, kit::on_screen([22.0, 18.0, 12.0]));
 }
 
 fn slot_of(key: &str) -> Option<usize> {
@@ -405,11 +389,12 @@ impl Ui {
         let Some(bar) = self.at("0-items") else {
             return;
         };
-        plate(pen, bar, SIZE);
+        pen.shadow(bar, SIZE);
+        pen.button_frame(bar, SIZE, WHITE);
         self.touch("0-items", bar, SIZE, false);
         for k in 0..SLOTS {
             let cell = Vec2::new((k % COLUMNS) as f32, (k / COLUMNS) as f32);
-            let at = bar + LINE + cell * STEP;
+            let at = bar + kit::FRAME + cell * STEP;
             let size = Vec2::splat(CELL);
             pen.fill(at, size, kit::WELL);
             if let Some(quick) = self.shown_quick(k) {
@@ -427,7 +412,7 @@ impl Ui {
                         if self.bagged(id) == 0 {
                             pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
                         }
-                        self.bar_count(pen, id, at + size);
+                        self.bar_count(pen, id, at + Vec2::X * CELL);
                     }
                     Quick::SwapGear => {}
                 }
@@ -438,7 +423,13 @@ impl Ui {
             }
             self.touch(format!("bar {k}"), at, size, false);
         }
-        brass(pen, (bar, SIZE), &[STEP, 2.0 * STEP], &[STEP], kit::BRASS);
+        let inner = SIZE - 2.0 * kit::FRAME;
+        for x in 1..COLUMNS {
+            let at = bar + kit::FRAME + Vec2::X * (x as f32 * STEP - LINE);
+            rule(pen, at, Vec2::new(LINE, inner.y));
+        }
+        let at = bar + kit::FRAME + Vec2::Y * (STEP - LINE);
+        rule(pen, at, Vec2::new(inner.x, LINE));
     }
 
     /// How many of `id` the bag holds.
@@ -447,16 +438,25 @@ impl Ui {
         bag.filter(|s| s.id == id).map(|s| s.amount).sum()
     }
 
-    /// How many of `id` the bag holds, ending at `corner`; one goes without saying.
+    /// How many of the potion `id` the bag holds, under the top right `corner`; one goes
+    /// without saying, and of a scroll it only matters that there is one.
     fn bar_count(&self, pen: &mut Pen, id: u32, corner: Vec2) {
         let count = self.bagged(id);
-        if count == 1 {
+        if count == 1 || rules::gear::potion(id).is_none() {
             return;
         }
         let color = if count > 0 { kit::CREAM } else { NONE_LEFT };
         let text = count.to_string();
-        let at = corner - Vec2::new(self.font.width(&text, COUNT_PX) + 2.0, COUNT_PX + 3.0);
-        pen.shaded(&self.font, &text, at, 1.0, COUNT_PX, color);
+        let (top, _) = self.font.figures(COUNT_PX);
+        let off = Vec2::new(-self.font.width(&text, COUNT_PX) - 2.0, 2.0 - top);
+        pen.edged(
+            &self.font,
+            &text,
+            corner + off.round(),
+            COUNT_PX,
+            color,
+            true,
+        );
     }
 
     /// What the open slot can take: the bag's potions and scrolls, the skills against riders
@@ -485,7 +485,7 @@ impl Ui {
         let Some(bar) = self.at("0-items") else {
             return;
         };
-        let slot = Vec2::new(bar.x + LINE + (k % COLUMNS) as f32 * STEP, bar.y);
+        let slot = Vec2::new(bar.x + kit::FRAME + (k % COLUMNS) as f32 * STEP, bar.y);
         let cells = self.popup(pen, (slot, Vec2::new(CELL, SIZE.y)), listed.len());
         for (quick, at) in listed.into_iter().zip(cells) {
             self.quick_art(pen, quick, at, SKILL_ICON);
@@ -498,7 +498,7 @@ impl Ui {
                     }
                     if self.bagged(id) == 0 {
                         pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
-                        self.bar_count(pen, id, at + size);
+                        self.bar_count(pen, id, at + Vec2::X * SKILL_ICON);
                     }
                 }
                 Quick::SwapGear => {}

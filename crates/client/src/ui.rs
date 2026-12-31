@@ -391,8 +391,8 @@ const GAIT: [f32; 4] = kit::rgb(0xe2, 0xf4, 0xff);
 /// How long the small map shows where a thief glinted.
 const GLINT_MS: f64 = 3000.0;
 const BOSS: [f32; 4] = kit::rgb(0xff, 0x30, 0x30);
-/// The steed button's edge while it's ridden.
-const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
+/// Gilds the steed button's frame while it's ridden.
+const RIDING: [f32; 4] = [1.9, 1.35, 0.6, 1.0];
 const CHAT_W: f32 = 420.0;
 const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
@@ -1883,20 +1883,21 @@ impl TextInput {
 pub(crate) fn vigor(hero: &Hero) -> (f32, [f32; 4]) {
     let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
     let color = if hero.winded {
-        [0.55, 0.55, 0.55, 1.0]
+        kit::on_screen([130.0, 130.0, 130.0])
     } else {
         vigor_color(ratio)
     };
     (ratio, color)
 }
 
-/// The vigor bar's fill: red when spent, through orange and yellow, to green when full.
+/// The vigor bar's fill: the life orb's red when spent, through amber, to the jade of the orbs'
+/// gems when full.
 fn vigor_color(ratio: f32) -> [f32; 4] {
     const STOPS: [(f32, [f32; 3]); 4] = [
-        (0.0, [0.85, 0.18, 0.15]),
-        (0.3, [0.92, 0.48, 0.16]),
-        (0.6, [0.92, 0.80, 0.22]),
-        (1.0, [0.25, 0.82, 0.42]),
+        (0.0, [168.0, 34.0, 24.0]),
+        (0.35, [196.0, 118.0, 40.0]),
+        (0.5, [62.0, 140.0, 104.0]),
+        (1.0, [62.0, 140.0, 104.0]),
     ];
     let i = STOPS
         .iter()
@@ -1906,7 +1907,7 @@ fn vigor_color(ratio: f32) -> [f32; 4] {
     let ((a, from), (b, to)) = (STOPS[i], STOPS[i + 1]);
     let t = ((ratio - a) / (b - a)).clamp(0.0, 1.0);
     let c = |k: usize| from[k] + (to[k] - from[k]) * t;
-    [c(0), c(1), c(2), 1.0]
+    kit::on_screen([c(0), c(1), c(2)])
 }
 
 /// The texture coordinates round an icon's picture: where it isn't clear.
@@ -3024,7 +3025,12 @@ impl Ui {
         } else {
             Vec2::new(inset, size.y - inset - bottom)
         };
-        pen.shaded(&self.title, label, at + offset.round(), 1.0, px, kit::CREAM);
+        let at = at + offset.round();
+        if on_bar {
+            pen.edged(&self.title, label, at, px, kit::CREAM, true);
+        } else {
+            pen.shaded(&self.title, label, at, 1.0, px, kit::CREAM);
+        }
     }
 
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
@@ -3248,6 +3254,12 @@ impl Ui {
         self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
         self.layer(pen, "chat", Self::chat);
+        // Both first: they stand edge to edge.
+        for row in ["0-menu", "0-skills"] {
+            if let Some(at) = self.at(row) {
+                pen.shadow(at, self.size(row));
+            }
+        }
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(pen, at);
             if let Some(family) = self.pad {
@@ -3841,6 +3853,7 @@ impl Ui {
         while up && let Some(top) = covers(at).filter(|top| *top >= size.y) {
             at.y = top - size.y;
         }
+        pen.shadow(at, size);
         pen.fill(at, size, kit::WELL);
         pen.outline(at, size, kit::BRASS_DARK);
         self.touch("chooser", at, size, false);
@@ -3941,30 +3954,32 @@ impl Ui {
         // The steed's button and vigor, then the quiver count, by the life orb.
         let mut side_x = kit::ORB_SHOWN.x + bar::ORB_GAP;
         if self.inv.steed().is_some() {
-            let panel = Vec2::new(bar::STEED, bar::STEED + VIGOR_H + bar::LINE);
+            let btn = Vec2::splat(bar::STEED - 2.0 * kit::FRAME);
+            let panel = Vec2::new(bar::STEED, bar::STEED + bar::LINE + VIGOR_H);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
-            bar::plate(pen, pos, panel);
-            let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
-            pen.fill(at, btn, kit::WELL);
+            let at = pos + kit::FRAME;
+            pen.shadow(pos, panel);
+            pen.button_frame(pos, panel, if hero.mounted { RIDING } else { WHITE });
             self.bar_spell(pen, crate::skill::RIDING_ID, at, btn);
             if self.dead {
                 pen.fill(at, btn, bar::DEAD);
             }
             self.cast_look(pen, crate::skill::RIDING_ID, (at, btn), COOL_PX);
-            let ride = crate::settings::Action::Ride;
-            if !self.pad_cap(pen, ride, at + Vec2::Y * btn.y) {
-                let key = self.prefs.cap(ride);
-                self.bar_key(pen, &key, at, btn.y, KEY_CAP, KEY_PX);
-            }
+            self.pad_cap(pen, crate::settings::Action::Ride, at + Vec2::Y * btn.y);
+            bar::rule(pen, at + Vec2::Y * btn.y, Vec2::new(btn.x, bar::LINE));
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
+            pen.fill(vigor_at, vigor, BLACK);
             let (ratio, color) = self::vigor(hero);
             if ratio > 0.0 {
                 let fill = Vec2::new(vigor.x * ratio, vigor.y);
                 pen.fill(vigor_at, fill, color);
+                // Round, as the light falls on it.
+                let line = Vec2::new(fill.x, 1.0);
+                pen.fill(vigor_at + Vec2::Y, line, [1.0, 1.0, 1.0, 0.16]);
+                let foot = vigor_at + Vec2::Y * (VIGOR_H - 1.0);
+                pen.fill(foot, line, [0.0, 0.0, 0.0, 0.5]);
             }
-            let edge = if hero.mounted { RIDING } else { kit::BRASS };
-            bar::brass(pen, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
             self.touch("ride", at, btn, true);
             let (bar_at, bar) = (vigor_at - Vec2::Y, vigor + Vec2::Y * 3.0);
             self.touch("vigor", bar_at, bar, false);
@@ -3978,9 +3993,10 @@ impl Ui {
             && let Some(icon) = &self.arrow_icon
             && let Some(tex) = pen.gfx.texture_size(icon)
         {
-            let height = bar::STEED;
+            let height = 39.0;
             let draw = tex * (height / tex.y);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
+            pen.cast(icon, pos, draw, kit::WHOLE);
             pen.picture(icon, pos, draw);
             let worn = self.inv.arrows();
             let total = worn.map_or(0, |s| s.amount) + self.arrow_reserve(hero);
@@ -6410,6 +6426,14 @@ impl Ui {
             self.screen.x - MINIMAP_MARGIN
         };
         let at = Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0);
+        if self.minimap_open {
+            pen.shadow(outer_pos, outer_size);
+        }
+        if let Some(path) = self.picture("check40", run as usize)
+            && let Some(size) = pen.gfx.texture_size(path)
+        {
+            pen.cast(path, at, size, kit::WHOLE);
+        }
         self.picture_button(pen, "579-4167", "check40", at, Vec2::new(38.0, 37.0), run);
         let word = data::text(if run { "gait_run" } else { "gait_walk" });
         self.heading(pen, word, at + Vec2::new(19.0, 29.0), (40.0, 14.0), GAIT);
@@ -6457,6 +6481,7 @@ impl Ui {
         let view = big_map_view(self.screen, world_rect(world));
         self.big_map_view = view;
         let (outer_pos, outer_size) = (view.at - FRAME_EDGE, view.size + 2.0 * FRAME_EDGE);
+        pen.shadow(outer_pos, outer_size);
         self.touch("minimap-frame", outer_pos, outer_size, false);
         self.touch("big-map", view.at, view.size, false);
         self.draw_map(pen, view, world, hero_pos, hero_route);
@@ -6762,6 +6787,7 @@ impl Ui {
         if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }
+        pen.shadow(at, size);
         let mut quad = |pos: Vec2, size: Vec2, from: Vec2, span: Vec2| {
             let (a, b) = (from / PANEL_SIZE, (from + span) / PANEL_SIZE);
             pen.f
@@ -6811,9 +6837,11 @@ impl Ui {
 
     /// The character window and the title on its plate.
     fn sheet_window(&self, pen: &mut Pen, at: Vec2, title: &str) {
-        if !pen.picture(SHEET, at, SHEET_SIZE) {
+        if pen.gfx.texture_size(SHEET).is_none() {
             return;
         }
+        pen.shadow(at, SHEET_SIZE);
+        pen.picture(SHEET, at, SHEET_SIZE);
         let (plate, room) = SHEET_PLATE;
         let px = self.title.fit(title, room.x, 13.0);
         let middle = at + plate + room / 2.0;
@@ -7586,6 +7614,7 @@ impl Ui {
                 (self.mouse.y - 32.0 - size.y).max(0.0)
             },
         );
+        pen.shadow(at, size);
         pen.fill(at, size, TIP_GROUND);
         pen.outline(at, size, MAGIC_TIP_FRAME);
         for (row, (line, color)) in rows.iter().enumerate() {
@@ -7711,6 +7740,14 @@ impl Ui {
                         lines.push(data::text("need_arrows").to_string());
                     }
                     Some(lines)
+                }
+                (_, Some("ride")) => {
+                    let cap = self.prefs.cap(crate::settings::Action::Ride);
+                    let name = data::text("bind_ride");
+                    Some(vec![match cap.is_empty() {
+                        true => name.into(),
+                        false => format!("{name} ({cap})"),
+                    }])
                 }
                 (_, Some("vigor")) => {
                     let vigor = hero.vigor_shown.round() as u32;
