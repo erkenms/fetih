@@ -518,7 +518,7 @@ card_challenged = "Challenged: you deal less damage"
 card_mana_shield = "Part of the damage you take comes from MP"
 card_last_breath = "A killing blow will leave you some HP"
 card_last_breath_spent = "Saved from a killing blow"
-card_no_potions = "Poisoned, can't drink potions"
+card_no_potions = "Can't drink potions"
 tip_lineage = "Lineage: %s"
 
 # Item kinds (`items.toml`).

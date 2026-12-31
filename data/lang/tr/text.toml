@@ -519,7 +519,7 @@ card_challenged = "Meydan okundu: daha az hasar verirsin"
 card_mana_shield = "Aldığın hasarın bir kısmı MP'den gider"
 card_last_breath = "Öldürücü bir darbe seni öldürmez"
 card_last_breath_spent = "Öldürücü darbeden kurtuldun"
-card_no_potions = "Zehirlendi, iksir içemez"
+card_no_potions = "İksir içemez"
 tip_lineage = "Soy: %s"
 
 # Item kinds (`items.toml`).

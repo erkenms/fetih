@@ -85,7 +85,7 @@ What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).
 | Warrior | Dash / FlyingMoon / ViperFang | ShieldBlock / EarthSplitter | ChargingVortex | Superman | Challenge | ShieldWall / Roar |
 | Archer, bow | RapidFire | ScatterFire | StarArrow | ArrowRain | Snare | Fly |
 | Archer, knives | MortalWound | BlisteringWave | Tumble | BladeFlurry | Recall | DaggerStorm |
-| Ninja | TwofoldBlades / BloodyScythe | ToxicFog | ShadowStep | FatalStrike | ShadowClone / MortalDrag | ShurikenVortex |
+| Ninja | TwofoldBlades / BloodyScythe | ToxicFog / PoisonStar | ShadowStep | FatalStrike | ArcherBane / MortalDrag | ShurikenVortex |
 | Monk | RadiantPalm | Serenity | FlyingKick | Oblivion | CripplingPalm | WhirlwindKick |
 | Pirate | EagleEye | GaleBomb | BladeTempest | CannonBarrage | Blackbeard'sRage | PowderKeg |
 | Taoist, young | Thunder | Pervade | Invisibility | | | |

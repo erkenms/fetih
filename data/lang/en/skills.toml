@@ -123,7 +123,7 @@ about = "With two katanas: strike an enemy twice for {share}% damage. Becomes Su
 
 [toxic_fog]
 name = "ToxicFog"
-about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times, and can't use potions meanwhile."
+about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times."
 
 [shuriken_vortex]
 name = "ShurikenVortex"
@@ -309,9 +309,13 @@ about = "With a throwing knife: your last {times} thrown knives stay on the grou
 name = "PathOfShadow"
 about = "A knife in your hand makes you an assassin."
 
-[shadow_clone]
-name = "ShadowClone"
-about = "For {secs} seconds a clone fights beside you: each of your blows lands again for {share}% of its damage."
+[poison_star]
+name = "PoisonStar"
+about = "An enemy player can't use potions for {secs} seconds."
+
+[archer_bane]
+name = "ArcherBane"
+about = "Takes {share}% of the target's current HP and brings it down if it flies. From a monster, at most {monsters}% damage."
 
 [shadow_step]
 name = "ShadowStep"

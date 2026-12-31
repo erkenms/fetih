@@ -2022,7 +2022,10 @@ impl World {
                 self.pk_attack(by, id, now);
             }
         }
-        let ails = matches!(impact, Poison { .. } | Hold { .. } | Dare { .. });
+        let ails = matches!(
+            impact,
+            PoisonStar(_) | Poison { .. } | Hold { .. } | Dare { .. }
+        );
         if ails && now < self.players[&id].fight.clear_until {
             return false;
         }
@@ -2040,6 +2043,10 @@ impl World {
                 self.tell_impact(id, by, spell, impact);
                 return self.hurt_hero(by, id, damage, physical, spell.is_some(), now) > 0;
             }
+            PoisonStar(secs) => {
+                let st = &mut self.player(id).fight.status;
+                st.no_potion_until = st.no_potion_until.max(until(secs));
+            }
             LifeShare(share) => {
                 if self.parried(id, spell.is_some(), now) {
                     return false;
@@ -2047,6 +2054,11 @@ impl World {
                 let hp = self.players[&id].hero.hp;
                 let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
                 self.tell_impact(id, by, spell, impact);
+                if spell.is_some_and(|(skill, _)| skill == ARCHER_BANE) {
+                    let st = &mut self.player(id).fight.status;
+                    st.fly_until = 0.0;
+                    st.turn_off(FLY);
+                }
                 self.take_blow(id, Target::Hero(by), damage, now);
                 return true;
             }
@@ -2091,9 +2103,6 @@ impl World {
                     return false;
                 }
                 (f.status.poison, f.poisoner) = (Some(poison), Some(by));
-                if spell.is_some_and(|(skill, _)| skill == TOXIC_FOG) {
-                    f.status.no_potion_until = poison.until();
-                }
                 shown = Poison {
                     share,
                     step,
@@ -2831,7 +2840,6 @@ impl World {
             data::Gift::Cleave,
         ]
         .map(|g| p.share(g));
-        let clone = p.fight.status.buff(SHADOW_CLONE, now);
         if venom > 0 && self.alive(target) && self.below(100) < venom {
             let poison = SkillImpact::Poison {
                 share: VENOM_SHARE,
@@ -2842,10 +2850,6 @@ impl World {
             self.impact(by, target, None, poison, now);
         }
         if twice > 0 && self.alive(target) && self.below(100) < twice {
-            self.echo(by, target, ECHO, damage, now);
-        }
-        if let Some(share) = clone.filter(|_| self.alive(target)) {
-            let damage = scaled(damage, f64::from(share) / 100.0);
             self.echo(by, target, ECHO, damage, now);
         }
         if cleave > 0
@@ -3551,7 +3555,9 @@ impl World {
             ATTACK if s.kind == EAGLE_EYE && self.aims_at_keg(id, aim) => Some(aim),
             HEAL => friend.or(Some(Aim::Me)),
             _ if s.kind == PRAY => friend.or(Some(Aim::Me)),
-            SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
+            _ if s.kind == POISON_STAR || s.sort == SPOOK_SORT => {
+                hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
+            }
             STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
             STATUS if s.kind == CHALLENGE => hostile()
                 .filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
@@ -3566,7 +3572,7 @@ impl World {
             | DRAGON_WHIRL | SET => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
-            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM => hostile(),
+            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE => hostile(),
             _ => None,
         }
     }
@@ -4010,7 +4016,11 @@ impl World {
         let scale = p.gifts().buff_scale();
         let st = &mut p.fight.status;
         match s.sort {
-            STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
+            STATUS if id == ROAR => st.give_buff(
+                id,
+                rank.weapon_share().unwrap_or(rank.power),
+                now + step * scale,
+            ),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
                 let shield = p.stats().magic(rank.power);
@@ -4105,10 +4115,11 @@ impl World {
                 secs,
             },
             _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
-            STATUS if buffs(id) => SkillImpact::Buff {
-                share: buff_share(rank),
+            STATUS if id == ROAR => SkillImpact::Buff {
+                share: rank.weapon_share().unwrap_or(rank.power),
                 secs,
             },
+            STATUS if id == POISON_STAR => SkillImpact::PoisonStar(secs),
             STATUS => return,
             FOG => SkillImpact::Poison {
                 share: share.unwrap_or(0),
@@ -4116,10 +4127,16 @@ impl World {
                 times: rank.times,
                 chance: if hero { chance } else { 100 },
             },
-            GAPING if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
+            GAPING | SHADE if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
             _ => {
                 let roll = match (sp.settled, s.sort, share, target) {
                     (Some(damage), ..) => damage,
+                    (_, SHADE, Some(share), Target::Monster(m)) => {
+                        let mut roll = self.blow(by, rank.on_monsters.unwrap_or(100), target, now);
+                        let part = u64::from(self.monsters[&m].hp) * u64::from(share) / 100;
+                        roll.damage = roll.damage.min(part.max(1) as u32);
+                        roll
+                    }
                     (_, GAPING, Some(share), Target::Monster(m)) => {
                         let roll = self.blow(by, 100, target, now);
                         let least = roll.damage;

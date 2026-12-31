@@ -2184,6 +2184,9 @@ impl Game {
                     .filter(|t| matches!(t, Target::Peer(_)))
                     .map_or(Aim::Hero, Aim::Role),
             ),
+            _ if id == skill::POISON_STAR => foe()
+                .filter(|t| matches!(t, Target::Peer(_)))
+                .map(Aim::Role),
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
@@ -2195,6 +2198,7 @@ impl Game {
             | skill::DASH_HIT
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
+            | skill::SHADE
             | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
         };
@@ -3412,7 +3416,7 @@ impl Game {
                         let shield = self.hero.stats(self.ui.worn_items()).magic(power);
                         self.status.shield(shield, now + step, true, now);
                     }
-                    (None, skill::STATUS) if skill::buffs(id) => {
+                    (None, skill::STATUS) if id == skill::ROAR => {
                         let share = share.unwrap_or(power);
                         self.status.give_buff(id, share, now + step);
                     }
@@ -5990,7 +5994,7 @@ impl Game {
                             }
                             _ => unreachable!(),
                         };
-                        let (cell, dead) = (hero.cell, hero.dead());
+                        let dead = hero.dead();
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
@@ -6014,9 +6018,6 @@ impl Game {
                         }
                         draw_role_effects(model, &pose, fx, vfs, gfx, f, layer, now);
                         draw_combo(&self.combo_images, id, model, gfx, f, now);
-                        if effects.clone && !dead {
-                            draw_clone(w, cell, model, &pose, gfx, f);
-                        }
                         if matches!(role, Role::Hero) {
                             // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
                             for (pose, at_t) in &self.ghosts {
@@ -7256,6 +7257,9 @@ impl Game {
             return peer(&|_| true);
         }
         match magic.sort {
+            _ if id == skill::POISON_STAR => self
+                .hostile_near(p, self.ctrl)
+                .filter(|t| matches!(t, Target::Peer(_))),
             skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
@@ -7784,35 +7788,6 @@ fn hull(f: &gfx::RoleMesh) -> role::Hull {
         tris.extend(batch.iter().map(|&[a, b, c]| [at(a), at(b), at(c)]));
     }
     tris.into()
-}
-
-/// Shadow Clone's stands where `CCloneMgr::GetStandPos` first finds room.
-fn draw_clone(
-    world: &World,
-    at: IVec2,
-    model: &mut Model,
-    pose: &role::Pose,
-    gfx: &mut Gfx,
-    f: &mut Frame,
-) {
-    let around = [2, 1].into_iter().flat_map(|r| {
-        [
-            (r, -r),
-            (-r, r),
-            (r, 0),
-            (-r, 0),
-            (0, r),
-            (0, -r),
-            (r, r),
-            (-r, -r),
-        ]
-        .map(IVec2::from)
-    });
-    let mut cells = around.map(|d| at + d);
-    if let Some(cell) = cells.find(|&c| world.walkable(c)) {
-        let feet = pose.feet + world.cell_to_world(cell) - world.cell_to_world(at);
-        draw_model_alpha(model, &role::Pose { feet, ..*pose }, gfx, f, 0.7, true);
-    }
 }
 
 fn draw_status(

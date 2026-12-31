@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A ninja picks one enemy
+
+Conquer, World of Warcraft and Guild Wars 2 let an attacker hinder an enemy’s healing. PoisonStar takes the potion ban back from ToxicFog, and ArcherBane brings down a flying archer. The ninja no longer summons a copy to repeat her blows.
+
 ## 2026-12-31: A hero notices who looks at it
 
 With the mouse on it, a hero looks up, moves its weight onto one leg, breathes in, straightens its back and closes its hands, one a moment after the other, and then settles. When the mouse leaves it looks after it and eases off. The feet stay where they are.
