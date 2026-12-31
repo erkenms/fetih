@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-31: A rider aims his pistol
+
+A pirate on a steed holds his pistol out at the foe as he shoots, as he does on foot. Before, he thrust his rapier while the pistol pointed aside.
+
+- Conquer has no such motion in the saddle: he sits as he stands, with the chest and arms of the shot on foot.
+
+A scripted pirate was filmed shooting a practice target from two sides. No person has played it.
+
 ## 2026-12-31: A rider's blade comes down
 
 On a steed the pirate's plain blows all played one bare-handed swing, stopped with the arm still up; Windstorm began it three times. He now chops, sweeps and thrusts. With every melee weapon but the scythe a rider's blow now lands as the blade reaches the foe, and the steed steps up to one out of its reach.

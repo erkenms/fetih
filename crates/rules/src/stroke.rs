@@ -232,7 +232,8 @@ fn clips(stance: u32) -> [Clips; 2] {
 /// The same in the saddle, where many weapons share a clip and a man's third is his first.
 fn mounted_clips(stance: u32) -> [Clips; 2] {
     match stance {
-        674 | 675 => [RIDING_RAPIER, RIDING_RAPIER],
+        674 => [RIDING_PIRATE, RIDING_PIRATE],
+        675 => [RIDING_RAPIER, RIDING_RAPIER],
         610 | 673 => [RIDING_BEADS, RIDING_BEADS],
         SCYTHE => [CHAIN, CHAIN],
         0 | 450 | 460 | 480 | 481 | 751..=758 => [RIDING_SHORT, RIDING_SHORT],
@@ -330,6 +331,16 @@ const RIDING_RAPIER: Clips = &[
     [6.7, 0.0, 8.3, 2.8, 0.0],
     [1.0, 0.9, 4.0, 2.4, 0.0],
     [1.0, 1.0, 5.0, 2.8, 0.0],
+];
+const RIDING_PIRATE: Clips = &[
+    RIDING_RAPIER[0],
+    RIDING_RAPIER[1],
+    // `gear::PISTOL_CLIP`
+    PIRATE[2],
+    // `gear::PISTOL_BLOWS`
+    RIDING_RAPIER[0],
+    RIDING_RAPIER[1],
+    RIDING_RAPIER[2],
 ];
 const RIDING_BEADS: Clips = &[
     [6.0, 0.2, 10.0, 1.3, 0.0],

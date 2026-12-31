@@ -950,13 +950,14 @@ impl Model {
         if action == LOADS {
             return self.loads(vfs, db);
         }
-        // The rapier's own clips are all on foot; a rider's know the pistol.
-        if mount_id.is_some()
-            && stance == rules::gear::PISTOL_STANCE
-            && (404..=406).contains(&action)
-        {
-            return self.read_clip(vfs, db, action - 3, mount_id);
-        }
+        // The rapier's own clips are all on foot; a rider's know the pistol, but never aim it.
+        let action = match (mount_id, stance, action) {
+            (Some(_), rules::gear::PISTOL_STANCE, rules::gear::PISTOL_CLIP) => {
+                return self.aims_riding(vfs, db, mount_id);
+            }
+            (Some(_), rules::gear::PISTOL_STANCE, 404..=406) => action - 3,
+            _ => action,
+        };
         let stand_in = self.stand_in(db, action);
         let partner = match (stance, action) {
             (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
@@ -1072,6 +1073,56 @@ impl Model {
         if let Some((at, track)) = at.zip(tracks.get_mut(grip)) {
             *track = Motion::of_frames(at.into_iter().map(|at| vec![at]));
         }
+    }
+
+    /// How a rider shoots: seated as it stands, with the chest and arms of the shot on foot.
+    fn aims_riding(&self, vfs: &Vfs, db: &RoleDb, mount: Option<u32>) -> Option<Clip> {
+        let mut seat = self.read_clip(vfs, db, STAND, mount)?;
+        let aim = self.read_clip(vfs, db, rules::gear::PISTOL_CLIP, None)?;
+        let (trunk, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+        let mut room = Vec::new();
+        let casts: Vec<Cast> = (0..aim.frames)
+            .map(|frame| {
+                let frame = frame as f32;
+                let root = self.mount_root(Some(&seat), None, frame, &mut room);
+                let ridden = root.x_axis.y.atan2(root.x_axis.x);
+                let upper = UpperPose {
+                    action: rules::gear::PISTOL_CLIP,
+                    frame,
+                    weight: 1.0,
+                    turn: 0.0,
+                };
+                let seated = seat.tracks.get(trunk);
+                Cast::new(sm, trunk, seated, frame, &aim, upper, None, Some(ridden))
+            })
+            .collect::<Option<_>>()?;
+        let bare = sm.mesh.initial.inverse();
+        for (i, part) in self.body.iter().enumerate() {
+            let on = |rig: &Rig| match part.lower.as_str() {
+                "v_l_weapon" => Some(rig.arms[0].start + HAND),
+                "v_r_weapon" => Some(rig.arms[1].start + HAND),
+                "v_armet" => Some(rig.head),
+                _ => None,
+            };
+            let frames = casts.iter().map(|cast| {
+                if i == trunk {
+                    return Some(cast.over.now.iter().map(|b| *b * bare).collect());
+                }
+                let bone = on(cast.rig)?;
+                let mut afoot = Vec::new();
+                sample_skin(sm, aim.tracks.get(trunk), cast.frame, &mut afoot);
+                let held = first_bone(aim.tracks.get(i), cast.frame, &mut room);
+                Some(vec![cast.over.now[bone] * afoot[bone].inverse() * held])
+            });
+            if let Some(frames) = frames.collect::<Option<Vec<_>>>() {
+                *seat.tracks.get_mut(i)? = Motion::of_frames(frames.into_iter());
+            }
+        }
+        Some(Clip {
+            frames: aim.frames,
+            held: aim.held,
+            ..seat
+        })
     }
 
     /// How the hero loads its pistol, made from how it stands in a fight: it turns the pistol up before its
