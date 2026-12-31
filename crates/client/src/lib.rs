@@ -2321,7 +2321,7 @@ impl Game {
     fn leave_shadow(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
         let id = peer.unwrap_or(self.online.id);
         self.combo_images
-            .retain(|image| image.0 != id || image.4 != Still::Shadow);
+            .retain(|image| image.0 != id || !matches!(image.4, Still::Shadow(_)));
         let hero = match peer {
             Some(id) => self.online.peer_mut(id).map(|p| &mut p.hero),
             None => Some(&mut self.hero),
@@ -2721,9 +2721,10 @@ impl Game {
         if id == skill::SHADOW_STEP {
             let pose = self.hero.pose(now, &mut self.model, &self.db);
             let pose = over_cell(pose, self.hero.cell, &self.world);
-            self.puffs.push((SMOKE, pose.feet, now));
+            let still = Still::Shadow(self.hero.leap(now));
+            self.puffs.push((SMOKE, raised(&pose), now));
             self.combo_images
-                .push((self.online.id, pose, now, duration, Still::Shadow));
+                .push((self.online.id, pose, now, duration, still));
             cooldown = skill::STEP_BACK_MS;
             self.status.shadow = Some(self.hero.cell.to_array());
             self.status.give_buff(id, 0, until);
@@ -8378,12 +8379,12 @@ const TRAIL_MS: f64 = 340.0;
 const TRAIL_GAP_MS: f64 = 38.0;
 
 /// What a still among `combo_images` is.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy)]
 enum Still {
     Blow,
     FatalStrike,
-    /// What Shadow Step leaves where it set off, to go back to.
-    Shadow,
+    /// What Shadow Step leaves where it set off, to go back to, and the jump it finishes.
+    Shadow(Option<hero::Leap>),
     /// What it leaves on its way.
     Trail,
 }
@@ -8399,6 +8400,11 @@ fn over_cell(mut pose: Pose, cell: IVec2, world: &World) -> Pose {
     pose
 }
 
+/// The feet of `pose`, as high as they are over the ground.
+fn raised(pose: &Pose) -> Vec2 {
+    pose.feet - Vec2::Y * (pose.lift - pose.ground)
+}
+
 /// Leaves a still behind role `id` now and then while it is in a Shadow Step.
 fn trail(
     images: &mut Vec<(u32, Pose, f64, f64, Still)>,
@@ -8409,7 +8415,7 @@ fn trail(
     now: f64,
 ) {
     let fresh = |i: &(u32, _, f64, _, Still)| {
-        i.0 == id && matches!(i.4, Still::Trail | Still::Shadow) && now - i.2 < TRAIL_GAP_MS
+        i.0 == id && matches!(i.4, Still::Trail | Still::Shadow(_)) && now - i.2 < TRAIL_GAP_MS
     };
     if hero.shadow_dashes(now) && !images.iter().any(fresh) {
         images.push((id, hero.pose(now, model, db), now, TRAIL_MS, Still::Trail));
@@ -8435,26 +8441,24 @@ fn draw_combo(
         let tint = match still {
             Still::FatalStrike => [1.0, 0.5, 1.0, 0.9],
             Still::Blow => [1.0, 1.0, 1.0, 0.42 * left],
-            Still::Shadow => {
+            Still::Shadow(_) => {
                 let there = (age / 150.0).min((lifetime - age) / 500.0).min(1.0);
                 [1.0, 1.0, 1.0, 0.95 * there as f32]
             }
             Still::Trail => [1.0, 1.0, 1.0, 0.55 * left],
         };
-        // A shadow left in the air drops to the ground.
-        let fallen = match still {
-            Still::Shadow => (age * age * 0.0015) as f32,
-            _ => 0.0,
+        let landing = match still {
+            Still::Shadow(Some(leap)) => Some(leap.pose(pose, age)),
+            _ => None,
         };
-        let pose = &Pose {
-            lift: (pose.lift - fallen).max(pose.ground.min(pose.lift)),
-            ..*pose
-        };
+        let pose = landing.as_ref().unwrap_or(pose);
+        let shadow = matches!(still, Still::Shadow(_));
+        let trail = matches!(still, Still::Trail);
         let from = f.marks();
-        draw_model_with(model, pose, gfx, f, tint, *still == Still::Shadow, false);
-        if matches!(still, Still::Shadow | Still::Trail) {
+        draw_model_with(model, pose, gfx, f, tint, shadow, false);
+        if shadow || trail {
             // The way it came never covers the one who runs.
-            let back = if *still == Still::Trail { 400.0 } else { 0.0 };
+            let back = if trail { 400.0 } else { 0.0 };
             f.shade(from, pose.feet.y - pose.lift, back, now);
         }
     }

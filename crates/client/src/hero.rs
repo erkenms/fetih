@@ -266,6 +266,57 @@ impl Fade {
     }
 }
 
+/// A jump the hero broke off, for its shadow to finish.
+#[derive(Clone, Copy)]
+pub struct Leap {
+    start: f64,
+    ms: f32,
+    frame_ms: f32,
+    /// At take-off and at the top.
+    heights: [f32; 2],
+    /// When it broke off.
+    cut: f64,
+}
+
+impl Leap {
+    /// How long the last of the jump takes to go over into the stand.
+    const SETTLE_MS: f32 = 240.0;
+
+    /// `pose`, how the hero was as it broke off, `age` ms later: through the rest of the jump,
+    /// straight down.
+    pub fn pose(&self, pose: &Pose, age: f64) -> Pose {
+        let share = |at: f64| (((at - self.start) as f32) / self.ms).clamp(0.0, 1.0);
+        let (from, t) = (share(self.cut), share(self.cut + age));
+        let [start, top] = self.heights;
+        let high = |t| world::arc([start, pose.ground, top], t);
+        let off = (pose.lift - high(from)) * (1.0 - t) / (1.0 - from).max(1e-3);
+        let since = (self.cut + age - self.start) as f32;
+        let whole = Pose {
+            lift: (high(t) + off).max(pose.ground),
+            fade: None,
+            mount_blend: None,
+            began: None,
+            onto: None,
+            late: 0.0,
+            ..*pose
+        };
+        if t < 1.0 {
+            return Pose {
+                action: JUMP,
+                frame: since / self.frame_ms,
+                ..whole
+            };
+        }
+        let left = role::fade_weight(since - self.ms, Self::SETTLE_MS);
+        let fade = (left > 0.0).then_some((JUMP, self.ms / self.frame_ms - 1.0, left));
+        Pose {
+            fade,
+            mount_blend: fade,
+            ..whole
+        }
+    }
+}
+
 /// A cast drawn over the hero's way.
 #[derive(Clone, Copy)]
 struct Overlay {
@@ -728,6 +779,8 @@ pub struct Hero {
     last_update: f64,
     /// The clip and frame shown at the last update.
     shown: Option<(u32, f32)>,
+    /// The last jump it broke off.
+    leap: Option<Leap>,
     /// The clip it left `(action, frame)`, when, and over how long (ms) it fades out.
     fade: Option<Fade>,
 }
@@ -3308,12 +3361,34 @@ impl Hero {
 
     /// Breaks off its jump over `cell`, still as high as it is, for a motion to carry on from.
     pub fn cut_jump(&mut self, cell: IVec2, now: f64) {
+        if let Act::Jump {
+            action: JUMP,
+            start,
+            ms,
+            frame_ms,
+            heights: [from, _, top],
+            ..
+        } = self.act
+        {
+            self.leap = Some(Leap {
+                start,
+                ms,
+                frame_ms,
+                heights: [from, top],
+                cut: now,
+            });
+        }
         self.halt();
         if matches!(self.mount_anim, Some(MountAnim::Drop(_))) {
             self.mount_anim = None;
         }
         self.cell = cell;
         self.act = Act::Stand { since: now };
+    }
+
+    /// The jump it broke off just now.
+    pub fn leap(&self, now: f64) -> Option<Leap> {
+        self.leap.filter(|l| l.cut == now)
     }
 
     /// Where a jump under way lands.
