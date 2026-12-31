@@ -327,6 +327,19 @@ pub enum BoothAction {
 pub const MIN_DONATION: u32 = 5_000;
 pub const TOP_DONORS: usize = 50;
 
+/// The title, from 0 for none to 6 for a king, of who gave `total` and is `rank`th of all.
+pub fn noble_title(total: u64, rank: usize) -> u8 {
+    match (total, rank) {
+        (2_000_001.., 1..=3) => 6,
+        (2_000_001.., 4..=15) => 5,
+        (2_000_001.., 16..=TOP_DONORS) => 4,
+        (2_000_000.., _) => 3,
+        (1_000_000.., _) => 2,
+        (300_000.., _) => 1,
+        _ => 0,
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Donor {
     pub name: String,
@@ -1104,6 +1117,8 @@ pub enum Up {
         to: u32,
         slot: Option<usize>,
     },
+    /// Asks for `Down::Nobility` and `Down::Donors`.
+    Donors,
     /// Asks for `Down::GiftRanks`.
     GiftRanks(data::Present),
     /// Raises the blessing of the bag slot's `stack` a step, for the gems it takes.
@@ -1260,8 +1275,8 @@ pub struct WhisperDetails {
     pub level: u32,
     pub body: u32,
     pub face: u16,
-    pub donated: u64,
-    pub nobility_rank: usize,
+    /// A [`noble_title`].
+    pub title: u8,
 }
 
 /// Server to client.
@@ -1292,7 +1307,8 @@ pub enum Down {
     Entered(MapId),
     Appear {
         id: u32,
-        donated: u64,
+        /// A [`noble_title`].
+        title: u8,
         flower_mark: Option<FlowerMark>,
         name: String,
         role: Role,
@@ -1690,12 +1706,15 @@ pub enum Down {
         items: Vec<u32>,
     },
     ShopClose,
+    /// What the hero gave, and its place by that.
     Nobility {
-        top: Vec<Donor>,
         rank: usize,
         total: u64,
     },
-    Donated(u32, u64),
+    /// Those who gave the most.
+    Donors(Vec<Donor>),
+    /// Hero `0` has another [`noble_title`] now.
+    Title(u32, u8),
     /// Whom the most of a present was given, ever.
     GiftRanks {
         present: data::Present,
@@ -1848,6 +1867,24 @@ pub fn recv<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<T> {
 #[cfg(test)]
 mod wire_tests {
     use super::*;
+
+    #[test]
+    fn donation_titles_use_totals_and_server_places() {
+        for (total, expected) in [
+            (30_000, 0),
+            (299_999, 0),
+            (300_000, 1),
+            (999_999, 1),
+            (1_000_000, 2),
+            (1_999_999, 2),
+            (2_000_000, 3),
+        ] {
+            assert_eq!(noble_title(total, 1), expected);
+        }
+        for (rank, expected) in [(1, 6), (3, 6), (4, 5), (15, 5), (16, 4), (50, 4), (51, 3)] {
+            assert_eq!(noble_title(2_000_001, rank), expected);
+        }
+    }
 
     #[test]
     fn tidying_a_tab_keeps_every_item() {

@@ -6548,16 +6548,16 @@ impl Game {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];
                 let foe = self.ui.arena.opposes(p.id);
-                Some((&p.hero, &p.name, p.face, foe, p.donated, p.flower_mark))
+                Some((&p.hero, &p.name, p.face, foe, p.title.into(), p.flower_mark))
             }
             Unit::Hero => {
-                let (h, donated) = (&self.hero, self.ui.nobility.total);
-                Some((h, &h.name, h.face, false, donated, self.ui.gifts.mark))
+                let (h, title) = (&self.hero, self.ui.nobility.tier());
+                Some((h, &h.name, h.face, false, title, self.ui.gifts.mark))
             }
             _ => None,
         };
         let draw_hero_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, u: Unit, face: bool| {
-            let Some((hero, name, looks, foe, donated, flowers)) = hero_tag(u) else {
+            let Some((hero, name, looks, foe, title, flowers)) = hero_tag(u) else {
                 return;
             };
             let head = to_screen(hero.bubble_world_pos());
@@ -6571,9 +6571,10 @@ impl Game {
                 name_colors(hero.infamy, now)
             };
             // From the name outwards: the nobility, the face, the flower.
+            let noble = (title, rules::hero::Look::is_female(hero.body));
             let mut left = self
                 .ui
-                .noble_badge(gfx, ui_frame, name, donated, top, tag_px, dpi);
+                .noble_badge(gfx, ui_frame, name, noble, top, tag_px, dpi);
             if face {
                 let looks = (hero.body, looks);
                 let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
@@ -7521,7 +7522,7 @@ impl Game {
                 {
                     let p = &self.online.peers[i];
                     let (level, body) = (p.hero.level, p.hero.body);
-                    (self.ui).open_pm_with(p.id, &p.name, level, body, p.face, p.donated);
+                    (self.ui).open_pm_with(p.id, &p.name, level, body, p.face, p.title);
                     return true;
                 }
                 if (action == Move || action == Charge && !self.hero.mounted || self.guard_at(pos))

@@ -1358,7 +1358,7 @@ impl World {
         let p = &self.players[&id];
         Down::Appear {
             id,
-            donated: p.hero.donated,
+            title: self.title(&p.hero),
             flower_mark: self.gifts.mark(&p.hero),
             name: p.hero.name.clone(),
             role: p.hero.role,
@@ -2894,10 +2894,20 @@ impl World {
 
     fn send_nobility(&self, p: &Player) {
         p.tell(Down::Nobility {
-            top: self.donors.iter().take(net::TOP_DONORS).cloned().collect(),
             rank: self.nobility_rank(&p.hero),
             total: p.hero.donated,
         });
+    }
+
+    fn send_donors(&self, id: u32) {
+        let p = &self.players[&id];
+        self.send_nobility(p);
+        let top = self.donors.iter().take(net::TOP_DONORS);
+        p.tell(Down::Donors(top.cloned().collect()));
+    }
+
+    fn title(&self, hero: &net::Hero) -> u8 {
+        net::noble_title(hero.donated, self.nobility_rank(hero))
     }
 
     /// Another hero than `me` by its name, in any case of letters.
@@ -2923,8 +2933,7 @@ impl World {
             level: hero.level,
             body: hero.body,
             face: hero.face,
-            donated: hero.donated,
-            nobility_rank: self.nobility_rank(hero),
+            title: self.title(hero),
         })
     }
 
@@ -2958,10 +2967,12 @@ impl World {
             p.refuse("donation_min");
             return;
         }
+        let title = self.title(&p.hero);
         let previous = (p.hero.donated > 0).then(|| self.donor_index(&p.hero));
         if !self.pay(id, amount, |hero| hero.donated += u64::from(amount)) {
             return;
         }
+        let was = previous.unwrap_or(self.donors.len());
         if let Some(i) = previous {
             self.donors.remove(i);
         }
@@ -2971,11 +2982,27 @@ impl World {
             total: hero.donated,
             woman: Look::is_female(hero.body),
         };
-        self.donors.insert(self.donor_index(hero), donor);
-        self.tell_watchers(id, Down::Donated(id, hero.donated));
-        for player in self.players.values() {
-            self.send_nobility(player);
+        let place = self.donor_index(hero);
+        self.donors.insert(place, donor);
+        self.send_donors(id);
+        if self.title(&self.players[&id].hero) != title {
+            self.tell_title(id);
         }
+        // Whoever it passed is a place lower, which costs some their title.
+        for i in place + 1..=was.min(net::TOP_DONORS) {
+            let d = &self.donors[i];
+            if net::noble_title(d.total, i) != net::noble_title(d.total, i + 1)
+                && let Some(passed) = self.named(&d.name, id)
+            {
+                self.send_nobility(&self.players[&passed]);
+                self.tell_title(passed);
+            }
+        }
+    }
+
+    fn tell_title(&self, id: u32) {
+        let title = self.title(&self.players[&id].hero);
+        self.tell_watchers(id, Down::Title(id, title));
     }
 
     fn team_members(&self, leader: u32) -> Vec<u32> {
@@ -4297,6 +4324,7 @@ impl World {
                 self.run_npc(conn, npc_id, option, &typed(&input, 256));
             }
             Up::Donate(amount) => self.donate(conn, amount),
+            Up::Donors => self.send_donors(conn),
             Up::Gift { to, slot } => self.give(conn, to, slot),
             Up::GiftRanks(present) => self.players[&conn].tell(Down::GiftRanks {
                 present,

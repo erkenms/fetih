@@ -938,13 +938,29 @@ fn donations_pay_once_and_rank_offline_heroes() {
     world.handle(1, Up::Donate(30_000));
     let saved = world.saved("First");
     assert_eq!((saved.silver, saved.donated), (0, 300_000));
-    assert!(second.hears(|m| matches!(m, Down::Donated(1, 300_000))));
+    let told: Vec<_> = second.try_iter().collect();
+    assert!(told.iter().any(|m| matches!(m, Down::Title(1, 1))));
+    assert!(!told.iter().any(|m| matches!(m, Down::Donors(_))));
     world.handle(2, Up::Donate(300_000));
     assert_eq!(world.donors[0].name, "First");
     world.handle(2, Up::Donate(30_000));
-    assert!(first.hears(
-        |m| matches!(m, Down::Nobility {rank: 2, total: 300_000, top} if top[0].name == "Second")
-    ));
+    assert!(!first.hears(|m| matches!(m, Down::Donors(_) | Down::Nobility { rank: 2, .. })));
+    world.handle(1, Up::Donors);
+    let told: Vec<_> = first.try_iter().collect();
+    let place = |m: &Down| {
+        matches!(
+            m,
+            Down::Nobility {
+                rank: 2,
+                total: 300_000
+            }
+        )
+    };
+    assert!(told.iter().any(place));
+    assert!(
+        told.iter()
+            .any(|m| matches!(m, Down::Donors(top) if top[0].name == "Second"))
+    );
     world.players.clear();
     let donors = world.db.donors().unwrap();
     assert_eq!(donors.len(), 2);
@@ -2246,7 +2262,7 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     world.says(1, net::WHISPER_CHAT, "bob", "hi");
     let d = details(&alice).unwrap();
     assert!(d.online && d.name == "Bob");
-    assert_eq!((d.id, d.level, d.face, d.nobility_rank), (2, 85, 12, 1));
+    assert_eq!((d.id, d.level, d.face, d.title), (2, 85, 12, 6));
     let heard: Vec<_> = bob.try_iter().collect();
     assert!(heard.iter().any(|m| matches!(
         m,

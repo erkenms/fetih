@@ -83,7 +83,7 @@ struct Sent {
 
 /// Another hero.
 pub struct Peer {
-    pub donated: u64,
+    pub title: u8,
     pub flower_mark: Option<net::FlowerMark>,
     pub id: u32,
     pub name: String,
@@ -1335,7 +1335,8 @@ impl Game {
                     self.set_out(goal, now);
                 }
             }
-            Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
+            Down::Nobility { rank, total } => self.ui.nobility.update(rank, total),
+            Down::Donors(top) => self.ui.nobility.donors(top),
             Down::ArenaBoard(board) => self.ui.arena.board(board),
             Down::ArenaRanking {
                 mode,
@@ -1361,9 +1362,9 @@ impl Game {
                 let won = (!drawn).then_some(won);
                 self.ui.arena.result(won, points, change);
             }
-            Down::Donated(id, total) => {
+            Down::Title(id, title) => {
                 if let Some(peer) = o.peer_mut(id) {
-                    peer.donated = total;
+                    peer.title = title;
                 }
             }
             Down::Gifts(gifts) => self.ui.gifts.mine = gifts,
@@ -2014,7 +2015,7 @@ impl Game {
                 }
             }
             Down::Appear {
-                donated,
+                title,
                 flower_mark,
                 id,
                 name,
@@ -2065,7 +2066,7 @@ impl Game {
                     self.hit_fx.push((o.role(id), charm.into(), now));
                 }
                 o.peers.push(Peer {
-                    donated,
+                    title,
                     flower_mark,
                     id,
                     name,
@@ -2436,6 +2437,7 @@ impl Game {
         );
         out.extend(ui.arena.acts.drain(..).map(Up::Arena));
         out.extend(ui.nobility.pending.take().map(Up::Donate));
+        out.extend(std::mem::take(&mut ui.nobility.opened).then_some(Up::Donors));
         out.append(&mut ui.gifts.acts);
         out.extend(ui.bank_acts.drain(..).map(Up::Bank));
         out.extend(ui.booth_acts.drain(..).map(Up::Booth));
@@ -2596,7 +2598,7 @@ mod tests {
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(
             Down::Appear {
-                donated: 0,
+                title: 0,
                 flower_mark: None,
                 id: 2,
                 name: "Rival".into(),

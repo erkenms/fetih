@@ -211,8 +211,7 @@ pub(crate) struct PmSession {
     pub level: Option<u32>,
     pub body: u32,
     pub face: u16,
-    pub donated: u64,
-    pub nobility_rank: usize,
+    pub title: u8,
     pub log: Log,
     pub input: TextInput,
     pub offset: Vec2,
@@ -505,8 +504,7 @@ impl Ui {
                 s.level = Some(d.level);
                 s.body = d.body;
                 s.face = d.face;
-                s.donated = d.donated;
-                s.nobility_rank = d.nobility_rank;
+                s.title = d.title;
             }
         }
     }
@@ -551,8 +549,7 @@ impl Ui {
             level,
             body: 3,
             face: 0,
-            donated: 0,
-            nobility_rank: 0,
+            title: 0,
             log: Log::default(),
             input: TextInput::new(CHAT_MSG_LIMIT),
             offset,
@@ -606,7 +603,7 @@ impl Ui {
         level: u32,
         body: u32,
         face: u16,
-        donated: u64,
+        title: u8,
     ) {
         let i = self.open_whisper(name, Some(level));
         let s = &mut self.pm.sessions[i];
@@ -614,8 +611,7 @@ impl Ui {
         s.online = Some(true);
         s.body = body;
         s.face = face;
-        s.donated = donated;
-        // Re-query for authoritative nobility rank.
+        s.title = title;
         self.pm.detail_queries.push(name.into());
     }
 
@@ -1286,10 +1282,7 @@ impl Ui {
             self.art_icon(pen, &format!("2232-2337#{i}"), "view", (look, size));
 
             // Nobility badge and title under the portrait (`2232-2015`, `2232-2011`).
-            let tier = nobility::tier(
-                self.pm.sessions[i].donated,
-                self.pm.sessions[i].nobility_rank,
-            );
+            let tier = usize::from(self.pm.sessions[i].title);
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
                 let badge = origin + Vec2::new(SIDE_X - 16.0, 126.0);
