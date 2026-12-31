@@ -26,7 +26,7 @@
 look = 28
 map = "twin_city"
 at = [307, 340]
-dir = 0
+dir = 1
 face = 1
 fare = 100
 text = ["conductor_offer"]
@@ -99,8 +99,8 @@ leave = "passing_by"
 [twin_city_captain]
 look = 39
 map = "twin_city"
-at = [311, 340]
-dir = 0
+at = [307, 338]
+dir = 1
 face = 41
 jars = true
 

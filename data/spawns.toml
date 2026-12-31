@@ -234,8 +234,6 @@ twin_city = [
     # Guards: at the city's doors, in its square, and around its portals and the conductor.
     { monster = "gate_guard", at = [383, 248], spread = 0, amount = 1, respawn = 60, dir = 1 },
     { monster = "gate_guard", at = [383, 260], spread = 0, amount = 1, respawn = 60, dir = 1 },
-    { monster = "gate_guard", at = [306, 336], spread = 0, amount = 1, respawn = 60, dir = 7 },
-    { monster = "gate_guard", at = [319, 336], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "city_guard", at = [306, 297], spread = 0, amount = 1, respawn = 60, dir = 3 },
     { monster = "road_guard", at = [73, 346], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [73, 356], spread = 6, amount = 1, respawn = 60 },
