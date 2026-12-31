@@ -15,7 +15,7 @@
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
 - Play the rope: the MountTrainer's horses (Twin City, 259 284, with no crop) and the thief in Tiger Cave. Is the throw fun on the tenth try? The two other caves wait for it.
-- At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`), EarthSplitter's crack (`rockdownatt`), the ground pictures of items (`data/mapitemicon`, many were missing and unseen), the plus stones, and the tower's hundred maps (`map/map/tower*.7z`, `map/puzzle/tower*.pul`) are new in it. Without those maps the server cannot open a floor.
+- At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`), EarthSplitter's crack (`rockdownatt`), the ground pictures of items (`data/mapitemicon`, many were missing and unseen), the plus stones, the website's logo (`web/logo.png`), and the tower's hundred maps (`map/map/tower*.7z`, `map/puzzle/tower*.pul`) are new in it. Without those maps the server cannot open a floor.
 - Climb the tower to floor 60, and try a king or two (a GM's hero at the level of the floor). Can you see at once what each twist wants? Is a room too long to walk with nothing in it?
 - Play a pirate and a trojan for ten minutes each, with sound: how he loads and sounds, and chains of kegs, and DeathBlow. Then EarthSplitter, FireWall, and Oblivion's burst. Is anything too quiet or too strong?
 
