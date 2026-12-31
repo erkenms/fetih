@@ -89,6 +89,9 @@ fn worded(texture: &str) -> &str {
 struct Scratch {
     cache: HashMap<u32, Option<C3>>,
     vortex_ptcls: HashMap<(u32, u32), Vec<tq::c3::Ptcl>>,
+    /// Tight non-empty cell quads `[x0, y0, x1, y1, u0, v0, u1, v1]` keyed by `(texture, row, mode)`:
+    /// `x0..x1` along `right`, `y0..y1` along `up` (each in `[-1, 1]`), `u0..u1, v0..v1` in `[0, 1]`.
+    cell_bounds: HashMap<(u32, u32, u8), Vec<[f32; 8]>>,
     bones: Vec<Mat4>,
     verts: Vec<Vertex>,
     tris: Vec<u32>,
@@ -281,6 +284,7 @@ impl EffectDb {
             scratch: Scratch {
                 cache: HashMap::new(),
                 vortex_ptcls: HashMap::new(),
+                cell_bounds: HashMap::new(),
                 bones: Vec::new(),
                 verts: Vec::new(),
                 tris: Vec::new(),
@@ -565,6 +569,15 @@ impl EffectDb {
         let one_dir = Vec2::from_angle(VORTEX_ONE.0.to_radians());
         let perp = one_dir.perp();
 
+        let Scratch {
+            cache,
+            vortex_ptcls,
+            cell_bounds,
+            verts,
+            tris,
+            ..
+        } = &mut self.scratch;
+
         // One shuriken of the art stands for all, each as its own way and moment have it.
         for part in &def.parts {
             let Some(tex) = self.textures.get(&(part.texture as u64)) else {
@@ -572,7 +585,7 @@ impl EffectDb {
             };
             let tex = worded(tex);
             gfx.texture_size(tex);
-            let Some(c3) = model(&mut self.scratch.cache, &self.objects, vfs, part.effect) else {
+            let Some(c3) = model(cache, &self.objects, vfs, part.effect) else {
                 continue;
             };
             let active_ms = c3.frames() as f64 * interval;
@@ -581,9 +594,7 @@ impl EffectDb {
             }
             let (red, green) = (f32::from(part.asb), f32::from(part.adb));
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 };
-            let ptcls = self
-                .scratch
-                .vortex_ptcls
+            let ptcls = vortex_ptcls
                 .entry((part.effect, scale.to_bits()))
                 .or_insert_with(|| filter_vortex_ptcls(&c3.ptcls, fit, scale, one_dir, perp));
 
@@ -593,9 +604,9 @@ impl EffectDb {
                 }
                 let row = ptcl.row.max(1);
                 let cells = row * row;
-                let step = 1.0 / row as f32;
-                self.scratch.verts.clear();
-                self.scratch.tris.clear();
+                let bounds = tight_cells(cell_bounds, vfs, part.texture, tex, row, part.asb, part.adb);
+                verts.clear();
+                tris.clear();
                 for &(t, view) in &ways {
                     if t < 0.0 || t >= active_ms {
                         continue;
@@ -635,6 +646,12 @@ impl EffectDb {
                         if alpha <= 0.002 {
                             continue;
                         }
+                        let pt_age = pt.age + pt.dage * frac;
+                        let cell = ((pt_age * cells as f32).max(0.0) as u32).min(cells - 1);
+                        let [x0, y0, x1, y1, u0, v0, u1, v1] = bounds[cell as usize];
+                        if x0 >= x1 {
+                            continue;
+                        }
                         let color = [red, green, 1.0, alpha];
                         let q = view.transform_point3(p);
                         let up = if ptcl.along && pt.way != Vec3::ZERO {
@@ -651,37 +668,25 @@ impl EffectDb {
                         let cy = origin.y + q.z + off.y;
                         let half = (pt.size + pt.dsize * frac) * 0.5;
                         let z = q.y;
-                        let pt_age = pt.age + pt.dage * frac;
-                        let cell = ((pt_age * cells as f32).max(0.0) as u32).min(cells - 1);
-                        let u0 = (cell % row) as f32 * step;
-                        let v0 = (cell / row) as f32 * step;
-                        let (u1, v1) = (u0 + step, v0 + step);
-                        let base = self.scratch.verts.len() as u32;
+                        let base = verts.len() as u32;
                         let (up, right) = (up * half, up.perp() * half);
+                        let (u_top, u_bot) = (up * y0, up * y1);
+                        let (r_left, r_right) = (right * x0, right * x1);
                         let corner = |at: Vec2, uv| Vertex {
                             pos: [cx + at.x, cy + at.y, z],
                             uv,
                             color,
                         };
-                        self.scratch.verts.extend([
-                            corner(up - right, [u0, v0]),
-                            corner(up + right, [u1, v0]),
-                            corner(right - up, [u1, v1]),
-                            corner(-up - right, [u0, v1]),
+                        verts.extend([
+                            corner(u_top + r_left, [u0, v0]),
+                            corner(u_top + r_right, [u1, v0]),
+                            corner(u_bot + r_right, [u1, v1]),
+                            corner(u_bot + r_left, [u0, v1]),
                         ]);
-                        self.scratch
-                            .tris
-                            .extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
+                        tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                     }
                 }
-                f.effect(
-                    tex,
-                    Blend::Raw,
-                    false,
-                    depth,
-                    &self.scratch.verts,
-                    &self.scratch.tris,
-                );
+                f.effect(tex, Blend::Raw, false, depth, verts, tris);
             }
         }
     }
@@ -907,72 +912,80 @@ fn draw_parts(
         }
 
         // PHY meshes
-        for (i, mesh) in c3.meshes.iter().enumerate() {
-            if !mesh.visible(frame) {
-                continue;
-            }
-            let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
-            let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
-            if alpha <= 0.005 {
-                continue;
-            }
-            // The original counts scroll steps on through every loop (`Phy_SetStepCount`).
-            let steps = if clamp_uv {
-                frame
-            } else {
-                (now / interval) as f32
-            };
-            let uv_off = mesh.tex_offset(frame, steps);
-            match c3.motions.get(i) {
-                Some(m) => {
-                    m.pose(frame, &mut scratch.bones);
-                    for b in &mut scratch.bones {
-                        *b *= mesh.initial;
-                    }
-                }
-                None => scratch.bones.clear(),
-            }
+        if !c3.meshes.is_empty() {
             scratch.verts.clear();
             scratch.tris.clear();
-            for v in &mesh.vertices {
-                let bone = |b: u32| {
-                    scratch
-                        .bones
-                        .get(b as usize)
-                        .copied()
-                        .unwrap_or(mesh.initial)
-                };
-                let p = if v.weights[0] + v.weights[1] > 0.0 {
-                    let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
-                    if v.weights[1] > 0.0 {
-                        p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
-                    }
-                    p
+            for (i, mesh) in c3.meshes.iter().enumerate() {
+                if !mesh.visible(frame) {
+                    continue;
+                }
+                let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
+                let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
+                if alpha <= 0.005 {
+                    continue;
+                }
+                // The original counts scroll steps on through every loop (`Phy_SetStepCount`).
+                let steps = if clamp_uv {
+                    frame
                 } else {
-                    bone(0).transform_point3(v.pos)
+                    (now / interval) as f32
                 };
-                let q = vp_scale.transform_point3(p);
-                scratch.verts.push(Vertex {
-                    pos: [
-                        origin.x + (q.x + off.x) * role_scale,
-                        origin.y + (q.z + off.y) * role_scale,
-                        q.y * role_scale,
-                    ],
-                    uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
-                    color: [red, green, 1.0, alpha],
-                });
-            }
-            for tri in mesh.indices.as_chunks::<3>().0 {
-                let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-                let (pa, pb, pc) = (
-                    scratch.verts[a].pos,
-                    scratch.verts[b].pos,
-                    scratch.verts[c].pos,
-                );
-                // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
-                let area = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
-                if two_sided || mesh.two_sided || area < 0.0 {
-                    scratch.tris.extend([a as u32, b as u32, c as u32]);
+                let uv_off = mesh.tex_offset(frame, steps);
+                match c3.motions.get(i) {
+                    Some(m) => {
+                        m.pose(frame, &mut scratch.bones);
+                        for b in &mut scratch.bones {
+                            *b *= mesh.initial;
+                        }
+                    }
+                    None => scratch.bones.clear(),
+                }
+                let base = scratch.verts.len();
+                for v in &mesh.vertices {
+                    let bone = |b: u32| {
+                        scratch
+                            .bones
+                            .get(b as usize)
+                            .copied()
+                            .unwrap_or(mesh.initial)
+                    };
+                    let p = if v.weights[0] + v.weights[1] > 0.0 {
+                        let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
+                        if v.weights[1] > 0.0 {
+                            p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
+                        }
+                        p
+                    } else {
+                        bone(0).transform_point3(v.pos)
+                    };
+                    let q = vp_scale.transform_point3(p);
+                    scratch.verts.push(Vertex {
+                        pos: [
+                            origin.x + (q.x + off.x) * role_scale,
+                            origin.y + (q.z + off.y) * role_scale,
+                            q.y * role_scale,
+                        ],
+                        uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
+                        color: [red, green, 1.0, alpha],
+                    });
+                }
+                for tri in mesh.indices.as_chunks::<3>().0 {
+                    let [a, b, c] = [
+                        base + tri[0] as usize,
+                        base + tri[1] as usize,
+                        base + tri[2] as usize,
+                    ];
+                    let (pa, pb, pc) = (
+                        scratch.verts[a].pos,
+                        scratch.verts[b].pos,
+                        scratch.verts[c].pos,
+                    );
+                    // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
+                    let area =
+                        (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+                    if two_sided || mesh.two_sided || area < 0.0 {
+                        scratch.tris.extend([a as u32, b as u32, c as u32]);
+                    }
                 }
             }
             f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
@@ -990,7 +1003,15 @@ fn draw_parts(
             }
             let row = ptcl.row.max(1);
             let cells = row * row;
-            let step = 1.0 / row as f32;
+            let bounds = tight_cells(
+                &mut scratch.cell_bounds,
+                vfs,
+                part.texture,
+                tex,
+                row,
+                part.asb,
+                part.adb,
+            );
             let frac = frame.fract();
             scratch.verts.clear();
             scratch.tris.clear();
@@ -1002,6 +1023,11 @@ fn draw_parts(
                 }
                 let size = pt.size + pt.dsize * frac;
                 let age = pt.age + pt.dage * frac;
+                let cell = ((age * cells as f32).max(0.0) as u32).min(cells - 1);
+                let [x0, y0, x1, y1, u0, v0, u1, v1] = bounds[cell as usize];
+                if x0 >= x1 {
+                    continue;
+                }
                 let q = vp_scale.transform_point3(p);
                 // `Ptcl_Draw` turns these to the viewer about the way they fly.
                 let up = if ptcl.along && pt.way != Vec3::ZERO {
@@ -1018,22 +1044,20 @@ fn draw_parts(
                 let cy = origin.y + (q.z + off.y) * role_scale;
                 let half = size * scale.x * role_scale * 0.5;
                 let z = q.y * role_scale;
-                let cell = ((age * cells as f32).max(0.0) as u32).min(cells - 1);
-                let u0 = (cell % row) as f32 * step;
-                let v0 = (cell / row) as f32 * step;
-                let (u1, v1) = (u0 + step, v0 + step);
                 let base = scratch.verts.len() as u32;
                 let (up, right) = (up * half, up.perp() * half);
+                let (u_top, u_bot) = (up * y0, up * y1);
+                let (r_left, r_right) = (right * x0, right * x1);
                 let corner = |at: Vec2, uv| Vertex {
                     pos: [cx + at.x, cy + at.y, z],
                     uv,
                     color,
                 };
                 scratch.verts.extend([
-                    corner(up - right, [u0, v0]),
-                    corner(up + right, [u1, v0]),
-                    corner(right - up, [u1, v1]),
-                    corner(-up - right, [u0, v1]),
+                    corner(u_top + r_left, [u0, v0]),
+                    corner(u_top + r_right, [u1, v0]),
+                    corner(u_bot + r_right, [u1, v1]),
+                    corner(u_bot + r_left, [u0, v1]),
                 ]);
                 scratch.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
             }
@@ -1092,6 +1116,105 @@ fn draw_parts(
             f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
         }
     }
+}
+
+/// Tight non-empty quad bounds `[x0, y0, x1, y1, u0, v0, u1, v1]` for each cell of a particle sheet.
+fn tight_cells<'a>(
+    cache: &'a mut HashMap<(u32, u32, u8), Vec<[f32; 8]>>,
+    vfs: &Vfs,
+    tex_id: u32,
+    tex_path: &str,
+    row: u32,
+    asb: u8,
+    adb: u8,
+) -> &'a [[f32; 8]] {
+    let mode = if asb == 5 && adb == 6 {
+        1
+    } else if asb == 5 && matches!(adb, 2 | 7) {
+        2
+    } else {
+        0
+    };
+    cache
+        .entry((tex_id, row, mode))
+        .or_insert_with(|| compute_tight_cells(vfs, tex_path, row, mode))
+}
+
+fn compute_tight_cells(vfs: &Vfs, tex_path: &str, row: u32, mode: u8) -> Vec<[f32; 8]> {
+    let step = 1.0 / row as f32;
+    let full = || {
+        (0..row * row)
+            .map(|cell| {
+                let u0 = (cell % row) as f32 * step;
+                let v0 = (cell / row) as f32 * step;
+                [-1.0, 1.0, 1.0, -1.0, u0, v0, u0 + step, v0 + step]
+            })
+            .collect()
+    };
+    if mode == 0 {
+        return full();
+    }
+    let Some(img) = vfs.picture(tex_path) else {
+        return full();
+    };
+    let (w, h) = (img.width, img.height);
+    let (cw, ch) = (w / row, h / row);
+    if cw == 0 || ch == 0 {
+        return full();
+    }
+    let mut out = Vec::with_capacity((row * row) as usize);
+    for cy in 0..row {
+        for cx in 0..row {
+            let (mut min_x, mut min_y, mut max_x, mut max_y) = (cw, ch, 0u32, 0u32);
+            for y in 0..ch {
+                let row_off = ((cy * ch + y) * w + cx * cw) as usize * 4;
+                for x in 0..cw {
+                    let p = row_off + x as usize * 4;
+                    let [r, g, b, a] = [
+                        img.pixels[p],
+                        img.pixels[p + 1],
+                        img.pixels[p + 2],
+                        img.pixels[p + 3],
+                    ];
+                    let active = if mode == 1 {
+                        a > 0
+                    } else {
+                        a > 0 && (r | g | b) > 0
+                    };
+                    if active {
+                        min_x = min_x.min(x);
+                        min_y = min_y.min(y);
+                        max_x = max_x.max(x + 1);
+                        max_y = max_y.max(y + 1);
+                    }
+                }
+            }
+            if min_x >= max_x || min_y >= max_y {
+                out.push([0.0; 8]);
+                continue;
+            }
+            // Pad by 1 texel on each side so bilinear filtering never clips a soft edge.
+            let lu0 = min_x.saturating_sub(1) as f32 / cw as f32;
+            let lv0 = min_y.saturating_sub(1) as f32 / ch as f32;
+            let lu1 = (max_x + 1).min(cw) as f32 / cw as f32;
+            let lv1 = (max_y + 1).min(ch) as f32 / ch as f32;
+            let u0 = (cx as f32 + lu0) * step;
+            let v0 = (cy as f32 + lv0) * step;
+            let u1 = (cx as f32 + lu1) * step;
+            let v1 = (cy as f32 + lv1) * step;
+            out.push([
+                2.0 * lu0 - 1.0,
+                1.0 - 2.0 * lv0,
+                2.0 * lu1 - 1.0,
+                1.0 - 2.0 * lv1,
+                u0,
+                v0,
+                u1,
+                v1,
+            ]);
+        }
+    }
+    out
 }
 
 /// A part's model, read the first time it is asked for.

@@ -100,6 +100,8 @@ enum Kind {
     EffectAlpha,
     EffectAdd,
     EffectRaw,
+    EffectRawAlpha,
+    EffectRawAdd,
     Soft,
     SoftAdd,
     /// Motion-blurred 2D sheet (dragon arrival), smeared along `Place`'s UV delta in one pass.
@@ -706,7 +708,19 @@ impl Frame {
         let kind = match blend {
             Blend::Over => Kind::EffectAlpha,
             Blend::Add => Kind::EffectAdd,
-            Blend::Raw => Kind::EffectRaw,
+            Blend::Raw => match verts.first().map(|v| (v.color[0] as u8, v.color[1] as u8)) {
+                Some((5, 6)) if verts.iter().all(|v| v.color[0] == 5.0 && v.color[1] == 6.0) => {
+                    Kind::EffectRawAlpha
+                }
+                Some((5, 2 | 7))
+                    if verts
+                        .iter()
+                        .all(|v| v.color[0] == 5.0 && (v.color[1] == 2.0 || v.color[1] == 7.0)) =>
+                {
+                    Kind::EffectRawAdd
+                }
+                _ => Kind::EffectRaw,
+            },
         };
         if let Some(last) = self.draws[self.cut..].last()
             && last.kind == kind
@@ -1366,13 +1380,20 @@ impl Pipelines {
             depth_fail_op: Stencil::Keep,
             pass_op,
         };
-        // What `fs_raw` leaves to blending: its colour plus what's under it times its factor.
-        let mut raw = ("fs_raw", Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING));
+        // What `fs_raw*` leaves to blending: its colour plus what's under it times its factor.
+        let mut raw = (
+            "fs_raw",
+            "fs_raw_alpha",
+            "fs_raw_add",
+            Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
         let mut raws = sprites.clone();
         let dual = wgpu::Features::DUAL_SOURCE_BLENDING;
         if device.features().contains(dual) {
             raw = (
                 "fs_raw_dual",
+                "fs_raw_alpha_dual",
+                "fs_raw_add_dual",
                 Some(BlendState {
                     color: blend(BlendFactor::One, BlendFactor::Src1),
                     alpha: BlendComponent::OVER,
@@ -1389,7 +1410,9 @@ impl Pipelines {
             (Kind::Plant, "fs_plant", over, Always),
             (Kind::EffectAlpha, "fs_sprite", over, LessEqual),
             (Kind::EffectAdd, "fs_sprite", additive, LessEqual),
-            (Kind::EffectRaw, raw.0, raw.1, LessEqual),
+            (Kind::EffectRaw, raw.0, raw.3, LessEqual),
+            (Kind::EffectRawAlpha, raw.1, raw.3, LessEqual),
+            (Kind::EffectRawAdd, raw.2, raw.3, LessEqual),
             (Kind::AlphaDepth, "fs_alpha_depth", None, Less),
             (Kind::Alpha, "fs_alpha", over, LessEqual),
             (Kind::Soft, "fs_soft", over, Always),
@@ -1446,7 +1469,10 @@ impl Pipelines {
                 },
                 ..Default::default()
             };
-            let from = if kind == Kind::EffectRaw {
+            let from = if matches!(
+                kind,
+                Kind::EffectRaw | Kind::EffectRawAlpha | Kind::EffectRawAdd
+            ) {
                 &raws
             } else {
                 &sprites
@@ -5631,12 +5657,19 @@ fn fs_plant(i: Plant) -> @location(0) vec4<f32> {
 
 fn to_srgb(c: vec3<f32>) -> vec3<f32> {
     let c1 = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
-    return select(1.055 * pow(c1, vec3<f32>(1.0 / 2.4)) - 0.055, c1 * 12.92, c1 <= vec3<f32>(0.0031308));
+    let s1 = sqrt(c1);
+    let s2 = sqrt(s1);
+    let poly = -0.0786283 + 0.8237085 * s1 + 0.3065177 * s2 - 0.0520507 * c1;
+    return select(poly, c1 * 12.92, c1 <= vec3<f32>(0.0031308));
+}
+
+fn to_linear_hi(x: vec3<f32>) -> vec3<f32> {
+    return 0.0009658 + x * (0.0308499 + x * (0.5416781 + x * (0.5702651 - 0.1462300 * x)));
 }
 
 fn to_linear(c: vec3<f32>) -> vec3<f32> {
-    let c1 = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
-    return select(pow((c1 + 0.055) / 1.055, vec3<f32>(2.4)), c1 / 12.92, c1 <= vec3<f32>(0.04045));
+    let x = clamp(c, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(to_linear_hi(x), x * (1.0 / 12.92), x <= vec3<f32>(0.04045));
 }
 
 // A D3DBLEND factor for source `s` with alpha `a` over `d`, on a target with no alpha.
@@ -5659,51 +5692,74 @@ fn raw_over(s: vec3<f32>, a: f32, asb: i32, adb: i32, fade: f32, d: f32) -> vec3
     return to_linear(mix(vec3<f32>(d), clamp(r, vec3<f32>(0.0), vec3<f32>(1.0)), fade));
 }
 
-fn raw_noop(c: vec4<f32>, asb: i32, adb: i32, fade: f32) -> bool {
-    if fade <= 1.0 / 512.0 {
-        return true;
-    }
-    if asb == 5 && adb == 6 && c.a <= 1e-4 {
-        return true;
-    }
-    if max(c.r, max(c.g, c.b)) <= 1e-4 {
-        return adb == 2 || adb == 4 || adb == 7 || (adb == 6 && c.a <= 1e-4);
-    }
-    return false;
-}
-
 const RAW_GREY: vec3<f32> = vec3<f32>(0.25, 0.4, 0.7);
-const RAW_UNDER: vec3<f32> = vec3<f32>(0.05087609, 0.13286832, 0.44798842);
+// `to_linear_hi(RAW_GREY)`: matching these makes zero-alpha / zero-colour inputs exact no-ops.
+const RAW_UNDER: vec3<f32> = vec3<f32>(0.05087235, 0.13272775, 0.44847413);
+const RAW_INV_SPAN: f32 = 1.0 / (0.44847413 - 0.05087235);
+const RAW_SUM_UNDER: f32 = 0.05087235 + 0.13272775 + 0.44847413;
 
 // The target only adds a colour to what's under it times a factor, so both are fitted to the
 // original's result over grey ground, dark to bright. Where the original brightens faster than
 // that allows, as when adding, they fit its middle.
-struct Raw { add: vec3<f32>, keep: vec3<f32>, empty: bool };
+struct Raw { add: vec3<f32>, keep: vec3<f32> };
+
+fn raw_fit(y0: vec3<f32>, y1: vec3<f32>, y2: vec3<f32>, per_channel: bool) -> Raw {
+    var keep = clamp((y2 - y0) * RAW_INV_SPAN, vec3<f32>(0.0), vec3<f32>(1.0));
+    if !per_channel {
+        keep = vec3<f32>(min(keep.r, min(keep.g, keep.b)));
+    }
+    let add = (y0 + y1 + y2 - keep * RAW_SUM_UNDER) * (1.0 / 3.0);
+    return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep);
+}
 
 fn raw(i: Out, per_channel: bool) -> Raw {
-    let c = sample(i.uv);
+    let c = textureSampleBias(tex, smp, i.uv, -0.5);
     let asb = i32(round(i.color.r));
     let adb = i32(round(i.color.g));
-    if raw_noop(c, asb, adb, i.color.a) {
-        return Raw(vec3<f32>(0.0), vec3<f32>(1.0), true);
-    }
     let s = to_srgb(c.rgb);
     let y0 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.x);
     let y1 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.y);
     let y2 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.z);
-    var keep = clamp((y2 - y0) / (RAW_UNDER.z - RAW_UNDER.x), vec3<f32>(0.0), vec3<f32>(1.0));
-    if !per_channel {
-        keep = vec3<f32>(min(keep.r, min(keep.g, keep.b)));
-    }
-    let add = (y0 + y1 + y2 - keep * (RAW_UNDER.x + RAW_UNDER.y + RAW_UNDER.z)) / 3.0;
-    return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep, false);
+    return raw_fit(y0, y1, y2, per_channel);
+}
+
+fn raw_alpha(i: Out, per_channel: bool) -> Raw {
+    let c = textureSampleBias(tex, smp, i.uv, -0.5);
+    let k = c.a * i.color.a;
+    let inv_k = 1.0 - k;
+    let sa = to_srgb(c.rgb) * k;
+    let y0 = to_linear(sa + vec3<f32>(RAW_GREY.x * inv_k));
+    let y1 = to_linear(sa + vec3<f32>(RAW_GREY.y * inv_k));
+    let y2 = to_linear(sa + vec3<f32>(RAW_GREY.z * inv_k));
+    return raw_fit(y0, y1, y2, per_channel);
+}
+
+fn raw_add(i: Out, per_channel: bool) -> Raw {
+    let c = textureSampleBias(tex, smp, i.uv, -0.5);
+    let sa = to_srgb(c.rgb) * c.a;
+    let fade = i.color.a;
+    let y0 = to_linear_hi(vec3<f32>(RAW_GREY.x) + min(sa, vec3<f32>(1.0 - RAW_GREY.x)) * fade);
+    let y1 = to_linear_hi(vec3<f32>(RAW_GREY.y) + min(sa, vec3<f32>(1.0 - RAW_GREY.y)) * fade);
+    let y2 = to_linear_hi(vec3<f32>(RAW_GREY.z) + min(sa, vec3<f32>(1.0 - RAW_GREY.z)) * fade);
+    return raw_fit(y0, y1, y2, per_channel);
 }
 
 // Without a second colour output, one factor serves all channels: the least of theirs.
 @fragment
 fn fs_raw(i: Out) -> @location(0) vec4<f32> {
     let f = raw(i, false);
-    if f.empty { discard; }
+    return vec4<f32>(f.add, 1.0 - f.keep.r);
+}
+
+@fragment
+fn fs_raw_alpha(i: Out) -> @location(0) vec4<f32> {
+    let f = raw_alpha(i, false);
+    return vec4<f32>(f.add, 1.0 - f.keep.r);
+}
+
+@fragment
+fn fs_raw_add(i: Out) -> @location(0) vec4<f32> {
+    let f = raw_add(i, false);
     return vec4<f32>(f.add, 1.0 - f.keep.r);
 }
 
@@ -6153,7 +6209,18 @@ struct RawOut {
 @fragment
 fn fs_raw_dual(i: Out) -> RawOut {
     let f = raw(i, true);
-    if f.empty { discard; }
+    return RawOut(vec4<f32>(f.add, 1.0 - dot(f.keep, vec3<f32>(1.0 / 3.0))), vec4<f32>(f.keep, 0.0));
+}
+
+@fragment
+fn fs_raw_alpha_dual(i: Out) -> RawOut {
+    let f = raw_alpha(i, true);
+    return RawOut(vec4<f32>(f.add, 1.0 - dot(f.keep, vec3<f32>(1.0 / 3.0))), vec4<f32>(f.keep, 0.0));
+}
+
+@fragment
+fn fs_raw_add_dual(i: Out) -> RawOut {
+    let f = raw_add(i, true);
     return RawOut(vec4<f32>(f.add, 1.0 - dot(f.keep, vec3<f32>(1.0 / 3.0))), vec4<f32>(f.keep, 0.0));
 }
 "#;
