@@ -407,8 +407,8 @@ mod tests {
             level: 90,
             body: 1,
             face: 201,
-            donated: 0,
-            nobility_rank: 0,
+            title: 0,
+            role: net::Role::Player,
         };
         let said = |ui: &Ui| ui.chat_messages.last().map(|m| m.body.clone());
         ui.pm.friends.input.insert("nobody");

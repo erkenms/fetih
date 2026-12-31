@@ -122,7 +122,7 @@ about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin. �
 
 [toxic_fog]
 name = "ZehirliSis"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye HP'lerinin %{share} kadarını kaybeder ve bu sırada iksir kullanamazlar."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye HP'lerinin %{share} kadarını kaybederler."
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
@@ -308,9 +308,13 @@ about = "Fırlatma bıçağıyla: attığın son {times} bıçak {secs} saniye y
 name = "GölgeYolu"
 about = "Eline bıçak aldığında suikastçıya dönüşürsün."
 
-[shadow_clone]
-name = "GölgeKlon"
-about = "{secs} saniye boyunca yanında bir klon dövüşür: her vuruşun, hasarının %{share} kadarıyla bir kez daha iner."
+[poison_star]
+name = "ZehirYıldızı"
+about = "Bir düşman oyuncu {secs} saniye iksir kullanamaz."
+
+[archer_bane]
+name = "OkçuKabusu"
+about = "Hedefin mevcut HP'sini %{share} azaltır, uçuyorsa yere indirir. Canavarlara en fazla %{monsters} hasar verir."
 
 [shadow_step]
 name = "GölgeAdımı"

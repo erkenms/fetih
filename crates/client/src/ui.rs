@@ -257,7 +257,16 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 27] = [
+const GROUPS: &[(&str, &[&str])] = &[
+    ("tree", &["tree"]),
+    ("quest", &["quest"]),
+    ("141", &["141", "268"]),
+    ("456", &["456"]),
+    ("454", &["454"]),
+    ("367", &["367"]),
+    ("452", &["452"]),
+    ("boothprompt", &["boothprompt"]),
+    ("296", &["296"]),
     ("gift", &["gift"]),
     ("heart", &["heart"]),
     ("402", &["402", "404", "530"]),
@@ -922,7 +931,11 @@ mod inventory_tests {
         game.ui.chat_text("selam");
         assert!(game.ui.submit_chat("Hero", 25100.0));
         assert_eq!(game.ui.said.last().unwrap().0, net::WORLD_CHAT);
-        assert!(!game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
+        assert!(
+            !game
+                .ui
+                .hear(net::GHOST_CHAT, "Other", net::Role::Player, "", "selam")
+        );
         assert_eq!(
             game.ui.chat_messages.last().unwrap().channel.tag(),
             "[Ghost]"
@@ -2414,6 +2427,8 @@ pub struct Ui {
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
     pub me: String,
+    /// Its role as others see it.
+    pub me_role: net::Role,
     me_body: u32,
     me_face: u16,
     npc_dialog: Option<NpcDialogUi>,
@@ -2565,7 +2580,11 @@ impl Ui {
         }
         place("428-1681", Vec2::new(9.0, 16.0), None);
         let emotes = EMOTE_TAB.y + EMOTE_PAGE.y + 2.0 * EMOTE_PAD.y + 4.0;
-        place("0-367", bar - Vec2::new(0.0, emotes), None);
+        place(
+            "0-367",
+            bar - Vec2::new(0.0, emotes),
+            Some(EMOTE_PAGE + 2.0 * EMOTE_PAD + Vec2::Y * EMOTE_TAB.y),
+        );
         for (key, y) in [("451-3039", 77.0), ("451-3040", 315.0)] {
             controls.entry(key.into()).and_modify(|c| c.pos.y = y);
         }
@@ -2747,6 +2766,7 @@ impl Ui {
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
+            me_role: net::Role::default(),
             me_body: 3,
             me_face: 0,
             npc_dialog: None,
@@ -3468,6 +3488,17 @@ impl Ui {
         } else if let Some((group, grab)) = self.moving {
             self.put_window(group, self.mouse - grab);
         }
+    }
+
+    /// Windows whose home or size depends on their contents or the current screen.
+    fn layout_window(&mut self, key: &str, home: Vec2, size: Vec2) -> Vec2 {
+        let group = self.group(key.strip_prefix("0-").unwrap()).unwrap();
+        let control = self.controls.entry(key.into()).or_default();
+        (control.base, control.pos, control.size) = (0, home, size);
+        let limit = (self.screen - size).max(Vec2::ZERO);
+        let offset = self.offsets.entry(group).or_default();
+        *offset = offset.clamp(-home, limit - home);
+        home + *offset
     }
 
     /// Moves a window to `offset`, or as near as the screen has room.
@@ -4831,7 +4862,7 @@ impl Ui {
         self.said.push((index, target.clone(), body.clone(), seq));
         self.log(ChatMessage {
             channel,
-            sender: sender.to_string(),
+            sender: self.me_role.tagged(sender),
             target,
             body,
         });
@@ -4840,7 +4871,14 @@ impl Ui {
     }
 
     /// What someone else said; false for a channel there's no such of.
-    pub fn hear(&mut self, channel: u8, sender: &str, target: &str, body: &str) -> bool {
+    pub fn hear(
+        &mut self,
+        channel: u8,
+        sender: &str,
+        role: net::Role,
+        target: &str,
+        body: &str,
+    ) -> bool {
         if self.pm.is_blacklisted(sender) {
             return false;
         }
@@ -4853,7 +4891,7 @@ impl Ui {
         };
         self.log(ChatMessage {
             channel,
-            sender: sender.into(),
+            sender: role.tagged(sender),
             target: target.into(),
             body: body.into(),
         });
@@ -5250,8 +5288,7 @@ impl Ui {
     /// A question round `center`, answered by `keys`.
     fn question(&mut self, pen: &mut Pen, center: Vec2, ask: &str, keys: [&str; 2]) {
         let mut question = Question::new(&self.font, ask, center, 14.);
-        let limit = (self.screen - question.size).max(Vec2::ZERO);
-        question.at = question.at.clamp(Vec2::ZERO, limit).floor();
+        question.at = self.layout_window("0-452", question.at.floor(), question.size);
         question.draw(pen, &self.font);
         self.touch("0-452", question.at, question.size, false);
         self.yes_or_no(pen, question.foot(), keys);
@@ -5627,11 +5664,12 @@ impl Ui {
         self.team.iter().any(|member| member.id == id)
     }
 
-    pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
+    pub fn team_request(&mut self, id: u32, name: &str, role: net::Role, invite: bool) {
         self.team_request_gone(id);
-        if self.pm.is_blacklisted(&name) {
+        if self.pm.is_blacklisted(name) {
             return;
         }
+        let name = role.tagged(name);
         self.team_requests.push(TeamRequest { id, name, invite });
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
@@ -5640,19 +5678,20 @@ impl Ui {
         self.team_requests.retain(|request| request.id != id);
     }
 
-    pub fn marry_request(&mut self, from: u32, name: String) {
-        if self.pm.is_blacklisted(&name) {
+    pub fn marry_request(&mut self, from: u32, name: &str, role: net::Role) {
+        if self.pm.is_blacklisted(name) {
             return;
         }
         self.marry_request_gone(from);
-        self.marry_requests.push((from, name));
+        self.marry_requests.push((from, role.tagged(name)));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
-    pub fn trade_request(&mut self, from: u32, name: String) {
-        if !self.pm.is_blacklisted(&name) {
+    /// Hero `name`, shown as `tagged`, asks to trade.
+    pub fn trade_request(&mut self, from: u32, name: &str, tagged: String) {
+        if !self.pm.is_blacklisted(name) {
             self.trade_request_gone(from);
-            self.trade_requests.push((from, name));
+            self.trade_requests.push((from, tagged));
             self.calls = self.calls.or(Some(UserAttentionType::Informational));
         }
     }
@@ -7819,6 +7858,16 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
         };
+        if let Some(window) = key.strip_prefix("0-")
+            && let Some(group) = self.group(window)
+        {
+            self.down = Some(key);
+            let offset = self.offset(group);
+            self.moving = Some((group, self.mouse - offset));
+            self.settle = None;
+            (self.row_target, self.gliding) = (offset, false);
+            return Hit::Handled;
+        }
         let keeps = ["145-", "174-", "whisper ", "141-", "268-", "456-"];
         if !keeps.iter().any(|k| key.starts_with(k))
             && !matches!(
@@ -7890,15 +7939,6 @@ impl Ui {
         if self.bar_press(&key) {
             return Hit::Handled;
         }
-        if let Some(window) = key.strip_prefix("0-")
-            && let Some(group) = self.group(window)
-        {
-            let offset = self.offset(group);
-            self.moving = Some((group, self.mouse - offset));
-            self.settle = None;
-            (self.row_target, self.gliding) = (offset, false);
-            return Hit::Handled;
-        }
         // The chat's slider is held, not clicked.
         if key == "357-1198" {
             return self.activate(&key);
@@ -7914,6 +7954,7 @@ impl Ui {
             && !ROWS.contains(&group)
         {
             self.place(&[group]);
+            return Hit::Handled;
         }
         if let Some(key) = down.as_deref()
             && ["booth-", "bank-", "face-"]

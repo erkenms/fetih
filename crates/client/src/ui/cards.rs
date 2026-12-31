@@ -64,7 +64,7 @@ impl Face {
             Self::Picture(section) => section != "bodycare",
             Self::Skill(id) => matches!(
                 id,
-                skill::TOXIC_FOG | skill::GAPING_WOUNDS | skill::CHALLENGE
+                skill::TOXIC_FOG | skill::POISON_STAR | skill::GAPING_WOUNDS | skill::CHALLENGE
             ),
             _ => false,
         }
@@ -161,13 +161,14 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         let name = data::text("card_challenged").into();
         add(Skill(skill::CHALLENGE), name, Some(until));
     }
-    let poison = match now < st.no_potion_until {
-        true => "card_no_potions",
-        false => "card_poisoned",
-    };
     let poisoned = st.poison.map_or(0.0, |p| p.until());
     for (until, face, name) in [
-        (poisoned, Skill(skill::TOXIC_FOG), poison),
+        (poisoned, Skill(skill::TOXIC_FOG), "card_poisoned"),
+        (
+            st.no_potion_until,
+            Skill(skill::POISON_STAR),
+            "card_no_potions",
+        ),
         (
             st.bleeding_until,
             Skill(skill::GAPING_WOUNDS),
@@ -406,7 +407,7 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 17);
+        assert_eq!(cards.len(), 18);
         for card in cards {
             assert!(card.left.is_none_or(|left| left == 1000.0), "{}", card.name);
             let path = match card.face {

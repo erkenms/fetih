@@ -342,18 +342,10 @@ pub const PRAY: u32 = 1100;
 /// Keeps a dead hero from rising and its ghost from moving.
 pub const SOUL_SHACKLE: u32 = 10405;
 pub const ROAR: u32 = 1040;
-pub const SHADOW_CLONE: u32 = 12090;
+pub const POISON_STAR: u32 = 6002;
+pub const ARCHER_BANE: u32 = 6004;
+pub const SHADE: u32 = 74;
 
-/// Whether it leaves a `Status::buffs` on those it is for: its caster, or with a `range` its
-/// team too.
-pub fn buffs(id: u32) -> bool {
-    matches!(id, ROAR | SHADOW_CLONE)
-}
-
-/// What a skill that `buffs` gives, in percent.
-pub fn buff_share(rank: &data::Rank) -> u32 {
-    rank.weapon_share().unwrap_or(rank.power)
-}
 /// What the tree's passives do, drawn as other skills: our own.
 pub const LIGHTNING: u32 = 31000;
 pub const SOUL_BURST: u32 = 31001;

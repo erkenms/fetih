@@ -44,7 +44,6 @@ pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP
 const STAND_MS: f32 = 66.0;
 const PICK_FRAME_MS: f32 = 33.0;
 const ATTACK_FRAME_MS: f32 = 33.0;
-const GESTURE_FRAME_MS: f32 = 33.0;
 /// The frame a bow looses on.
 const DRAW_FRAME: f32 = 24.0;
 const BATTLE_MS: f64 = 10_000.0;
@@ -150,7 +149,7 @@ enum Act {
     Gesture {
         action: u32,
         since: f64,
-        frames: f32,
+        frames: u32,
     },
     /// Holds the hero for `hold` ms; what's left of `ms` is for show, and any order ends it.
     Attack {
@@ -377,6 +376,44 @@ fn gesture_loop(action: u32) -> Option<u32> {
     }
 }
 
+/// The motion of lying down, which goes through a squat and a seat; backwards, it gets up.
+const LIE_DOWN: u32 = 270;
+/// How far through it the hero sits as in `SIT`.
+const SEAT: f32 = 0.42;
+/// It is up enough to walk.
+const NEARLY_UP: f32 = 0.12;
+
+/// On its way down to the ground, or up from it, from 0 standing to 1 lying.
+#[derive(Clone, Copy)]
+struct Lowering {
+    from: f32,
+    to: f32,
+    start: f64,
+    ms: f32,
+}
+
+impl Lowering {
+    fn new(from: f32, to: f32, start: f64, hurried: bool) -> Self {
+        let far = (to - from).abs();
+        let ms = if hurried {
+            350.0 + 350.0 * far
+        } else {
+            600.0 + 700.0 * far
+        };
+        Self {
+            from,
+            to,
+            start,
+            ms,
+        }
+    }
+
+    fn at(&self, now: f64) -> Option<f32> {
+        let t = (now - self.start) as f32 / self.ms;
+        (t < 1.0).then(|| self.from + (self.to - self.from) * smooth(t))
+    }
+}
+
 pub use rules::hero::{Profession, Stats};
 
 fn smooth(x: f32) -> f32 {
@@ -600,6 +637,7 @@ pub struct Hero {
     wedged: Option<(f64, bool)>,
     /// The goal it stopped short of, and when it tries again.
     pause: Option<(IVec2, f64)>,
+    lowering: Option<Lowering>,
     /// Passing through heroes and NPCs, with no way round them.
     phasing: bool,
     /// When it next looks whether someone has come into its way.
@@ -747,7 +785,7 @@ impl Hero {
         self.lift = h + self.fly_height;
         self.ground = h;
         self.last_update = now;
-        (self.shown, self.fade) = (None, None);
+        (self.shown, self.fade, self.lowering) = (None, None, None);
         self.clear_mount_state();
     }
 
@@ -1215,9 +1253,10 @@ impl Hero {
             (true, SIT) => 130.0,
             (true, _) => 180.0,
             (false, _) if self.airborne() => 150.0,
-            (false, SIT) => 85.0,
-            (false, 270 | 271) => 70.0,
-            (false, _) => 128.0,
+            (false, _) => match self.low(self.last_update) {
+                low if low < SEAT => 128.0 - 43.0 * low / SEAT,
+                low => 85.0 - 15.0 * (low - SEAT) / (1.0 - SEAT),
+            },
         };
         self.pos - Vec2::new(0.0, self.lift + height)
     }
@@ -1346,15 +1385,33 @@ impl Hero {
         {
             return false;
         }
-        let Some(clip) = model.clip(&db.vfs, db, action) else {
+        if model.clip(&db.vfs, db, action).is_none() {
             return false;
-        };
+        }
+        let low = self.low(now);
         self.halt();
         self.queued_turn = None;
+        self.lowering = match action {
+            _ if self.mounted => None,
+            SIT => Some(Lowering::new(low, SEAT, now, false)),
+            LIE_DOWN | 271 => None,
+            _ => (low > 0.0).then(|| Lowering::new(low, 0.0, now, false)),
+        };
+        model.drawn = self.in_battle(now);
+        if !model.drawn && !self.mounted {
+            model.put_away(&db.vfs, db, action);
+        }
+        let frames = model.frames(&db.vfs, db, action);
+        let since = match self.lowering {
+            Some(up) if action != SIT => now + f64::from(up.ms),
+            // Seated, it is on its way already.
+            _ if action == LIE_DOWN => now - f64::from(low) * role::gesture_ms(frames),
+            _ => now,
+        };
         self.act = Act::Gesture {
             action,
-            since: now,
-            frames: clip.frames as f32,
+            since,
+            frames,
         };
         true
     }
@@ -1410,8 +1467,38 @@ impl Hero {
         }
     }
 
+    fn in_battle(&self, now: f64) -> bool {
+        self.last_battle.is_some_and(|last| now - last < BATTLE_MS)
+    }
+
+    /// How far down it is, from 0 standing to 1 lying.
+    fn low(&self, now: f64) -> f32 {
+        if self.mounted || !matches!(self.act, Act::Stand { .. } | Act::Gesture { .. }) {
+            return 0.0;
+        }
+        if let Some(low) = self.lowering.and_then(|l| l.at(now)) {
+            return low;
+        }
+        match self.act {
+            Act::Gesture { action: SIT, .. } => SEAT,
+            Act::Gesture {
+                action: LIE_DOWN,
+                since,
+                frames,
+            } => ((now - since) / role::gesture_ms(frames)).clamp(0.0, 1.0) as f32,
+            Act::Gesture { action: 271, .. } => 1.0,
+            _ => 0.0,
+        }
+    }
+
+    fn get_up(&mut self, now: f64, hurried: bool) {
+        let low = self.low(now);
+        self.lowering = (low > 0.0).then(|| Lowering::new(low, 0.0, now, hurried));
+    }
+
     pub fn stop_gesture(&mut self, now: f64) {
         if matches!(self.act, Act::Gesture { .. }) {
+            self.get_up(now, false);
             self.act = Act::Stand { since: now };
         }
     }
@@ -1795,6 +1882,15 @@ impl Hero {
                 _ if (401..=409).contains(&from) && model.stance() == rules::stroke::SCYTHE => {
                     210.0
                 }
+                Act::Stand { .. } if shown.0 == LIE_DOWN => 220.0,
+                Act::Gesture { .. } => role::INTO_GESTURE_MS,
+                // Setting off waits for nothing, and a blade is put up as after any fight.
+                Act::Stand { .. }
+                    if role::is_gesture(from) && !(model.drawn && shown.0 == STAND) =>
+                {
+                    role::OUT_OF_GESTURE_MS
+                }
+                Act::Move { .. } if role::is_gesture(from) => 220.0,
                 _ => role::FADE_MS,
             };
             let (action, frame) = match self.fade {
@@ -1833,6 +1929,9 @@ impl Hero {
             Act::Jump { .. } => (self.loads - elapsed / (0.5 * LOADS_MS)).max(0.0),
             _ => 0.0,
         };
+        if !matches!(self.act, Act::Stand { .. } | Act::Gesture { .. }) {
+            self.lowering = None;
+        }
         self.lean = match self.act {
             Act::Attack {
                 start,
@@ -2081,7 +2180,7 @@ impl Hero {
                 since,
                 frames,
             } = self.act
-                && now - since >= (frames * GESTURE_FRAME_MS) as f64
+                && now - since >= role::gesture_ms(frames)
             {
                 match gesture_loop(action) {
                     Some(next) if next == action => {}
@@ -2090,6 +2189,13 @@ impl Hero {
                 }
             }
             self.step_off(world, now);
+        } else if self.low(now) > NEARLY_UP {
+            if !(self.lowering).is_some_and(|l| l.to == 0.0 && l.ms < 750.0) {
+                self.get_up(now, true);
+            }
+            if matches!(self.act, Act::Gesture { .. }) {
+                self.act = Act::Stand { since: now };
+            }
         } else {
             let pace = self.cells_per_ms(now, db, model);
             self.speed = if matches!(self.act, Act::Move { .. }) && self.speed > 0.0 {
@@ -2715,9 +2821,22 @@ impl Hero {
                 (cast_action, cast_frame)
             }
         } else {
+            let lowering = self.lowering.and_then(|l| l.at(now));
             match self.act {
+                Act::Stand { .. } | Act::Gesture { .. }
+                    if lowering.is_some()
+                        && !self.mounted
+                        && self.fly_height == 0.0
+                        && model.clip(&db.vfs, db, LIE_DOWN).is_some() =>
+                {
+                    if !model.drawn {
+                        model.put_away(&db.vfs, db, LIE_DOWN);
+                    }
+                    let last = model.frames(&db.vfs, db, LIE_DOWN).saturating_sub(1);
+                    (LIE_DOWN, lowering.unwrap_or_default() * last as f32)
+                }
                 Act::Stand { since } => {
-                    let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
+                    let battle = self.in_battle(now);
                     let hover = if battle { 502 } else { HOVER };
                     let (action, frame_ms) = if flying && model.clip(&db.vfs, db, hover).is_some() {
                         (hover, ATTACK_FRAME_MS)
@@ -2753,9 +2872,17 @@ impl Hero {
                     since,
                     frames,
                 } => {
-                    let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
-                    let loops = gesture_loop(action) == Some(action);
-                    (action, if loops { frame % frames } else { frame })
+                    // A change of gear makes the model anew.
+                    if !model.drawn && !self.mounted {
+                        model.put_away(&db.vfs, db, action);
+                    }
+                    let (age, count) = ((now - since).max(0.0), f64::from(frames));
+                    let frame = if gesture_loop(action) == Some(action) {
+                        (age / role::GESTURE_FRAME_MS) % count
+                    } else {
+                        (age / role::gesture_ms(frames)).min(1.0) * (count - 1.0)
+                    };
+                    (action, frame as f32)
                 }
                 Act::Dash {
                     action,

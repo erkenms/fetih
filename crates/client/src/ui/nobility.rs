@@ -11,6 +11,8 @@ pub struct Nobility {
     /// What it would donate, to be asked about.
     pub(super) ask: Option<u32>,
     pub pending: Option<u32>,
+    /// The window opened: whoever gave since is to be asked for.
+    pub opened: bool,
 }
 
 const TITLES: [(&str, &str, &str); 7] = [
@@ -23,16 +25,8 @@ const TITLES: [(&str, &str, &str); 7] = [
     ("noble_king", "noble_queen", "infante"),
 ];
 
-pub(super) fn tier(total: u64, rank: usize) -> usize {
-    match (total, rank) {
-        (2_000_001.., 1..=3) => 6,
-        (2_000_001.., 4..=15) => 5,
-        (2_000_001.., 16..=50) => 4,
-        (2_000_000.., _) => 3,
-        (1_000_000.., _) => 2,
-        (300_000.., _) => 1,
-        _ => 0,
-    }
+fn tier(total: u64, rank: usize) -> usize {
+    net::noble_title(total, rank).into()
 }
 
 pub(super) fn title(i: usize, woman: bool) -> &'static str {
@@ -57,7 +51,7 @@ pub(super) fn badge(pen: &mut Pen, at: Vec2, side: f32, i: usize, woman: bool) {
 
 impl Nobility {
     pub(super) fn card(&self, woman: bool) -> &'static str {
-        match tier(self.total, self.rank) {
+        match self.tier() {
             6 if woman => "knighticon_vw",
             6 => "knighticon_w",
             5 => "knighticon_gj",
@@ -117,14 +111,21 @@ impl Nobility {
         self.top.len().div_ceil(10).max(1)
     }
 
-    pub fn update(&mut self, top: Vec<net::Donor>, rank: usize, total: u64) {
+    pub fn donors(&mut self, top: Vec<net::Donor>) {
         self.top = top;
+    }
+
+    pub fn update(&mut self, rank: usize, total: u64) {
         self.rank = rank;
         self.total = total;
     }
 
+    pub fn tier(&self) -> usize {
+        tier(self.total, self.rank)
+    }
+
     pub(super) fn title(&self, woman: bool) -> &'static str {
-        title(tier(self.total, self.rank), woman)
+        title(self.tier(), woman)
     }
 }
 
@@ -136,19 +137,12 @@ impl Ui {
         gfx: &mut Gfx,
         f: &mut Frame,
         name: &str,
-        total: u64,
+        (i, woman): (usize, bool),
         top: Vec2,
         px: f32,
         dpi: f32,
     ) -> f32 {
         let pen = &mut Pen::new(gfx, f, dpi);
-        let donor = self
-            .nobility
-            .top
-            .iter()
-            .enumerate()
-            .find(|(_, d)| d.name == name);
-        let i = tier(total, donor.map_or(0, |(idx, _)| idx + 1));
         if i > 0 {
             let (side, gap) = (24. * px / crate::text::PX, 4. * px / crate::text::PX);
             let snap = |v: f32| pen.snap(v);
@@ -157,7 +151,7 @@ impl Ui {
                 top.x - half_w - snap(side + gap),
                 top.y - snap((side - px) / 2.0),
             );
-            badge(pen, at, side, i, donor.is_some_and(|(_, d)| d.woman));
+            badge(pen, at, side, i, woman);
             side + gap
         } else {
             0.
@@ -170,6 +164,7 @@ impl Ui {
             "noble-open" if n.page.is_none() => {
                 n.lookup = None;
                 n.page = Some(0);
+                n.opened = true;
                 n.amount = Some(TextInput::new(10));
             }
             "noble-open" | "noble-close" | "noble-x" => {
@@ -180,7 +175,7 @@ impl Ui {
             "noble-top" => n.page = Some(1),
             "noble-titles" => n.page = Some(0),
             "noble-help" => {
-                let next = (tier(n.total, n.rank) + 1).min(6);
+                let next = (n.tier() + 1).min(6);
                 n.lookup = (n.lookup != Some(next)).then_some(next);
             }
 
@@ -323,7 +318,7 @@ impl Ui {
             pen.text(&self.title, label, origin, px, [0.027, 0.004, 0., 1.]);
             self.hot.push((key.into(), p, size, true));
         };
-        let mine = tier(n.total, n.rank);
+        let mine = n.tier();
         let word = data::text(if board { "noble_board" } else { "nobility" });
         heading(pen, 230., 19., 161., word, 21., gold);
         if board {
@@ -510,25 +505,6 @@ impl Ui {
 }
 
 #[test]
-fn donation_titles_use_totals_and_server_places() {
-    for (total, expected) in [
-        (29_999, 0),
-        (30_000, 0),
-        (299_999, 0),
-        (300_000, 1),
-        (999_999, 1),
-        (1_000_000, 2),
-        (1_999_999, 2),
-        (2_000_000, 3),
-    ] {
-        assert_eq!(tier(total, 1), expected);
-    }
-    for (rank, expected) in [(1, 6), (3, 6), (4, 5), (15, 5), (16, 4), (50, 4), (51, 3)] {
-        assert_eq!(tier(2_000_001, rank), expected);
-    }
-}
-
-#[test]
 fn minimum_tracks_the_last_qualifying_donor_and_name_ties() {
     let mut n = Nobility::default();
     assert_eq!(n.card(false), "knighticon_pm");
@@ -540,7 +516,8 @@ fn minimum_tracks_the_last_qualifying_donor_and_name_ties() {
             woman: false,
         })
         .collect();
-    n.update(top, 1, 4_990_000);
+    n.donors(top);
+    n.update(1, 4_990_000);
     assert_eq!(n.minimum(6, "Hero"), 4_970_000);
     assert_eq!(n.minimum(5, "Zed"), 4_850_001);
     assert_eq!(n.minimum(4, "Player50"), 4_500_000);

@@ -1306,6 +1306,7 @@ impl Game {
     /// those round where the hero now stands.
     fn forget_monsters(&mut self) {
         self.monsters.clear();
+        self.marks.clear();
         self.drop_orders();
         self.casts
             .retain(|cast| cast.id == skill::SHURIKEN_VORTEX && !cast.wounded);
@@ -2195,6 +2196,9 @@ impl Game {
                     .filter(|t| matches!(t, Target::Peer(_)))
                     .map_or(Aim::Hero, Aim::Role),
             ),
+            _ if id == skill::POISON_STAR => foe()
+                .filter(|t| matches!(t, Target::Peer(_)))
+                .map(Aim::Role),
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
@@ -2206,6 +2210,7 @@ impl Game {
             | skill::DASH_HIT
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
+            | skill::SHADE
             | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
         };
@@ -3423,7 +3428,7 @@ impl Game {
                         let shield = self.hero.stats(self.ui.worn_items()).magic(power);
                         self.status.shield(shield, now + step, true, now);
                     }
-                    (None, skill::STATUS) if skill::buffs(id) => {
+                    (None, skill::STATUS) if id == skill::ROAR => {
                         let share = share.unwrap_or(power);
                         self.status.give_buff(id, share, now + step);
                     }
@@ -6001,7 +6006,7 @@ impl Game {
                             }
                             _ => unreachable!(),
                         };
-                        let (cell, dead) = (hero.cell, hero.dead());
+                        let dead = hero.dead();
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
@@ -6025,9 +6030,6 @@ impl Game {
                         }
                         draw_role_effects(model, &pose, fx, vfs, gfx, f, layer, now);
                         draw_combo(&self.combo_images, id, model, gfx, f, now);
-                        if effects.clone && !dead {
-                            draw_clone(w, cell, model, &pose, gfx, f);
-                        }
                         if matches!(role, Role::Hero) {
                             // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
                             for (pose, at_t) in &self.ghosts {
@@ -6335,6 +6337,7 @@ impl Game {
             return;
         }
         self.ui.me.clone_from(&self.hero.name);
+        self.ui.me_role = net::shown_role(self.online.role, self.online.shows_role);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
         // On a floor of the tower, all: its halls lie out of sight.
         let marked = |m: &&Monster| m.kind.boss || m.kind.of_tower();
@@ -6559,20 +6562,28 @@ impl Game {
             };
             role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
         };
+        let tagged = self.ui.me_role.tagged(&self.hero.name);
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];
                 let foe = self.ui.arena.opposes(p.id);
-                Some((&p.hero, &p.name, p.face, foe, p.donated, p.flower_mark))
+                Some((
+                    &p.hero,
+                    &p.hero.name,
+                    p.face,
+                    foe,
+                    p.title.into(),
+                    p.flower_mark,
+                ))
             }
             Unit::Hero => {
-                let (h, donated) = (&self.hero, self.ui.nobility.total);
-                Some((h, &h.name, h.face, false, donated, self.ui.gifts.mark))
+                let (h, title) = (&self.hero, self.ui.nobility.tier());
+                Some((h, &tagged, h.face, false, title, self.ui.gifts.mark))
             }
             _ => None,
         };
         let draw_hero_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, u: Unit, face: bool| {
-            let Some((hero, name, looks, foe, donated, flowers)) = hero_tag(u) else {
+            let Some((hero, name, looks, foe, title, flowers)) = hero_tag(u) else {
                 return;
             };
             let head = to_screen(hero.bubble_world_pos());
@@ -6586,9 +6597,10 @@ impl Game {
                 name_colors(hero.infamy, now)
             };
             // From the name outwards: the nobility, the face, the flower.
+            let noble = (title, rules::hero::Look::is_female(hero.body));
             let mut left = self
                 .ui
-                .noble_badge(gfx, ui_frame, name, donated, top, tag_px, dpi);
+                .noble_badge(gfx, ui_frame, name, noble, top, tag_px, dpi);
             if face {
                 let looks = (hero.body, looks);
                 let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
@@ -6608,7 +6620,7 @@ impl Game {
             let mut protected: Vec<Rect2> = Vec::new();
             let hero_head = to_screen(self.hero.bubble_world_pos());
             let hero_box = on_screen(hero_head).then(|| {
-                let mut r = name_box(&self.hero.name, name_top(hero_head));
+                let mut r = name_box(&tagged, name_top(hero_head));
                 if !self.hero.dead() {
                     let at = hung(hero_head);
                     let extra = if vigor_shown > 0.0 {
@@ -6642,7 +6654,7 @@ impl Game {
                     let p = &self.online.peers[i];
                     let head = to_screen(p.hero.bubble_world_pos());
                     if on_screen(head) {
-                        let mut r = name_box(&p.name, name_top(head));
+                        let mut r = name_box(&p.hero.name, name_top(head));
                         if !p.hero.dead() {
                             let at = hung(head);
                             r = join(r, (at, at + bar));
@@ -6707,7 +6719,8 @@ impl Game {
                 if self.ui.prefs.players && hovered_role != Some(Unit::Peer(i)) {
                     let p = &self.online.peers[i];
                     let head = to_screen(p.hero.bubble_world_pos());
-                    if on_screen(head) && !hits(name_box(&p.name, name_top(head)), &protected) {
+                    if on_screen(head) && !hits(name_box(&p.hero.name, name_top(head)), &protected)
+                    {
                         draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
                     }
                 }
@@ -7278,6 +7291,9 @@ impl Game {
             return peer(&|_| true);
         }
         match magic.sort {
+            _ if id == skill::POISON_STAR => self
+                .hostile_near(p, self.ctrl)
+                .filter(|t| matches!(t, Target::Peer(_))),
             skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
@@ -7539,7 +7555,7 @@ impl Game {
                 {
                     let p = &self.online.peers[i];
                     let (level, body) = (p.hero.level, p.hero.body);
-                    (self.ui).open_pm_with(p.id, &p.name, level, body, p.face, p.donated);
+                    (self.ui).open_pm_with(p.id, &p.name, level, body, p.face, p.title);
                     return true;
                 }
                 if (action == Move || action == Charge && !self.hero.mounted || self.guard_at(pos))
@@ -7806,35 +7822,6 @@ fn hull(f: &gfx::RoleMesh) -> role::Hull {
         tris.extend(batch.iter().map(|&[a, b, c]| [at(a), at(b), at(c)]));
     }
     tris.into()
-}
-
-/// Shadow Clone's stands where `CCloneMgr::GetStandPos` first finds room.
-fn draw_clone(
-    world: &World,
-    at: IVec2,
-    model: &mut Model,
-    pose: &role::Pose,
-    gfx: &mut Gfx,
-    f: &mut Frame,
-) {
-    let around = [2, 1].into_iter().flat_map(|r| {
-        [
-            (r, -r),
-            (-r, r),
-            (r, 0),
-            (-r, 0),
-            (0, r),
-            (0, -r),
-            (r, r),
-            (-r, -r),
-        ]
-        .map(IVec2::from)
-    });
-    let mut cells = around.map(|d| at + d);
-    if let Some(cell) = cells.find(|&c| world.walkable(c)) {
-        let feet = pose.feet + world.cell_to_world(cell) - world.cell_to_world(at);
-        draw_model_alpha(model, &role::Pose { feet, ..*pose }, gfx, f, 0.7, true);
-    }
 }
 
 fn draw_status(
@@ -8254,7 +8241,7 @@ fn draw_role_effects(
     now: f64,
 ) {
     let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
-    for (part, id) in model.glow_parts(pose.action) {
+    for (part, id) in model.glow_parts(pose) {
         let Some(id) = id else { continue };
         effects.draw_role_effects(
             vfs,
@@ -8983,7 +8970,7 @@ fn takes_over(event: &WindowEvent, mouse: Vec2) -> bool {
             mouse.x >= 0.0 && to.distance(mouse) > 6.0
         }
         WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
-        WindowEvent::MouseWheel { .. } => true,
+        WindowEvent::MouseWheel { .. } | WindowEvent::PinchGesture { .. } => true,
         WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
         _ => false,
     }
@@ -10289,8 +10276,16 @@ impl ApplicationHandler for App {
                     self.game.mouse_release(button, mouse, now);
                 }
             }
-            WindowEvent::PinchGesture { delta, .. } if self.game.editing() => {
-                self.game.editor_zoom((delta as f32).exp(), true);
+            WindowEvent::PinchGesture { delta, .. } => {
+                let factor = (delta as f32).exp();
+                let mouse = self.game.ui.mouse;
+                if self.game.editing() {
+                    self.game.editor_zoom(factor, true);
+                } else if !self.game.settings.over(mouse)
+                    && !(self.game.gm.open && self.game.gm.board.over(mouse))
+                {
+                    self.game.ui.zoom_tree(factor);
+                }
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 if !self.game.editing() && self.game.settings.over(self.game.ui.mouse) {

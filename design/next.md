@@ -4,7 +4,6 @@
 
 ## For the owner
 
-- Read `classes/rogue.md`, a new class with two daggers. Nothing of it is built until you say so.
 - Hunt for an evening and take what falls to ArtisanWind (market, 259 227): meteors raise the level, Dragon Balls the grade, and two pieces join into a plus. Does something worth having fall often enough?
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?

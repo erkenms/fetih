@@ -658,18 +658,34 @@ distance = 7
 range = 1
 percent = { base = 25, step = 5 }
 
-[shadow_clone]
-type = 12090
-key = "d"
+[poison_star]
+type = 6002
+key = "w"
 sort = 6
-target = 2
-weapon = 601616
-represent = 1
+target = 0
+represent = 2
 levels = 5
-power = { base = 30025, step = 5 }
+power = 1
+distance = 10
 percent = 100
-secs = { base = 8, step = 1 }
-cooldown = { base = 35000, step = -2000 }
+secs = { base = 4, step = 1 }
+times = 1
+trace = [100, 1]
+cooldown = { base = 16000, step = -1000 }
+
+[archer_bane]
+type = 6004
+key = "d"
+sort = 74
+target = 0
+represent = 2
+levels = 5
+power = { base = 30010, step = 2 }
+monsters = { base = 200, step = 25 }
+distance = 15
+percent = 100
+trace = [100, 300]
+cooldown = { base = 18000, step = -1000 }
 
 [shadow_step]
 type = 31010

@@ -19,7 +19,10 @@ const AGAIN_MS: f64 = 1000.0;
 pub(in crate::world) struct Marked {
     monster: u32,
     kind: &'static data::Monster,
+    /// Which of its kind's.
     blow: &'static data::Blow,
+    n: usize,
+    since: f64,
     /// Whom it was put for.
     hero: u32,
     pub(in crate::world) map: data::MapId,
@@ -29,6 +32,19 @@ pub(in crate::world) struct Marked {
     from: IVec2,
     /// How often it has struck.
     struck: u32,
+}
+
+impl Marked {
+    fn told(&self, now: f64) -> Down {
+        Down::Marked {
+            id: self.monster,
+            kind: self.kind.key.clone(),
+            blow: self.n,
+            age: (now - self.since).max(0.0) as u32,
+            at: self.at.to_array(),
+            toward: self.toward.to_array(),
+        }
+    }
 }
 
 impl World {
@@ -176,23 +192,13 @@ impl World {
     fn puts(&mut self, id: u32, n: usize, hero: u32, (at, toward): (Vec2, Vec2), strikes: f64) {
         let m = &self.monsters[&id];
         let (kind, map, from, hall) = (m.kind, m.map, m.cell, self.spawns[m.spawn].at);
-        let told = Down::Marked {
-            id,
-            blow: n,
-            at: at.to_array(),
-            toward: toward.to_array(),
-        };
-        if kind.blows[n].hall.is_some() {
-            if let Some(p) = self.players.get(&hero) {
-                p.tell(told);
-            }
-        } else {
-            self.tell_ground(map, at, told);
-        }
+        let blow = &kind.blows[n];
         let marked = Marked {
             monster: id,
             kind,
-            blow: &kind.blows[n],
+            blow,
+            n,
+            since: strikes - f64::from(blow.warn),
             hero,
             map,
             hall,
@@ -201,6 +207,14 @@ impl World {
             from,
             struck: 0,
         };
+        let told = marked.told(marked.since);
+        if blow.hall.is_some() {
+            if let Some(p) = self.players.get(&hero) {
+                p.tell(told);
+            }
+        } else {
+            self.tell_ground(map, at, told);
+        }
         self.schedule(strikes, Pending::Marked(marked));
     }
 
@@ -261,6 +275,19 @@ impl World {
         if !burns {
             let strikes = now + f64::from(m.kind.blows[n].warn);
             self.puts(id, n, hero, (at, Vec2::X), strikes);
+        }
+    }
+
+    /// Shows hero `id`, who just came, the marks still to strike round it.
+    pub(in crate::world) fn show_marks(&self, id: u32) {
+        let (p, now) = (&self.players[&id], self.now());
+        for (_, what) in &self.pending {
+            if let Pending::Marked(m) = what
+                && m.map == p.hero.map
+                && (m.blow.hall.is_none() && far(m.at.as_ivec2(), p.cell()) <= VIEW || m.hero == id)
+            {
+                p.tell(m.told(now));
+            }
         }
     }
 

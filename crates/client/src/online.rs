@@ -42,6 +42,8 @@ pub struct Online {
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
     pub role: net::Role,
+    /// Whether others see that role.
+    pub(crate) shows_role: bool,
     /// The map the server last said it speaks of; what it says of roles elsewhere is stale.
     entered: Option<net::MapId>,
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
@@ -83,7 +85,7 @@ struct Sent {
 
 /// Another hero.
 pub struct Peer {
-    pub donated: u64,
+    pub title: u8,
     pub flower_mark: Option<net::FlowerMark>,
     pub id: u32,
     pub name: String,
@@ -526,6 +528,7 @@ impl Online {
             inbox,
             id,
             role: hero.role,
+            shows_role: hero.shows_role,
             entered: None,
             cells: HashMap::new(),
             peers: Vec::new(),
@@ -1335,7 +1338,8 @@ impl Game {
                     self.set_out(goal, now);
                 }
             }
-            Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
+            Down::Nobility { rank, total } => self.ui.nobility.update(rank, total),
+            Down::Donors(top) => self.ui.nobility.donors(top),
             Down::ArenaBoard(board) => self.ui.arena.board(board),
             Down::ArenaRanking {
                 mode,
@@ -1361,9 +1365,23 @@ impl Game {
                 let won = (!drawn).then_some(won);
                 self.ui.arena.result(won, points, change);
             }
-            Down::Donated(id, total) => {
+            Down::Role(id, role) => {
+                if o.id == id {
+                    o.role = role;
+                    if !role.commands() {
+                        o.sent.speed_preview = false;
+                        self.hero.movement = Default::default();
+                        if self.gm.open {
+                            self.toggle_gm();
+                        }
+                    }
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.hero.name = role.tagged(&p.name);
+                }
+            }
+            Down::Title(id, title) => {
                 if let Some(peer) = o.peer_mut(id) {
-                    peer.donated = total;
+                    peer.title = title;
                 }
             }
             Down::Gifts(gifts) => self.ui.gifts.mine = gifts,
@@ -1481,7 +1499,7 @@ impl Game {
                     p.spouse = spouse;
                 }
             }
-            Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
+            Down::MarryRequest { from, name, role } => self.ui.marry_request(from, &name, role),
             Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
             Down::ShopOpen { npc, items } => {
                 let keeper = o.npcs.iter().find(|n| n.id == npc);
@@ -1619,7 +1637,7 @@ impl Game {
             Down::TradeAskGone(id) => self.ui.trade_request_gone(id),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peer_mut(id) {
-                    self.ui.trade_request(id, p.name.clone());
+                    self.ui.trade_request(id, &p.name, p.hero.name.clone());
                 }
             }
             Down::PeerEquip(info) => self.view_equipment(crate::ui::PeerEquipView::new(info)),
@@ -1646,7 +1664,12 @@ impl Game {
             } => self.ui.trade_silver(mine, amount, revision),
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
             Down::TeamStates(states) => self.ui.team_states = states,
-            Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
+            Down::TeamRequest {
+                from,
+                name,
+                role,
+                invite,
+            } => self.ui.team_request(from, &name, role, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
             Down::TradeClosed => self.ui.close_trade(),
@@ -1926,6 +1949,7 @@ impl Game {
             Down::Said {
                 channel,
                 from,
+                role,
                 to,
                 body,
             } => {
@@ -1933,7 +1957,7 @@ impl Game {
                     self.ui.broadcast_receive(&from, &body, now);
                     return;
                 }
-                let talk = self.ui.hear(channel, &from, &to, &body);
+                let talk = self.ui.hear(channel, &from, role, &to, &body);
                 if talk
                     && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
                     && !p.hero.dead()
@@ -2014,7 +2038,7 @@ impl Game {
                 }
             }
             Down::Appear {
-                donated,
+                title,
                 flower_mark,
                 id,
                 name,
@@ -2050,7 +2074,7 @@ impl Game {
                 }
                 hero.mounted = effects.mounted || look.mount.is_some();
                 hero.mount_speed = effects.mount_speed;
-                hero.name = format!("{name}{}", role.tag());
+                hero.name = role.tagged(&name);
                 if dead {
                     // Long dead: lying, or a ghost already.
                     hero.die(now - 2.0 * GHOST_MS);
@@ -2065,7 +2089,7 @@ impl Game {
                     self.hit_fx.push((o.role(id), charm.into(), now));
                 }
                 o.peers.push(Peer {
-                    donated,
+                    title,
                     flower_mark,
                     id,
                     name,
@@ -2099,13 +2123,14 @@ impl Game {
             }
             Down::Marked {
                 id,
+                kind,
                 blow,
+                age,
                 at,
                 toward,
             } => {
-                let Some(i) = o.monster(id) else { return };
-                let m = &mut self.monsters[i];
-                let Some(&blow) = m.kind.blows.get(blow) else {
+                let kind = self.kinds.get(&kind);
+                let Some(&blow) = kind.and_then(|k| k.blows.get(blow)) else {
                     return;
                 };
                 let (at, toward) = (Vec2::from_array(at), Vec2::from_array(toward));
@@ -2114,8 +2139,13 @@ impl Game {
                     _ => at + toward,
                 };
                 let aim = self.world.point_at(aim);
-                if blow.hall.is_none() {
-                    m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
+                let left = blow.warn.saturating_sub(age);
+                if blow.hall.is_none()
+                    && left > 0
+                    && let Some(i) = o.monster(id)
+                {
+                    let m = &mut self.monsters[i];
+                    m.strike(now, aim, left as f32, &self.vfs, &self.db);
                     if m.kind.messenger {
                         self.hit_fx
                             .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
@@ -2126,8 +2156,8 @@ impl Game {
                     blow,
                     at,
                     toward,
-                    since: now,
-                    struck: 0,
+                    since: now - f64::from(age),
+                    struck: age.checked_sub(blow.warn).map_or(0, |past| 1 + past / 1000),
                 });
             }
             Down::Unmarked(id) => {
@@ -2436,6 +2466,7 @@ impl Game {
         );
         out.extend(ui.arena.acts.drain(..).map(Up::Arena));
         out.extend(ui.nobility.pending.take().map(Up::Donate));
+        out.extend(std::mem::take(&mut ui.nobility.opened).then_some(Up::Donors));
         out.append(&mut ui.gifts.acts);
         out.extend(ui.bank_acts.drain(..).map(Up::Bank));
         out.extend(ui.booth_acts.drain(..).map(Up::Booth));
@@ -2596,7 +2627,7 @@ mod tests {
         game.apply(Down::Entered(game.world.id), 0.0);
         game.apply(
             Down::Appear {
-                donated: 0,
+                title: 0,
                 flower_mark: None,
                 id: 2,
                 name: "Rival".into(),

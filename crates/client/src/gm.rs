@@ -275,6 +275,8 @@ pub(crate) enum Action {
     Smoothing(u32),
     ResetGraphics,
     ResetMovement,
+    /// Others see that the hero is a game master's, or do not.
+    ShowRole,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1018,6 +1020,10 @@ impl Game {
             Action::Smoothing(n) => self.gm.graphics.smoothing = n,
             Action::ResetGraphics => self.gm.graphics = Graphics::default(),
             Action::ResetMovement => self.hero.movement = Default::default(),
+            Action::ShowRole => {
+                self.online.shows_role ^= true;
+                self.send_command(net::Command::ShowRole(self.online.shows_role));
+            }
         }
         Ok(())
     }
@@ -1645,9 +1651,9 @@ impl Game {
     fn play_panels(&mut self, pen: &mut Pen, board: &mut Board, screen: Vec2, now: f64) {
         let map = self.world.id.get().name.as_str();
         let mut p = Panel::new(&self.ui, pen, board);
-        let labels = [map, "Edit world"];
+        let labels = [map, "Edit world", "Show [GM]"];
         let names = labels.into_iter().chain(WINS.map(|w| w.1));
-        let width = names.map(|s| wide_of(&p, s) + 6.0).sum::<f32>() + 2.0 * PAD + 34.0 + DROP;
+        let width = names.map(|s| wide_of(&p, s) + 6.0).sum::<f32>() + 2.0 * PAD + 42.0 + DROP;
         // Right of the status line, left of the minimap.
         let at = Vec2::new(((screen.x - width) / 2.0).round(), 0.0);
         p.window(at, Vec2::new(width, BAR));
@@ -1660,6 +1666,14 @@ impl Game {
             let on = self.gm.windows.contains(&win);
             x.x += p.pill(name, Action::Window(win), x, 0.0, on) + 6.0;
         }
+        x.x += 8.0;
+        p.pill(
+            "Show [GM]",
+            Action::ShowRole,
+            x,
+            0.0,
+            self.online.shows_role,
+        );
         p.close(Action::Close, at + Vec2::new(width - PAD - 15.0, 13.0));
         let choices = std::mem::take(&mut self.gm.choices);
         for win in self.gm.windows.clone() {

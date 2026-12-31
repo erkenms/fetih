@@ -97,6 +97,11 @@ impl Role {
         self >= Role::GameMaster
     }
 
+    /// `name` with the tag of someone who runs the game.
+    pub fn tagged(self, name: &str) -> String {
+        format!("{name}{}", self.tag())
+    }
+
     /// Its number in the database, 0 (banned) to 4 (game master).
     pub fn number(self) -> u8 {
         self as u8
@@ -327,6 +332,19 @@ pub enum BoothAction {
 pub const MIN_DONATION: u32 = 5_000;
 pub const TOP_DONORS: usize = 50;
 
+/// The title, from 0 for none to 6 for a king, of who gave `total` and is `rank`th of all.
+pub fn noble_title(total: u64, rank: usize) -> u8 {
+    match (total, rank) {
+        (2_000_001.., 1..=3) => 6,
+        (2_000_001.., 4..=15) => 5,
+        (2_000_001.., 16..=TOP_DONORS) => 4,
+        (2_000_000.., _) => 3,
+        (1_000_000.., _) => 2,
+        (300_000.., _) => 1,
+        _ => 0,
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Donor {
     pub name: String,
@@ -364,6 +382,8 @@ pub struct FlowerMark {
 pub struct Hero {
     pub name: String,
     pub role: Role,
+    /// Whether others are told that it is a game master's.
+    pub shows_role: bool,
     pub profession: u8,
     /// `Look::body`.
     pub body: u32,
@@ -427,6 +447,22 @@ pub struct Hero {
 
 /// How many days after its player asks a hero is deleted.
 pub const LEAVE_DAYS: u32 = 7;
+
+impl Hero {
+    /// What others are told its role is.
+    pub fn shown_role(&self) -> Role {
+        shown_role(self.role, self.shows_role)
+    }
+}
+
+/// What others are told a role is.
+pub fn shown_role(role: Role, shows: bool) -> Role {
+    if shows && role.commands() {
+        role
+    } else {
+        Role::Player
+    }
+}
 
 /// A hero as the hero select screen shows it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -652,6 +688,7 @@ pub struct NpcDialog {
 pub enum SkillImpact {
     Damage(u32),
     LifeShare(u32),
+    PoisonStar(u32),
     Poison {
         share: u32,
         step: u32,
@@ -825,6 +862,8 @@ pub enum Command {
     Editing(bool),
     /// Suspend the movement time budget while tuning the GM's local stride and timing.
     SpeedPreview(bool),
+    /// Whether others see that the hero is a game master's.
+    ShowRole(bool),
 }
 
 pub const MAX_STROKE: usize = 4096;
@@ -1103,6 +1142,8 @@ pub enum Up {
         to: u32,
         slot: Option<usize>,
     },
+    /// Asks for `Down::Nobility` and `Down::Donors`.
+    Donors,
     /// Asks for `Down::GiftRanks`.
     GiftRanks(data::Present),
     /// Raises the blessing of the bag slot's `stack` a step, for the gems it takes.
@@ -1168,7 +1209,6 @@ pub struct Effects {
     pub debt: bool,
     /// Pray waits on it.
     pub warded: bool,
-    pub clone: bool,
     pub shackled: bool,
     pub protected: bool,
     /// It prays for Lucky Time, or stands by one who does.
@@ -1195,7 +1235,6 @@ impl Effects {
             dared: st.dared.is_some_and(|(.., until)| now < until),
             debt: st.buff(BLOOD_DEBT, now).is_some(),
             warded: st.buff(PRAY, now).is_some(),
-            clone: st.buff(SHADOW_CLONE, now).is_some(),
             shackled: st.shackled(now),
             protected: now < st.protected_until,
             prays: st.luck.prays(),
@@ -1261,8 +1300,10 @@ pub struct WhisperDetails {
     pub level: u32,
     pub body: u32,
     pub face: u16,
-    pub donated: u64,
-    pub nobility_rank: usize,
+    /// A [`noble_title`].
+    pub title: u8,
+    /// Its [`Hero::shown_role`].
+    pub role: Role,
 }
 
 /// Server to client.
@@ -1293,9 +1334,11 @@ pub enum Down {
     Entered(MapId),
     Appear {
         id: u32,
-        donated: u64,
+        /// A [`noble_title`].
+        title: u8,
         flower_mark: Option<FlowerMark>,
         name: String,
+        /// Its [`Hero::shown_role`].
         role: Role,
         profession: u8,
         level: u32,
@@ -1349,6 +1392,8 @@ pub enum Down {
     Said {
         channel: u8,
         from: String,
+        /// Its [`Hero::shown_role`].
+        role: Role,
         to: String,
         body: String,
     },
@@ -1526,6 +1571,7 @@ pub enum Down {
     TeamRequest {
         from: u32,
         name: String,
+        role: Role,
         invite: bool,
     },
     TeamRequestGone(u32),
@@ -1533,6 +1579,7 @@ pub enum Down {
     MarryRequest {
         from: u32,
         name: String,
+        role: Role,
     },
     MarryRequestGone(u32),
     /// Hero `id`'s spouse changed.
@@ -1596,10 +1643,13 @@ pub enum Down {
         toward: Point,
         gear: u32,
     },
-    /// Monster `id` shows where its `blow` of that number will strike.
+    /// Monster `id`, a `kind`, shows where its `blow` of that number will strike, or has since
+    /// `age` ms.
     Marked {
         id: u32,
+        kind: String,
         blow: usize,
+        age: u32,
         at: Point,
         toward: Point,
     },
@@ -1691,12 +1741,17 @@ pub enum Down {
         items: Vec<u32>,
     },
     ShopClose,
+    /// What the hero gave, and its place by that.
     Nobility {
-        top: Vec<Donor>,
         rank: usize,
         total: u64,
     },
-    Donated(u32, u64),
+    /// Those who gave the most.
+    Donors(Vec<Donor>),
+    /// Hero `0` has another [`noble_title`] now.
+    Title(u32, u8),
+    /// What the account of the hero itself may do changed, or another's [`Hero::shown_role`].
+    Role(u32, Role),
     /// Whom the most of a present was given, ever.
     GiftRanks {
         present: data::Present,
@@ -1849,6 +1904,24 @@ pub fn recv<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<T> {
 #[cfg(test)]
 mod wire_tests {
     use super::*;
+
+    #[test]
+    fn donation_titles_use_totals_and_server_places() {
+        for (total, expected) in [
+            (30_000, 0),
+            (299_999, 0),
+            (300_000, 1),
+            (999_999, 1),
+            (1_000_000, 2),
+            (1_999_999, 2),
+            (2_000_000, 3),
+        ] {
+            assert_eq!(noble_title(total, 1), expected);
+        }
+        for (rank, expected) in [(1, 6), (3, 6), (4, 5), (15, 5), (16, 4), (50, 4), (51, 3)] {
+            assert_eq!(noble_title(2_000_001, rank), expected);
+        }
+    }
 
     #[test]
     fn tidying_a_tab_keeps_every_item() {

@@ -39,6 +39,8 @@ const HOLD: u32 = u32::MAX;
 pub const LOADS: u32 = u32::MAX - 2;
 const ON_FOOT: u32 = 1 << 31;
 const VAULT: u32 = u32::MAX - 1;
+/// An action's empty-handed motion, for a hero who keeps its weapons put away through it.
+const BARE: u32 = 1 << 30;
 
 /// `npc.ini` `[NpcType<look>]`.
 #[derive(Default)]
@@ -348,6 +350,27 @@ pub struct Dangle {
     pub panic: f32,
 }
 
+/// How a hero answers a look, each a share of its most.
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct Poise {
+    /// The head comes round to the viewer.
+    pub look: f32,
+    /// The head turns after something to the screen's right, or left below 0.
+    pub aside: f32,
+    /// The head leans to one side.
+    pub tilt: f32,
+    /// The chest fills.
+    pub breath: f32,
+    /// The back straightens and the shoulders go back.
+    pub square: f32,
+    /// The hips come over the left leg.
+    pub weight: f32,
+    /// The hands close and are drawn in.
+    pub grip: f32,
+    /// The head goes down.
+    pub nod: f32,
+}
+
 /// Room to work in, kept from one build to the next.
 #[derive(Default)]
 struct Room {
@@ -380,10 +403,13 @@ pub struct Model {
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
     pub dangle: Option<Dangle>,
-    /// How far the head is raised toward the viewer, and turned to the screen's right, in radians.
-    pub glance: Vec2,
-    /// How far it draws itself up, chest out and shoulders back, 0 to 1.
-    pub drawn_up: f32,
+    /// How it answers a look from the player, over its standing pose.
+    pub poise: Option<Poise>,
+    /// The body's bone each weapon hangs on where the hero stands with it put away, the left
+    /// one first; set by `put_away`.
+    sheaths: Option<[Option<usize>; 2]>,
+    /// It has its weapons in hand though it stands with them put away, as in a fight.
+    pub drawn: bool,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
     /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
@@ -702,15 +728,19 @@ impl Model {
 
     /// `CRole::SetActionData` puts the scythe away in gestures: its chain has no motion for them.
     fn stows_weapon(&self, action: u32) -> bool {
-        self.look.stance == SCYTHE
-            && matches!(
-                action,
-                1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | 270 | 271
-            )
+        self.look.stance == SCYTHE && action != rules::hero::SIT && is_gesture(action)
     }
 
-    pub fn glow_parts(&self, action: u32) -> [(&'static str, Option<u32>); 3] {
-        let right = self.look.right.filter(|_| !self.stows_weapon(action));
+    /// It comes back once the hands are nearly down again.
+    fn weapon_stowed(&self, pose: &Pose) -> bool {
+        self.stows_weapon(pose.action)
+            || pose
+                .fade
+                .is_some_and(|(from, _, weight)| weight > 0.15 && self.stows_weapon(from))
+    }
+
+    pub fn glow_parts(&self, pose: &Pose) -> [(&'static str, Option<u32>); 3] {
+        let right = self.look.right.filter(|_| !self.weapon_stowed(pose));
         [
             ("body", (self.look.armor != 0).then_some(self.look.armor)),
             ("r_weapon", right),
@@ -770,8 +800,8 @@ impl Model {
         // Bodies without weapons do without, so that a monster falls back to a motion it has.
         match (stance, action) {
             (0, _) => None,
-            // 5939 keeps Twilight Dance and Shadow Clone only in 679.
-            (678, 951) | (672, 953) => Some((679, action)),
+            // 5939 keeps Twilight Dance only in 679.
+            (678, 951) => Some((679, action)),
             (rules::gear::PISTOL_STANCE, 404..=406) => Some((675, action - 3)),
             // Only the ninja's bodies have the spin: the table has the rest swing.
             (_, 912) if !matches!(stance, 601 | 612) => Some((601, 912)),
@@ -1066,6 +1096,9 @@ impl Model {
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
+        if let Some(bare) = self.bare(action) {
+            return bare.frames;
+        }
         self.clip(vfs, db, action).map_or(1, |c| c.frames)
     }
 
@@ -1082,6 +1115,82 @@ impl Model {
                 ..Clip::default()
             })
         });
+    }
+
+    /// Keeps the weapons a hero stands with put away where they are through `action`, which it
+    /// does with empty hands.
+    pub fn put_away(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) {
+        self.clip(vfs, db, STAND);
+        let sheaths = match self.sheaths {
+            Some(sheaths) => sheaths,
+            None => *self.sheaths.insert(self.find_sheaths().unwrap_or_default()),
+        };
+        if action != STAND && sheaths != [None; 2] {
+            self.clips.entry(BARE | action).or_insert_with(|| {
+                let tracks = motions(vfs, db.motion_path(self.look.body, 0, action, None)?)?;
+                Some(Clip {
+                    frames: longest(&tracks)?,
+                    tracks,
+                    ..Clip::default()
+                })
+            });
+        }
+    }
+
+    /// The empty-handed motion it does `action` with, if its weapons stay put away through it.
+    fn bare(&self, action: u32) -> Option<&Clip> {
+        let away = self.sheaths.is_some() && !self.drawn && self.mount.is_empty();
+        away.then(|| self.have(BARE | action)).flatten()
+    }
+
+    fn find_sheaths(&self) -> Option<[Option<usize>; 2]> {
+        /// How far from its hand's middle a weapon is put away, in the model's units.
+        const AWAY: f32 = 14.0;
+        // The scythe's place is off its hand, where its chain begins.
+        if self.look.stance == SCYTHE {
+            return None;
+        }
+        let stand = self.have(STAND)?;
+        let (i, body) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+        let pose = |frame| {
+            let mut bones = Vec::new();
+            sample_whole(body, stand.tracks.get(i), frame, &mut bones);
+            bones
+        };
+        let (first, later) = (pose(0.0), pose(stand.frames as f32 / 2.0));
+        let rig = Rig::of(first.len())?;
+        let joints = Joints::of(body, &first);
+        Some([0, 1].map(|side| {
+            let name = ["v_l_weapon", "v_r_weapon"][side];
+            if self.held[side].is_empty() {
+                return None;
+            }
+            let i = self.body.iter().position(|sm| sm.lower == name)?;
+            let at = |frame| {
+                dummy_matrix(
+                    &self.body[i],
+                    Some(stand),
+                    Some(stand),
+                    i,
+                    frame,
+                    &mut Vec::new(),
+                )
+            };
+            let (at, then) = (at(0.0), at(stand.frames as f32 / 2.0));
+            let hand = joints.center(rig.arms[side].start + HAND)?;
+            let off = at.w_axis.truncate().distance(hand);
+            if off < AWAY {
+                return None;
+            }
+            let moves = |b: usize| {
+                let there = later[b] * first[b].inverse() * at;
+                there.w_axis.distance(then.w_axis) + 10.0 * there.z_axis.distance(then.z_axis)
+            };
+            [rig.chest, rig.pelvis]
+                .into_iter()
+                .filter(|&b| turns(&first[b]) && turns(&later[b]))
+                .min_by(|&a, &b| moves(a).total_cmp(&moves(b)))
+        }))
     }
 
     pub fn has_mount(&self) -> bool {
@@ -1166,7 +1275,7 @@ impl Model {
         let mut bend_legs = self.bend_legs.take();
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
-        let clip = self.have(pose.action);
+        let clip = self.bare(pose.action).or(self.have(pose.action));
         let stand = self.have(STAND);
         let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
@@ -1181,7 +1290,7 @@ impl Model {
         let plain = drop.is_none() && self.dangle.is_none() && pose.upper.is_none();
         let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
             (Some(from), _) if plain && shows(&from) => {
-                self.have(from.0).map(|c| (c, from.1, from.2))
+                (self.bare(from.0).or(self.have(from.0))).map(|c| (c, from.1, from.2))
             }
             (_, Some(from)) if shows(&from) => self
                 .have(ON_FOOT | from.0)
@@ -1189,6 +1298,8 @@ impl Model {
                 .map(|c| (c, from.1, from.2)),
             _ => None,
         };
+        // The clip it left has no place for the weapon.
+        let unstowed = pose.fade.is_some_and(|(from, ..)| self.stows_weapon(from));
         // A blow's or a spell's, however much of it shows.
         let swift = pose.action >= BLOWS
             || pose.upper.is_some()
@@ -1316,7 +1427,40 @@ impl Model {
             {
                 chain_hand = Some((i, sm));
             }
-            let at = if let Some(hold) = hold {
+            let sheath = self.sheaths.and_then(|on| match sm.lower.as_str() {
+                "v_l_weapon" => on[0],
+                "v_r_weapon" => on[1],
+                _ => None,
+            });
+            let bare = [
+                Some(pose.action),
+                pose.fade.filter(|_| fade.is_some()).map(|f| f.0),
+            ]
+            .map(|action| action.is_some_and(|action| self.bare(action).is_some()));
+            let at = if let Some(bone) = sheath
+                && bare != [false; 2]
+                && let Some((t, body)) = trunk
+            {
+                // Where it hangs as the hero stands, carried by the body.
+                let still = dummy_matrix(sm, stand, stand, i, 0.0, bones);
+                sample_whole(body, stand.and_then(|c| c.tracks.get(t)), 0.0, bones);
+                let on = bones[bone].inverse() * still;
+                let mut at = |away: bool, clip, motion, frame| {
+                    if away {
+                        sample_whole(body, motion, frame, bones);
+                        bones[bone] * on
+                    } else {
+                        dummy_matrix(sm, clip, stand, i, frame, bones)
+                    }
+                };
+                let now = at(bare[0], rider, motion(t), pose.frame);
+                match (&fading, fade) {
+                    (Some(fading), Some((clip, f, _))) => {
+                        fading.grip(now, at(bare[1], Some(clip), clip.tracks.get(t), f))
+                    }
+                    _ => now,
+                }
+            } else if let Some(hold) = hold {
                 let motion = hold.tracks.get(i).or(sm.own_motion.as_ref());
                 first_bone(motion, 0.0, bones) * sm.mesh.initial
             } else {
@@ -1328,7 +1472,9 @@ impl Model {
                     }
                 };
                 let mut at = dummy(rider, pose.frame, &now_keys);
-                if let Some((from, f, w)) = fade {
+                if let Some((from, f, w)) = fade
+                    && !(unstowed && sm.lower.ends_with("_weapon"))
+                {
                     let from = dummy(Some(from), f, &from_keys);
                     at = match &fading {
                         Some(fading) => fading.grip(at, from),
@@ -1369,18 +1515,30 @@ impl Model {
         {
             sample_skin(sm, motion(i), frame, bones);
             dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
-        } else if (self.glance != Vec2::ZERO || self.drawn_up != 0.0)
+        } else if let Some(poise) = self.poise
             && let Some((i, sm)) = trunk
         {
-            sample_skin(sm, motion(i), frame, bones);
-            dangling = glance_pose(sm, bones, self.glance, self.drawn_up);
+            let bones = match &fading {
+                Some(fading) => &fading.now,
+                None => {
+                    sample_skin(sm, motion(i), frame, bones);
+                    &*bones
+                }
+            };
+            let head = mark(&self.body, &marks, "v_armet").unwrap_or(Mat4::IDENTITY);
+            dangling = poise_pose(sm, bones, head, poise);
         }
         if let Some((rig, turns)) = &dangling {
             for (sm, at) in self.body.iter().zip(&mut marks) {
+                let sheath = |side: usize| {
+                    let on = self.sheaths.filter(|_| self.dangle.is_none());
+                    on.and_then(|on| on[side])
+                        .unwrap_or(rig.arms[side].start + HAND)
+                };
                 let bone = match sm.lower.as_str() {
                     "v_armet" => rig.head,
-                    "v_l_weapon" => rig.arms[0].start + HAND,
-                    "v_r_weapon" => rig.arms[1].start + HAND,
+                    "v_l_weapon" => sheath(0),
+                    "v_r_weapon" => sheath(1),
                     _ => continue,
                 };
                 *at = at.map(|at| turns[bone] * at);
@@ -1404,7 +1562,7 @@ impl Model {
         };
         for (hand, parent) in [left, right].into_iter().enumerate() {
             held_marks[hand].clear();
-            if self.stows_weapon(pose.action) {
+            if self.weapon_stowed(pose) {
                 continue;
             }
             for (i, sm) in self.held[hand].iter().enumerate() {
@@ -1413,7 +1571,9 @@ impl Model {
                     .filter(|_| hold.is_none())
                     .and_then(|c| c.held[hand].get(i))
                     .or(own);
-                let from = fade.and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
+                let from = fade
+                    .filter(|_| !unstowed)
+                    .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
                         sm,
@@ -3287,65 +3447,110 @@ fn dangle_pose(
     Some((rig, turns))
 }
 
-/// The head turned by `Model::glance`, and the body drawn up by `up`, 0 to 1.
-fn glance_pose(
+/// A standing body with `Poise` over it, its feet where they were; `head` is where it holds
+/// its head's mesh, which faces -Y.
+fn poise_pose(
     sm: &SubMesh,
     bones: &[Mat4],
-    glance: Vec2,
-    up: f32,
+    head: Mat4,
+    p: Poise,
 ) -> Option<(&'static Rig, Vec<Mat4>)> {
-    /// How far the chest leans back and rises, the shoulders go back, and the arms open and
-    /// bend at the elbow: in radians, the rise in the model's units.
-    const LEAN: f32 = 0.07;
-    const RISE: f32 = 1.5;
-    const SHOULDERS: f32 = 0.16;
-    const OPEN: f32 = 0.06;
-    const ELBOW: f32 = 0.09;
+    /// Where the viewer is above the hero's eyes, in radians.
+    const VIEWER: f32 = 0.42;
 
     let rig = Rig::of(bones.len())?;
     let joints = Joints::of(sm, bones);
-    let neck = joints.bottom(rig.head)?;
+    let shoulders = joints.shoulders(rig)?;
+    let pelvis = joints.center(rig.pelvis).or(joints.center(rig.pelvis_hi))?;
+    let nape = joints
+        .link(rig.neck, rig.head)
+        .or_else(|| joints.bottom(rig.head))?;
+    let between = (shoulders[0] + shoulders[1]) * 0.5;
+    let across = (shoulders[0] - shoulders[1]).with_z(0.0);
+    let side = across.try_normalize().unwrap_or(Vec3::X);
+    let back = side.cross(Vec3::NEG_Z);
+    let waist = pelvis.lerp(between, 0.3);
+    let shift = Mat4::from_translation;
     let mut turns = vec![Mat4::IDENTITY; bones.len()];
-    let mut carried = Vec3::ZERO;
-    if up != 0.0
-        && let Some(shoulders) = joints.shoulders(rig)
-        && let Some(pelvis) = joints.center(rig.pelvis).or(joints.center(rig.pelvis_hi))
-    {
-        let between = (shoulders[0] + shoulders[1]) * 0.5;
-        let across = (shoulders[0] - shoulders[1]).with_z(0.0);
-        let side = across.try_normalize().unwrap_or(Vec3::X);
-        let back = side.cross(Vec3::NEG_Z);
-        let waist = pelvis.lerp(between, 0.3);
-        let lean = |k: f32| {
-            Mat4::from_translation(Vec3::NEG_Z * RISE * up * k)
-                * rot_around(waist, side, LEAN * up * k)
-        };
-        let chest = lean(1.0);
-        turns[rig.spine] = lean(0.4);
-        turns[rig.mid_spine] = lean(if rig.mid_spine == rig.spine { 0.5 } else { 0.7 });
-        turns[rig.chest] = chest;
-        turns[rig.cape.clone()].fill(chest);
-        carried = chest.transform_point3(neck) - neck;
-        turns[rig.neck] = Mat4::from_translation(carried);
-        for (i, out) in [1.0, -1.0].into_iter().enumerate() {
-            let (arm, shoulder) = (&rig.arms[i], shoulders[i]);
-            let collar = chest * rot_around(between, Vec3::NEG_Z, SHOULDERS * up * out);
-            // Moved with the shoulder, not turned: a shield would swing round, crossed arms sink in.
-            let moved = collar.transform_point3(shoulder) - chest.transform_point3(shoulder);
-            let upper =
-                Mat4::from_translation(moved) * chest * rot_around(shoulder, back, OPEN * up * out);
-            turns[arm.clone()].fill(upper);
-            turns[arm.start] = collar;
-            if let Some(elbow) = joints.next(arm.start + FOREARM) {
-                let fore = upper * rot_around(elbow, side, ELBOW * up);
-                turns[arm.start + FOREARM..arm.end].fill(fore);
-            }
+
+    // The hips slide over one leg and rise on its side; the back bends the other way above them.
+    let hips = shift(Vec3::X * 5.0 * p.weight) * rot_around(pelvis, Vec3::Y, 0.07 * p.weight);
+    for (bone, turn) in turns.iter_mut().enumerate() {
+        if rig.is_hip_or_skirt(bone) {
+            *turn = hips;
         }
     }
-    // About the screen's axis, not the shoulders': in a turned stance the head still faces us.
-    turns[rig.head] = Mat4::from_translation(carried)
-        * rot_around(neck, Vec3::X, glance.x)
-        * rot_around(neck, Vec3::Z, glance.y);
+    let face = head.transform_vector3(Vec3::NEG_Y);
+    let pitch = VIEWER - (-face.z).atan2(face.x.hypot(face.y));
+    let yaw = -face.x.atan2(-face.y);
+    let yaw = yaw.clamp(-0.6, 0.6) * p.look + 0.6 * p.aside;
+    let pitch = pitch.clamp(0.0, 0.6) * p.look - 0.3 * p.nod;
+
+    // Who stoops has more to straighten.
+    let spine = between - pelvis;
+    let stoop = back.dot(-spine).atan2(-spine.z).clamp(0.0, 0.5);
+    let lean = (0.05 + 0.3 * stoop) * p.square + 0.035 * p.breath;
+    let upper = |k: f32| {
+        hips * shift(Vec3::NEG_Z * (p.square + 2.2 * p.breath) * k)
+            * rot_around(waist, Vec3::Z, 0.2 * yaw * k)
+            * rot_around(waist, Vec3::Y, -0.115 * p.weight * k)
+            * rot_around(waist, side, lean * k)
+    };
+    let chest = upper(1.0);
+    turns[rig.spine] = upper(0.4);
+    turns[rig.mid_spine] = upper(if rig.mid_spine == rig.spine { 0.5 } else { 0.7 });
+    turns[rig.chest] = chest;
+    turns[rig.cape.clone()].fill(chest);
+
+    // About the screen's axes, not the shoulders': in a turned stance the head still faces us.
+    let nape_now = chest.transform_point3(nape);
+    let head = |k: f32| {
+        shift(nape_now)
+            * Mat4::from_rotation_y(0.16 * p.tilt * k)
+            * Mat4::from_rotation_z(yaw * k)
+            * Mat4::from_rotation_x(pitch * k)
+            * shift(-nape)
+    };
+    turns[rig.neck] = head(0.4);
+    turns[rig.head..rig.arms[0].start].fill(head(1.0));
+
+    for (i, out) in [1.0, -1.0].into_iter().enumerate() {
+        let (arm, shoulder) = (&rig.arms[i], shoulders[i]);
+        let collar = chest
+            * rot_around(between, Vec3::NEG_Z, 0.17 * p.square * out)
+            * rot_around(between, back, 0.07 * p.breath * out);
+        // Moved with the shoulder, not turned: a shield would swing round, crossed arms sink in.
+        let moved = collar.transform_point3(shoulder) - chest.transform_point3(shoulder);
+        let (elbow, wrist) = (arm.start + FOREARM, arm.start + HAND);
+        let (elbow_at, wrist_at) = (joints.next(elbow)?, joints.next(wrist)?);
+        // Only an arm that hangs is drawn in: one crossed or on the hip stays there.
+        let hangs = (wrist_at - elbow_at).normalize_or_zero().z;
+        let grip = p.grip * crate::air::smooth(0.6, 0.9, hangs);
+        let upper = shift(moved)
+            * chest
+            * rot_around(shoulder, back, 0.05 * p.square * out)
+            * rot_around(shoulder, side, -0.13 * grip);
+        let fore = upper * rot_around(elbow_at, side, 0.4 * grip);
+        turns[arm.clone()].fill(fore * rot_around(wrist_at, side, -0.18 * grip));
+        turns[arm.start] = collar;
+        turns[arm.start + UPPER_ARM] = upper;
+        turns[elbow] = fore;
+
+        let leg = rig.legs[i].start;
+        let hip = joints
+            .link(rig.pelvis, leg)
+            .or_else(|| joints.link(rig.pelvis_hi, leg))
+            .or_else(|| joints.top(leg))?;
+        let (knee, ankle) = (joints.next(leg + CALF)?, joints.next(leg + FOOT)?);
+        let hip_now = hips.transform_point3(hip);
+        // Against how it bends at rest: `bent` never leaves a leg quite straight.
+        let bend = |to| bent([hip, knee, ankle], to, Vec3::NEG_Y * 0.01);
+        let (rest, now) = (bend(ankle), bend(ankle - hip_now + hip));
+        let [thigh, calf] = [0, 1].map(|i| now[i] * rest[i].inverse());
+        let knee_now = hip_now + thigh * (knee - hip);
+        turns[leg + THIGH] = shift(hip_now) * Mat4::from_quat(thigh) * shift(-hip);
+        turns[leg + CALF] = shift(knee_now) * Mat4::from_quat(calf) * shift(-knee);
+    }
     Some((rig, turns))
 }
 
@@ -3446,6 +3651,30 @@ impl Default for MountOffset {
             drop_t: 1.0,
         }
     }
+}
+
+/// A gesture's frames, and the least and most it takes: some clips have half the frames of the
+/// others for the same movement. A long one, as the dances are, keeps the original's pace.
+pub const GESTURE_FRAME_MS: f64 = 60.0;
+const GESTURE_MS: [f64; 2] = [1500.0, 2200.0];
+const LONG_FRAME_MS: f64 = 33.0;
+/// How long a role takes from how it stood into its gesture, and back.
+pub const INTO_GESTURE_MS: f32 = 380.0;
+pub const OUT_OF_GESTURE_MS: f32 = 550.0;
+
+pub fn is_gesture(action: u32) -> bool {
+    matches!(
+        action,
+        1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | rules::hero::SIT | 270 | 271
+    )
+}
+
+/// How long a gesture of so many frames takes.
+pub fn gesture_ms(frames: u32) -> f64 {
+    let frames = frames as f64;
+    (frames * GESTURE_FRAME_MS)
+        .clamp(GESTURE_MS[0], GESTURE_MS[1])
+        .max(frames * LONG_FRAME_MS)
 }
 
 /// How long (ms) the clip a role leaves fades into the next, so a change of motion (setting off,
@@ -3696,13 +3925,13 @@ mod tests {
     fn melee_clips_stay_in_the_equipped_stance() {
         let Some((vfs, db)) = art() else { return };
         for (id, actions) in [
-            (614303, [950, 951]),
-            (616303, [953, 954]),
-            (601303, [953, 904]),
+            (614303, &[950, 951][..]),
+            (616303, &[954]),
+            (601303, &[904]),
         ] {
             let stance = Gear::dual_stance(id, id).unwrap();
             let mut model = Model::load(&vfs, &db, &plain(3, stance, Some(id), Some(id))).unwrap();
-            for action in actions {
+            for &action in actions {
                 assert!(
                     model.frames(&vfs, &db, action) > 1,
                     "{id} lacks action {action}"

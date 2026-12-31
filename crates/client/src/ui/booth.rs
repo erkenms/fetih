@@ -464,7 +464,8 @@ impl Ui {
     ) {
         let size = Vec2::new(self.size(key).x + 70.0, 118.0);
         let at = (stall + (stall_size - size) * 0.5).round();
-        self.titled_panel(pen, "booth-modal", (at, size), title, false);
+        let at = self.layout_window("0-boothprompt", at, size);
+        self.titled_panel(pen, "0-boothprompt", (at, size), title, false);
         self.controls.get_mut(key).unwrap().pos = at - stall + Vec2::new(35.0, 44.0);
         let (field, field_size) = (self.at(key).unwrap(), self.size(key));
         pen.inset(field, field_size);
@@ -493,7 +494,7 @@ impl Ui {
         match key {
             "booth-price" => self.chat_focus = ChatFocus::BoothPrice,
             "booth-hawk-input" => self.chat_focus = ChatFocus::BoothHawk,
-            "booth-grid" | "booth-modal" => {}
+            "booth-grid" => {}
             _ if !key.starts_with("booth-item ") => self.down = Some(key.to_owned()),
             _ => {}
         }

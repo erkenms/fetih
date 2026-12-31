@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 32;
+const SCHEMA: i64 = 33;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -75,6 +75,7 @@ const STEPS: &[&str] = &[
      UPDATE hero SET jar_prey = 0, jar_souls = 0;
      ALTER TABLE hero ADD COLUMN jar_holds INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN errand INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hero ADD COLUMN shows_role INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -231,7 +232,9 @@ CREATE TABLE hero (
     jar_souls INTEGER NOT NULL DEFAULT 0,
     jar_holds INTEGER NOT NULL DEFAULT 0,
     -- rules::errand's number; 0 once all are done.
-    errand INTEGER NOT NULL DEFAULT 0
+    errand INTEGER NOT NULL DEFAULT 0,
+    -- Whether others are told that it is a game master's.
+    shows_role INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

@@ -10,6 +10,34 @@ Everything a player does, from the first screen to the arena, works with a contr
 
 Agents played it through scripts, and an outside review found what they had missed: a press for a trade could turn into a blow. No person has held a controller to it.
 
+## 2026-12-31: A hero gets up as a body can
+
+Lying down goes through a squat and a seat. A hero now goes back up the same way, sits down by the first half of it, and lies down from a seat without standing up first. Told to walk, it gets up first, quicker. Before, it swung up on its heels like a plank, and out of a walk a foot rose forward into the seat. The name comes down and goes up with the head.
+
+From the owner: it has to be possible for a real body.
+
+## 2026-12-31: Emotes in the game take their time too
+
+An emote, the hero's own or another player's, now goes at the pace of the first screen's gestures, and passes in and out of the way the hero stood. Long dances keep the original's pace. Sheathed weapons stay sheathed, unless the hero fought in the last ten seconds and has them in hand. The scythe is still put away for an emote, and comes back once the hands are down. Walking off or striking breaks an emote at once, as before.
+
+From the owner: all emotes, as on the first screen.
+
+## 2026-12-31: Gestures on the first screen take their time
+
+As a hero is chosen, it and the others pass from how they stood into their gestures and back out of them, over 1.5 to 2.2 seconds, and the bars close while the chosen one lets go of its own. Before, a gesture began and ended between two frames, and the ninja's laugh was over in a third of a second. Ninjas and pirates leave sheathed weapons sheathed, since drawing them went through the body. The scythe ninja nods, as its chain has no motion for gestures.
+
+From the owner: it looked too fast, and broke off.
+
+## 2026-12-31: A ninja picks one enemy
+
+Conquer, World of Warcraft and Guild Wars 2 let an attacker hinder an enemy’s healing. PoisonStar takes the potion ban back from ToxicFog, and ArcherBane brings down a flying archer. The ninja no longer summons a copy to repeat her blows.
+
+## 2026-12-31: A hero notices who looks at it
+
+With the mouse on it, a hero looks up, moves its weight onto one leg, breathes in, straightens its back and closes its hands, one a moment after the other, and then settles. When the mouse leaves it looks after it and eases off. The feet stay where they are.
+
+From the owner: what a person does when somebody looks at them, small and natural. Class salutes made of fighting moves were tried first and thrown out as overdone.
+
 ## 2026-12-31: A skill goes where the mouse is
 
 MortalDrag, ShadowStep, FlameStep and the other steps no longer jump to an enemy near the mouse, neither in the drawn reach nor in the cast. From the owner: a skill never takes the aim out of the player's hand. ShadowStep no longer comes out three paces behind an enemy by itself: aim past it. Skills that take one enemy still take the one under the mouse, or the nearest right beside it.

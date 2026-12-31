@@ -1125,6 +1125,13 @@ impl World {
             if role == net::Role::Banned {
                 p.tell(Down::Refused("banned".into()));
                 self.depart(id);
+                continue;
+            }
+            p.tell(Down::Role(id, role));
+            let p = &self.players[&id];
+            self.tell_watchers(id, Down::Role(id, p.hero.shown_role()));
+            if role.commands() {
+                p.tell(self.editable(p.hero.map));
             }
         }
     }
@@ -1358,10 +1365,10 @@ impl World {
         let p = &self.players[&id];
         Down::Appear {
             id,
-            donated: p.hero.donated,
+            title: self.title(&p.hero),
             flower_mark: self.gifts.mark(&p.hero),
             name: p.hero.name.clone(),
-            role: p.hero.role,
+            role: p.hero.shown_role(),
             profession: p.hero.profession,
             level: p.hero.level,
             look: p.look,
@@ -1675,6 +1682,7 @@ impl World {
         self.players.insert(conn, player);
         self.expected(conn);
         self.refresh(conn);
+        self.show_marks(conn);
         self.enters_cave(conn);
     }
 
@@ -1765,8 +1773,23 @@ impl World {
                 self.wed(id, None);
             }
         }
+        // Whoever was behind them moves up.
+        let titles = self
+            .players
+            .iter()
+            .map(|(&id, p)| (id, self.title(&p.hero)));
+        let titles: Vec<_> = titles.collect();
+        let marks = self.flower_marks();
         self.donors = self.db.donors()?;
         self.gifts = gift::Board::load(&self.db, self.gifts.day)?;
+        for (id, old) in titles {
+            let p = &self.players[&id];
+            if self.title(&p.hero) != old {
+                self.send_nobility(p);
+                self.tell_title(id);
+            }
+        }
+        self.tell_changed_marks(marks);
         Ok(())
     }
 
@@ -2894,10 +2917,20 @@ impl World {
 
     fn send_nobility(&self, p: &Player) {
         p.tell(Down::Nobility {
-            top: self.donors.iter().take(net::TOP_DONORS).cloned().collect(),
             rank: self.nobility_rank(&p.hero),
             total: p.hero.donated,
         });
+    }
+
+    fn send_donors(&self, id: u32) {
+        let p = &self.players[&id];
+        self.send_nobility(p);
+        let top = self.donors.iter().take(net::TOP_DONORS);
+        p.tell(Down::Donors(top.cloned().collect()));
+    }
+
+    fn title(&self, hero: &net::Hero) -> u8 {
+        net::noble_title(hero.donated, self.nobility_rank(hero))
     }
 
     /// Another hero than `me` by its name, in any case of letters.
@@ -2923,8 +2956,8 @@ impl World {
             level: hero.level,
             body: hero.body,
             face: hero.face,
-            donated: hero.donated,
-            nobility_rank: self.nobility_rank(hero),
+            title: self.title(hero),
+            role: hero.shown_role(),
         })
     }
 
@@ -2958,10 +2991,12 @@ impl World {
             p.refuse("donation_min");
             return;
         }
+        let title = self.title(&p.hero);
         let previous = (p.hero.donated > 0).then(|| self.donor_index(&p.hero));
         if !self.pay(id, amount, |hero| hero.donated += u64::from(amount)) {
             return;
         }
+        let was = previous.unwrap_or(self.donors.len());
         if let Some(i) = previous {
             self.donors.remove(i);
         }
@@ -2971,11 +3006,27 @@ impl World {
             total: hero.donated,
             woman: Look::is_female(hero.body),
         };
-        self.donors.insert(self.donor_index(hero), donor);
-        self.tell_watchers(id, Down::Donated(id, hero.donated));
-        for player in self.players.values() {
-            self.send_nobility(player);
+        let place = self.donor_index(hero);
+        self.donors.insert(place, donor);
+        self.send_donors(id);
+        if self.title(&self.players[&id].hero) != title {
+            self.tell_title(id);
         }
+        // Whoever it passed is a place lower, which costs some their title.
+        for i in place + 1..=was.min(net::TOP_DONORS) {
+            let d = &self.donors[i];
+            if net::noble_title(d.total, i) != net::noble_title(d.total, i + 1)
+                && let Some(passed) = self.named(&d.name, id)
+            {
+                self.send_nobility(&self.players[&passed]);
+                self.tell_title(passed);
+            }
+        }
+    }
+
+    fn tell_title(&self, id: u32) {
+        let title = self.title(&self.players[&id].hero);
+        self.tell_watchers(id, Down::Title(id, title));
     }
 
     fn team_members(&self, leader: u32) -> Vec<u32> {
@@ -3210,6 +3261,7 @@ impl World {
                     let request = Down::TeamRequest {
                         from: id,
                         name: p.hero.name.clone(),
+                        role: p.hero.shown_role(),
                         invite: leader == id,
                     };
                     self.ask(id, other, Ask::Team, None, request);
@@ -3403,6 +3455,7 @@ impl World {
             self.player(q).heroes.remove(&id);
         }
         self.refresh(id);
+        self.show_marks(id);
         if old_map != map {
             if old_map.copy_of() == Some(id) {
                 self.clear_room(old_map);
@@ -3692,8 +3745,12 @@ impl World {
                 };
                 self.player(conn).marry_candidates.clear();
                 if self.can_marry_pair(conn, target, npc_id) {
-                    let name = self.players[&conn].hero.name.clone();
-                    let request = Down::MarryRequest { from: conn, name };
+                    let hero = &self.players[&conn].hero;
+                    let request = Down::MarryRequest {
+                        from: conn,
+                        name: hero.name.clone(),
+                        role: hero.shown_role(),
+                    };
                     let name = self.players[&target].hero.name.clone();
                     let key = match self.ask(conn, target, Ask::Marry, Some(npc_id), request) {
                         true => "marry_sent",
@@ -4190,6 +4247,7 @@ impl World {
                 let said = Down::Said {
                     channel,
                     from: p.hero.name.clone(),
+                    role: p.hero.shown_role(),
                     to: to.clone(),
                     body,
                 };
@@ -4297,6 +4355,7 @@ impl World {
                 self.run_npc(conn, npc_id, option, &typed(&input, 256));
             }
             Up::Donate(amount) => self.donate(conn, amount),
+            Up::Donors => self.send_donors(conn),
             Up::Gift { to, slot } => self.give(conn, to, slot),
             Up::GiftRanks(present) => self.players[&conn].tell(Down::GiftRanks {
                 present,
@@ -4963,6 +5022,12 @@ impl World {
         match command {
             SpeedPreview(active) => self.player(id).speed_preview = active,
             Editing(active) => self.player(id).editing = active,
+            ShowRole(shows) => {
+                let p = self.player(id);
+                (p.hero.shows_role, p.dirty) = (shows, true);
+                let role = p.hero.shown_role();
+                self.tell_watchers(id, Down::Role(id, role));
+            }
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);

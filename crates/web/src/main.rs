@@ -18,8 +18,16 @@ use tiny_http::{Header, Method, Request, Response, Server};
 
 type Reply = Response<std::io::Cursor<Vec<u8>>>;
 
-/// Account form posts one address may send a minute.
-const TRIES: u32 = 10;
+/// How many of something an address may do at once, and the seconds until it may do one more.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Limit(u32, u32);
+
+const FORMS: Limit = Limit(60, 1);
+const WRONG_PASSWORDS: Limit = Limit(10, 30);
+const NEW_ACCOUNTS: Limit = Limit(10, 360);
+
+/// The limits of one /48, which one person can get whole, in those of a /64.
+const WIDER: u32 = 5;
 
 /// Threads answering requests; at most [`QUEUE`] of them wait on password hashes, which run
 /// one at a time, so the rest keep serving pages.
@@ -41,7 +49,8 @@ struct Site {
     words: [Words; 2],
     db: PathBuf,
     files: files::Files,
-    tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
+    /// What each network has left of each limit, by how many times the limit it may do.
+    tries: Mutex<HashMap<(Limit, IpAddr, u32), (Instant, f64)>>,
     /// Everybody by level and by tower, as last read.
     ranked: Mutex<[Option<(Instant, Arc<Vec<characters::Ranked>>)>; 2]>,
     hashing: Mutex<()>,
@@ -312,10 +321,27 @@ fn slow(req: &Request) -> bool {
 }
 
 /// The visitor's address. Behind the tunnel every request comes from here, and Cloudflare
-/// names the visitor.
+/// names the visitor. None for a program on this machine, which has no limits.
 fn visitor(req: &Request) -> Option<IpAddr> {
     let named = forwarded(req, "CF-Connecting-IP").parse().ok();
-    named.or_else(|| Some(req.remote_addr()?.ip()))
+    let ip = named.or_else(|| Some(req.remote_addr()?.ip()))?;
+    // Cloudflare's dashboard can take the visitor's address away, but not the ray.
+    (!ip.is_loopback() || !field(req, "CF-Ray").is_empty()).then_some(ip)
+}
+
+/// The networks `ip` counts for, and how many times a limit each may do.
+fn networks(ip: IpAddr) -> Vec<(IpAddr, u32)> {
+    let IpAddr::V6(ip) = ip else {
+        return vec![(ip, 1)];
+    };
+    // One home or machine has all the addresses of a /64.
+    [(64, 1), (48, WIDER)]
+        .map(|(bits, times)| {
+            let rest = 128 - bits;
+            let network = Ipv6Addr::from_bits(ip.to_bits() >> rest << rest);
+            (network.into(), times)
+        })
+        .into()
 }
 
 /// `age` in seconds, or none to end with the browser.
@@ -365,20 +391,57 @@ impl Shown {
 }
 
 impl Site {
-    /// False once `ip` has posted [`TRIES`] account forms within a minute.
-    fn may_try(&self, ip: Option<IpAddr>) -> bool {
-        let ip = match ip {
-            None => return true,
-            // One home or machine has all the addresses of a /64.
-            Some(IpAddr::V6(ip)) => Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64).into(),
-            Some(ip) => ip,
-        };
+    /// Counts one more against `limit` for `ip`; false, and nothing counted, if none is left.
+    fn take(&self, limit: Limit, ip: Option<IpAddr>) -> bool {
+        let Some(ip) = ip else { return true };
         let mut tries = self.tries.lock().unwrap();
         let now = Instant::now();
-        tries.retain(|_, (since, _)| now.duration_since(*since).as_secs() < 60);
-        let (_, count) = tries.entry(ip).or_insert((now, 0));
-        *count += 1;
-        *count <= TRIES
+        tries.retain(|(Limit(most, wait), _, times), (at, left)| {
+            let (most, times) = (f64::from(*most), f64::from(*times));
+            let gained = now.duration_since(*at).as_secs_f64() * times / f64::from(*wait);
+            (*at, *left) = (now, *left + gained);
+            *left < most * times
+        });
+        let networks = networks(ip)
+            .into_iter()
+            .map(|(ip, times)| (limit, ip, times));
+        let spent = |key| tries.get(&key).is_some_and(|(_, left)| *left < 1.0);
+        if networks.clone().any(spent) {
+            return false;
+        }
+        for key in networks {
+            let full = f64::from(limit.0 * key.2);
+            tries.entry(key).or_insert((now, full)).1 -= 1.0;
+        }
+        true
+    }
+
+    /// Gives back what [`Site::take`] counted.
+    fn give_back(&self, limit: Limit, ip: Option<IpAddr>) {
+        let mut tries = self.tries.lock().unwrap();
+        for (ip, times) in ip.map(networks).unwrap_or_default() {
+            if let Some((_, left)) = tries.get_mut(&(limit, ip, times)) {
+                *left += 1.0;
+            }
+        }
+    }
+
+    /// [`store::authenticate`], of which only wrong passwords count against `ip`.
+    fn authenticate(
+        &self,
+        c: &Connection,
+        ip: Option<IpAddr>,
+        email: &str,
+        password: &str,
+    ) -> Result<Result<i64, &'static str>> {
+        if !self.take(WRONG_PASSWORDS, ip) {
+            return Ok(Err("too_many_tries"));
+        }
+        let told = store::authenticate(c, email, password)?;
+        if told != Err("wrong_password") {
+            self.give_back(WRONG_PASSWORDS, ip);
+        }
+        Ok(told)
     }
 
     /// Waits for a turn to hash passwords; none if [`QUEUE`] threads already wait.
@@ -564,7 +627,8 @@ impl Site {
         if path == "/register" && account.is_some() {
             return Ok(redirect("/"));
         }
-        let refused = if !self.may_try(visitor(req)) {
+        let ip = visitor(req);
+        let refused = if !self.take(FORMS, ip) {
             Some("too_many_tries")
         } else {
             None
@@ -578,7 +642,7 @@ impl Site {
             };
         }
         let shown = match path {
-            "/login" | "/ticket" => match store::authenticate(c, email, password)? {
+            "/login" | "/ticket" => match self.authenticate(c, ip, email, password)? {
                 // With the login to remember on the next line.
                 Ok(id) if ticket => {
                     let mut reply = store::new_ticket(c, id)?;
@@ -589,6 +653,7 @@ impl Site {
                     return Ok(text(200, &reply));
                 }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
+                Err(why @ "too_many_tries") if ticket => return Ok(text(429, why)),
                 Err(why) if ticket => return Ok(text(403, why)),
                 Err(why) => fail(why),
             },
@@ -599,6 +664,8 @@ impl Site {
                     Shown::error("short_password", email)
                 } else if password != get("confirm") {
                     Shown::error("passwords_differ", email)
+                } else if !self.take(NEW_ACCOUNTS, ip) {
+                    Shown::error("too_many_accounts", email)
                 } else if c.execute(
                     "INSERT INTO account (email, password) VALUES (?, ?)
                      ON CONFLICT (email) DO NOTHING",
@@ -614,7 +681,10 @@ impl Site {
                 let Some((id, email, _)) = &account else {
                     return Ok(redirect("/"));
                 };
-                if store::authenticate(c, email, get("current"))? != Ok(*id) {
+                let told = self.authenticate(c, ip, email, get("current"))?;
+                if told == Err("too_many_tries") {
+                    Shown::error("too_many_tries", "")
+                } else if told != Ok(*id) {
                     Shown::error("wrong_current_password", "")
                 } else if password.chars().count() < 8 {
                     Shown::error("short_password", "")
@@ -1012,17 +1082,42 @@ mod tests {
             let from = format!("CF-Connecting-IP: {ip}\r\n");
             web.ask("POST", "/ticket", &from, "email=x@b.co&password=guess")
         };
-        for _ in 0..TRIES {
+        for _ in 0..WRONG_PASSWORDS.0 {
             assert_eq!(guess("198.51.100.1").status, 403);
         }
         let stopped = guess("198.51.100.1");
         assert_eq!((stopped.status, &*stopped.body), (429, "too_many_tries"));
         assert_eq!(guess("198.51.100.2").status, 403, "others may still try");
-        for i in 0..TRIES {
+        for i in 0..WRONG_PASSWORDS.0 {
             assert_eq!(guess(&format!("2001:db8::{i}")).status, 403);
         }
         assert_eq!(guess("2001:db8::ffff").status, 429, "the same network");
-        assert_eq!(guess("2001:db8:0:1::1").status, 403);
+        for i in 0..WRONG_PASSWORDS.0 * (WIDER - 1) {
+            assert_eq!(guess(&format!("2001:db8:0:{:x}::1", i + 1)).status, 403);
+        }
+        assert_eq!(guess("2001:db8:0:ffff::1").status, 429, "the wider network");
+        assert_eq!(guess("2001:db8:1::1").status, 403);
+    }
+
+    #[test]
+    fn only_what_is_wrong_costs_a_try_and_this_machine_has_no_limits() {
+        let web = Running::new("limits");
+        let form = "email=a@b.co&password=password&confirm=password";
+        assert_eq!(web.post("/register", "", form).status, 303);
+        let ask = |headers: &str, password: &str| {
+            let form = format!("email=a@b.co&password={password}");
+            web.ask("POST", "/ticket", headers, &form).status
+        };
+        let visitor = "CF-Connecting-IP: 198.51.100.1\r\n";
+        for _ in 0..=WRONG_PASSWORDS.0 {
+            assert_eq!(ask(visitor, "password"), 200);
+            assert_eq!(ask("", "guess"), 403);
+        }
+        let unnamed = "CF-Ray: a7277ebcdbffe7e7-FRA\r\n";
+        for _ in 0..WRONG_PASSWORDS.0 {
+            assert_eq!(ask(unnamed, "guess"), 403);
+        }
+        assert_eq!(ask(unnamed, "guess"), 429, "came by the tunnel");
     }
 
     #[test]

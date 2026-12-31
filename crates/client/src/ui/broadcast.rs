@@ -517,10 +517,11 @@ impl Ui {
 
     /// Confirmation dialog (`CDlgPigeonConfirm`, dialog `296`).
     fn broadcast_ask(&mut self, pen: &mut Pen) {
+        let home = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
+        let at = self.layout_window("0-296", home, CONFIRM_SIZE);
         let Some(Confirm { question, body, .. }) = &self.broadcast.confirm else {
             return;
         };
-        let at = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
         self.window(pen, at, CONFIRM_SIZE);
         let middle = |width: f32| (at.x + ((CONFIRM_SIZE.x - width) / 2.0).max(PAD)).floor();
         let question = question.say();
@@ -536,7 +537,7 @@ impl Ui {
                 WHITE,
             );
         }
-        self.touch("broadcast-modal", at, CONFIRM_SIZE, false);
+        self.touch("0-296", at, CONFIRM_SIZE, false);
         for (key, word, x) in [
             ("broadcast-confirm-ok", "broadcast_yes", 56.0),
             ("broadcast-confirm-cancel", "broadcast_no", 192.0),

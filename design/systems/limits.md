@@ -38,6 +38,7 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 
 | Rule | Number |
 |---|---|
+| Walking off from the ground | Gets up first: about 0.3 seconds from sitting, 0.55 from lying; a jump, a blow or a spell does not wait |
 | Risen | 5 seconds unhurt |
 | Out of the game in a fight | The hero stays 10 seconds |
 | Killed by a hero | Nothing lost below level 40, nor again for 10 minutes (`pk.md`) |
@@ -46,6 +47,17 @@ A rule that a player can run into, but reads nowhere. Whoever adds one adds it h
 | Marriage | From level 20; a divorce costs 3 meteors |
 | Chat | A line a second, eight at once |
 | A jump | Lasts as long on the server as on the screen, against cheats |
+
+## Logging in and signing up
+
+For one address; one IPv6 network (/64) is one address, and a /48 gets five times as much. This machine itself has no limits on the website.
+
+| Rule | Number |
+|---|---|
+| Wrong passwords | 10 at once, then one more every 30 seconds. Right ones cost nothing |
+| New accounts | 10 at once, then one more every 6 minutes. An e-mail already taken costs one too |
+| Account forms, right or wrong | 60 at once, then one a second |
+| Connections to the game | 256, of them 16 not logged in yet |
 
 ## Tower, arena, thieves
 
