@@ -394,7 +394,7 @@ const BOSS: [f32; 4] = kit::rgb(0xff, 0x30, 0x30);
 /// Gilds the steed button's frame while it's ridden.
 const RIDING: [f32; 4] = [1.9, 1.35, 0.6, 1.0];
 const CHAT_W: f32 = 420.0;
-const CHAT_BAR: Vec2 = Vec2::new(360.0, 25.0);
+const CHAT_BAR: Vec2 = Vec2::new(360.0, 26.0);
 const CHAT_ORB_GAP: f32 = 6.0;
 const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
