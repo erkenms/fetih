@@ -140,8 +140,6 @@ impl Ui {
                 let c = self.controls.get_mut("bank-name").unwrap();
                 c.pos = pos + Vec2::new(4., 2.);
                 self.pic_of(pen, "auctionlstcheck", 0, icon + 3.);
-                self.hot
-                    .push(("bank-rename".into(), icon, Vec2::splat(21.), true));
             } else {
                 let x = ((width - 25. - self.title.width(label, 13.)) / 2.).round();
                 pen.text(&self.title, label, at + pos + Vec2::new(x, 4.), 13., WHITE);
@@ -149,9 +147,14 @@ impl Ui {
                     pen.f
                         .quad(QUILL, icon, Vec2::splat(20.), [1., 0., 0., 1.], WHITE);
                 }
-                self.hot
-                    .push(("bank-edit".into(), icon, Vec2::splat(21.), true));
             }
+            let key = if editing { "bank-rename" } else { "bank-edit" };
+            self.hot.push((
+                key.into(),
+                icon - Vec2::new(2., 1.),
+                Vec2::new(28., 24.),
+                true,
+            ));
         }
         if let Some(pos) = plus {
             let on = b.buying || self.held("bank-buy");
@@ -161,8 +164,12 @@ impl Ui {
                 on as usize,
                 at + pos + Vec2::new(0., 2.),
             );
-            self.hot
-                .push(("bank-buy".into(), at + pos, Vec2::new(20., 22.), true));
+            self.hot.push((
+                "bank-buy".into(),
+                at + pos - Vec2::X * 2.,
+                Vec2::splat(24.),
+                true,
+            ));
         }
         self.item_grid(pen, grid, SIDE, SIDE);
         let side = Vec2::splat(GRID * SIDE as f32);

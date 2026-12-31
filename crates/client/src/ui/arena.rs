@@ -317,7 +317,11 @@ impl Ui {
         let color = std::array::from_fn(|i| color[i] * tint[i]);
         let px = if size.y <= SMALL.y { 12.0 } else { 15.0 };
         self.heading(pen, word, at + size / 2.0, (size.x - 12.0, px), color);
-        self.touch(key, at, size, true);
+        if word.is_empty() {
+            self.touch_icon(key, at, size);
+        } else {
+            self.touch(key, at, size, true);
+        }
     }
 
     /// The client's button with `word` on it; darker while held.
@@ -367,7 +371,7 @@ impl Ui {
             let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
             pen.f.quad(path, at, TURN, [u0, 0.0, u1, 1.0], tint);
         }
-        self.touch(key, at, TURN, true);
+        self.touch_icon(key, at, TURN);
     }
 
     fn arena_face(&self, pen: &mut Pen, face: (u32, u16), at: Vec2, size: Vec2) {

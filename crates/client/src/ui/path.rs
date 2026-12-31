@@ -305,9 +305,8 @@ impl Ui {
                 ("path-prev", "checont_leftarrow", 12.0),
                 ("path-next", "checont_rightarrow", WIDTH - 12.0 - ARROW),
             ] {
-                let held = self.held(key);
-                let (at, size) = (at + Vec2::new(x, 7.0), Vec2::splat(ARROW));
-                self.picture_button(pen, key, section, at, size, held);
+                let at = at + Vec2::new(x, 7.0);
+                self.picture_icon(pen, key, section, at, Vec2::splat(ARROW));
             }
         }
         for (i, group) in menu.groups.iter().enumerate() {

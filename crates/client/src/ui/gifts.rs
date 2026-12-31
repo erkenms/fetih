@@ -385,7 +385,7 @@ impl Ui {
         let held = self.held(key);
         let tint = if held { MENU_HELD } else { WHITE };
         gift_art(pen, art, at, SIGN, tint);
-        self.touch(key, at, SIGN, true);
+        self.touch_icon(key, at, SIGN);
     }
 
     fn gift_close(&mut self, pen: &mut Pen, key: &str, center: Vec2) {

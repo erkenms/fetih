@@ -492,9 +492,8 @@ impl Ui {
             ("broadcast-prev", "button173", 0.0),
             ("broadcast-next", "button174", 9.0 * ROW_H + 8.0),
         ] {
-            let held = self.held(key);
             let to = right + Vec2::Y * y;
-            self.picture_button(pen, key, section, to, Vec2::splat(20.0), held);
+            self.picture_icon(pen, key, section, to, Vec2::splat(20.0));
         }
         let pages = self.broadcast.pages(&self.me);
         let page = format!("{}/{pages}", self.broadcast.page + 1);

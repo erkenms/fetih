@@ -5601,11 +5601,13 @@ impl Ui {
             let pos = at + Vec2::new(x, top + SHOP_ROWS as f32 * GRID + 10.0);
             pen.text(&self.font, &label, pos, PX, WHITE);
         }
-        if page > 0 {
-            self.button(pen, "152-1550", "button203");
-        }
-        if page + 1 < count {
-            self.button(pen, "152-1551", "button204");
+        for (key, section, shown) in [
+            ("152-1550", "button203", page > 0),
+            ("152-1551", "button204", page + 1 < count),
+        ] {
+            if shown && let Some(at) = self.at(key) {
+                self.picture_icon(pen, key, section, at, self.size(key));
+            }
         }
         for (key, word, held) in [
             ("152-1553", "shop_sell", selling),
@@ -5789,8 +5791,7 @@ impl Ui {
             let focused = self.chat_focus == ChatFocus::NpcInput;
             self.type_field(pen, line, true, &input, focused);
             let button_at = field_at + Vec2::X * (field_size.x + 6.0);
-            let (key, held) = ("173-1549", self.held("173-1549"));
-            self.picture_button(pen, key, "button230", button_at, Vec2::splat(20.0), held);
+            self.picture_icon(pen, "173-1549", "button230", button_at, Vec2::splat(20.0));
             let middle = field_at + Vec2::new(field_size.x + 15.5, 9.5);
             let ok = data::text("create_ok");
             self.heading(pen, ok, middle, (15.0, 9.0), arena::GOLD);
@@ -6351,6 +6352,16 @@ impl Ui {
         self.touch(key, at, size, true);
     }
 
+    fn touch_icon(&mut self, key: &str, at: Vec2, size: Vec2) {
+        let target = size.max(Vec2::splat(28.0));
+        self.touch(key, at - (target - size) / 2.0, target, true);
+    }
+
+    fn picture_icon(&mut self, pen: &mut Pen, key: &str, section: &str, at: Vec2, size: Vec2) {
+        self.pic_of(pen, section, self.held(key) as usize, at);
+        self.touch_icon(key, at, size);
+    }
+
     fn picture_button(
         &mut self,
         pen: &mut Pen,
@@ -6434,8 +6445,10 @@ impl Ui {
             ("minimap-out", "button01", -22.0),
         ] {
             let at = inner_pos + Vec2::new(inner_size.x + dx, 4.0);
-            let held = self.held(key);
-            self.picture_button(pen, key, section, at, Vec2::new(18.0, 20.0), held);
+            self.pic_of(pen, section, self.held(key) as usize, at);
+            // Split the two-pixel gap between the magnifiers.
+            let left = if key == "minimap-in" { 5.0 } else { 1.0 };
+            self.touch(key, at - Vec2::new(left, 4.0), Vec2::new(24.0, 28.0), true);
         }
     }
 

@@ -1320,13 +1320,14 @@ impl Ui {
             // Pressed under the names `#{i}` gives them below.
             let close = format!("2232-2334#{i}");
             let at = origin + Vec2::new(415.0, PLATE.y - 8.0);
-            let color = if self.over(at, Vec2::splat(16.0)) {
+            let (target, size) = close_target(at, CLOSE_SIZE);
+            let color = if self.over(target, size) {
                 WHITE
             } else {
                 kit::BRASS
             };
             pen.fill(at + Vec2::new(2.0, 11.0), Vec2::new(12.0, 2.0), color);
-            self.touch(close, at, Vec2::splat(16.0), true);
+            self.touch(close, target, size, true);
             let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
             for (key, word, middle) in [
                 ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
@@ -1654,7 +1655,7 @@ impl Ui {
                 let turned = [Vec2::X, Vec2::ONE, Vec2::Y, Vec2::ZERO].map(|p| at + p * size);
                 pen.f.quad_points(&path, turned, kit::WHOLE, tint);
             }
-            self.touch(key, at, Vec2::splat(size), true);
+            self.touch(key, at - Vec2::new(1., 2.), Vec2::new(26., 28.), true);
         }
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
