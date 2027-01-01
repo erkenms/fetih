@@ -8994,7 +8994,8 @@ fn draw_combo(
         let shadow = matches!(still, Still::Shadow(_));
         let trail = matches!(still, Still::Trail);
         let from = f.marks();
-        draw_model_with(model, pose, gfx, f, tint, shadow);
+        let depth = ready_model(model, pose, gfx, tint, shadow);
+        f.figure(&model.mesh, depth);
         if shadow || trail {
             // The way it came never covers the one who runs.
             let back = if trail { 400.0 } else { 0.0 };
@@ -9003,14 +9004,14 @@ fn draw_combo(
     }
 }
 
-fn draw_model_with(
+/// Builds the model's mesh as it is to be drawn, and says how far off.
+fn ready_model(
     model: &mut Model,
     pose: &Pose,
     gfx: &mut Gfx,
-    f: &mut Frame,
     tint: [f32; 4],
     keep_shadow: bool,
-) -> (f32, role::Hull) {
+) -> f32 {
     if model.ready.take_if(|feet| *feet == pose.feet).is_none() {
         model.rebuild(pose, gfx.look());
     }
@@ -9033,13 +9034,23 @@ fn draw_model_with(
             }
         }
     }
-    let mesh = &model.mesh;
-    for b in &mesh.batches {
+    for b in &model.mesh.batches {
         gfx.texture_size(&b.texture);
     }
-    let depth = gfx::ground_depth(pose.feet, pose.lift);
-    f.figure(mesh, depth);
-    (depth, Arc::clone(mesh).into())
+    gfx::ground_depth(pose.feet, pose.lift)
+}
+
+fn draw_model_with(
+    model: &mut Model,
+    pose: &Pose,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    tint: [f32; 4],
+    keep_shadow: bool,
+) -> (f32, role::Hull) {
+    let depth = ready_model(model, pose, gfx, tint, keep_shadow);
+    f.whole_figure(&model.mesh, depth);
+    (depth, Arc::clone(&model.mesh).into())
 }
 
 fn draw_model_hull(

@@ -285,6 +285,9 @@ pub struct MonsterMesh {
 
 pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
+/// Counted from here on, an index is one of the frame's figures'.
+const FIGURES: u32 = 1 << 31;
+
 /// One frame's geometry, back to front.
 #[derive(Default)]
 pub struct Frame {
@@ -292,6 +295,9 @@ pub struct Frame {
     indices: Vec<u32>,
     draws: Vec<Draw>,
     places: Vec<Place>,
+    /// Whole meshes drawn as they are, with the vertices before each, and the room all take.
+    figures: Vec<(Arc<RoleMesh>, u32)>,
+    figure_room: [u32; 2],
     /// No quad joins the draws before this: they may be moved.
     cut: usize,
     /// What water reflects: a draw, its indices and its mirrored place.
@@ -326,7 +332,7 @@ impl Frame {
     pub fn counts(&self) -> (usize, usize) {
         (
             self.draws.len(),
-            (self.indices.len() + self.reused_indices) / 3,
+            (self.indices.len() + self.figure_room[1] as usize + self.reused_indices) / 3,
         )
     }
 
@@ -385,6 +391,8 @@ impl Frame {
         self.indices.clear();
         self.draws.clear();
         self.places.clear();
+        self.figures.clear();
+        self.figure_room = [0; 2];
         self.cut = 0;
         self.reflections.clear();
         self.reused_indices = 0;
@@ -897,15 +905,30 @@ impl Frame {
         }));
     }
 
-    /// Draws `mesh`, whose indices from `first` on are in already or go in now.
-    fn mesh(&mut self, mesh: &RoleMesh, first: Option<u32>, at: Vec2, depth: f32) -> u32 {
-        let first = first.unwrap_or_else(|| {
-            let base = self.vertices.len() as u32;
-            let first = self.indices.len() as u32;
-            self.vertices.extend_from_slice(&mesh.vertices);
-            self.indices.extend(mesh.indices.iter().map(|i| i + base));
-            first
-        });
+    /// Where in the buffers the indices counted `range` are.
+    fn placed(&self, range: &Range<u32>) -> Range<u32> {
+        match range.start.checked_sub(FIGURES) {
+            Some(start) => {
+                let start = self.indices.len() as u32 + start;
+                start..start + range.len() as u32
+            }
+            None => range.clone(),
+        }
+    }
+
+    /// Takes `mesh` in as it is, and says where its indices begin.
+    fn share(&mut self, mesh: &Arc<RoleMesh>) -> u32 {
+        let [vertices, indices] = self.figure_room;
+        self.figures.push((Arc::clone(mesh), vertices));
+        self.figure_room = [
+            vertices + mesh.vertices.len() as u32,
+            indices + mesh.indices.len() as u32,
+        ];
+        FIGURES + indices
+    }
+
+    /// Draws `mesh`, whose indices from `first` on are in already.
+    fn mesh(&mut self, mesh: &RoleMesh, first: u32, at: Vec2, depth: f32) {
         let light = 1.0 + std::mem::take(&mut self.glow);
         let place = self.put(Place {
             at: at.into(),
@@ -934,17 +957,31 @@ impl Frame {
                     _ => continue,
                 };
                 if count > 0 {
-                    self.push(pass, &b.texture, false, first + b.first + start);
+                    self.push(pass, &b.texture, false, self.indices.len() as u32);
                     let draw = self.draws.last_mut().unwrap();
+                    draw.first = first + b.first + start;
                     (draw.count, draw.place) = (count, place);
                 }
             }
         }
-        first
     }
 
+    /// Draws a copy of `mesh`, for what is drawn after to change.
     pub fn figure(&mut self, mesh: &RoleMesh, depth: f32) {
-        self.mesh(mesh, None, Vec2::ZERO, depth);
+        let base = self.vertices.len() as u32;
+        let first = self.indices.len() as u32;
+        self.vertices.extend_from_slice(&mesh.vertices);
+        self.indices.extend(mesh.indices.iter().map(|i| i + base));
+        self.mesh(mesh, first, Vec2::ZERO, depth);
+    }
+
+    /// Draws `mesh` itself in the world; a window's may still fade.
+    pub fn whole_figure(&mut self, mesh: &Arc<RoleMesh>, depth: f32) {
+        if self.ground.is_none() {
+            return self.figure(mesh, depth);
+        }
+        let first = self.share(mesh);
+        self.mesh(mesh, first, Vec2::ZERO, depth);
     }
 
     pub fn take_role(&mut self, depth: f32) {
@@ -956,11 +993,14 @@ impl Frame {
 
     pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {
         let mesh = Arc::clone(&self.monsters[slot].mesh);
-        let first = self.monsters[slot].first;
-        if first.is_some() {
-            self.reused_indices += mesh.indices.len();
-        }
-        let first = self.mesh(&mesh, first, at, depth);
+        let first = match self.monsters[slot].first {
+            Some(first) => {
+                self.reused_indices += mesh.indices.len();
+                first
+            }
+            None => self.share(&mesh),
+        };
+        self.mesh(&mesh, first, at, depth);
         self.monsters[slot].first = Some(first);
     }
 }
@@ -1018,7 +1058,7 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
         frame.sprite("tile", Vec2::ZERO, Vec2::ONE);
         frame.monster(0, Vec2::Y, 1.0);
         assert_eq!(frame.counts(), (3, 4));
-        assert_eq!((frame.vertices.len(), frame.indices.len()), (7, 9));
+        assert_eq!((frame.figure_room, frame.indices.len()), ([3, 3], 6));
         assert_eq!([0, 1, 2].map(|i| frame.draws[i].place), [1, 0, 2]);
         assert_eq!(frame.draws[0].range(), frame.draws[2].range());
         for (place, (at, depth)) in frame
@@ -1648,6 +1688,7 @@ pub struct Gfx {
     clamp: wgpu::BindGroup,
     repeat: wgpu::BindGroup,
     layers: Vec<Layer>,
+    belt: Belt,
     textures: HashMap<String, Slot>,
     /// Number of entries in `textures` currently in `Slot::Loading`.
     loading_count: usize,
@@ -2321,14 +2362,49 @@ fn buffer(device: &wgpu::Device, usage: wgpu::BufferUsages, size: u64) -> wgpu::
     })
 }
 
+/// Makes `to` a larger buffer if it has no room for `size` bytes.
+fn room(device: &wgpu::Device, to: &mut wgpu::Buffer, size: usize) {
+    if size as u64 > to.size() {
+        *to = buffer(device, to.usage(), size.next_power_of_two() as u64);
+    }
+}
+
+/// Buffers that the frames' geometry goes through, written by the CPU and read by the GPU in turn.
+#[derive(Default)]
+struct Belt(Arc<Mutex<Vec<wgpu::Buffer>>>);
+
+impl Belt {
+    /// A buffer of at least `size` bytes to write into.
+    fn take(&self, device: &wgpu::Device, size: usize) -> wgpu::Buffer {
+        let mut free = self.0.lock().unwrap();
+        free.retain(|b| b.size() >= size as u64);
+        free.pop().unwrap_or_else(|| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: size.next_power_of_two() as u64,
+                usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: true,
+            })
+        })
+    }
+
+    /// Takes `buffer` back once the GPU has read it.
+    fn give(&self, buffer: wgpu::Buffer) {
+        let (free, back) = (Arc::clone(&self.0), buffer.clone());
+        buffer.map_async(wgpu::MapMode::Write, .., move |mapped| {
+            if mapped.is_ok() {
+                free.lock().unwrap().push(back);
+            }
+        });
+    }
+}
+
 /// Writes `data` at the start of `to`, or of a larger buffer in its place.
 fn fill(device: &wgpu::Device, queue: &wgpu::Queue, to: &mut wgpu::Buffer, data: &[u8]) {
     if data.is_empty() {
         return;
     }
-    if data.len() as u64 > to.size() {
-        *to = buffer(device, to.usage(), data.len().next_power_of_two() as u64);
-    }
+    room(device, to, data.len());
     queue.write_buffer(to, 0, data);
 }
 
@@ -2562,6 +2638,7 @@ impl Gfx {
             clamp: sampler_group(wgpu::AddressMode::ClampToEdge),
             repeat: sampler_group(wgpu::AddressMode::Repeat),
             layers: Vec::new(),
+            belt: Belt::default(),
             textures: HashMap::from([(GLYPH_ATLAS.to_string(), atlas_slot)]),
             loading_count: 0,
             made: 0,
@@ -3198,12 +3275,14 @@ impl Gfx {
             let to = [origin.x, origin.y, across.x, across.y];
             [to, [filter, radius, mask_scale.x, mask_scale.y]]
         };
+        let mut commands = self.device.create_command_encoder(&Default::default());
+        let mut lent = Vec::new();
         for (n, (camera, frame)) in layers.iter().enumerate() {
             self.places_scratch.clear();
             self.places_scratch.push(Place::STILL);
             self.places_scratch.extend_from_slice(&frame.places);
             let places = std::mem::take(&mut self.places_scratch);
-            self.upload_layer(n, frame, bytemuck::cast_slice(&places));
+            lent.extend(self.upload_layer(&mut commands, n, frame, bytemuck::cast_slice(&places)));
             self.places_scratch = places;
             let cam = camera_uniform(camera.origin, camera.scale);
             let to = &self.layers[n].eye.camera;
@@ -3413,7 +3492,6 @@ impl Gfx {
             })
             .collect();
         let world = &shown[0];
-        let mut commands = self.device.create_command_encoder(&Default::default());
         let encoder = &mut commands;
         let pipelines = &self.pipelines;
         if !skip_world && let Some(shadows) = world.shadows {
@@ -3497,10 +3575,20 @@ impl Gfx {
         }
         self.queue.submit([commands.finish()]);
         self.targets = Some(targets);
+        for buffer in lent {
+            self.belt.give(buffer);
+        }
     }
 
-    /// Puts frame `n`'s vertices, indices and places where the GPU reads them.
-    fn upload_layer(&mut self, n: usize, frame: &Frame, places: &[u8]) {
+    /// Puts frame `n`'s vertices, indices and places where the GPU reads them, through the buffer
+    /// it gives back, if any.
+    fn upload_layer(
+        &mut self,
+        commands: &mut wgpu::CommandEncoder,
+        n: usize,
+        frame: &Frame,
+        places: &[u8],
+    ) -> Option<wgpu::Buffer> {
         let (device, queue) = (&self.device, &self.queue);
         let layout = &self.layouts.camera;
         if n == self.layers.len() {
@@ -3512,15 +3600,38 @@ impl Gfx {
             });
         }
         let layer = &mut self.layers[n];
-        let vertices = bytemuck::cast_slice(&frame.vertices);
-        fill(device, queue, &mut layer.vertices, vertices);
-        let indices = bytemuck::cast_slice(&frame.indices);
-        fill(device, queue, &mut layer.indices, indices);
         let held = layer.eye.places.size();
         fill(device, queue, &mut layer.eye.places, places);
         if layer.eye.places.size() != held {
             layer.eye = Eye::new(device, layout, layer.eye.places.clone());
         }
+        let own = frame.vertices.len() as u32;
+        let size = (frame.vertices.len() + frame.figure_room[0] as usize) * size_of::<Vertex>();
+        let indices = (frame.indices.len() + frame.figure_room[1] as usize) * size_of::<u32>();
+        if indices == 0 {
+            return None;
+        }
+        room(device, &mut layer.vertices, size);
+        room(device, &mut layer.indices, indices);
+        let lent = self.belt.take(device, size + indices);
+        {
+            let mut mapped = lent.get_mapped_range_mut(..(size + indices) as u64);
+            let (mut vertices, mut rest) = mapped.slice(..).split_at(size);
+            let first = (&frame.vertices[..], &frame.indices[..], 0);
+            let figures = frame.figures.iter();
+            let figures = figures.map(|(m, at)| (&m.vertices[..], &m.indices[..], own + at));
+            for (v, i, base) in std::iter::once(first).chain(figures) {
+                let mut to = vertices.split_off(..size_of_val(v)).unwrap();
+                to.copy_from_slice(bytemuck::cast_slice(v));
+                let to = rest.split_off(..size_of_val(i)).unwrap();
+                let (to, _) = to.into_chunks();
+                to.write_iter(i.iter().map(|i| (i + base).to_ne_bytes()));
+            }
+        }
+        lent.unmap();
+        commands.copy_buffer_to_buffer(&lent, 0, &layer.vertices, 0, size as u64);
+        commands.copy_buffer_to_buffer(&lent, size as u64, &layer.indices, 0, indices as u64);
+        Some(lent)
     }
 
     fn new_prepared(&self, targets: &Targets, step: u32) -> Prepared {
@@ -3609,7 +3720,7 @@ impl Gfx {
                 _ => 1,
             };
             let place = d.place * COPIES;
-            pass.draw_indexed(d.range(), 0, place..place + copies);
+            pass.draw_indexed(shown.frame.placed(&d.range()), 0, place..place + copies);
         }
     }
 
@@ -3679,7 +3790,7 @@ impl Gfx {
                     pass.set_bind_group(2, self.sampler(clamp), &[]);
                 }
                 let place = place * COPIES;
-                pass.draw_indexed(range.clone(), 0, place..place + 1);
+                pass.draw_indexed(world.frame.placed(range), 0, place..place + 1);
             }
         }
     }
