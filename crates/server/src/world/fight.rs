@@ -3093,12 +3093,15 @@ impl World {
         let p = &self.players[&id];
         let st = &p.fight.status;
         let skill_id = form(skill_id, st.epic);
+        let back = (st.shadow(now)).filter(|_| skill_id == SHADOW_STEP);
         if p.dead()
-            || st.vortex(now)
+            || st.vortex(now) && back.is_none()
             || st.stunned(now) && data::get().skill_of(skill_id).is_none_or(|s| !frees(s))
             || st.held(now) && data::get().skill_of(skill_id).is_none_or(|s| !harmless(s))
             || (matches!(skill_id, BLESS | FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
-            || p.flashes > 0 && (data::get().skill_of(skill_id)).is_some_and(|s| dashes(s.sort))
+            || p.flashes > 0
+                && back.is_none()
+                && (data::get().skill_of(skill_id)).is_some_and(|s| dashes(s.sort))
         {
             return;
         }
@@ -3131,6 +3134,9 @@ impl World {
         if matches!(s.sort, SPOOK_SORT | WARCRY_SORT) {
             return self.scare(id, skill_id, aim, now);
         }
+        if let Some(shadow) = back {
+            return self.step_back(id, level, s, rank, shadow, now);
+        }
         let free = p.fight.next_cast;
         if now + SLACK_MS < free && now + EARLY_MS >= free {
             let early = Pending::Cast {
@@ -3143,9 +3149,6 @@ impl World {
         }
         if skill_id == SHADOW_STEP {
             self.player(id).fade_shadow(now);
-            if let Some(shadow) = self.players[&id].fight.status.shadow(now) {
-                return self.step_back(id, level, s, rank, shadow, now);
-            }
         }
         let st = &self.players[&id].fight.status;
         if let Some(ult) = st
@@ -3251,7 +3254,7 @@ impl World {
             let st = &mut p.fight.status;
             st.cool(skill_id, now + STEP_BACK_MS);
             st.give_buff(skill_id, 0, now + duration);
-            st.shadow = Some(from.to_array());
+            st.shadow = Some((map, from.to_array()));
         }
         let st = &mut p.fight.status;
         if (dismounts_on_cast(skill_id, s.sort) || inv.crop().is_none()) && st.mounted {
@@ -3487,26 +3490,46 @@ impl World {
         self.refresh(id);
     }
 
-    /// Shadow Step again: ninja `id` is back at its shadow.
+    /// Shadow Step again: ninja `id` is back at its shadow, whatever it was doing.
     fn step_back(
         &mut self,
         id: u32,
         level: usize,
         s: &data::Skill,
         rank: &data::Rank,
-        shadow: Vec2,
+        (map, shadow): (net::MapId, Vec2),
         now: f64,
     ) {
-        if !self.players[&id].fight.ready(SHADOW_STEP, now) {
+        if now + SLACK_MS < self.players[&id].fight.status.cooldown(SHADOW_STEP) {
             return;
         }
         let p = self.player(id);
         p.fight.status.drop_shadow();
         p.gesture = 0;
         p.start_cooldown(SHADOW_STEP, s, rank, now);
+        let gone = p.hero.map != map;
+        self.pending.retain(|(_, what)| {
+            let spell = match what {
+                Pending::Blow { by, reach, .. } => return *by != id || *reach == i32::MAX,
+                Pending::Cast { by, .. } => return *by != id,
+                Pending::Spell(s) => s,
+                Pending::Throw(t) => &t.spell,
+                _ => return true,
+            };
+            let sort = skill(spell.id).map_or(0, |s| s.sort);
+            spell.by != id || !left_behind(spell.id, sort)
+        });
+        if gone {
+            self.send_to(id, map, geo::cell(shadow).to_array());
+            return self.send_me(id);
+        }
         let aim = Aim::Ground(shadow.to_array());
         self.tell_watchers(id, cast_told(id, SHADOW_STEP, level, aim));
         self.carry(id, shadow);
+        // Its client has yet to hear of a flash, which would take it away again.
+        if self.players[&id].flashes > 0 {
+            self.players[&id].put_back();
+        }
         self.send_me(id);
     }
 

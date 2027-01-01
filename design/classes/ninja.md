@@ -28,7 +28,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Q | BloodyScythe | With a scythe: whirl it round you. It strikes each enemy its blade touches, up to 5 paces away, for 130-190% damage. | 4-3 s |
 | W | ToxicFog | Poison all enemies within 4 paces of a spot: they lose 2-6% of their HP each second, 6-10 times. | 15-11 s |
 | W | PoisonStar | Shoot one enemy player up to 10 paces away to stop them using potions for 4-8 seconds. | 16-12 s |
-| E | ShadowStep | Dash up to 8 paces toward the mouse, strike all in your way for 80-120% damage, and leave your shadow behind. From 1.5 seconds later until 8 seconds are over, cast it again to step back to your shadow, however far it is. | 25 s |
+| E | ShadowStep | Dash up to 8 paces toward the mouse, strike all in your way for 80-120% damage, and leave your shadow behind. From 1 second later until 8 seconds are over, cast it again to step back to your shadow at once, however far it is and whatever you are doing, unless you are stunned or disarmed. ShurikenVortex spins on with you, and the way back also leads through a portal you have taken. A blow or Q that has not landed yet is lost. | 25 s |
 | R | FatalStrike | For 30 seconds your weapons become epic and your blows flash you to enemies up to 18 paces away for 200-300% damage, once every 5 seconds for each enemy. | 120-90 s |
 | D | ArcherBane | Shoot one enemy up to 15 paces away for 10-18% of its remaining HP and end its flight. Against monsters the damage is capped at 200-300% of a normal blow. | 18-14 s |
 | D | MortalDrag | With a scythe: throw it up to 7-11 paces. It hooks the first enemy it touches for 100-160% damage and swings it behind you. | 14-10 s |

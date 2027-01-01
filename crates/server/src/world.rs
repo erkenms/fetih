@@ -4205,7 +4205,12 @@ impl World {
                 if from.original() == map {
                     return self.gate_up(conn);
                 }
+                let st = &self.players[&conn].fight.status;
+                let shadow = (st.buffs.iter().copied())
+                    .find(|b| b.0 == rules::skill::SHADOW_STEP && from.copy_of().is_none());
                 self.relocate(conn, map, cell);
+                // A ninja can step back through the portal.
+                self.player(conn).fight.status.buffs.extend(shadow);
             }
             Up::Swing {
                 target,

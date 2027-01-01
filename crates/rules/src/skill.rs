@@ -220,6 +220,11 @@ pub fn back_of(target: Vec2, facing: f32, open: impl Fn(IVec2) -> bool) -> Optio
     geo::beside(target, open).max_by(|&a, &b| off(a).total_cmp(&off(b)))
 }
 
+/// Whether stepping back to the shadow cuts skill `id` short: what swings in the ninja's hands.
+pub fn left_behind(id: u32, sort: u32) -> bool {
+    matches!(id, TWOFOLD | SUPER_TWOFOLD) || matches!(sort, REAP | MORTAL_DRAG)
+}
+
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.
 pub const STEP_BACK_MS: f64 = 1000.0;
 /// How far past where a step lands it still hits, and either side, in cells.

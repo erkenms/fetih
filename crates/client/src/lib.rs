@@ -872,8 +872,6 @@ struct Game {
     daggers: daggers::Models,
     next_swing: f64,
     next_cast: f64,
-    /// The skill that asked it back while still casting: it goes once it may.
-    steps_back: Option<u32>,
     /// Where its Pounce lands, as the client foresaw.
     /// Where its leaps the server has not told of yet land.
     pounced: Vec<Vec2>,
@@ -1260,7 +1258,6 @@ impl Game {
             placed: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
-            steps_back: None,
             pounced: Vec::new(),
             stabs: Vec::new(),
             spell_stays: false,
@@ -2210,6 +2207,9 @@ impl Game {
     }
 
     fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
+        if id == skill::SHADOW_STEP && self.step_back(now) {
+            return true;
+        }
         if self.hero.dead()
             || self.hero.vortex(now)
             || (matches!(id, skill::FATAL_STRIKE | skill::SHURIKEN_VORTEX) && self.hero.flying(now))
@@ -2238,9 +2238,6 @@ impl Game {
                 self.ui.refuse("need_target");
                 return false;
             }
-        }
-        if id == skill::SHADOW_STEP && self.step_back(now) {
-            return true;
         }
         let on = self
             .status
@@ -2370,9 +2367,9 @@ impl Game {
         })
     }
 
-    /// Shadow Step again: the hero is back at its shadow.
+    /// Shadow Step again: the hero drops what it does and is back at its shadow.
     fn step_back(&mut self, now: f64) -> bool {
-        let (Some(shadow), Some((_, _, rank))) =
+        let (Some((map, shadow)), Some((_, _, rank))) =
             (self.status.shadow(now), self.spell_rank(skill::SHADOW_STEP))
         else {
             return false;
@@ -2382,14 +2379,23 @@ impl Game {
         if soon || self.status.held(now) || self.hero.dead() {
             return true;
         }
-        if now < self.next_cast {
-            self.steps_back = Some(skill::SHADOW_STEP);
-            return true;
-        }
+        self.leave_be();
         self.spell = None;
+        self.landing_action = None;
+        self.strikes.clear();
+        for cast in &mut self.casts {
+            if skill::left_behind(cast.id, self.ui.magics[&cast.id].sort) {
+                cast.finish(now);
+            }
+        }
         self.status.drop_shadow();
         self.send_cast(skill::SHADOW_STEP, net::Aim::Ground(shadow.to_array()));
-        self.leave_shadow(None, shadow, now);
+        if map == self.world.id {
+            self.leave_shadow(None, shadow, now);
+        } else {
+            // The server takes it there.
+            (self.sound).spell(&self.vfs, skill::STEP_BACK_SOUND, now, false);
+        }
         self.cast_done(skill::SHADOW_STEP, skill::CAST_MS, cooldown, now);
         true
     }
@@ -2811,7 +2817,7 @@ impl Game {
             self.combo_images
                 .push((self.online.id, pose, now, duration, still));
             cooldown = skill::STEP_BACK_MS;
-            self.status.shadow = Some(origin.to_array());
+            self.status.shadow = Some((self.world.id, origin.to_array()));
             self.status.give_buff(id, 0, until);
         }
 
@@ -4294,9 +4300,6 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
-        if now >= self.next_cast && self.steps_back.take().is_some() {
-            self.step_back(now);
-        }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         let look = (self.ui.tried_look(self.hero.body)).filter(|_| !self.hero.dead());
@@ -7771,7 +7774,7 @@ impl Game {
 
     /// A spell's key pressed with the mouse at `p`: held till it is let go if it is to be, else cast.
     fn spell_key(&mut self, id: u32, button: Button, p: Vec2, now: f64) -> bool {
-        if self.ui.prefs.hold_aim {
+        if self.ui.prefs.hold_aim && !self.goes_back(id, now) {
             self.aiming = Some((id, button));
             return false;
         }

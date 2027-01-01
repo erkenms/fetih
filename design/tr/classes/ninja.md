@@ -28,7 +28,7 @@ Birden ortaya çıkar, bir yara açar ve yok olur.
 | Q | KanlıTırpan | Tırpanla: onu çevresinde savurur. Ağzının dokunduğu her düşmana, en çok 5 adım uzakta, %130-190 hasar verir. | 4-3 sn |
 | W | ZehirliSis | Bir noktanın 4 adım çevresindeki tüm düşmanları zehirler: 6-10 kez, her saniye HP'lerinin %2-6'sını kaybederler. | 15-11 sn |
 | W | ZehirYıldızı | En çok 10 adım uzaktaki bir düşman oyuncuyu vurur ve 4-8 saniye iksir kullanmasını engeller. | 16-12 sn |
-| E | GölgeAdımı | Fareye doğru en çok 8 adım atılır, yolundaki herkese %80-120 hasar verir ve gölgeni geride bırakır. 1,5 saniye sonrasından 8 saniye dolana kadar yeniden kullanırsan, ne kadar uzak olursa olsun gölgene dönersin. | 25 sn |
+| E | GölgeAdımı | Fareye doğru en çok 8 adım atılır, yolundaki herkese %80-120 hasar verir ve gölgeni geride bırakır. 1 saniye sonrasından 8 saniye dolana kadar yeniden kullanırsan, ne kadar uzak olursa olsun ve ne yapıyor olursan ol hemen gölgene dönersin; sersemlemiş ya da silahsız kalmış değilsen. YıldızGirdabı seninle birlikte dönmeyi sürdürür ve geçtiğin portaldan da geri dönebilirsin. Henüz isabet etmemiş vuruş ya da Q boşa gider. | 25 sn |
 | R | ÖlümcülVuruş | 30 saniyeliğine silahların efsanevi olur ve darbelerin seni en çok 18 adım uzaktaki düşmanların yanına ışınlayıp %200-300 hasar verir; her düşman için 5 saniyede bir. | 120-90 sn |
 | D | OkçuKabusu | En çok 15 adım uzaktaki bir düşmanı vurup kalan HP'sinin %10-18'ini alır ve uçuşunu bitirir. Canavarlara karşı hasar, normal bir darbenin %200-300'üyle sınırlıdır. | 18-14 sn |
 | D | CanKancası | Tırpanla: onu en çok 7-11 adım fırlatır. Dokunduğu ilk düşmanı %100-160 hasarla kancalar ve arkana savurur. | 14-10 sn |
