@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use store::log::{self, Activity, Entry, What};
+use store::log::{self, Activity, Entry, Play, What};
 
 use super::*;
 
@@ -11,6 +11,8 @@ pub(super) const ACTIVITY_MS: f64 = 5.0 * 60_000.0;
 const SAMPLE_MS: f64 = 60_000.0;
 /// A step of the world longer than this is felt.
 const SLOW_MS: f64 = 250.0;
+/// A player who sends nothing for longer is away.
+const AWAY_MS: f64 = 60_000.0;
 /// Casts further apart are of two fights.
 const SAME_FIGHT_MS: f64 = 20_000.0;
 
@@ -200,7 +202,29 @@ impl Player {
             .place(self.hero.map, self.hero.cell)
     }
 
+    /// Its player did something.
+    pub(super) fn acts(&mut self, now: f64) {
+        self.active_ms += (now - self.acted_at).min(AWAY_MS);
+        self.acted_at = now;
+    }
+
+    pub(super) fn write_play(&self, now: f64) {
+        Play {
+            began: self.joined_at as i64,
+            account: self.account,
+            hero: self.hero.name.clone(),
+            seconds: ((now - self.joined_at) / 1000.0).round() as u32,
+            active: (self.active_ms / 1000.0).round() as u32,
+            level_before: self.level_before,
+            level: self.hero.level,
+            browser: self.browser,
+            ip: self.ip,
+        }
+        .send();
+    }
+
     pub(super) fn write_doings(&mut self, now: f64) {
+        self.write_play(now);
         let did = std::mem::replace(&mut self.did, Doings::new(now));
         self.did.cast_at = did.cast_at;
         let [n, sum, squares] = did.gaps;

@@ -137,6 +137,7 @@ pub enum Event {
         name: String,
         out: Outbox,
         stream: TcpStream,
+        browser: bool,
     },
     Up {
         conn: u32,
@@ -628,6 +629,12 @@ impl GroundItem {
 struct Player {
     account: i64,
     joined_at: f64,
+    level_before: u32,
+    browser: bool,
+    ip: Option<std::net::IpAddr>,
+    /// How long its player has been doing something, and when it last did.
+    active_ms: f64,
+    acted_at: f64,
     did: record::Doings,
     history: edit::History,
     hero: net::Hero,
@@ -1226,6 +1233,7 @@ impl World {
                 name,
                 out,
                 stream,
+                browser,
             } => {
                 let allowed = if self.closes.is_some() {
                     Err("server_closing")
@@ -1237,7 +1245,7 @@ impl World {
                     Ok(())
                 };
                 if reply.send(allowed).is_ok() && allowed.is_ok() {
-                    self.joined(conn, account, &name, out, stream);
+                    self.joined(conn, account, &name, out, stream, browser);
                 }
             }
             Event::Up { conn, msg } => self.handle(conn, msg),
@@ -1557,7 +1565,15 @@ impl World {
         })
     }
 
-    fn joined(&mut self, conn: u32, account: i64, name: &str, out: Outbox, stream: TcpStream) {
+    fn joined(
+        &mut self,
+        conn: u32,
+        account: i64,
+        name: &str,
+        out: Outbox,
+        stream: TcpStream,
+        browser: bool,
+    ) {
         let fails = |error: log::Event, what: &str| {
             error.account(account).hero(name).with("what", what).send();
         };
@@ -1650,6 +1666,11 @@ impl World {
             thief_comes: 0.0,
             account,
             joined_at: self.now(),
+            level_before: hero.level,
+            browser,
+            ip,
+            active_ms: 0.0,
+            acted_at: self.now(),
             did: record::Doings::new(self.now()),
             history: edit::History::default(),
             fit: fight::Fit::of(&hero, [false; 2]),
@@ -1789,7 +1810,9 @@ impl World {
             .ip(ip)
             .with("level", player.hero.level)
             .with("replaced", replaced)
+            .with("browser", browser)
             .send();
+        player.write_play(self.now());
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         if bank_changed {
@@ -4158,7 +4181,9 @@ impl World {
         let (order, now) = (record::order(&msg), self.now());
         record::cause(order, None);
         if !matches!(msg, Up::Ping) {
-            self.player(conn).did.count(order);
+            let p = self.player(conn);
+            p.did.count(order);
+            p.acts(now);
         }
         if matches!(msg, Up::Cast { .. }) {
             self.player(conn).did.casts(now);

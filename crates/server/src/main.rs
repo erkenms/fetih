@@ -390,10 +390,11 @@ fn serve(
     }
     // Choosing or making a hero takes as long as the player likes; it holds no login slot.
     waiting.take();
+    let browser = !matches!(reader, Ear::Game(_));
     log::info("entered")
         .account(account)
         .ip(Some(ip))
-        .with("browser", !matches!(reader, Ear::Game(_)))
+        .with("browser", browser)
         .send();
     reader.heard().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
@@ -461,6 +462,7 @@ fn serve(
             reply,
             out,
             stream: stream.try_clone()?,
+            browser,
         })?;
         match rx.recv()? {
             Ok(()) => break frames,

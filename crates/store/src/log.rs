@@ -1,5 +1,5 @@
 //! What happened, in `log.db` beside the game's database: apart from it, so that the backups stay
-//! small and nobody waits for it. Each process has one thread that writes; when it can't keep up,
+//! quick and nobody waits for it. Each process has one thread that writes; when it can't keep up,
 //! rows are lost and counted, and the game goes on.
 
 use std::collections::HashMap;
@@ -92,6 +92,23 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 CREATE INDEX IF NOT EXISTS activity_at ON activity(at);
 CREATE INDEX IF NOT EXISTS activity_hero ON activity(hero, at);
+-- Each time a hero was in the world, from when it came to when it was last written.
+CREATE TABLE IF NOT EXISTS play (
+    began INTEGER NOT NULL,
+    account INTEGER NOT NULL,
+    hero TEXT NOT NULL COLLATE NOCASE,
+    seconds INTEGER NOT NULL,
+    -- Of those, the ones in which its player did something: a booth left open does nothing.
+    active INTEGER NOT NULL,
+    level_before INTEGER NOT NULL,
+    level INTEGER NOT NULL,
+    -- Whether in a browser, not the installed game.
+    browser INTEGER NOT NULL,
+    ip TEXT,
+    PRIMARY KEY (account, hero, began)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS play_began ON play(began);
+CREATE INDEX IF NOT EXISTS play_ip ON play(ip, began) WHERE ip IS NOT NULL;
 -- A number measured each minute, for a graph: 'server.online', 'web.requests'.
 CREATE TABLE IF NOT EXISTS sample (
     name TEXT NOT NULL,
@@ -104,12 +121,43 @@ CREATE TABLE IF NOT EXISTS sample (
 CREATE INDEX IF NOT EXISTS sample_at ON sample(at);
 ";
 
-/// How many days a row stays; the privacy page says so too.
-const KEPT: [(&str, i64); 4] = [
-    ("event", 90),
-    ("ledger", 90),
-    ("activity", 90),
-    ("sample", 365),
+/// Which rows go after how many days, a few at a time: the other process writes too. All of `play`
+/// and `sample` stays, and the events left out here. The privacy page says so too.
+const KEPT: [(i64, &str); 7] = [
+    (
+        90,
+        "DELETE FROM event WHERE id IN (SELECT id FROM event
+            WHERE kind IN ('connection_failed', 'form_refused') AND at < ? LIMIT 5000)",
+    ),
+    (
+        365,
+        "DELETE FROM event WHERE id IN (SELECT id FROM event
+            WHERE kind = 'chat' AND at < ? LIMIT 5000)",
+    ),
+    (
+        2 * 365,
+        "DELETE FROM event WHERE id IN (SELECT id FROM event
+            WHERE kind NOT IN ('registered', 'hero_created', 'hero_deleted', 'level_gained',
+                'promoted', 'floor_won') AND at < ? LIMIT 5000)",
+    ),
+    (
+        180,
+        "DELETE FROM ledger WHERE id IN (SELECT id FROM ledger WHERE at < ? LIMIT 5000)",
+    ),
+    (
+        90,
+        "DELETE FROM activity WHERE id IN (SELECT id FROM activity WHERE at < ? LIMIT 5000)",
+    ),
+    // What stays longer than two years stays without the address.
+    (
+        2 * 365,
+        "UPDATE event SET ip = NULL WHERE id IN (SELECT id FROM event
+            WHERE ip IS NOT NULL AND at < ? LIMIT 5000)",
+    ),
+    (
+        2 * 365,
+        "UPDATE play SET ip = NULL WHERE ip IS NOT NULL AND began < ?",
+    ),
 ];
 
 /// Rows that may wait for the writer.
@@ -128,6 +176,7 @@ enum Told {
     Event(Event),
     Ledger(i64, Entry),
     Activity(i64, Activity),
+    Play(Play),
     Sample(&'static str, String, i64, f64),
     Flush(Sender<()>),
 }
@@ -289,6 +338,26 @@ impl Activity {
     }
 }
 
+/// A row of `play`, written anew each time it is sent.
+pub struct Play {
+    /// In Unix milliseconds.
+    pub began: i64,
+    pub account: i64,
+    pub hero: String,
+    pub seconds: u32,
+    pub active: u32,
+    pub level_before: u32,
+    pub level: u32,
+    pub browser: bool,
+    pub ip: Option<IpAddr>,
+}
+
+impl Play {
+    pub fn send(self) {
+        tell(Told::Play(self));
+    }
+}
+
 pub fn sample(name: &'static str, value: f64) {
     sample_of(name, "", value);
 }
@@ -337,7 +406,7 @@ pub fn open(db: &Path, source: &'static str) {
     }
     let spawned = std::thread::Builder::new()
         .name("log".into())
-        .spawn(move || write_all(c, source, &rows));
+        .spawn(move || write_all(c, &path, source, &rows));
     if let Err(e) = spawned {
         eprintln!("no log: {e}");
     }
@@ -360,7 +429,7 @@ fn connect(path: &Path) -> Result<Connection> {
     Ok(c)
 }
 
-fn write_all(mut c: Connection, source: &str, rows: &Receiver<Told>) {
+fn write_all(mut c: Connection, path: &Path, source: &str, rows: &Receiver<Told>) {
     let mut strangers = HashMap::new();
     let mut minute = Instant::now();
     let mut forget = Instant::now();
@@ -394,6 +463,11 @@ fn write_all(mut c: Connection, source: &str, rows: &Receiver<Told>) {
             minute = Instant::now();
             let over = strangers.drain().map(|(_, n)| n.saturating_sub(STRANGERS));
             let lost = LOST.swap(0, Relaxed) + over.sum::<u32>();
+            if source == "server" {
+                let size = std::fs::metadata(path).map_or(0, |file| file.len());
+                let size = size as f64 / f64::from(1 << 20);
+                batch.push(Told::Sample("log.mb", String::new(), now(), size));
+            }
             if lost > 0 {
                 batch.push(Told::Sample("log.lost", source.into(), now(), lost.into()));
             }
@@ -500,6 +574,26 @@ fn write(c: &mut Connection, source: &str, rows: &[Told]) -> Result<()> {
                     serde_json::to_string(&a.counts)?,
                 ])?;
             }
+            Told::Play(p) => {
+                t.prepare_cached(
+                    "INSERT INTO play (began, account, hero, seconds, active, level_before, level,
+                        browser, ip)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     ON CONFLICT DO UPDATE SET seconds = excluded.seconds,
+                        active = excluded.active, level = excluded.level",
+                )?
+                .execute(params![
+                    p.began,
+                    p.account,
+                    p.hero,
+                    p.seconds,
+                    p.active,
+                    p.level_before,
+                    p.level,
+                    p.browser,
+                    p.ip.map(|ip| ip.to_canonical().to_string()),
+                ])?;
+            }
             Told::Sample(name, label, at, value) => {
                 t.prepare_cached(
                     "INSERT OR REPLACE INTO sample (name, label, at, value) VALUES (?, ?, ?, ?)",
@@ -513,18 +607,10 @@ fn write(c: &mut Connection, source: &str, rows: &[Told]) -> Result<()> {
     Ok(())
 }
 
-/// A few rows at a time: the other process writes too.
 fn forget_old(c: &Connection) -> Result<()> {
-    const FEW: usize = 5000;
-    for (table, days) in KEPT {
+    for (days, sql) in KEPT {
         let before = now() - days * 24 * 60 * 60 * 1000;
-        let sql = match table {
-            "sample" => "DELETE FROM sample WHERE at < ?".to_string(),
-            _ => format!(
-                "DELETE FROM {table} WHERE id IN (SELECT id FROM {table} WHERE at < ? LIMIT {FEW})"
-            ),
-        };
-        while c.execute(&sql, [before])? >= FEW {}
+        while c.execute(sql, [before])? > 0 {}
     }
     Ok(())
 }

@@ -883,7 +883,11 @@ impl Site {
                 } else if !self.take(NEW_ACCOUNTS, ip) {
                     Shown::error("too_many_accounts", email)
                 } else if let Some(id) = store::register(c, email, password)? {
-                    did("registered", id).send();
+                    // Cloudflare's guess by the address, in two letters.
+                    did("registered", id)
+                        .with("country", forwarded(req, "CF-IPCountry"))
+                        .with("lang", preference(req).code())
+                        .send();
                     self.send_link(c, preference(req), email, "/confirm-email")?;
                     return self.logged_in(req, c, id, false, "/");
                 } else {
