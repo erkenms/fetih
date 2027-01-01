@@ -743,7 +743,6 @@ phoenix_castle = [
     { monster = "gate_guard", at = [259, 272], spread = 0, amount = 1, respawn = 60, dir = 1 },
     { monster = "gate_guard", at = [212, 313], spread = 0, amount = 1, respawn = 60, dir = 7 },
     { monster = "gate_guard", at = [221, 313], spread = 0, amount = 1, respawn = 60, dir = 7 },
-    { monster = "city_guard", at = [158, 241], spread = 0, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [13, 371], spread = 6, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [13, 382], spread = 6, amount = 1, respawn = 60 },
     { monster = "city_guard", at = [177, 227], spread = 0, amount = 1, respawn = 60 },
