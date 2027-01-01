@@ -1,5 +1,9 @@
+#![cfg_attr(target_arch = "wasm32", allow(dead_code))]
+
 mod air;
 mod banners;
+#[cfg(target_arch = "wasm32")]
+pub mod browser;
 mod chasm;
 mod create;
 mod daggers;
@@ -23,9 +27,12 @@ mod settings;
 mod skill;
 mod snare;
 mod sound;
+mod speaker;
+mod task;
 mod text;
 mod trip;
 mod ui;
+mod window;
 pub use gfx::Gfx;
 pub use ui::profile;
 mod world;
@@ -41,15 +48,19 @@ use std::time::Instant;
 use web_time::Instant;
 
 use anyhow::{Context, Result, bail};
-use data::{APP_NAME, keep_lang, saved_lang, support_dir};
+use data::{keep_lang, saved_lang, support_dir};
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use rules::gear::{is_arrow, is_bow};
 use tq::{Vfs, cursor::CursorArt};
-use winit::application::ApplicationHandler;
-use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
-use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
+use winit::event::{ElementState, MouseButton, MouseScrollDelta};
+use winit::keyboard::{KeyCode, ModifiersState};
+#[cfg(not(target_arch = "wasm32"))]
+use winit::{
+    application::ApplicationHandler,
+    event::WindowEvent,
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    window::{Window, WindowId},
+};
 
 use effect::{ArrowArt, EffectDb};
 use gfx::{Camera, Frame};
@@ -60,8 +71,10 @@ use notice::{Seen, Who};
 use role::{Look, Model, Pose, RoleDb};
 use settings::{Action, Binding, Button};
 use sound::Sound;
+use task::Task;
 use ui::{Gear, Hit, PeerEquipView, Stack, Ui};
 use wgpu::CurrentSurfaceTexture;
+use window::{Event, Pane, typed};
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
@@ -238,6 +251,12 @@ enum Target {
     Monster(usize),
     Peer(u32),
 }
+
+/// The minimap being made.
+#[cfg(not(target_arch = "wasm32"))]
+type Baking = Receiver<tq::tex::Rgba>;
+#[cfg(target_arch = "wasm32")]
+type Baking = Receiver<browser::Help>;
 
 /// A role the mouse can point at on the map, by its place in its list this frame.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -892,7 +911,7 @@ struct Game {
     spell_stays: bool,
     hunted: u32,
     kills: KillCount,
-    minimap: Option<Receiver<tq::tex::Rgba>>,
+    minimap: Option<Baking>,
     frame: Frame,
     /// Names, bars and bubbles over the scene, at full size.
     ui_frame: Frame,
@@ -1103,7 +1122,7 @@ impl Game {
         let headless = args.shot.is_some() || args.frames.is_some();
         let map = saved.map;
         let map_icons = (vfs.read("ani/MapItemIcon.Ani")).context("no ani/MapItemIcon.Ani")?;
-        let (db, effects, ui, world, mut sound, map_icons) = std::thread::scope(|s| {
+        let (db, effects, ui, world, mut sound, map_icons) = task::scope(|s| {
             let db = s.spawn(|| RoleDb::load(&vfs));
             let effects = s.spawn(|| EffectDb::load(&vfs));
             let ui = s.spawn(|| Ui::new(&vfs));
@@ -1111,16 +1130,15 @@ impl Game {
             let map_icons = s.spawn(|| tq::map::AniTable::parse(&map_icons));
             let world = World::load(&vfs, map);
             (
-                db.join(),
-                effects.join(),
-                ui.join(),
+                db.join().unwrap(),
+                effects.join().unwrap(),
+                ui.join().unwrap(),
                 world,
                 sound.join().unwrap(),
                 map_icons.join().unwrap(),
             )
         });
-        let (db, effects, world) = (db.unwrap()?, effects.unwrap()?, world?);
-        let mut ui = ui.unwrap()?;
+        let (db, effects, world, mut ui) = (db?, effects?, world?, ui?);
         ui.scale = ui_scale(args.size, ui.prefs.interface);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
@@ -6939,6 +6957,8 @@ impl Game {
         gfx.set_clock(now);
         if let Some(rx) = &self.minimap {
             if let Ok(img) = rx.try_recv() {
+                #[cfg(target_arch = "wasm32")]
+                let img = img.picture();
                 gfx.upload("minimap", &img);
                 self.minimap = None;
             } else if gfx.has("minimap") {
@@ -8461,7 +8481,20 @@ fn argb(c: u32) -> [f32; 4] {
     [ch(16), ch(8), ch(0), ch(24)]
 }
 
-fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
+/// The whole map small, for the minimap.
+#[cfg(target_arch = "wasm32")]
+fn minimap(vfs: &Vfs, world: &World) -> tq::tex::Rgba {
+    let (w, h, bridges) = (world.tiles_w, world.tiles_h, world.minimap_bridges());
+    world::bake_minimap(vfs, w, h, &world.tiles, world.tile_px, &bridges)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn bake_minimap(_: &Arc<Vfs>, world: &World) -> Baking {
+    browser::map_picture("small", world.id)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Baking {
     let (tx, rx) = std::sync::mpsc::channel();
     let (vfs, tw, th, tiles, tile_px, bridges) = (
         vfs.clone(),
@@ -9067,6 +9100,7 @@ fn note_crash(why: &str) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run() -> Result<()> {
     let args = args()?;
     if args.shot.is_some() || args.frames.is_some() {
@@ -9083,6 +9117,7 @@ pub fn run() -> Result<()> {
     play(args).inspect_err(|e| note_crash(&format!("{e:?}")))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn play(mut args: Args) -> Result<()> {
     let headless_run = args.shot.is_some() || args.frames.is_some();
     let vfs = open_vfs(&args)?;
@@ -9124,7 +9159,7 @@ fn play(mut args: Args) -> Result<()> {
         use objc2_foundation::{NSProcessInfo, NSString};
 
         // Winit builds the About, Hide, and Quit labels from NSProcessInfo.
-        unsafe { NSProcessInfo::processInfo().setProcessName(&NSString::from_str(APP_NAME)) };
+        unsafe { NSProcessInfo::processInfo().setProcessName(&NSString::from_str(data::APP_NAME)) };
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
@@ -9134,19 +9169,8 @@ fn play(mut args: Args) -> Result<()> {
         let game = Game::enter(&args, vfs.clone(), entered)?;
         playing = Some(Box::new(App::new(game, None)));
     }
-    let mut launcher = Launcher {
-        title: playing.is_none().then(|| title(&vfs)),
-        sound: None,
-        playing,
-        cursors: cursor_art(&vfs),
-        vfs,
-        front,
-        state: None,
-        start: Instant::now(),
-        frame: Frame::default(),
-        mouse: Vec2::ZERO,
-        mods: ModifiersState::empty(),
-    };
+    let cursors = cursor_art(&vfs);
+    let mut launcher = Launcher::new(vfs, front, cursors, playing);
     event_loop.run_app(&mut launcher)?;
     Ok(())
 }
@@ -9164,8 +9188,7 @@ impl Saved {
     }
 
     fn load() -> Self {
-        let read = |file| std::fs::read_to_string(file).ok();
-        let text = Self::file().and_then(read).unwrap_or_default();
+        let text = (Self::file().and_then(|f| data::files::read(&f))).unwrap_or_default();
         let mut lines = text.lines();
         Self {
             email: lines.next().unwrap_or_default().to_string(),
@@ -9178,17 +9201,7 @@ impl Saved {
         let Some(file) = Self::file() else { return };
         let session = self.session.as_deref().unwrap_or("");
         let text = format!("{}\n{session}\n", self.email);
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| {
-                let mut options = std::fs::OpenOptions::new();
-                options.write(true).create(true).truncate(true);
-                #[cfg(unix)]
-                std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-                std::io::Write::write_all(&mut options.open(&file)?, text.as_bytes())
-            });
-        if let Err(e) = written {
+        if let Err(e) = data::files::write_secret(&file, &text) {
             eprintln!("keeping the account in {}: {e}", file.display());
         }
     }
@@ -9229,9 +9242,10 @@ struct Front {
     create: Option<Box<create::Creation>>,
     lobby: Option<online::Lobby>,
     /// The hero going in: the server's answer and the game, loading behind the screens.
-    entering: Option<std::sync::mpsc::Receiver<Answer>>,
-    /// Tries for the lost server, one after another.
-    again: Option<std::sync::mpsc::Receiver<Result<online::Lobby>>>,
+    entering: Option<Task<Answer>>,
+    /// A try for the lost server, and when the next one is due.
+    again: Option<Task<Result<online::Lobby>>>,
+    retry: Option<Instant>,
     args: Args,
     /// The website's login for this sign-in: kept in `saved` while "Save Account" is on, else
     /// ended when the screens are done.
@@ -9258,7 +9272,7 @@ impl Front {
             .filter(|_| !by_password)
             .map(|session| {
                 let (web, server) = (args.web.clone(), args.server.clone());
-                std::thread::spawn(move || join(&web, &server, &session))
+                Task::new(move || join(&web, &server, &session))
             });
         let select = select::Select::new(vfs.clone(), &saved.email, "", 0.0)?;
         let mut front = Self {
@@ -9267,6 +9281,7 @@ impl Front {
             lobby: None,
             entering: None,
             again: None,
+            retry: None,
             args: args.clone(),
             session: None,
             saved,
@@ -9284,8 +9299,8 @@ impl Front {
                 session: None,
             };
             front.sign_in(&ticket, &args.email, false, 0.0)?;
-        } else if let Some(joining) = joining {
-            front.joined(joining.join().expect("signing in"), 0.0);
+        } else if let Some(lobby) = joining.and_then(Task::wait) {
+            front.joined(lobby, 0.0);
         }
         Ok(front)
     }
@@ -9331,31 +9346,24 @@ impl Front {
             return;
         };
         let (web, server) = (self.args.web.clone(), self.args.server.clone());
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            loop {
-                let lobby = join(&web, &server, &session);
-                let down = matches!(&lobby, Err(e) if e.to_string() == "cant_connect");
-                if tx.send(lobby).is_err() || !down {
-                    return;
-                }
-                std::thread::sleep(std::time::Duration::from_secs(3));
-            }
-        });
-        self.again = Some(rx);
+        self.again = Some(Task::new(move || join(&web, &server, &session)));
     }
 
     fn reconnected(&mut self, now: f64) {
-        while let Some(tried) = self.again.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            match tried {
-                Ok(lobby) => self.joined(Ok(lobby), now),
-                Err(e) if e.to_string() == "cant_connect" => {}
-                // The website's or the server's own no.
-                Err(_) => {
-                    self.again = None;
-                    self.resume(now);
-                }
+        if self.retry.take_if(|at| *at <= Instant::now()).is_some() {
+            self.reconnect();
+        }
+        let Some(tried) = self.again.as_mut().and_then(Task::done) else {
+            return;
+        };
+        self.again = None;
+        match tried {
+            Ok(lobby) => self.joined(Ok(lobby), now),
+            Err(e) if e.to_string() == "cant_connect" => {
+                self.retry = Some(Instant::now() + std::time::Duration::from_secs(3));
             }
+            // The website's or the server's own no.
+            Err(_) => self.resume(now),
         }
     }
 
@@ -9395,7 +9403,7 @@ impl Front {
     }
 
     fn enter_lobby(&mut self, lobby: online::Lobby, email: &str, remember: bool, now: f64) {
-        self.again = None;
+        (self.again, self.retry) = (None, None);
         let (heroes, slots) = (lobby.heroes.clone(), lobby.slots);
         self.select().sign_in(email, remember, heroes, slots, now);
         self.lobby = Some(lobby);
@@ -9630,19 +9638,14 @@ impl Front {
             return;
         };
         let (args, vfs) = (self.args.clone(), self.vfs.clone());
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let answer = match enter(lobby) {
-                Ok(Ok(entered)) => match Game::enter(&args, vfs, entered) {
-                    Ok(game) => Answer::Plays(Box::new(game)),
-                    Err(e) => Answer::Broken(e),
-                },
-                Ok(Err((lobby, why))) => Answer::Refused(lobby, why),
-                Err(e) => Answer::Dropped(e),
-            };
-            let _ = tx.send(answer);
-        });
-        self.entering = Some(rx);
+        self.entering = Some(Task::new(move || match enter(lobby) {
+            Ok(Ok(entered)) => match Game::enter(&args, vfs, entered) {
+                Ok(game) => Answer::Plays(Box::new(game)),
+                Err(e) => Answer::Broken(e),
+            },
+            Ok(Err((lobby, why))) => Answer::Refused(lobby, why),
+            Err(e) => Answer::Dropped(e),
+        }));
     }
 
     /// The connection dropped: signs in again, or signs out.
@@ -9656,7 +9659,7 @@ impl Front {
     /// The server's answer once it came: the game, its first screen over it, or why not on
     /// the screen the hero came from. A dropped connection signs in again, or signs out.
     fn entered(&mut self, now: f64) -> Result<Option<Game>> {
-        let Some(answer) = self.entering.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+        let Some(answer) = self.entering.as_mut().and_then(Task::done) else {
             return Ok(None);
         };
         self.entering = None;
@@ -9698,6 +9701,12 @@ impl Drop for Front {
 }
 
 /// Opens a page in the player's browser.
+#[cfg(target_arch = "wasm32")]
+fn browse(url: &str) {
+    browser::tell("open", url);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn browse(url: &str) {
     let mut open = if cfg!(target_os = "macos") {
         std::process::Command::new("open")
@@ -9713,38 +9722,19 @@ fn browse(url: &str) {
     }
 }
 
-/// What a key press types; with Cmd or Ctrl held only V does: the clipboard.
-fn typed(event: &KeyEvent, mods: ModifiersState) -> Option<String> {
-    if mods.control_key() || mods.super_key() {
-        let paste = matches!(&event.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("v"));
-        #[cfg(target_arch = "wasm32")]
-        return paste.then(String::new);
-        #[cfg(not(target_arch = "wasm32"))]
-        return paste.then(|| arboard::Clipboard::new()?.get_text())?.ok();
-    }
-    // On a Mac, Option writes the letters' other signs: a Turkish keyboard's @.
-    if mods.alt_key() && !cfg!(target_os = "macos") {
-        return None;
-    }
-    event.text.as_ref().map(ToString::to_string)
-}
-
-fn title(vfs: &Arc<Vfs>) -> std::thread::JoinHandle<Sound> {
+fn title(vfs: &Arc<Vfs>) -> Task<Sound> {
     let vfs = vfs.clone();
-    std::thread::spawn(move || Sound::title(&vfs))
+    Task::new(move || Sound::title(&vfs))
 }
 
 /// Whether `event` shows the player's hands on the mouse, last at `mouse`, or on the keyboard: a
 /// mouse that a table's shaking moves is in no hand.
-fn takes_over(event: &WindowEvent, mouse: Vec2) -> bool {
+fn takes_over(event: &Event, mouse: Vec2) -> bool {
     match event {
-        WindowEvent::CursorMoved { position, .. } => {
-            let to = Vec2::new(position.x as f32, position.y as f32);
-            mouse.x >= 0.0 && to.distance(mouse) > 6.0
-        }
-        WindowEvent::MouseInput { state, .. } => *state == ElementState::Pressed,
-        WindowEvent::MouseWheel { .. } | WindowEvent::PinchGesture { .. } => true,
-        WindowEvent::KeyboardInput { event, .. } => event.state == ElementState::Pressed,
+        Event::CursorMoved(to) => mouse.x >= 0.0 && to.distance(mouse) > 6.0,
+        Event::MouseInput { state, .. } => *state == ElementState::Pressed,
+        Event::MouseWheel(_) | Event::PinchGesture(_) => true,
+        Event::Key(press) => press.down,
         _ => false,
     }
 }
@@ -9756,7 +9746,7 @@ struct Launcher {
     /// The title's music, which goes on under the bars into the game.
     sound: Option<Sound>,
     /// It, starting beside the window: opening the speakers takes a while.
-    title: Option<std::thread::JoinHandle<Sound>>,
+    title: Option<Task<Sound>>,
     cursors: [Option<CursorArt>; POINTERS],
     state: Option<WindowState>,
     start: Instant,
@@ -9764,23 +9754,54 @@ struct Launcher {
     /// The pointer, in pixels.
     mouse: Vec2,
     mods: ModifiersState,
+    quit: bool,
 }
 
 impl Launcher {
+    fn new(
+        vfs: Arc<Vfs>,
+        front: Front,
+        cursors: [Option<CursorArt>; POINTERS],
+        playing: Option<Box<App>>,
+    ) -> Self {
+        Self {
+            title: playing.is_none().then(|| title(&vfs)),
+            sound: None,
+            playing,
+            cursors,
+            vfs,
+            front,
+            state: None,
+            start: Instant::now(),
+            frame: Frame::default(),
+            mouse: Vec2::ZERO,
+            mods: ModifiersState::empty(),
+            quit: false,
+        }
+    }
+
+    /// Puts the first screen on its window.
+    fn show_on(&mut self, s: WindowState) {
+        s.pane.point(Some((0, 0)));
+        self.state = Some(s);
+        self.start = Instant::now();
+    }
+
     fn now(&self) -> f64 {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
 
     /// Back to the first screen once the game asks for it.
-    fn leave_play(&mut self, el: &ActiveEventLoop) {
+    fn leave_play(&mut self) {
         let Some(app) = &mut self.playing else { return };
+        self.quit |= app.quit;
         let Some(why) = app.game.back else { return };
         self.state = app.state.take();
         self.mouse = app.mouse.max(Vec2::ZERO);
         self.playing = None;
         if let Err(e) = self.front.back(why) {
             eprintln!("{e:#}");
-            el.exit();
+            self.quit = true;
             return;
         }
         self.title = Some(title(&self.vfs));
@@ -9792,7 +9813,7 @@ impl Launcher {
         let Some(s) = &mut self.state else {
             return Ok(());
         };
-        let input = s.pads.poll(!s.window.has_focus());
+        let input = s.pads.poll(!s.pane.has_focus());
         s.show_cursor(!input.on);
         self.front.pad_frame(input, now)
     }
@@ -9817,7 +9838,7 @@ impl Launcher {
 
     /// Whether another window is in front.
     fn away(&self) -> bool {
-        self.state.as_ref().is_some_and(|s| !s.window.has_focus())
+        self.state.as_ref().is_some_and(|s| !s.pane.has_focus())
     }
 
     /// The title's music as loud as the player's settings have it.
@@ -9828,7 +9849,7 @@ impl Launcher {
     }
 
     /// Plays a click, and gives back the game once a hero plays, the first screen over it.
-    fn step(&mut self, step: Result<Option<Game>>, el: &ActiveEventLoop) -> Option<App> {
+    fn step(&mut self, step: Result<Option<Game>>) -> Option<App> {
         if self.front.take_clicked()
             && let Some(sound) = &mut self.sound
         {
@@ -9842,7 +9863,7 @@ impl Launcher {
             Ok(Some(mut game)) => {
                 game.sound.set_away(self.away(), &game.ui.prefs);
                 if let Some(curtain) = &mut game.curtain {
-                    let late = || self.title.take()?.join().ok();
+                    let late = || self.title.take()?.wait();
                     curtain.title = self.sound.take().or_else(late);
                 }
                 let mut app = App::new(game, self.state.take());
@@ -9853,20 +9874,20 @@ impl Launcher {
             }
             Err(e) => {
                 eprintln!("{e:#}");
-                el.exit();
+                self.quit = true;
                 None
             }
         }
     }
 
-    fn redraw(&mut self, el: &ActiveEventLoop) -> Option<App> {
+    fn redraw(&mut self) -> Option<App> {
         let now = self.now();
-        if let Some(title) = self.title.take_if(|t| t.is_finished()) {
-            self.sound = title.join().ok();
+        if let Some(sound) = self.title.as_mut().and_then(Task::done) {
+            (self.title, self.sound) = (None, Some(sound));
             self.hush(self.away());
         }
         let step = self.pad(now).and_then(|()| self.front.update(now));
-        if let Some(app) = self.step(step, el) {
+        if let Some(app) = self.step(step) {
             return Some(app);
         }
         let s = self.state.as_mut()?;
@@ -9878,7 +9899,7 @@ impl Launcher {
             .draw(&mut s.gfx, &mut self.frame, span, camera.scale, now);
         self.front
             .draw_pad(&mut s.gfx, &mut self.frame, &self.cursors, camera.scale);
-        let view = out.texture.create_view(&Default::default());
+        let view = out.texture.create_view(&gfx::shown_as());
         let none = Frame::default();
         s.gfx
             .render(&view, size, &[(&camera, &none), (&camera, &self.frame)]);
@@ -9886,11 +9907,11 @@ impl Launcher {
         None
     }
 
-    fn front_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) -> Option<App> {
+    fn front_event(&mut self, event: Event) -> Option<App> {
         let now = self.now();
         if self.state.as_ref().is_some_and(|s| s.pads.on()) {
             if !takes_over(&event, self.mouse) {
-                if matches!(event, WindowEvent::CursorMoved { .. }) {
+                if matches!(event, Event::CursorMoved(_)) {
                     return None;
                 }
             } else {
@@ -9898,35 +9919,33 @@ impl Launcher {
             }
         }
         match event {
-            WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::Resized(size) => {
+            Event::CloseRequested => self.quit = true,
+            Event::Resized(size) => {
                 if let Some(s) = &mut self.state {
                     s.resize(size);
                 }
             }
-            WindowEvent::CursorMoved { position, .. } => {
-                self.mouse = Vec2::new(position.x as f32, position.y as f32);
+            Event::CursorMoved(at) => {
+                self.mouse = at;
                 let p = self.stage_mouse();
                 self.front.mouse_move(p, now);
             }
-            WindowEvent::MouseInput {
+            Event::MouseInput {
                 state,
                 button: MouseButton::Left,
-                ..
             } => {
                 if state == ElementState::Pressed {
                     self.front.mouse_down(now);
                 } else {
                     let step = self.front.mouse_up(now).map(|()| None);
-                    return self.step(step, el);
+                    return self.step(step);
                 }
             }
-            WindowEvent::MouseInput {
+            Event::MouseInput {
                 state: ElementState::Pressed,
                 button: MouseButton::Right,
-                ..
             } => self.front.right_down(now),
-            WindowEvent::MouseWheel { delta, .. } => {
+            Event::MouseWheel(delta) => {
                 let dx = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x + y) * 40.0,
                     MouseScrollDelta::PixelDelta(p) => {
@@ -9937,59 +9956,84 @@ impl Launcher {
                 };
                 self.front.scroll(dx, now);
             }
-            WindowEvent::Focused(on) => self.hush(!on),
-            WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if let PhysicalKey::Code(code) = event.physical_key {
+            Event::Focused(on) => self.hush(!on),
+            Event::ModifiersChanged(mods) => self.mods = mods,
+            Event::Key(press) if press.down => {
+                if let Some(code) = press.code {
                     use KeyCode::{Enter, Escape, NumpadEnter};
-                    if event.repeat && matches!(code, Enter | NumpadEnter | Escape) {
+                    if press.repeat && matches!(code, Enter | NumpadEnter | Escape) {
                         return None;
                     }
-                    let text = typed(&event, self.mods);
+                    let text = typed(&press, self.mods);
                     let step = self.front.key(code, text.as_deref(), now);
-                    return self.step(step.map(|()| None), el);
+                    return self.step(step.map(|()| None));
                 }
             }
-            WindowEvent::RedrawRequested => return self.redraw(el),
+            Event::RedrawRequested => return self.redraw(),
             _ => {}
         }
         None
     }
-}
 
-impl ApplicationHandler for Launcher {
-    fn resumed(&mut self, el: &ActiveEventLoop) {
+    fn event(&mut self, event: Event) {
         if let Some(app) = &mut self.playing {
-            app.resumed(el);
-        } else if self.state.is_none() {
-            let s = open_window(el, self.vfs.clone(), &self.cursors);
-            if let Some(cursor) = s.cursors[0].first() {
-                s.window.set_cursor(cursor.clone());
-            }
-            self.state = Some(s);
-            self.start = Instant::now();
-        }
-    }
-
-    fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        if let Some(app) = &mut self.playing {
-            app.window_event(el, id, event);
-            self.leave_play(el);
-        } else if let Some(mut app) = self.front_event(el, event) {
+            app.event(event);
+            self.leave_play();
+        } else if let Some(mut app) = self.front_event(event) {
             if let Some(s) = &app.state {
-                s.window.set_cursor(CursorIcon::Default);
+                s.pane.point(None);
                 app.game.gm.set_adapter(&s.adapter);
             }
             self.playing = Some(Box::new(app));
         }
     }
 
-    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+    /// Between events: when it wants the next picture; none for at once.
+    fn idle(&mut self) -> Option<Instant> {
         if let Some(app) = &mut self.playing {
-            app.about_to_wait(el);
-            self.leave_play(el);
-        } else if let Some(s) = &self.state {
-            s.pace(el);
+            let due = app.idle();
+            self.leave_play();
+            due
+        } else {
+            self.state.as_ref().and_then(WindowState::due)
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl ApplicationHandler for Launcher {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        if let Some(app) = &mut self.playing {
+            if app.state.is_none() {
+                app.show_on(open_window(el, self.vfs.clone(), &self.cursors));
+            }
+        } else if self.state.is_none() {
+            self.show_on(open_window(el, self.vfs.clone(), &self.cursors));
+        }
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if let Some(event) = Event::of(event) {
+            self.event(event);
+        }
+        if self.quit {
+            el.exit();
+        }
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        let due = self.idle();
+        if self.quit {
+            el.exit();
+        }
+        if let Some(due) = due {
+            el.set_control_flow(ControlFlow::WaitUntil(due));
+            return;
+        }
+        el.set_control_flow(ControlFlow::Poll);
+        let app = self.playing.as_ref().and_then(|app| app.state.as_ref());
+        if let Some(s) = app.or(self.state.as_ref()) {
+            s.pane.window.request_redraw();
         }
     }
 }
@@ -10127,7 +10171,7 @@ fn launch_macos_bundle() -> Result<()> {
     let contents = executable
         .parent()
         .context("client executable has no parent directory")?
-        .join(format!("{APP_NAME}.app/Contents"));
+        .join(format!("{}.app/Contents", data::APP_NAME));
     let binaries = contents.join("MacOS");
     std::fs::create_dir_all(&binaries)?;
     let pid = std::process::id();
@@ -10734,13 +10778,14 @@ fn settle(
 }
 
 /// The game's window, maximized, and what draws into it.
+#[cfg(not(target_arch = "wasm32"))]
 fn open_window(
     el: &ActiveEventLoop,
     vfs: Arc<Vfs>,
     cursor_art: &[Option<CursorArt>; POINTERS],
 ) -> WindowState {
     let attributes = Window::default_attributes()
-        .with_title(APP_NAME)
+        .with_title(data::APP_NAME)
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
         .with_min_inner_size(winit::dpi::LogicalSize::new(660, 590))
         .with_maximized(true)
@@ -10785,58 +10830,18 @@ fn open_window(
     .expect("adapter");
     let (device, queue) = gfx::device(&adapter).expect("device");
     let size = window.inner_size();
-    let caps = surface.get_capabilities(&adapter);
-    let config = wgpu::SurfaceConfiguration {
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-        format: gfx::surface_format(&caps).expect("format"),
-        width: size.width.max(1),
-        height: size.height.max(1),
-        present_mode: wgpu::PresentMode::AutoVsync,
-        alpha_mode: caps.alpha_modes[0],
-        view_formats: vec![],
-        desired_maximum_frame_latency: 2,
-    };
-    surface.configure(&device, &config);
-    let gfx = Gfx::new(device, queue, vfs);
-    let cursors = std::array::from_fn(|kind| {
-        cursor_art[kind]
-            .iter()
-            .flat_map(|art| &art.frames)
-            .map(|frame| {
-                let src = CustomCursor::from_rgba(
-                    frame.image.as_raw().clone(),
-                    frame.image.width() as u16,
-                    frame.image.height() as u16,
-                    frame.hotspot[0],
-                    frame.hotspot[1],
-                )
-                .expect("client cursor");
-                el.create_custom_cursor(src)
-            })
-            .collect()
-    });
-    WindowState {
-        cursors,
-        cursor: None,
-        hidden: false,
-        pads: pad::Pads::new(),
-        window,
-        surface,
-        config,
-        due: Instant::now(),
-        gfx,
-        adapter,
-    }
+    let pane = Pane::new(el, window, cursor_art);
+    let made = (surface, adapter, device, queue);
+    WindowState::new(pane, made, (size.width, size.height), vfs).expect("canvas")
 }
 
 struct WindowState {
     adapter: wgpu::Adapter,
-    cursors: [Vec<CustomCursor>; POINTERS],
     cursor: Option<(usize, usize)>,
     /// The system's pointer is out of sight while a controller moves the game's own.
     hidden: bool,
     pads: pad::Pads,
-    window: Arc<Window>,
+    pane: Pane,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     gfx: Gfx,
@@ -10845,17 +10850,49 @@ struct WindowState {
 }
 
 impl WindowState {
-    fn resize(&mut self, size: winit::dpi::PhysicalSize<u32>) {
-        // macOS reports a passing size far past any texture while it goes full screen.
-        let max = self.gfx.device.limits().max_texture_dimension_2d;
-        self.config.width = size.width.clamp(1, max);
-        self.config.height = size.height.clamp(1, max);
-        self.surface.configure(&self.gfx.device, &self.config);
+    fn new(
+        pane: Pane,
+        (surface, adapter, device, queue): (
+            wgpu::Surface<'static>,
+            wgpu::Adapter,
+            wgpu::Device,
+            wgpu::Queue,
+        ),
+        (width, height): (u32, u32),
+        vfs: Arc<Vfs>,
+    ) -> Result<Self> {
+        let caps = surface.get_capabilities(&adapter);
+        let (format, view_formats) = gfx::surface_format(&caps)?;
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: width.max(1),
+            height: height.max(1),
+            present_mode: wgpu::PresentMode::AutoVsync,
+            alpha_mode: caps.alpha_modes[0],
+            view_formats,
+            desired_maximum_frame_latency: 2,
+        };
+        surface.configure(&device, &config);
+        Ok(Self {
+            cursor: None,
+            hidden: false,
+            pads: pad::Pads::new(),
+            pane,
+            surface,
+            config,
+            due: Instant::now(),
+            gfx: Gfx::new(device, queue, vfs),
+            adapter,
+        })
     }
 
-    fn fill_screen(&self, full: bool) {
-        let whole = winit::window::Fullscreen::Borderless(None);
-        self.window.set_fullscreen(full.then_some(whole));
+    fn resize(&mut self, size: glam::UVec2) {
+        // macOS reports a passing size far past any texture while it goes full screen.
+        let max = self.gfx.device.limits().max_texture_dimension_2d;
+        self.config.width = size.x.clamp(1, max);
+        self.config.height = size.y.clamp(1, max);
+        self.surface.configure(&self.gfx.device, &self.config);
     }
 
     /// What to draw on, once the display is ready for it; `None` while it shows nothing, as when
@@ -10873,7 +10910,7 @@ impl WindowState {
         };
         // Behind another window it needs no more than 30 pictures a second.
         self.due = Instant::now();
-        if out.is_none() || !self.window.has_focus() {
+        if out.is_none() || !self.pane.has_focus() {
             self.due += std::time::Duration::from_millis(33);
         }
         out
@@ -10882,18 +10919,13 @@ impl WindowState {
     fn show_cursor(&mut self, shown: bool) {
         if self.hidden == shown {
             self.hidden = !shown;
-            self.window.set_cursor_visible(shown);
+            self.pane.show_cursor(shown);
         }
     }
 
-    /// Asks for the next picture, or sleeps until it is due.
-    fn pace(&self, el: &ActiveEventLoop) {
-        if self.due > Instant::now() {
-            el.set_control_flow(ControlFlow::WaitUntil(self.due));
-        } else {
-            el.set_control_flow(ControlFlow::Poll);
-            self.window.request_redraw();
-        }
+    /// When to draw the next picture; none for at once.
+    fn due(&self) -> Option<Instant> {
+        (self.due > Instant::now()).then_some(self.due)
     }
 }
 
@@ -10905,6 +10937,7 @@ struct App {
     start: Instant,
     mouse: Vec2,
     mods: ModifiersState,
+    quit: bool,
 }
 
 impl App {
@@ -10917,6 +10950,7 @@ impl App {
             start: Instant::now(),
             mouse: Vec2::ZERO,
             mods: ModifiersState::empty(),
+            quit: false,
         }
     }
 
@@ -10941,13 +10975,13 @@ impl App {
     /// The controller's part of a frame; where its pointer is while the player's hands are on it.
     fn pad(&mut self, now: f64) -> Option<Vec2> {
         let s = self.state.as_mut()?;
-        let input = s.pads.poll(self.occluded || !s.window.has_focus());
+        let input = s.pads.poll(self.occluded || !s.pane.has_focus());
         let size = (s.config.width, s.config.height);
         let full = self.game.ui.prefs.fullscreen;
         let pointer = self.game.pad_frame(&input, size, now);
         s.show_cursor(pointer.is_none());
         if self.game.ui.prefs.fullscreen != full {
-            s.fill_screen(!full);
+            s.pane.fill_screen(!full);
         }
         let hard = std::mem::take(&mut self.game.pad.rumble);
         if hard > 0.0 && pointer.is_some() && self.game.ui.prefs.rumble {
@@ -10977,20 +11011,17 @@ impl App {
     }
 }
 
-impl ApplicationHandler for App {
-    fn resumed(&mut self, el: &ActiveEventLoop) {
-        if self.state.is_some() {
-            return;
-        }
-        let state = open_window(el, self.game.vfs.clone(), &self.game.cursors);
+impl App {
+    #[cfg(not(target_arch = "wasm32"))]
+    fn show_on(&mut self, state: WindowState) {
         self.game.gm.set_adapter(&state.adapter);
         self.state = Some(state);
     }
 
-    fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+    fn event(&mut self, event: Event) {
         let shut = self.game.curtain.as_ref().is_some_and(|c| !c.open());
         // Keys let go behind the curtain still count, or the hero walks on after it lifts.
-        let moves = matches!(event, WindowEvent::CursorMoved { .. });
+        let moves = matches!(event, Event::CursorMoved(_));
         let takes_over = takes_over(&event, self.mouse);
         if shut && takes_over && !moves {
             return;
@@ -10998,36 +11029,36 @@ impl ApplicationHandler for App {
         if self.state.as_ref().is_some_and(|s| s.pads.on()) {
             if takes_over && self.state.as_mut().is_some_and(|s| s.pads.rest()) {
                 self.pad(self.now());
-            } else if let WindowEvent::CursorMoved { position, .. } = event {
+            } else if let Event::CursorMoved(at) = event {
                 // Where it lies is known from now on.
                 if self.mouse.x < 0.0 {
-                    self.mouse = Vec2::new(position.x as f32, position.y as f32);
+                    self.mouse = at;
                 }
                 return;
-            } else if matches!(event, WindowEvent::CursorLeft { .. }) {
+            } else if matches!(event, Event::CursorLeft) {
                 return;
             }
         }
         match event {
-            WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::Resized(size) => {
+            Event::CloseRequested => self.quit = true,
+            Event::Resized(size) => {
                 if let Some(s) = &mut self.state {
-                    self.game.ui.prefs.fullscreen = s.window.fullscreen().is_some();
+                    self.game.ui.prefs.fullscreen = s.pane.full();
                     s.resize(size);
                 }
             }
-            WindowEvent::ModifiersChanged(m) => {
-                self.mods = m.state();
+            Event::ModifiersChanged(m) => {
+                self.mods = m;
                 self.game.ctrl = self.mods.control_key() || self.mods.super_key();
             }
-            WindowEvent::CursorMoved { position, .. } => {
-                self.mouse = Vec2::new(position.x as f32, position.y as f32);
+            Event::CursorMoved(at) => {
+                self.mouse = at;
                 self.place_mouse();
                 self.game.gm_move();
                 self.game.settings_move();
             }
-            WindowEvent::CursorLeft { .. } => self.let_go(),
-            WindowEvent::Focused(on) => {
+            Event::CursorLeft => self.let_go(),
+            Event::Focused(on) => {
                 let title = self.game.curtain.as_mut().and_then(|c| c.title.as_mut());
                 for sound in title.into_iter().chain([&mut self.game.sound]) {
                     sound.set_away(!on, &self.game.ui.prefs);
@@ -11036,7 +11067,7 @@ impl ApplicationHandler for App {
                     self.lose_focus();
                 }
             }
-            WindowEvent::MouseInput { state, button, .. } => {
+            Event::MouseInput { state, button } => {
                 self.place_mouse();
                 let mouse = self.cursor_world();
                 let now = self.now();
@@ -11046,13 +11077,13 @@ impl ApplicationHandler for App {
                     if self.game.ui.prefs.fullscreen != full
                         && let Some(s) = &self.state
                     {
-                        s.fill_screen(!full);
+                        s.pane.fill_screen(!full);
                     }
                 } else {
                     self.game.mouse_release(button, mouse, now);
                 }
             }
-            WindowEvent::PinchGesture { delta, .. } => {
+            Event::PinchGesture(delta) => {
                 let factor = (delta as f32).exp();
                 let mouse = self.game.ui.mouse;
                 if self.game.editing() {
@@ -11063,7 +11094,7 @@ impl ApplicationHandler for App {
                     self.game.ui.zoom_tree(factor);
                 }
             }
-            WindowEvent::MouseWheel { delta, .. } => {
+            Event::MouseWheel(delta) => {
                 if !self.game.editing() && self.game.settings.over(self.game.ui.mouse) {
                     return;
                 }
@@ -11086,23 +11117,20 @@ impl ApplicationHandler for App {
                 }
                 self.game.zoom_by(nearer);
             }
-            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                let code = match event.physical_key {
-                    PhysicalKey::Code(code) => Some(code),
-                    _ => None,
-                };
+            Event::Key(press) if press.down => {
+                let code = press.code;
                 if !self.game.editing()
                     && !self.game.ui.chat_focused()
                     && self.game.gm.board.focus.is_none()
                     && let Some(k) = code
                 {
                     let binding = Binding::new(Button::Key(k), self.mods);
-                    if !event.repeat && !self.mods.super_key() && self.game.capture_binding(binding)
+                    if !press.repeat && !self.mods.super_key() && self.game.capture_binding(binding)
                     {
                         return;
                     }
                     if k == KeyCode::Escape && self.game.settings.open {
-                        if !event.repeat {
+                        if !press.repeat {
                             self.game.settings_release();
                             self.game.settings.escape();
                         }
@@ -11110,7 +11138,7 @@ impl ApplicationHandler for App {
                     }
                 }
                 if code == Some(KeyCode::KeyI) && self.mods.super_key() && self.mods.alt_key() {
-                    if !event.repeat {
+                    if !press.repeat {
                         self.game.toggle_gm();
                     }
                     self.game.held = None;
@@ -11119,9 +11147,9 @@ impl ApplicationHandler for App {
                 }
                 let select = self.mods.control_key() || self.mods.super_key();
                 let writing = self.game.ui.chat_focused() || self.game.gm.board.focus.is_some();
-                let text = writing.then(|| typed(&event, self.mods)).flatten();
+                let text = writing.then(|| typed(&press, self.mods)).flatten();
                 let (typed, shift, now) = (text.as_deref(), self.mods.shift_key(), self.now());
-                if (self.game).gm_key(code, typed, select, shift, event.repeat, now) {
+                if (self.game).gm_key(code, typed, select, shift, press.repeat, now) {
                     self.game.held = None;
                     return;
                 }
@@ -11142,7 +11170,7 @@ impl ApplicationHandler for App {
                     if let Some(t) = text {
                         self.game.ui.chat_text(&t);
                     }
-                } else if !event.repeat {
+                } else if !press.repeat {
                     match code {
                         Some(KeyCode::Escape) => {
                             if self.game.aiming.take().is_none() {
@@ -11160,28 +11188,27 @@ impl ApplicationHandler for App {
                     }
                 }
             }
-            WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(code) = event.physical_key {
+            Event::Key(press) => {
+                if let Some(code) = press.code {
                     self.game.gm.editor.key_up(code);
                     let (mouse, now) = (self.cursor_world(), self.now());
                     self.game.cast_aimed(Button::Key(code), mouse, now);
                     self.game.release_button(Button::Key(code));
                 }
             }
-            WindowEvent::Occluded(hidden) => self.occluded = hidden,
-            WindowEvent::RedrawRequested if !self.occluded => self.redraw(),
+            Event::Occluded(hidden) => self.occluded = hidden,
+            Event::RedrawRequested if !self.occluded => self.redraw(),
             _ => {}
         }
-        if self.game.quit {
-            el.exit();
-        }
+        self.quit |= self.game.quit;
     }
 
-    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+    /// Between events: when it wants the next picture, or its next step unseen; none for at once.
+    fn idle(&mut self) -> Option<Instant> {
         if let (Some(call), Some(s)) = (self.game.ui.calls.take(), &self.state)
-            && !s.window.has_focus()
+            && !s.pane.has_focus()
         {
-            s.window.request_user_attention(Some(call));
+            s.pane.call(call);
         }
         if self.occluded {
             // Keep the simulation and connection live without acquiring a drawable.
@@ -11190,14 +11217,12 @@ impl ApplicationHandler for App {
                 let now = self.now();
                 self.pad(now);
                 self.game.update(now);
-                if self.game.quit {
-                    el.exit();
-                }
+                self.quit |= self.game.quit;
                 self.occluded_next = instant + std::time::Duration::from_millis(16);
             }
-            el.set_control_flow(ControlFlow::WaitUntil(self.occluded_next));
-        } else if let Some(s) = &self.state {
-            s.pace(el);
+            Some(self.occluded_next)
+        } else {
+            self.state.as_ref().and_then(WindowState::due)
         }
     }
 }
@@ -11243,13 +11268,10 @@ impl App {
         }
         let cursor = self.game.pointer_frame(&camera, now);
         if s.cursor != cursor {
-            match cursor {
-                Some((kind, index)) => s.window.set_cursor(s.cursors[kind][index].clone()),
-                None => s.window.set_cursor(CursorIcon::Default),
-            }
+            s.pane.point(cursor);
             s.cursor = cursor;
         }
-        let view = out.texture.create_view(&Default::default());
+        let view = out.texture.create_view(&gfx::shown_as());
         let cameras = (&camera, self.game.draw_curtain(&mut s.gfx, size, now));
         let ui = self.game.ui_camera();
         s.gfx.render(&view, size, &self.game.layers(&cameras, &ui));
@@ -11279,6 +11301,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             profession: 100,
             level: 1,
             look: rules::hero::look(&Default::default(), 3, 0),
+            map: data::MapId::by_key("twin_city").unwrap(),
         };
         let roster = net::Down::Roster {
             heroes: vec![Some(brief)],

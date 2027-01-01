@@ -35,9 +35,11 @@ fn stage_format(device: &wgpu::Device) -> wgpu::TextureFormat {
         LIGHT
     }
 }
-/// In a browser, where WebGL has no storage buffers and not every texture format, and which has
-/// no threads: it draws only pages, with no world.
-const WEB: bool = cfg!(target_arch = "wasm32");
+/// Drawn by WebGL, which has no storage buffers and not every texture format: pages on the
+/// website, with no world.
+const WEB: bool = cfg!(all(target_arch = "wasm32", not(feature = "game")));
+/// Where there are no threads.
+const ALONE: bool = cfg!(target_arch = "wasm32");
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 const SHADOW_MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -1273,6 +1275,8 @@ impl Pipelines {
         use wgpu::{BlendComponent, BlendFactor, BlendState, StencilOperation as Stencil};
         let module = |source: String| {
             let device = device.clone();
+            // A browser refuses slopes taken under an `if` on what a whole drawing has the same.
+            let source = ["diagnostic(off, derivative_uniformity);\n", &source].concat();
             later(move || {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: None,
@@ -1577,6 +1581,11 @@ impl Pipelines {
                 },
             ),
         };
+        // A browser makes them beside the game by itself, once it is asked.
+        if ALONE && !WEB {
+            todo.iter()
+                .for_each(|pipeline| _ = LazyLock::force(pipeline));
+        }
         let todo = Arc::new(Mutex::new(todo.into_iter()));
         for () in std::iter::repeat_n((), PIPELINE_THREADS) {
             let todo = todo.clone();
@@ -1687,8 +1696,8 @@ const WATER_SKY: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// Where the water is (see `classify`).
 const CLASSES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Threads that make the pipelines.
-const PIPELINE_THREADS: usize = if WEB { 0 } else { 3 };
-const LOADERS: usize = if WEB { 0 } else { 4 };
+const PIPELINE_THREADS: usize = if ALONE { 0 } else { 3 };
+const LOADERS: usize = if ALONE { 0 } else { 4 };
 /// The floats of the shaders' `Scene`.
 const SCENE_FLOATS: usize = 40;
 const ATLAS_SIZE: u32 = 2048;
@@ -2203,7 +2212,9 @@ fn load(vfs: &Vfs, path: &str, copies: Copies) -> Option<Loaded> {
             copy.border as f32 / copy.height as f32,
         );
         let count = copy.width.max(copy.height).ilog2() + 1;
-        let (format, data) = if copies == Copies::Packed {
+        // A browser takes only whole blocks.
+        let whole = !ALONE || copy.width % 4 == 0 && copy.height % 4 == 0;
+        let (format, data) = if copies == Copies::Packed && whole {
             (wgpu::TextureFormat::Bc7RgbaUnormSrgb, copy.data)
         } else {
             let levels = (0..count).map(|l| Some(copy.unpacked(l)?.2));
@@ -3809,23 +3820,42 @@ impl Gfx {
 /// The device, with BC textures where the GPU has them, for the pack's upscaled copies, and
 /// dual-source blending for effects.
 pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
+    Ok(pollster::block_on(
+        adapter.request_device(&wanted(adapter)),
+    )?)
+}
+
+pub fn wanted(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
     let features = adapter.features()
         & (wgpu::Features::TEXTURE_COMPRESSION_BC
             | wgpu::Features::DUAL_SOURCE_BLENDING
             | wgpu::Features::RG11B10UFLOAT_RENDERABLE);
-    let desc = wgpu::DeviceDescriptor {
+    wgpu::DeviceDescriptor {
         required_features: features,
         ..Default::default()
-    };
-    Ok(pollster::block_on(adapter.request_device(&desc))?)
+    }
 }
 
-pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureFormat> {
-    caps.formats
-        .iter()
-        .copied()
-        .find(|f| *f == COLOR)
-        .context("surface has no Bgra8UnormSrgb")
+/// What a window's pictures are in, and what else they are seen as: a browser's canvas takes no
+/// sRGB, but may be drawn on as if it were.
+pub fn surface_format(
+    caps: &wgpu::SurfaceCapabilities,
+) -> Result<(wgpu::TextureFormat, Vec<wgpu::TextureFormat>)> {
+    let (format, seen) = if ALONE {
+        (COLOR.remove_srgb_suffix(), vec![COLOR])
+    } else {
+        (COLOR, Vec::new())
+    };
+    anyhow::ensure!(caps.formats.contains(&format), "surface has no {format:?}");
+    Ok((format, seen))
+}
+
+/// How a window's picture is drawn on.
+pub fn shown_as() -> wgpu::TextureViewDescriptor<'static> {
+    wgpu::TextureViewDescriptor {
+        format: Some(COLOR),
+        ..Default::default()
+    }
 }
 
 const NOISE_SIZE: u32 = 256;

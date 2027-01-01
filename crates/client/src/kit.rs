@@ -532,7 +532,7 @@ impl OrbShield {
 /// its shadow.
 pub struct Orbs {
     /// The ring and its shadow, painted while the rest of the game loads.
-    art: Option<std::thread::JoinHandle<[Rgba; 2]>>,
+    art: Option<crate::task::Task<[Rgba; 2]>>,
     life: OrbFluid,
     mana: OrbFluid,
     shield: OrbShield,
@@ -542,13 +542,13 @@ pub struct Orbs {
 impl Orbs {
     pub fn new(vfs: &tq::Vfs) -> anyhow::Result<Self> {
         Ok(Self {
-            // A browser draws none, and has no threads.
-            art: if cfg!(target_arch = "wasm32") {
+            // The website's pages draw none.
+            art: if cfg!(all(target_arch = "wasm32", not(feature = "game"))) {
                 None
             } else {
                 let ring = vfs.read("art/orb_frame.png");
                 let ring = ring.context("no art/orb_frame.png in the pack (cargo run -p pack)")?;
-                Some(std::thread::spawn(|| Self::paint(ring)))
+                Some(crate::task::Task::new(|| Self::paint(ring)))
             },
             life: OrbFluid::new(),
             mana: OrbFluid::new(),
@@ -624,8 +624,7 @@ impl Orbs {
 
     /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
     pub fn draw(&mut self, pen: &mut Pen, at: Vec2, mana: bool, now: f64) {
-        if let Some(art) = self.art.take() {
-            let [ring, shadow] = art.join().expect("the orbs' art");
+        if let Some([ring, shadow]) = self.art.take().and_then(crate::task::Task::wait) {
             pen.gfx.upload("orb ring", &ring);
             pen.gfx.upload("orb shadow", &shadow);
         }

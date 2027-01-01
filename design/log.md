@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: The game plays in a web browser
+
+The download page has "In your browser": the whole game at `/play`, with nothing to install, the same heroes and the same world. It needs a browser with WebGPU. Exit goes back to the website.
+
+From the owner. Played in Chromium on a Mac: signing in, a new hero, hunting, skills, chat, the market and a lost connection. With a connection of 60 ms and nothing kept, a hero was in the world about 4 seconds after it was chosen. A browser hero and an installed one saw each other. Not yet tried: Windows, Safari, Firefox, and the real machine.
+
 ## 2027-01-01: Everyone sees a Snare thrown
 
 All near see the trap fly out of the archer's hand, land and open. They see its circle too. A second later both fade from the enemies' sight. Before, they never saw it until it shut.

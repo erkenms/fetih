@@ -3694,7 +3694,7 @@ impl Ui {
 
     /// Puts things where `file` says the player left them, and keeps it up to date.
     pub fn keep_places_in(&mut self, file: PathBuf) {
-        for line in std::fs::read_to_string(&file).unwrap_or_default().lines() {
+        for line in data::files::read(&file).unwrap_or_default().lines() {
             let mut words = line.split_whitespace();
             let group = words.next();
             let mut number = || words.next()?.parse().ok().filter(|n: &f32| n.is_finite());

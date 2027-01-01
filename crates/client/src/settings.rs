@@ -348,8 +348,7 @@ impl Preferences {
         let Some(file) = support_dir().map(|d| d.join("settings.toml")) else {
             return Self::default();
         };
-        let mut prefs: Self = std::fs::read_to_string(file)
-            .ok()
+        let mut prefs: Self = data::files::read(&file)
             .and_then(|s| toml::from_str(&s).ok())
             .unwrap_or_default();
         prefs.music = prefs.music.min(100);
@@ -374,12 +373,9 @@ impl Preferences {
 
     pub fn save(&self) {
         let Some(dir) = support_dir() else { return };
-        let result = std::fs::create_dir_all(&dir).and_then(|_| {
-            let tmp = dir.join("settings.tmp");
-            let content = toml::to_string(self).map_err(std::io::Error::other)?;
-            std::fs::write(&tmp, content)?;
-            std::fs::rename(tmp, dir.join("settings.toml"))
-        });
+        let result = toml::to_string(self)
+            .map_err(std::io::Error::other)
+            .and_then(|text| data::files::write(&dir.join("settings.toml"), &text));
         if let Err(e) = result {
             eprintln!("saving settings: {e}")
         }

@@ -1,0 +1,104 @@
+// The game's files, as a worker reads them for the game's own code (`tq::Vfs::web`).
+let files;
+// What was fetched ahead; `undefined` for what there is not.
+const held = new Map();
+
+export function filesAt(address) {
+  files = address;
+}
+
+const address = path => files + encodeURI(path) + ".bin";
+// The website sends only so many big files at once.
+const busy = status => status === 503 || status === 429;
+const rest = ms => new Promise(done => setTimeout(done, ms));
+
+export async function fetchAll(paths, priority = "auto") {
+  await Promise.all(paths.filter(path => !held.has(path)).map(async path => {
+    for (let tries = 0; tries < 20; tries++) {
+      const answer = await fetch(address(path), { priority }).catch(() => undefined);
+      if (answer?.ok) {
+        const bytes = await answer.arrayBuffer().catch(() => undefined);
+        if (bytes) return held.set(path, new Uint8Array(bytes));
+      } else if (answer?.status === 404) return held.set(path, undefined);
+      else if (answer && !busy(answer.status)) return;
+      await rest(500);
+    }
+  }));
+}
+
+globalThis.ask = path => {
+  if (held.has(path)) return held.get(path);
+  for (let tries = 0; tries < 20; tries++) {
+    const request = new XMLHttpRequest();
+    try {
+      request.open("GET", address(path), false);
+      request.responseType = "arraybuffer";
+      request.send();
+    } catch {}
+    if (request.status === 200) return new Uint8Array(request.response);
+    if (request.status === 404) held.set(path, undefined);
+    if (request.status && !busy(request.status)) return;
+    if (!globalThis.crossOriginIsolated) return;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  }
+};
+
+// What was read is kept inside the program, but not that there is no such file.
+export function letGo() {
+  for (const [path, bytes] of held) if (bytes && !near.has(path)) held.delete(path);
+}
+
+// Fetches the textures the program asked for, then has each loaded.
+export async function fetchTextures(paths) {
+  const names = paths.map(path => path.toLowerCase().replaceAll("\\", "/"));
+  await fetchAll(names.map(name => "copy/" + name));
+  const plain = names.filter(name => !held.get("copy/" + name));
+  await fetchAll(plain.map(name => "file/" + name));
+}
+
+// The program `name`, started.
+export async function program(name) {
+  const made = await import(files + name + ".js");
+  await made.default({ module_or_path: files + name + "_bg.wasm.bin" });
+  return made;
+}
+
+// What the game will want soon, fetched while it plays and held until it is elsewhere: to ask for
+// one that isn't here stops the game for as long as it takes to come.
+const near = new Set();
+let wanted = [], runners = 0;
+
+export function hold(path, bytes) {
+  near.add(path);
+  held.set(path, bytes);
+}
+
+// Fetches `paths` beside all else, in their order; `instead` of those before, or after them.
+export function keepNear(paths, instead) {
+  const names = paths.map(path => path.toLowerCase().replaceAll("\\", "/"));
+  if (instead) {
+    const now = new Set(names.flatMap(name => ["copy/" + name, "file/" + name]));
+    for (const path of near) if (!now.has(path)) near.delete(path);
+    wanted = [];
+  }
+  wanted.push(...names);
+  // An old connection takes six at once, and the game's pictures come first.
+  const [{ nextHopProtocol } = {}] = performance.getEntriesByType("resource");
+  const most = /^h[23]/.test(nextHopProtocol) ? 12 : 3;
+  for (; runners < most && wanted.length; runners++) runNear();
+}
+
+async function runNear() {
+  while (wanted.length) {
+    const name = wanted.shift();
+    if (!/\.(dds|tga|png)$/.test(name) || !await comes("copy/" + name)) await comes("file/" + name);
+  }
+  runners--;
+}
+
+// Whether there is such a file, here now.
+async function comes(path) {
+  near.add(path);
+  await fetchAll([path]);
+  return !!held.get(path);
+}

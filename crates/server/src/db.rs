@@ -285,6 +285,7 @@ impl Db {
                 name: hero.name,
                 profession: hero.profession,
                 level: hero.level,
+                map: hero.map,
                 leaves: self.leaves(&name)?,
             });
         }

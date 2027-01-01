@@ -62,7 +62,7 @@ impl Friends {
     }
 
     pub fn keep_in(&mut self, file: PathBuf) {
-        self.all = std::fs::read_to_string(&file)
+        self.all = data::files::read(&file)
             .unwrap_or_default()
             .lines()
             .filter_map(|line| {

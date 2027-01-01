@@ -1722,27 +1722,28 @@ pub fn bake_minimap(
 
     let jobs = std::sync::Mutex::new(unique.into_iter());
     let decoded = std::sync::Mutex::new(HashMap::<&str, tq::tex::Rgba>::new());
-    std::thread::scope(|scope| {
-        for _ in 0..4 {
-            scope.spawn(|| {
-                loop {
-                    let Some(path) = jobs.lock().unwrap().next() else {
-                        break;
-                    };
-                    if let Some(img) = vfs.picture(path)
-                        && img.width > 0
-                        && img.height > 0
-                    {
-                        let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
-                        let (w, h) = if ground.contains(path) {
-                            (s, s)
-                        } else {
-                            (size(img.width), size(img.height))
-                        };
-                        decoded.lock().unwrap().insert(path, downsample(&img, w, h));
-                    }
-                }
-            });
+    crate::task::each(4, |_| {
+        loop {
+            let Some(path) = jobs.lock().unwrap().next() else {
+                break;
+            };
+            let img = if ground.contains(path) {
+                vfs.glimpse(path)
+            } else {
+                vfs.picture(path)
+            };
+            if let Some(img) = img
+                && img.width > 0
+                && img.height > 0
+            {
+                let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
+                let (w, h) = if ground.contains(path) {
+                    (s, s)
+                } else {
+                    (size(img.width), size(img.height))
+                };
+                decoded.lock().unwrap().insert(path, downsample(&img, w, h));
+            }
         }
     });
     let decoded = decoded.into_inner().unwrap();
@@ -1819,26 +1820,22 @@ impl Overview {
         paths.dedup();
         let jobs = std::sync::Mutex::new(paths.into_iter());
         let small = std::sync::Mutex::new(HashMap::<&str, tq::tex::Rgba>::new());
-        std::thread::scope(|scope| {
-            for _ in 0..4 {
-                scope.spawn(|| {
-                    loop {
-                        let Some(path) = jobs.lock().unwrap().next() else {
-                            break;
-                        };
-                        let Some(img) = vfs.picture(path) else {
-                            continue;
-                        };
-                        let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
-                        let (w, h) = if ground.contains(path) {
-                            (side, side)
-                        } else {
-                            (size(img.width), size(img.height))
-                        };
-                        let img = downsample(&img, w, h);
-                        small.lock().unwrap().insert(path, img);
-                    }
-                });
+        crate::task::each(4, |_| {
+            loop {
+                let Some(path) = jobs.lock().unwrap().next() else {
+                    break;
+                };
+                let Some(img) = vfs.picture(path) else {
+                    continue;
+                };
+                let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
+                let (w, h) = if ground.contains(path) {
+                    (side, side)
+                } else {
+                    (size(img.width), size(img.height))
+                };
+                let img = downsample(&img, w, h);
+                small.lock().unwrap().insert(path, img);
             }
         });
         let small = small.into_inner().unwrap();

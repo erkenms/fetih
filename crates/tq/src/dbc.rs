@@ -77,8 +77,15 @@ impl PathTable {
 
     pub fn get(&self, key: &u64) -> Option<&str> {
         let i = self.entries.binary_search_by_key(key, |&(k, _)| k).ok()?;
-        let start = self.entries[i].1 as usize;
-        let tail = self.data.get(start..)?;
+        self.at(self.entries[i].1)
+    }
+
+    pub fn paths(&self) -> impl Iterator<Item = &str> {
+        self.entries.iter().filter_map(|&(_, at)| self.at(at))
+    }
+
+    fn at(&self, start: u32) -> Option<&str> {
+        let tail = self.data.get(start as usize..)?;
         let end = tail.iter().position(|&b| b == 0).unwrap_or(tail.len());
         std::str::from_utf8(&tail[..end]).ok()
     }

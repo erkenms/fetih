@@ -512,12 +512,7 @@ impl Venom {
 
     /// Together, for one after another they would hold the game up.
     fn bake(&self) -> tq::tex::Rgba {
-        let pixels = std::thread::scope(|s| {
-            let frames = (0..Self::FRAMES).map(|n| s.spawn(move || self.frame(n)));
-            let frames: Vec<_> = frames.collect();
-            let done = frames.into_iter().map(|f| f.join().expect("a frame"));
-            done.collect::<Vec<_>>().concat()
-        });
+        let pixels = crate::task::each(Self::FRAMES, |n| self.frame(n)).concat();
         tq::tex::Rgba {
             width: Self::WIDTH as u32,
             height: (Self::FRAMES * Self::SIDE) as u32,

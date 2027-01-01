@@ -164,7 +164,7 @@ pub(crate) struct Editor {
     pub figures: HashMap<(String, u8), Monster>,
     /// The spawns' figures in view, and where each stands.
     spots: Vec<(u32, Vec2)>,
-    overview: Option<Receiver<Levels>>,
+    overview: Option<Baking>,
     /// More figures are in view than one frame may load.
     loading: bool,
     /// The view in pixels.
@@ -1254,6 +1254,8 @@ impl Game {
             e.overview = Some(bake(self.vfs.clone(), &self.world));
         }
         if let Some(levels) = e.overview.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            #[cfg(target_arch = "wasm32")]
+            let levels = Levels::rgba(&levels.picture());
             gfx.upload_levels(&key, &levels);
             e.overview = None;
         }
@@ -1550,8 +1552,19 @@ fn outline(f: &mut Frame, center: Vec2, half: Vec2, width: f32, color: [f32; 4])
     }
 }
 
-/// The whole map as one picture, on a thread.
-fn bake(vfs: Arc<Vfs>, world: &World) -> Receiver<Levels> {
+/// The whole map as one picture, made beside the game.
+#[cfg(not(target_arch = "wasm32"))]
+type Baking = Receiver<Levels>;
+#[cfg(target_arch = "wasm32")]
+type Baking = Receiver<crate::browser::Help>;
+
+#[cfg(target_arch = "wasm32")]
+fn bake(_: Arc<Vfs>, world: &World) -> Baking {
+    crate::browser::map_picture("whole", world.id)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn bake(vfs: Arc<Vfs>, world: &World) -> Baking {
     let (tx, rx) = std::sync::mpsc::channel();
     let map = crate::world::Overview::of(world);
     std::thread::spawn(move || {

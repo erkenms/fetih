@@ -2,16 +2,21 @@
 
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
+#[cfg(not(target_arch = "wasm32"))]
 use std::net::TcpStream;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
 use net::{ArenaState, Down, Harm, SkillImpact, Step, Up};
 use rules::geo;
 
+#[cfg(target_arch = "wasm32")]
+use crate::browser::{Inbox, TcpStream};
 use crate::hero::{GHOST_MS, Hero, Profession};
 use crate::monster::Monster;
 use crate::role::{self, Model, RoleDb};
@@ -20,7 +25,7 @@ use crate::ui::path::{Goal, Spot};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::{World, cells_between};
 use crate::zoomnum::{self, ZoomNum};
-use crate::{Game, GroundItem, Target};
+use crate::{Game, GroundItem, Instant, Target};
 
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
@@ -44,9 +49,12 @@ const PING_MS: f64 = 2000.0;
 /// A server silent for this long is gone: a dead network closes nothing.
 const SILENT: Duration = Duration::from_secs(15);
 
+#[cfg(not(target_arch = "wasm32"))]
+type Inbox = Receiver<Down>;
+
 pub struct Online {
     stream: net::link::Writer<TcpStream>,
-    inbox: Receiver<Down>,
+    inbox: Inbox,
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
     pub role: net::Role,
@@ -466,8 +474,11 @@ pub fn forget(web: &str, session: &str) -> Result<()> {
 
 /// The website alone sees the password; what went wrong comes back as a key of `text.toml`.
 #[cfg(target_arch = "wasm32")]
-fn post(_: &str, _: &str, _: &[(&str, &str)]) -> Result<String> {
-    bail!("cant_connect")
+fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
+    match crate::browser::post_form(&format!("{web}/{path}"), form) {
+        Ok(reply) => Ok(reply),
+        Err(why) => bail!("{}", why.unwrap_or_else(|| "cant_connect".into())),
+    }
 }
 
 /// A website under development, the only one that may be asked without TLS.
@@ -492,9 +503,24 @@ fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     }
 }
 
+/// What the server says, read on a thread.
+#[cfg(not(target_arch = "wasm32"))]
+fn heard(mut reader: net::link::Reader<TcpStream>) -> Inbox {
+    let (tx, inbox) = mpsc::channel();
+    std::thread::spawn(move || {
+        while let Ok(msg) = net::recv(&mut reader) {
+            if tx.send(msg).is_err() {
+                break;
+            }
+        }
+    });
+    inbox
+}
+
 impl Online {
     /// Logs in with a ticket from [`ticket`].
     pub fn login(addr: &str, ticket: &str) -> Result<Lobby> {
+        // A browser's has a whole address.
         let addr = if addr.contains(':') {
             addr.to_string()
         } else {
@@ -538,18 +564,14 @@ impl Online {
 
     fn welcomed(
         stream: net::link::Writer<TcpStream>,
-        mut reader: net::link::Reader<TcpStream>,
+        reader: net::link::Reader<TcpStream>,
         id: u32,
         hero: &net::Hero,
     ) -> Self {
-        let (tx, inbox) = mpsc::channel();
-        std::thread::spawn(move || {
-            while let Ok(msg) = net::recv(&mut reader) {
-                if tx.send(msg).is_err() {
-                    break;
-                }
-            }
-        });
+        #[cfg(target_arch = "wasm32")]
+        let inbox = Inbox::new(reader);
+        #[cfg(not(target_arch = "wasm32"))]
+        let inbox = heard(reader);
         let sent = Sent {
             at: IVec2::from_array(hero.cell).as_vec2(),
             ..Sent::default()

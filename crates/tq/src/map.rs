@@ -10,7 +10,6 @@
 //! char[260] path, 3 scene char[260] ani, char[128] section, i32 × 6.
 
 use std::collections::HashMap;
-#[cfg(not(target_arch = "wasm32"))]
 use std::io::Cursor;
 
 use anyhow::{Context, Result, bail};
@@ -166,22 +165,21 @@ impl DMap {
     }
 
     pub fn load(file_bytes: &[u8]) -> Result<Self> {
-        #[cfg(not(target_arch = "wasm32"))]
         if file_bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
             let mut dmap = None;
-            sevenz_rust::decompress_with_extract_fn(
-                Cursor::new(file_bytes),
-                ".",
-                |entry, reader, _| {
-                    if dmap.is_none() && entry.name().to_ascii_lowercase().ends_with(".dmap") {
-                        let mut buf = Vec::new();
-                        reader.read_to_end(&mut buf)?;
-                        dmap = Some(buf);
-                    }
-                    Ok(true)
-                },
-            )
-            .context("unpack map .7z")?;
+            let (size, none) = (file_bytes.len() as u64, sevenz_rust::Password::empty());
+            sevenz_rust::SevenZReader::new(Cursor::new(file_bytes), size, none)
+                .and_then(|mut archive| {
+                    archive.for_each_entries(|entry, reader| {
+                        if dmap.is_none() && entry.name().to_ascii_lowercase().ends_with(".dmap") {
+                            let mut buf = Vec::new();
+                            reader.read_to_end(&mut buf)?;
+                            dmap = Some(buf);
+                        }
+                        Ok(true)
+                    })
+                })
+                .context("unpack map .7z")?;
             return Self::parse(&dmap.context("no .dmap in the .7z")?);
         }
         Self::parse(file_bytes)

@@ -362,6 +362,17 @@ impl Vfs {
         crate::tex::decode(&self.read(path)?).ok()
     }
 
+    /// A picture for who needs few of its texels: over the Internet, one much smaller.
+    pub fn glimpse(&self, path: &str) -> Option<crate::tex::Rgba> {
+        let small = self
+            .ask
+            .and_then(|ask| ask(&format!("small/{}", normalize(path))));
+        match small {
+            Some(small) => Hd::from_bytes(&small)?.shrunk(),
+            None => self.picture(path),
+        }
+    }
+
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
         let key = normalize(path);
         if let Some(ask) = self.ask {
@@ -425,6 +436,21 @@ impl Hd {
         let mut out = sizes.map(u32::to_le_bytes).concat();
         out.extend(&self.data[from..]);
         out
+    }
+
+    /// Its level of 32 texels or more a side, alone, for [`Vfs::glimpse`].
+    pub fn to_small_bytes(&self) -> Option<Vec<u8>> {
+        let (w, h) = self.original;
+        let down = (w.min(h) / 32).max(1).ilog2();
+        let level = ((self.width - 2 * self.border) / w).ilog2() + down;
+        let size = |l: u32| ((self.width >> l).max(1), (self.height >> l).max(1));
+        let long = |(w, h): (u32, u32)| (w.div_ceil(4) * h.div_ceil(4) * 16) as usize;
+        let from: usize = (0..level).map(|l| long(size(l))).sum();
+        let (across, high) = size(level);
+        let sizes = [across, high, self.border >> level, w >> down, h >> down];
+        let mut out = sizes.map(u32::to_le_bytes).concat();
+        out.extend(self.data.get(from..from + long((across, high)))?);
+        Some(out)
     }
 
     fn from_bytes(bytes: &[u8]) -> Option<Self> {

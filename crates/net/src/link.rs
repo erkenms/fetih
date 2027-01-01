@@ -564,11 +564,9 @@ mod wasm {
         }
     }
 
-    pub fn connect<R, W>(_: R, _: W, _: &str) -> Result<(Reader<R>, Writer<W>), ConnectError> {
-        Err(ConnectError::Io(io::Error::new(
-            io::ErrorKind::Unsupported,
-            "wasm",
-        )))
+    /// A browser's connection is a WebSocket, with the encryption of HTTPS and no handshake of ours.
+    pub fn connect<R, W>(r: R, w: W, _: &str) -> Result<(Reader<R>, Writer<W>), ConnectError> {
+        Ok((Reader(r), Writer(w)))
     }
 }
 

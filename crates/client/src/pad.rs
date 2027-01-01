@@ -151,7 +151,6 @@ pub(crate) struct Pads {
 }
 
 impl Pads {
-    /// A browser gives it none.
     #[cfg(target_arch = "wasm32")]
     pub fn new() -> Self {
         Self::default()
@@ -182,7 +181,6 @@ impl Pads {
     /// `away` behind another.
     pub fn poll(&mut self, away: bool) -> Input {
         let on = self.now.on;
-        #[cfg(not(target_arch = "wasm32"))]
         self.hear();
         if away {
             self.let_go();
@@ -364,6 +362,45 @@ impl Pads {
         self.driver = Some(driver);
     }
 
+    /// The page says how the one last touched is held.
+    #[cfg(target_arch = "wasm32")]
+    fn hear(&mut self) {
+        const ORDER: [Key; 16] = [
+            Key::South,
+            Key::East,
+            Key::West,
+            Key::North,
+            Key::L1,
+            Key::R1,
+            Key::L2,
+            Key::R2,
+            Key::Select,
+            Key::Start,
+            Key::L3,
+            Key::R3,
+            Key::Up,
+            Key::Down,
+            Key::Left,
+            Key::Right,
+        ];
+        let held = *crate::browser::PAD.lock().unwrap();
+        let Some((family, buttons, [lx, ly, rx, ry])) = held else {
+            if self.now.on {
+                self.gone();
+            }
+            return;
+        };
+        self.now.family = match family {
+            1 => Family::PlayStation,
+            2 => Family::Nintendo,
+            _ => Family::Xbox,
+        };
+        for (i, key) in ORDER.into_iter().enumerate() {
+            self.press(key, buttons & (1 << i) != 0);
+        }
+        self.tilt(Vec2::new(lx, ly), Vec2::new(rx, ry));
+    }
+
     /// Shakes the controller, `hard` from 0 to 1, for a moment.
     pub fn rumble(&mut self, hard: f32) {
         #[cfg(not(target_arch = "wasm32"))]
@@ -400,7 +437,7 @@ impl Pads {
             }
         }
         #[cfg(target_arch = "wasm32")]
-        let _ = hard;
+        crate::browser::tell("rumble", &hard.to_string());
     }
 }
 

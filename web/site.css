@@ -524,3 +524,10 @@ kbd {
   .ranks .face { width: 25px; height: 25px; }
   .identity { flex-wrap: wrap; }
 }
+
+/* The game itself, over the whole window. */
+html:has(> .play) { background: #000; }
+.play { margin: 0; overflow: hidden; }
+.play > canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; outline: 0; }
+.play > p { position: fixed; inset: 45% 0 auto; margin: 0; color: #d8c69a; text-align: center; }
+.play > p a { color: inherit; }

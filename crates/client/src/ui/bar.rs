@@ -110,7 +110,7 @@ impl Default for Bar {
 impl Bar {
     /// Takes the slots kept in `file`, and keeps them there from now on.
     pub fn keep_in(&mut self, file: PathBuf) {
-        if let Ok(text) = std::fs::read_to_string(&file) {
+        if let Some(text) = data::files::read(&file) {
             let mut keys = text.split_whitespace();
             self.slots = std::array::from_fn(|_| keys.next().and_then(Quick::by_key));
         }
@@ -137,11 +137,7 @@ impl Bar {
 }
 
 pub(super) fn write(file: &Path, text: String) {
-    let written = file
-        .parent()
-        .map_or(Ok(()), std::fs::create_dir_all)
-        .and_then(|()| std::fs::write(file, text));
-    if let Err(e) = written {
+    if let Err(e) = data::files::write(file, &text) {
         eprintln!("keeping {}: {e}", file.display());
     }
 }
@@ -149,7 +145,7 @@ pub(super) fn write(file: &Path, text: String) {
 impl Ui {
     /// Takes the choices for the skill row kept in `file`, and keeps them there from now on.
     pub fn keep_skills_in(&mut self, file: PathBuf) {
-        if let Ok(text) = std::fs::read_to_string(&file) {
+        if let Some(text) = data::files::read(&file) {
             let mut ids = text.split_whitespace();
             self.choice = std::array::from_fn(|_| ids.next()?.parse().ok());
         }

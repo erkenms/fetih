@@ -156,6 +156,37 @@ impl RoleDb {
         get(look).or_else(|| get(*self.motion_looks.get(&look)?))
     }
 
+    /// The files that `looks` and the NPCs `npcs` are drawn from: their parts, and every motion
+    /// they have as they stand.
+    #[cfg(target_arch = "wasm32")]
+    pub fn files(&self, looks: &[Look], npcs: &[u32]) -> Vec<String> {
+        let folder = |path: &str| path.rsplit_once(['/', '\\']).map(|(f, _)| f.to_owned());
+        let figures = npcs.iter().filter_map(|npc| self.figures.get(npc));
+        let looks: Vec<_> = looks.iter().chain(figures.map(|f| &f.look)).collect();
+        let stands = looks.iter().flat_map(|look| {
+            [0, look.stance].map(|stance| self.motion_path(look.body, stance, STAND, None))
+        });
+        let folders: std::collections::HashSet<_> = stands.flatten().filter_map(folder).collect();
+        let parts = looks.iter().flat_map(|look| {
+            let bare = look.body * 1_000_000;
+            [
+                (self.armor.get(&(bare + look.armor))).or_else(|| self.armor.get(&bare)),
+                self.armet.get(&(bare + look.head)),
+            ]
+        });
+        let specs = npcs.iter().filter_map(|npc| self.npcs.get(npc));
+        let (still, moves): (Vec<_>, Vec<_>) = specs
+            .map(|spec| (self.simple_objs.get(&spec.simple_id), spec.motions))
+            .unzip();
+        let parts = parts.chain(still).flatten().flatten();
+        let meshes = parts.filter_map(|part| self.objects.get(&part.mesh.into()));
+        let moves = moves.as_flattened().iter();
+        let motions = moves.filter_map(|key| self.motions.get(key)).chain(
+            (self.motions.paths()).filter(|p| folder(p).is_some_and(|f| folders.contains(&f))),
+        );
+        meshes.chain(motions).map(str::to_owned).collect()
+    }
+
     /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
     fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&str> {
         let base = ((mount_id / 10_000) % 1000) as u64;

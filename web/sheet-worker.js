@@ -1,5 +1,7 @@
 // Runs the game's own drawing (`crates/sheet`) of a hero's page, or of the guide's figures,
 // beside the page.
+import { fetchAll, fetchTextures, filesAt, letGo, program } from "./game-files.js";
+
 // What every hero's page reads, asked for at once; the rest is asked for as it's needed.
 const always = {
   "copy/data/pic/firelight": "01.dds 02.dds 03.dds 04.dds 05.dds 06.dds 07.dds 08.dds",
@@ -11,53 +13,22 @@ const always = {
   "file/fonts": "arimo.ttf",
 };
 
-let files;
-const held = new Map();
-
-async function fetchAll(paths) {
-  await Promise.all(paths.filter(path => !held.has(path)).map(async path => {
-    const answer = await fetch(files + encodeURI(path) + ".bin");
-    if (answer.ok) held.set(path, new Uint8Array(await answer.arrayBuffer()));
-    else if (answer.status === 404) held.set(path, undefined);
-  }));
-}
-
-globalThis.ask = path => {
-  if (held.has(path)) return held.get(path);
-  const request = new XMLHttpRequest();
-  request.open("GET", files + encodeURI(path) + ".bin", false);
-  request.responseType = "arraybuffer";
-  request.send();
-  if (request.status === 200) return new Uint8Array(request.response);
-  if (request.status === 404) held.set(path, undefined);
-};
-
-// What was read is kept inside the program, but not that there is no such file.
-function letGo() {
-  for (const [path, bytes] of held) if (bytes) held.delete(path);
-}
-
 // Draws again as textures come, until none is missing.
 async function whole(sheet, draw) {
   for (;;) {
     const picture = draw();
     if (picture) return picture;
     const paths = sheet.asked();
-    const names = paths.map(path => path.toLowerCase().replaceAll("\\", "/"));
-    await fetchAll(names.map(name => "copy/" + name));
-    const plain = names.filter(name => !held.get("copy/" + name));
-    await fetchAll(plain.map(name => "file/" + name));
+    await fetchTextures(paths);
     for (const path of paths) sheet.load(path);
     letGo();
   }
 }
 
 async function load(folders) {
-  const program = import(files + "sheet.js");
   const paths = Object.entries(folders).flatMap(([folder, names]) =>
     names.split(" ").map(name => `${folder}/${name}`));
-  const [made] = await Promise.all([program, fetchAll(paths), program.then(p =>
-    p.default({ module_or_path: files + "sheet_bg.wasm.bin" }))]);
+  const [made] = await Promise.all([program("sheet"), fetchAll(paths)]);
   return made;
 }
 
@@ -112,7 +83,7 @@ async function start(hero, lang) {
 }
 
 onmessage = ({ data }) => {
-  files = data.files;
+  filesAt(data.files);
   (data.hero ? start(data.hero, data.lang) : data.items ? shop(data.lang) : stage()).catch(error => {
     console.error(error);
     postMessage({ failed: true });

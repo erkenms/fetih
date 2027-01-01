@@ -292,6 +292,18 @@ impl EffectDb {
         })
     }
 
+    /// The models and the pictures that effect `name` is drawn with.
+    #[cfg(target_arch = "wasm32")]
+    pub fn files(&self, name: &str) -> impl Iterator<Item = &str> {
+        let parts = def_of(&self.defs, name).map_or(&[][..], |def| &def.parts);
+        parts.iter().flat_map(|part| {
+            let model = self.objects.get(&part.effect.into()).map(String::as_str);
+            [model, self.textures.get(&part.texture.into())]
+                .into_iter()
+                .flatten()
+        })
+    }
+
     /// What `bow` shoots of `ammo`, or throws of itself (`[613999.999999]`, any knife).
     pub fn arrow(&self, bow: u32, ammo: u32) -> ArrowArt {
         let mut art = [

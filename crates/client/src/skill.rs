@@ -118,6 +118,23 @@ pub struct Art {
 }
 
 impl Art {
+    /// The names of all the effects it is shown with.
+    #[cfg(target_arch = "wasm32")]
+    pub fn effects(&self) -> impl Iterator<Item = &str> {
+        let units = self.terrain_units.iter().chain(&self.miss);
+        [
+            &self.intone_effect,
+            &self.caster_effect,
+            &self.caster_special,
+            &self.trace_effect,
+            &self.target_effect,
+        ]
+        .into_iter()
+        .chain(units.map(|u| &u.name))
+        .map(String::as_str)
+        .filter(|name| !name.is_empty())
+    }
+
     pub fn terrain_effect(&self) -> &str {
         self.terrain_units.first().map_or("", |u| u.name.as_str())
     }

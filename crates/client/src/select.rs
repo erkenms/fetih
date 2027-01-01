@@ -370,7 +370,7 @@ pub struct Select {
 impl Select {
     pub fn new(vfs: Arc<Vfs>, email: &str, note: &str, now: f64) -> anyhow::Result<Self> {
         let map = data::MapId::by_key(MAP).expect("Star Land is in data/maps.toml");
-        let (world, effects, db, font) = std::thread::scope(|s| {
+        let (world, effects, db, font) = crate::task::scope(|s| {
             let world = s.spawn(|| World::load(&vfs, map));
             let effects = s.spawn(|| EffectDb::load(&vfs));
             let font = s.spawn(|| Font::text(&vfs));
@@ -410,6 +410,19 @@ impl Select {
             sizes: HashMap::new(),
             plus_crops: HashMap::new(),
         })
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn shown(&self) -> usize {
+        self.heroes.iter().flatten().count()
+    }
+
+    /// The heroes' maps, and the files they are drawn from.
+    #[cfg(target_arch = "wasm32")]
+    pub fn ahead(&self) -> (Vec<data::MapId>, Vec<String>) {
+        let heroes = self.heroes.iter().flatten();
+        let (maps, looks): (Vec<_>, Vec<_>) = heroes.map(|h| (h.map, h.look)).unzip();
+        (maps, self.db.files(&looks, &[]))
     }
 
     /// Signed in as `email`: its heroes come onto the platforms.
@@ -1628,6 +1641,7 @@ mod tests {
                     profession: 10,
                     level: 1,
                     look: rules::hero::look(&Default::default(), 3, 0),
+                    map: data::MapId::by_key("twin_city").unwrap(),
                 })
             })
             .collect();

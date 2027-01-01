@@ -1,11 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use crate::settings::Preferences;
+use crate::speaker::{Clip, Player, Speaker};
 use glam::IVec2;
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
+use rodio::{Decoder, Source};
 use tq::Vfs;
 
 const CLICK: &str = "sound/btnclick.wav";
@@ -92,6 +94,11 @@ fn loudness(source: impl Source) -> (f32, u64) {
     (loud, at)
 }
 
+/// The same of a sound's file.
+pub fn loudness_of(bytes: Arc<[u8]>) -> Option<(f32, u64)> {
+    Some(loudness(Decoder::new(Cursor::new(bytes)).ok()?))
+}
+
 pub fn gain_of(decibels: f32) -> f32 {
     10f32.powf(decibels / 20.)
 }
@@ -128,6 +135,116 @@ enum AudioDone {
     },
 }
 
+/// Reads sounds beside the game.
+#[cfg(not(target_arch = "wasm32"))]
+struct Loader(Sender<AudioJob>, Receiver<AudioDone>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Loader {
+    fn new(vfs: &Arc<Vfs>) -> Self {
+        let (job_tx, job_rx) = mpsc::channel::<AudioJob>();
+        let (done_tx, done_rx) = mpsc::channel::<AudioDone>();
+        let vfs = Arc::clone(vfs);
+        std::thread::spawn(move || {
+            while let Ok(job) = job_rx.recv() {
+                let done = match job {
+                    AudioJob::Sample { key, path } => {
+                        let sample = vfs.read(&path).and_then(|raw| {
+                            let bytes: Arc<[u8]> = raw.into();
+                            let loud = loudness_of(bytes.clone())?;
+                            Some((bytes, loud))
+                        });
+                        AudioDone::Sample { key, sample }
+                    }
+                    AudioJob::Track {
+                        epoch,
+                        path,
+                        duration,
+                        index,
+                        start,
+                    } => {
+                        let bytes = vfs.read(&path).map(Arc::<[u8]>::from);
+                        AudioDone::Track {
+                            epoch,
+                            path,
+                            bytes,
+                            duration,
+                            index,
+                            start,
+                        }
+                    }
+                };
+                if done_tx.send(done).is_err() {
+                    break;
+                }
+            }
+        });
+        Self(job_tx, done_rx)
+    }
+
+    fn ask(&mut self, job: AudioJob) {
+        let _ = self.0.send(job);
+    }
+
+    fn done(&mut self) -> Vec<AudioDone> {
+        self.1.try_iter().collect()
+    }
+}
+
+/// In a browser the page reads them, and another worker listens how loud they are.
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+struct Loader {
+    samples: Vec<(String, std::sync::mpsc::Receiver<crate::browser::Help>)>,
+    tracks: Vec<AudioDone>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl Loader {
+    fn new(_: &Arc<Vfs>) -> Self {
+        Self::default()
+    }
+
+    fn ask(&mut self, job: AudioJob) {
+        match job {
+            AudioJob::Sample { key, path } => {
+                let answer = crate::browser::ask_help("loudness", &path);
+                self.samples.push((key, answer));
+            }
+            AudioJob::Track {
+                epoch,
+                path,
+                duration,
+                index,
+                start,
+            } => self.tracks.push(AudioDone::Track {
+                epoch,
+                path,
+                bytes: Some(Arc::default()),
+                duration,
+                index,
+                start,
+            }),
+        }
+    }
+
+    fn done(&mut self) -> Vec<AudioDone> {
+        let mut done = std::mem::take(&mut self.tracks);
+        self.samples.retain(|(key, answer)| {
+            let Ok(help) = answer.try_recv() else {
+                return true;
+            };
+            let [loud, at] = help.numbers;
+            let key = key.clone();
+            // None is so loud: there is no such sound.
+            let sample = (loud != f32::INFINITY).then(|| (Arc::default(), (loud, at as u64)));
+            done.push(AudioDone::Sample { key, sample });
+            false
+        });
+        done
+    }
+}
+
 struct QueuedEffect {
     path: String,
     gain: f32,
@@ -137,11 +254,10 @@ struct QueuedEffect {
 }
 
 pub struct Sound {
-    sink: Option<MixerDeviceSink>,
+    sink: Option<Speaker>,
     actions: HashMap<(u32, u32, u32), String>,
     cache: HashMap<String, Option<Sample>>,
-    worker_tx: Option<Sender<AudioJob>>,
-    worker_rx: Option<Receiver<AudioDone>>,
+    loader: Option<Loader>,
     pending_samples: HashSet<String>,
     queued_effects: HashMap<String, Vec<QueuedEffect>>,
     music_gen: u64,
@@ -163,64 +279,16 @@ pub struct Sound {
 
 impl Sound {
     pub fn load(vfs: &Arc<Vfs>, map: net::MapId, headless: bool) -> Self {
-        let sink = (!headless)
-            .then(|| DeviceSinkBuilder::open_default_sink().ok())
-            .flatten()
-            .map(|mut sink| {
-                sink.log_on_drop(false);
-                sink
-            });
+        let sink = (!headless).then(Speaker::open).flatten();
         let actions = (vfs.read("ini/ActionSound.ini").filter(|_| sink.is_some()))
             .map(|d| parse_actions(&d))
             .unwrap_or_default();
-        let (worker_tx, worker_rx) = if sink.is_some() {
-            let (job_tx, job_rx) = mpsc::channel::<AudioJob>();
-            let (done_tx, done_rx) = mpsc::channel::<AudioDone>();
-            let vfs = Arc::clone(vfs);
-            std::thread::spawn(move || {
-                while let Ok(job) = job_rx.recv() {
-                    let done = match job {
-                        AudioJob::Sample { key, path } => {
-                            let sample = vfs.read(&path).and_then(|raw| {
-                                let bytes: Arc<[u8]> = raw.into();
-                                let loud = loudness(Decoder::new(Cursor::new(bytes.clone())).ok()?);
-                                Some((bytes, loud))
-                            });
-                            AudioDone::Sample { key, sample }
-                        }
-                        AudioJob::Track {
-                            epoch,
-                            path,
-                            duration,
-                            index,
-                            start,
-                        } => {
-                            let bytes = vfs.read(&path).map(Arc::<[u8]>::from);
-                            AudioDone::Track {
-                                epoch,
-                                path,
-                                bytes,
-                                duration,
-                                index,
-                                start,
-                            }
-                        }
-                    };
-                    if done_tx.send(done).is_err() {
-                        break;
-                    }
-                }
-            });
-            (Some(job_tx), Some(done_rx))
-        } else {
-            (None, None)
-        };
+        let loader = sink.is_some().then(|| Loader::new(vfs));
         Self {
             sink,
             actions,
             cache: HashMap::new(),
-            worker_tx,
-            worker_rx,
+            loader,
             pending_samples: HashSet::new(),
             queued_effects: HashMap::new(),
             music_gen: 0,
@@ -250,17 +318,20 @@ impl Sound {
         sound
     }
 
-    fn player(&self, source: impl rodio::Source + Send + 'static, volume: f32) -> Option<Player> {
-        let player = Player::connect_new(self.sink.as_ref()?.mixer());
-        player.set_volume(volume);
-        player.append(source);
-        Some(player)
+    fn player(&self, clip: Clip, volume: f32) -> Option<Player> {
+        self.sink.as_ref()?.play(clip, volume)
     }
 
     fn looped(&self, vfs: &Vfs, path: &str, volume: f32) -> Option<Player> {
         self.sink.as_ref()?;
-        let source = Decoder::new_looped(Cursor::new(vfs.read(path)?)).ok()?;
-        self.player(source, volume)
+        let bytes = if cfg!(target_arch = "wasm32") {
+            Arc::default()
+        } else {
+            vfs.read(path)?.into()
+        };
+        let looped = true;
+        let clip = Clip::new(path, bytes);
+        self.player(Clip { looped, ..clip }, volume)
     }
 
     pub fn levels(&mut self, prefs: &Preferences) {
@@ -300,12 +371,7 @@ impl Sound {
     }
 
     fn drain_loaded(&mut self) {
-        let mut ready = Vec::new();
-        if let Some(rx) = &self.worker_rx {
-            while let Ok(done) = rx.try_recv() {
-                ready.push(done);
-            }
-        }
+        let ready = self.loader.as_mut().map(Loader::done).unwrap_or_default();
         for done in ready {
             match done {
                 AudioDone::Sample { key, sample } => {
@@ -333,10 +399,10 @@ impl Sound {
                         continue;
                     }
                     let Some(bytes) = bytes else { continue };
-                    let Ok(source) = Decoder::new(Cursor::new(bytes)) else {
+                    let Some(player) = self.player(Clip::new(&path, bytes), 0.0) else {
                         continue;
                     };
-                    self.music = self.player(source, 0.0);
+                    self.music = Some(player);
                     self.track = Some(Track::Playing {
                         start,
                         duration,
@@ -350,9 +416,9 @@ impl Sound {
 
     fn request_sample(&mut self, key: String, path: &str) {
         if self.pending_samples.insert(key.clone())
-            && let Some(tx) = &self.worker_tx
+            && let Some(loader) = &mut self.loader
         {
-            let _ = tx.send(AudioJob::Sample {
+            loader.ask(AudioJob::Sample {
                 key,
                 path: path.to_owned(),
             });
@@ -391,10 +457,13 @@ impl Sound {
             && *playing == path
         {
             player.set_volume(volume);
-        } else if let Ok(source) = Decoder::new_looped(Cursor::new(bytes)) {
-            let start = std::time::Duration::from_millis((at * 100).saturating_sub(300));
-            let source = source.skip_duration(start);
-            self.wind = self.player(source, volume).map(|p| (path, p));
+        } else {
+            let clip = Clip {
+                looped: true,
+                skip: (at * 100).saturating_sub(300),
+                ..Clip::new(path, bytes)
+            };
+            self.wind = self.player(clip, volume).map(|p| (path, p));
         }
     }
 
@@ -437,16 +506,16 @@ impl Sound {
         delay_ms: u64,
     ) {
         let gain = gain.min(gain_of(LOUDEST - *loud)) * share;
-        if let Ok(source) = Decoder::new(Cursor::new(bytes.clone())) {
-            let source = source
-                .skip_duration(std::time::Duration::from_millis(Self::silence(path)))
-                .speed(speed)
-                .amplify(gain)
-                .delay(std::time::Duration::from_millis(delay_ms));
-            self.playing.retain(|(.., player)| !player.empty());
-            let player = self.player(source, self.effects_gain);
-            (self.playing).extend(player.map(|p| (path.to_owned(), share < 1.0, None, p)));
-        }
+        self.playing.retain(|(.., player)| !player.empty());
+        let clip = Clip {
+            skip: Self::silence(path),
+            delay: delay_ms,
+            speed,
+            gain,
+            ..Clip::new(path, bytes.clone())
+        };
+        let player = self.player(clip, self.effects_gain);
+        (self.playing).extend(player.map(|p| (path.to_owned(), share < 1.0, None, p)));
     }
 
     /// `share` is how much of it is heard from where it plays.
@@ -679,8 +748,8 @@ impl Sound {
         self.music_gen = self.music_gen.wrapping_add(1);
         self.music = None;
         self.track = None;
-        if let Some(tx) = &self.worker_tx {
-            let _ = tx.send(AudioJob::Track {
+        if let Some(loader) = &mut self.loader {
+            loader.ask(AudioJob::Track {
                 epoch: self.music_gen,
                 path: path.to_owned(),
                 duration,

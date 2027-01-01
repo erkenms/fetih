@@ -52,6 +52,8 @@ struct Site {
     /// By [`Lang`].
     guide: [guide::Guide; 2],
     db: PathBuf,
+    /// Where the game in a browser finds the server: a WebSocket's address.
+    socket: String,
     files: files::Files,
     /// What each network has left of each limit, by how many times the limit it may do.
     tries: Mutex<HashMap<(Limit, IpAddr, u32), (Instant, f64)>>,
@@ -80,6 +82,7 @@ fn main() -> Result<()> {
         words: Default::default(),
         guide: Default::default(),
         db: store::DEFAULT_DB.into(),
+        socket: format!("ws://127.0.0.1:{}", net::PORT),
         files: files::Files::default(),
         tries: Mutex::default(),
         ranked: Mutex::default(),
@@ -98,9 +101,10 @@ fn main() -> Result<()> {
             "--db" => site.db = value.into(),
             "--root" => site.root = value.into(),
             "--sheet" => sheet = value.into(),
+            "--socket" => site.socket = value,
             "--bind" => addr = value,
             _ => bail!(
-                "unknown flag {flag}\nflags: --db FILE --root DIR --sheet DIR --bind ADDR:PORT"
+                "unknown flag {flag}\nflags: --db FILE --root DIR --sheet DIR --socket URL --bind ADDR:PORT"
             ),
         }
     }
@@ -296,6 +300,14 @@ fn guarded(reply: Reply) -> Reply {
         .with_header(header("X-Content-Type-Options", "nosniff"))
         .with_header(header("X-Frame-Options", "DENY"))
         .with_header(header("Referrer-Policy", "same-origin"))
+}
+
+/// For the game's page and its workers, which share memory: a browser allows that only to a page
+/// that lets in nothing of others.
+fn isolated(reply: Reply) -> Reply {
+    reply
+        .with_header(header("Cross-Origin-Opener-Policy", "same-origin"))
+        .with_header(header("Cross-Origin-Embedder-Policy", "require-corp"))
 }
 
 /// What the Cloudflare Tunnel (`cloudflared` on this machine) says of a request in the header
@@ -560,6 +572,10 @@ impl Site {
                 | "figures.js"
                 | "items.js"
                 | "sheet-worker.js"
+                | "game-files.js"
+                | "play.js"
+                | "play-worker.js"
+                | "play-socket.js"
                 | "robots.txt"
                 | "sitemap.txt"
         ) {
@@ -575,7 +591,13 @@ impl Site {
                 }
                 Response::from_data(bytes).with_header(header("Content-Type", mime))
             }
-            Ok(bytes) => Response::from_data(bytes).with_header(header("Content-Type", mime)),
+            Ok(bytes) => {
+                let reply = Response::from_data(bytes).with_header(header("Content-Type", mime));
+                match name.starts_with("play") {
+                    true => isolated(reply),
+                    false => reply,
+                }
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => text(404, ""),
             Err(e) => return Err(e.into()),
         }))
@@ -817,22 +839,27 @@ impl Site {
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),
-            version => self.files.version,
+            version => self.files.version, socket => self.socket,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
             email => account.map(|a| a.1)
         })?;
-        Ok(Response::from_string(html)
+        let reply = Response::from_string(html)
             .with_status_code(status)
             .with_header(header("Content-Language", lang.code()))
             .with_header(header("Content-Type", "text/html; charset=utf-8"))
             .with_header(header("Cache-Control", "no-store"))
             .with_header(header(
                 "Content-Security-Policy",
-                "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'",
-            )))
+                "default-src 'self'; img-src 'self' data:; media-src blob:; frame-ancestors 'none'; form-action 'self'",
+            ));
+        Ok(if page == "play" {
+            isolated(reply)
+        } else {
+            reply
+        })
     }
 }
 
@@ -888,6 +915,7 @@ mod tests {
                     guide: read_guide(Path::new(ROOT), &read_words(Path::new(ROOT)).unwrap())
                         .unwrap(),
                     db,
+                    socket: String::new(),
                     files: files::Files::default(),
                     tries: Mutex::default(),
                     ranked: Mutex::default(),

@@ -3,10 +3,11 @@
 //! and local chat history log (`0-218`).
 
 use std::collections::HashMap;
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path::PathBuf;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
+#[cfg(target_arch = "wasm32")]
+use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::friends::{Friends, LIST_KEY};
 use super::*;
@@ -302,7 +303,7 @@ impl PmUi {
     /// Configures per-hero local files (blacklist and chat logs) and loads saved blacklist.
     pub fn keep_in(&mut self, blacklist_file: PathBuf, log_dir: PathBuf) {
         self.blacklist.clear();
-        if let Ok(text) = std::fs::read_to_string(&blacklist_file) {
+        if let Some(text) = data::files::read(&blacklist_file) {
             for name in text.lines().map(str::trim) {
                 if !name.is_empty()
                     && self.blacklist.len() < BLACKLIST_MAX
@@ -335,12 +336,7 @@ impl PmUi {
         let Some(path) = self.log_path(contact) else {
             return;
         };
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
-            let _ = writeln!(file, "{}", log_row(line));
-        }
+        let _ = data::files::append(&path, &(log_row(line) + "\n"));
     }
 
     /// Changes what is kept of `contact`, in its file and where the history shows it.
@@ -362,7 +358,7 @@ impl PmUi {
             let session = self.with(contact).map(|i| &self.sessions[i]);
             return session.map_or_else(Vec::new, |s| s.log.lines.clone());
         };
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let text = data::files::read(&path).unwrap_or_default();
         let read = |row: &str| {
             let mut parts = row.splitn(5, '\t').map(str::to_string);
             Some(PmLine {
@@ -379,11 +375,8 @@ impl PmUi {
 
     fn scan_history_contacts(&self) -> Vec<String> {
         let mut names: Vec<String> = self.sessions.iter().map(|s| s.name.clone()).collect();
-        if let Some(dir) = &self.log_dir
-            && let Ok(entries) = std::fs::read_dir(dir)
-        {
-            for entry in entries.flatten() {
-                let path = entry.path();
+        if let Some(dir) = &self.log_dir {
+            for path in data::files::list(dir) {
                 if path.extension().and_then(|s| s.to_str()) != Some("log") {
                     continue;
                 }
@@ -401,7 +394,7 @@ impl PmUi {
 
     fn delete_log(&self, contact: &str) {
         if let Some(path) = self.log_path(contact) {
-            let _ = std::fs::remove_file(path);
+            data::files::remove(&path);
         }
     }
 

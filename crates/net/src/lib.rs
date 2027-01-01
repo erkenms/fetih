@@ -477,6 +477,8 @@ pub struct Brief {
     pub profession: u8,
     pub level: u32,
     pub look: Look,
+    /// Where it was left.
+    pub map: MapId,
     /// In how many days it is deleted, if its player asked for that.
     pub leaves: Option<u32>,
 }

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Fetih Online</title>
+  <link rel="icon" href="/art/account.png">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body class="play" data-version="{{ version }}" data-socket="{{ socket }}">
+  <canvas></canvas>
+  <p role="status">{{ t.play_loading }}</p>
+  <p role="alert" hidden>{{ t.play_failed }} <a href="/download">{{ t.download_client }}</a></p>
+  <script type="module" src="/play.js?{{ version }}"></script>
+</body>
+</html>

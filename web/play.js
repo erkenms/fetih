@@ -1,0 +1,308 @@
+// The game's page: it lends the game a canvas, tells it what the player does, and has the
+// speakers, the pointer's pictures and the files the game keeps. The game runs in a worker.
+const { version, socket } = document.body.dataset;
+const canvas = document.querySelector("canvas");
+const files = `${location.origin}/game/${version}/`;
+const KEPT = "fetih/";
+
+const script = name => new Worker(`/${name}.js?${version}`, { type: "module" });
+
+let playing = false;
+
+function fail() {
+  document.querySelector("[role=status]").hidden = true;
+  document.querySelector("[role=alert]").hidden = false;
+  canvas.hidden = true;
+  playing = false;
+  for (const sound of sounds.values()) sound.stop();
+}
+
+// What is heard.
+
+const speakers = new AudioContext();
+const sounds = new Map();
+const heard = new Map();
+const isMusic = path => path.endsWith(".mp3");
+
+async function bytesOf(path) {
+  const answer = await fetch(`${files}file/${encodeURI(path)}.bin`);
+  if (!answer.ok) throw new Error(`no ${path}`);
+  return answer.arrayBuffer();
+}
+
+function samples(path) {
+  if (!heard.has(path)) {
+    heard.set(path, bytesOf(path).then(bytes => speakers.decodeAudioData(bytes)));
+  }
+  return heard.get(path);
+}
+
+function play({ id, path, looped, skip, delay, speed, gain, volume }) {
+  const loud = new GainNode(speakers, { gain: gain * volume });
+  loud.connect(speakers.destination);
+  const due = speakers.currentTime + delay / 1000;
+  const sound = { gain, loud, stopped: false, stop() { this.stopped = true; loud.disconnect(); } };
+  sounds.set(id, sound);
+  const ended = () => {
+    if (!sounds.delete(id)) return;
+    sound.stop();
+    say("ended", id);
+  };
+  const begin = isMusic(path) ? async () => {
+    // Unpacked whole, a song would take a hundred megabytes.
+    const song = new Audio(URL.createObjectURL(new Blob([await bytesOf(path)], { type: "audio/mpeg" })));
+    if (sound.stopped) return URL.revokeObjectURL(song.src);
+    song.loop = looped;
+    song.onended = ended;
+    speakers.createMediaElementSource(song).connect(loud);
+    sound.stop = () => {
+      sound.stopped = true;
+      song.pause();
+      loud.disconnect();
+      URL.revokeObjectURL(song.src);
+    };
+    sound.start = () => song.play().catch(() => {});
+    sound.start();
+  } : async () => {
+    const buffer = await samples(path);
+    if (sound.stopped) return;
+    const source = new AudioBufferSourceNode(speakers, { buffer, loop: looped, playbackRate: speed });
+    source.connect(loud);
+    source.onended = ended;
+    source.start(Math.max(due, speakers.currentTime), skip / 1000);
+    sound.stop = () => {
+      sound.stopped = true;
+      source.onended = null;
+      source.stop();
+      loud.disconnect();
+    };
+  };
+  begin().catch(error => {
+    console.warn(path, error);
+    ended();
+  });
+}
+
+// A browser lets a page be heard once the player has touched it.
+function wake() {
+  if (speakers.state === "running") return;
+  speakers.resume().then(() => {
+    for (const sound of sounds.values()) sound.start?.();
+  });
+}
+
+// What the game asks for.
+
+const pointers = new Map();
+let pointed = "", shown = true;
+function point() {
+  canvas.style.cursor = shown ? pointers.get(pointed) ?? "default" : "none";
+}
+
+const asked = {
+  ready() {
+    document.querySelector("[role=status]").hidden = true;
+    begin();
+  },
+  failed: fail,
+  play,
+  volume({ id, volume }) {
+    const sound = sounds.get(id);
+    sound?.loud.gain.setTargetAtTime(sound.gain * volume, speakers.currentTime, 0.01);
+  },
+  stop({ id }) {
+    sounds.get(id)?.stop();
+    sounds.delete(id);
+  },
+  keep({ file, text }) {
+    try {
+      if (text === undefined) localStorage.removeItem(KEPT + file);
+      else localStorage.setItem(KEPT + file, text);
+    } catch (error) {
+      console.warn(file, error);
+    }
+  },
+  pointer({ how }) {
+    const [kind, frame, x, y, hex] = how.split(" ");
+    const png = String.fromCharCode(...hex.match(/../g).map(b => parseInt(b, 16)));
+    pointers.set(`${kind} ${frame}`, `url(data:image/png;base64,${btoa(png)}) ${x} ${y}, default`);
+    point();
+  },
+  point({ how }) {
+    pointed = how;
+    point();
+  },
+  cursor({ how }) {
+    shown = !!how;
+    point();
+  },
+  full({ how }) {
+    if (!how) return document.exitFullscreen().catch(() => {});
+    // In full screen some browsers give the game even the keys that close a tab.
+    document.documentElement.requestFullscreen()
+      .then(() => navigator.keyboard?.lock?.(), () => say("resize", size()));
+  },
+  open({ how }) {
+    open(how, "_blank", "noopener");
+  },
+  leave() {
+    playing = false;
+    location.assign("/");
+  },
+  call() {
+    document.title = "(!) Fetih Online";
+  },
+  rumble({ how }) {
+    const [strongMagnitude, weakMagnitude] = [0.9 * how, 0.6 * how];
+    touched()?.vibrationActuator
+      ?.playEffect("dual-rumble", { duration: 180, strongMagnitude, weakMagnitude })
+      .catch(() => {});
+  },
+};
+
+// What the player does.
+
+const say = (what, how) => worker.postMessage([what, how]);
+const scale = () => devicePixelRatio;
+const size = () => [
+  Math.round(innerWidth * scale()),
+  Math.round(innerHeight * scale()),
+  !!document.fullscreenElement,
+];
+
+let held = 0;
+const down = new Set();
+function modifiers(event) {
+  // AltGr, which types, says that it is Ctrl and Alt.
+  const typing = event.getModifierState("AltGraph");
+  const now = event.shiftKey | (event.ctrlKey && !typing) << 1 | (event.altKey && !typing) << 2
+    | event.metaKey << 3;
+  if (now !== held) say("modifiers", held = now);
+}
+
+function text(event) {
+  if (event.key === "Dead" || [...event.key].length !== 1) return;
+  const typing = event.getModifierState("AltGraph");
+  return (event.ctrlKey || event.metaKey) && !typing ? undefined : event.key;
+}
+
+function begin() {
+  const resize = () => say("resize", size());
+  addEventListener("resize", resize);
+  document.addEventListener("fullscreenchange", resize);
+  const focus = () => {
+    document.title = "Fetih Online";
+    say("focus", true);
+  };
+  addEventListener("focus", focus);
+  addEventListener("blur", () => {
+    down.clear();
+    held = 0;
+    say("focus", false);
+  });
+  document.addEventListener("visibilitychange", () => say("hide", document.hidden));
+
+  const at = event => say("move", [event.clientX * scale(), event.clientY * scale()]);
+  addEventListener("mousemove", at);
+  document.addEventListener("mouseleave", event => event.buttons || say("leave"));
+  addEventListener("mousedown", event => {
+    event.preventDefault();
+    wake();
+    window.focus();
+    modifiers(event);
+    at(event);
+    say("button", [event.button, true]);
+  });
+  addEventListener("mouseup", event => {
+    event.preventDefault();
+    say("button", [event.button, false]);
+  });
+  addEventListener("contextmenu", event => event.preventDefault());
+  addEventListener("wheel", event => {
+    event.preventDefault();
+    const [x, y] = [-event.deltaX, -event.deltaY];
+    // Two fingers on a trackpad come as a wheel with a Ctrl that no one holds.
+    const pinch = event.ctrlKey && !down.has("ControlLeft") && !down.has("ControlRight");
+    if (!pinch) modifiers(event);
+    const notches = event.wheelDeltaY / 120;
+    if (pinch) say("wheel", [0, y, false, true]);
+    else if (event.deltaMode) say("wheel", [x / 3, y / 3, true, false]);
+    else if (notches && Number.isInteger(notches) && Math.abs(y) >= 50) say("wheel", [0, notches, true, false]);
+    else say("wheel", [x * scale(), y * scale(), false, false]);
+  }, { passive: false });
+
+  addEventListener("keydown", event => {
+    wake();
+    modifiers(event);
+    down.add(event.code);
+    // The browser's own full screen, and its tools; and pasting comes as an event of its own.
+    if (event.code === "F11" || event.metaKey && event.altKey) return;
+    if (event.code === "KeyV" && (event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    say("key", [event.code, text(event), true, event.repeat]);
+  });
+  addEventListener("keyup", event => {
+    modifiers(event);
+    down.delete(event.code);
+    say("key", [event.code, undefined, false, false]);
+  });
+  addEventListener("paste", event => {
+    event.preventDefault();
+    say("key", ["KeyV", event.clipboardData.getData("text/plain"), true, false]);
+  });
+  // Ctrl+W casts in the game, and closes the tab.
+  addEventListener("beforeunload", event => playing && event.preventDefault());
+  playing = true;
+
+  resize();
+  say("focus", document.hasFocus());
+  if (document.hidden) say("hide", true);
+  requestAnimationFrame(pads);
+}
+
+// The controller last touched.
+let chosen, told = "";
+const touched = () => navigator.getGamepads()[chosen];
+function pads() {
+  requestAnimationFrame(pads);
+  const all = navigator.getGamepads().filter(pad => pad?.connected && pad.mapping === "standard");
+  const used = pad => pad.buttons.some(b => b.pressed) || pad.axes.some(a => Math.abs(a) > 0.5);
+  const mine = all.find(pad => pad.index === chosen);
+  if (!mine || !used(mine)) chosen = all.find(used)?.index ?? mine?.index;
+  const pad = all.find(pad => pad.index === chosen);
+  const family = /054c/i.test(pad?.id) ? 1 : /057e/i.test(pad?.id) ? 2 : 0;
+  const pressed = (b, i) => b.pressed || (i === 6 || i === 7) && b.value > 0.35;
+  const buttons = pad?.buttons.slice(0, 16).reduce((all, b, i) => all | pressed(b, i) << i, 0) ?? 0;
+  const now = [family, buttons, pad ? pad.axes.slice(0, 4) : []];
+  if (told !== (told = JSON.stringify(now))) say("pad", now);
+}
+
+// The workers. Each pair that speaks has a line of its own: the game may be waiting.
+
+let worker;
+if (!navigator.gpu || !crossOriginIsolated) fail();
+else {
+  worker = script("play-worker");
+  worker.onmessage = ({ data }) => asked[data.what](data);
+  worker.onerror = fail;
+  const sockets = new MessageChannel();
+  script("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
+  const helpers = [0, 1].map(() => {
+    const { port1, port2 } = new MessageChannel();
+    script("play-worker").postMessage({ files, help: port2 }, [port2]);
+    return port1;
+  });
+  const kept = Object.entries(localStorage)
+    .filter(([name]) => name.startsWith(KEPT))
+    .map(([name, text]) => [name.slice(KEPT.length), text]);
+  if (!kept.some(([file]) => file === "language")) kept.push(["language", document.documentElement.lang]);
+  const server = new URL(socket, location);
+  server.protocol = server.protocol.replace("http", "ws");
+  [canvas.width, canvas.height] = size();
+  const lent = canvas.transferControlToOffscreen();
+  const ports = [sockets.port1, ...helpers];
+  worker.postMessage(
+    { files, canvas: lent, kept, web: location.origin, socket: server.href, ports },
+    [lent, ...ports],
+  );
+}

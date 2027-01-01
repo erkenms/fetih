@@ -1,6 +1,6 @@
-//! The game's files a hero's page is drawn from in the browser: `/game/VERSION/` has the program
-//! (`crates/sheet`), and what `tq::Vfs::web` asks for. A version's files never change, so they
-//! are kept for good.
+//! The game's files for a browser: `/game/VERSION/` has the programs that draw a hero's page
+//! (`crates/sheet`) and run the whole game (`crates/play`), and what `tq::Vfs::web` asks for. A
+//! version's files never change, so they are kept for good.
 use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
@@ -45,8 +45,17 @@ impl Files {
             Vfs::default()
         });
         let mut all = DefaultHasher::new();
-        let scripts =
-            ["profile.js", "figures.js", "items.js", "sheet-worker.js"].map(|name| web.join(name));
+        let scripts = [
+            "profile.js",
+            "figures.js",
+            "items.js",
+            "sheet-worker.js",
+            "game-files.js",
+            "play.js",
+            "play-worker.js",
+            "play-socket.js",
+        ]
+        .map(|name| web.join(name));
         for file in program(sheet).iter().chain(&scripts) {
             std::fs::read(file).unwrap_or_default().hash(&mut all);
         }
@@ -74,15 +83,17 @@ impl Files {
 
     pub fn answer(&self, path: &str, compress: bool) -> Option<Reply> {
         let (version, path) = path.split_once('/')?;
-        if version != self.version {
+        // A page opened before the last deployment goes on with the game's files, but may not mix
+        // programs.
+        if version != self.version && !path.contains('/') {
             return None;
         }
         let path = percent_encoding::percent_decode_str(path)
             .decode_utf8()
             .ok()?;
         let mime = match &*path {
-            "sheet.js" => "text/javascript",
-            "sheet_bg.wasm.bin" => "application/wasm",
+            "sheet.js" | "play.js" => "text/javascript",
+            "sheet_bg.wasm.bin" | "play_bg.wasm.bin" => "application/wasm",
             _ => "application/octet-stream",
         };
         let mut reply = if compress {
@@ -102,10 +113,12 @@ impl Files {
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         Some(match path.split_once('/') {
             None => {
-                let [script, code] = program(&self.sheet);
+                let [script, code, game, game_code] = program(&self.sheet);
                 let file = match path {
                     "sheet.js" => script,
                     "sheet_bg.wasm.bin" => code,
+                    "play.js" => game,
+                    "play_bg.wasm.bin" => game_code,
                     _ => return None,
                 };
                 std::fs::read(file).ok()?
@@ -116,6 +129,7 @@ impl Files {
                 match kind {
                     "file" => self.pack.read(path)?,
                     "copy" => self.pack.hd(path)?.to_bytes(),
+                    "small" => self.pack.hd(path)?.to_small_bytes()?,
                     _ => return None,
                 }
             }
@@ -213,8 +227,8 @@ fn hash_files(dir: &Path, all: &mut DefaultHasher) {
     }
 }
 
-fn program(sheet: &Path) -> [PathBuf; 2] {
-    ["sheet.js", "sheet_bg.wasm"].map(|name| sheet.join(name))
+fn program(sheet: &Path) -> [PathBuf; 4] {
+    ["sheet.js", "sheet_bg.wasm", "play.js", "play_bg.wasm"].map(|name| sheet.join(name))
 }
 
 #[cfg(test)]
