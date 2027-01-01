@@ -119,7 +119,6 @@ pub struct Art {
 
 impl Art {
     /// The names of all the effects it is shown with.
-    #[cfg(target_arch = "wasm32")]
     pub fn effects(&self) -> impl Iterator<Item = &str> {
         let units = self.terrain_units.iter().chain(&self.miss);
         [

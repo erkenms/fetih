@@ -1377,7 +1377,12 @@ impl Game {
             let mut moves: Vec<u32> = online::MOVES.into_iter().chain(casts).collect();
             moves.sort_unstable();
             moves.dedup();
-            game.online.read_ahead(&game.db, hero, moves);
+            let shows = (game.ui.magics.values().flat_map(|magic| &magic.ranks))
+                .flat_map(|rank| rank.art.effects().map(str::to_owned))
+                .collect();
+            let effects = game.effects.reader(&game.vfs);
+            game.online
+                .read_ahead(&game.db, effects, hero, moves, shows);
         }
         Ok(game)
     }

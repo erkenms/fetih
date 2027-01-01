@@ -1,4 +1,7 @@
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
@@ -88,6 +91,8 @@ fn worded(texture: &str) -> &str {
 
 struct Scratch {
     cache: HashMap<u32, Option<C3>>,
+    /// Those read ahead and not asked for yet.
+    ready: Arc<Mutex<HashMap<u32, Option<C3>>>>,
     vortex_ptcls: HashMap<(u32, u32), Vec<tq::c3::Ptcl>>,
     /// Tight non-empty cell quads `[x0, y0, x1, y1, u0, v0, u1, v1]` keyed by `(texture, row, mode)`:
     /// `x0..x1` along `right`, `y0..y1` along `up` (each in `[-1, 1]`), `u0..u1, v0..v1` in `[0, 1]`.
@@ -98,14 +103,14 @@ struct Scratch {
 }
 
 pub struct EffectDb {
-    defs: HashMap<String, EffectDef>,
-    objects: HashMap<u64, String>,
+    defs: Arc<HashMap<String, EffectDef>>,
+    objects: Arc<HashMap<u64, String>>,
     textures: dbc::PathTable,
     arrows: HashMap<(u32, u32), ArrowArt>,
     /// `3DFlyingObjEx.ini`: Cross Saber weapon look -> spinning simple object models.
     cross_swords: HashMap<u32, Vec<String>>,
     /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`, with `EffectPartPhy.ini` resolved.
-    role_tables: [HashMap<u64, RoleEffect>; 3],
+    role_tables: Arc<[HashMap<u64, RoleEffect>; 3]>,
     scratch: Scratch,
 }
 
@@ -275,13 +280,14 @@ impl EffectDb {
             }
         }
         Ok(Self {
-            defs,
-            objects,
+            defs: Arc::new(defs),
+            objects: Arc::new(objects),
             textures,
             arrows,
             cross_swords,
-            role_tables,
+            role_tables: Arc::new(role_tables),
             scratch: Scratch {
+                ready: Arc::default(),
                 cache: HashMap::new(),
                 vortex_ptcls: HashMap::new(),
                 cell_bounds: HashMap::new(),
@@ -347,46 +353,44 @@ impl EffectDb {
         depth: Option<f32>,
         now: f64,
     ) {
-        let hi = item_id / 1000;
-        let lo = item_id % 1000;
-        let look_w = look - (look % 1000) + 999;
-        let keys = [
-            role_key(look, action, hi, lo),
-            role_key(look_w, action, hi, lo),
-            role_key(look_w, 9999, hi, lo),
-            role_key(look_w, action, 999, lo),
-            role_key(look_w, action, hi, 999),
-            role_key(look, 9999, hi, lo),
-        ];
-        for table in &self.role_tables {
-            if let Some(eff) = keys.iter().find_map(|k| table.get(k))
-                && !(hi == 899 && eff.name == "killerpattern")
-            {
-                let (p, dummy) = match &eff.attach {
-                    Some((p, d)) => (p.as_str(), Some(d.as_str())),
-                    None => (part, None),
-                };
-                draw_parts(
-                    &self.defs,
-                    &self.objects,
-                    &self.textures,
-                    &mut self.scratch,
-                    vfs,
-                    gfx,
-                    f,
-                    &eff.name,
-                    eff.scale,
-                    parent(p, dummy),
-                    facing_deg,
-                    origin,
-                    role_scale,
-                    depth,
-                    now,
-                    true,
-                    0.0,
-                    1.0,
-                );
-            }
+        for eff in worn_effects(&self.role_tables, (look, action, item_id)) {
+            let (p, dummy) = match &eff.attach {
+                Some((p, d)) => (p.as_str(), Some(d.as_str())),
+                None => (part, None),
+            };
+            draw_parts(
+                &self.defs,
+                &self.objects,
+                &self.textures,
+                &mut self.scratch,
+                vfs,
+                gfx,
+                f,
+                &eff.name,
+                eff.scale,
+                parent(p, dummy),
+                facing_deg,
+                origin,
+                role_scale,
+                depth,
+                now,
+                true,
+                0.0,
+                1.0,
+            );
+        }
+    }
+
+    /// What reads the models of effects on other threads.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn reader(&self, vfs: &Arc<Vfs>) -> Reader {
+        Reader {
+            vfs: Arc::clone(vfs),
+            defs: Arc::clone(&self.defs),
+            objects: Arc::clone(&self.objects),
+            role_tables: Arc::clone(&self.role_tables),
+            ready: Arc::clone(&self.scratch.ready),
+            known: self.scratch.cache.keys().copied().collect(),
         }
     }
 
@@ -438,7 +442,13 @@ impl EffectDb {
         let loop_gap = def.loop_interval as f64;
         let mut active_ms = 0.0f64;
         for part in &def.parts {
-            let Some(c3) = model(&mut self.scratch.cache, &self.objects, vfs, part.effect) else {
+            let Some(c3) = model(
+                &mut self.scratch.cache,
+                &self.scratch.ready,
+                &self.objects,
+                vfs,
+                part.effect,
+            ) else {
                 continue;
             };
             active_ms = active_ms.max(c3.frames() as f64 * interval);
@@ -451,7 +461,13 @@ impl EffectDb {
         let def = def_of(&self.defs, name)?;
         let interval = def.frame_interval.max(1) as f64;
         let part = def.parts.first()?;
-        let c3 = model(&mut self.scratch.cache, &self.objects, vfs, part.effect)?;
+        let c3 = model(
+            &mut self.scratch.cache,
+            &self.scratch.ready,
+            &self.objects,
+            vfs,
+            part.effect,
+        )?;
         let motion = c3.motions.first()?;
         let frame = (age / interval).max(0.0) as f32;
         let mut pose = Vec::new();
@@ -614,6 +630,7 @@ impl EffectDb {
 
         let Scratch {
             cache,
+            ready,
             vortex_ptcls,
             cell_bounds,
             verts,
@@ -628,7 +645,7 @@ impl EffectDb {
             };
             let tex = worded(tex);
             gfx.texture_size(tex);
-            let Some(c3) = model(cache, &self.objects, vfs, part.effect) else {
+            let Some(c3) = model(cache, ready, &self.objects, vfs, part.effect) else {
                 continue;
             };
             let active_ms = c3.frames() as f64 * interval;
@@ -912,7 +929,13 @@ fn draw_parts(
         };
         let tex = worded(tex);
         gfx.texture_size(tex);
-        let Some(c3) = model(&mut scratch.cache, objects, vfs, part.effect) else {
+        let Some(c3) = model(
+            &mut scratch.cache,
+            &scratch.ready,
+            objects,
+            vfs,
+            part.effect,
+        ) else {
             continue;
         };
         let active_ms = c3.frames() as f64 * interval;
@@ -1261,15 +1284,82 @@ fn compute_tight_cells(vfs: &Vfs, tex_path: &str, row: u32, mode: u8) -> Vec<[f3
 }
 
 /// A part's model, read the first time it is asked for.
+/// The effects that an item shows on who wears it, `(look, action, item)`.
+fn worn_effects(
+    tables: &[HashMap<u64, RoleEffect>; 3],
+    (look, action, item): (u32, u32, u32),
+) -> impl Iterator<Item = &RoleEffect> {
+    let hi = item / 1000;
+    let lo = item % 1000;
+    let look_w = look - (look % 1000) + 999;
+    let keys = [
+        role_key(look, action, hi, lo),
+        role_key(look_w, action, hi, lo),
+        role_key(look_w, 9999, hi, lo),
+        role_key(look_w, action, 999, lo),
+        role_key(look_w, action, hi, 999),
+        role_key(look, 9999, hi, lo),
+    ];
+    tables.iter().filter_map(move |table| {
+        let effect = keys.iter().find_map(|key| table.get(key))?;
+        (hi != 899 || effect.name != "killerpattern").then_some(effect)
+    })
+}
+
+/// Reads the models of effects before they are shown, so that no frame waits for them.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
+pub struct Reader {
+    vfs: Arc<Vfs>,
+    defs: Arc<HashMap<String, EffectDef>>,
+    objects: Arc<HashMap<u64, String>>,
+    role_tables: Arc<[HashMap<u64, RoleEffect>; 3]>,
+    ready: Arc<Mutex<HashMap<u32, Option<C3>>>>,
+    known: HashSet<u32>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Reader {
+    pub fn read(&mut self, name: &str) {
+        for part in def_of(&self.defs, name).iter().flat_map(|def| &def.parts) {
+            if self.known.insert(part.effect) {
+                let path = self.objects.get(&u64::from(part.effect));
+                let model = path.and_then(|path| read(&self.vfs, path));
+                self.ready.lock().unwrap().insert(part.effect, model);
+            }
+        }
+    }
+
+    /// Those of what `look` wears, in each of `actions`.
+    pub fn read_worn(&mut self, look: &net::Look, actions: &[u32]) {
+        let tables = Arc::clone(&self.role_tables);
+        for item in [Some(look.armor), look.right, look.left]
+            .into_iter()
+            .flatten()
+        {
+            for &action in actions {
+                for effect in worn_effects(&tables, (look.body, action, item)) {
+                    self.read(&effect.name);
+                }
+            }
+        }
+    }
+}
+
+fn read(vfs: &Vfs, path: &str) -> Option<C3> {
+    C3::parse(&vfs.read(path)?).ok()
+}
+
 fn model<'a>(
     cache: &'a mut HashMap<u32, Option<C3>>,
+    ready: &Mutex<HashMap<u32, Option<C3>>>,
     objects: &HashMap<u64, String>,
     vfs: &Vfs,
     part: u32,
 ) -> Option<&'a C3> {
     let model = cache.entry(part).or_insert_with(|| {
-        let bytes = vfs.read(objects.get(&u64::from(part))?)?;
-        C3::parse(&bytes).ok()
+        let ready = ready.lock().unwrap().remove(&part);
+        ready.unwrap_or_else(|| read(vfs, objects.get(&u64::from(part))?))
     });
     model.as_ref()
 }
