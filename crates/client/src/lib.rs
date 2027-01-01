@@ -255,7 +255,7 @@ enum Target {
 
 /// The minimap being made.
 #[cfg(not(target_arch = "wasm32"))]
-type Baking = Receiver<tq::tex::Rgba>;
+type Baking = Receiver<gfx::Levels>;
 #[cfg(target_arch = "wasm32")]
 type Baking = Receiver<browser::Help>;
 
@@ -7017,11 +7017,11 @@ impl Game {
         if let Some(rx) = &self.minimap {
             if let Ok(img) = rx.try_recv() {
                 #[cfg(target_arch = "wasm32")]
-                let img = img.picture();
+                let img = img.picture().map(|img| gfx::Levels::rgba(&img));
                 #[cfg(not(target_arch = "wasm32"))]
                 let img = Some(img);
                 match img {
-                    Some(img) => gfx.upload("minimap", &img),
+                    Some(img) => gfx.upload_levels("minimap", &img),
                     None => gfx.remove("minimap"),
                 }
                 self.minimap = None;
@@ -8570,7 +8570,8 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Baking {
         world.minimap_bridges(),
     );
     std::thread::spawn(move || {
-        let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles, tile_px, &bridges));
+        let small = world::bake_minimap(&vfs, tw, th, &tiles, tile_px, &bridges);
+        let _ = tx.send(gfx::Levels::rgba(&small));
     });
     rx
 }
