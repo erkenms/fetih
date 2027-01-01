@@ -1216,12 +1216,17 @@ impl World {
             } => {
                 if self.playing(&name, 0).is_none() {
                     let done = match self.db.leave(&name, account, leaves) {
-                        Ok(()) => log::info("hero_leaves").with("leaves", leaves),
+                        Ok(true) => Some(log::info("hero_leaves").with("leaves", leaves)),
+                        // It isn't this player's.
+                        Ok(false) => None,
                         Err(e) => {
-                            log::error("save_failed", format!("{e:#}")).with("what", "leaves")
+                            let failed = log::error("save_failed", format!("{e:#}"));
+                            Some(failed.with("what", "leaves"))
                         }
                     };
-                    done.account(account).hero(&name).send();
+                    if let Some(done) = done {
+                        done.account(account).hero(&name).send();
+                    }
                 }
                 let _ = reply.send(());
             }
@@ -1913,8 +1918,11 @@ impl World {
         if names.is_empty() {
             return Ok(());
         }
-        for name in &names {
-            log::info("hero_deleted").hero(name).send();
+        for (name, account) in &names {
+            log::info("hero_deleted")
+                .account(*account)
+                .hero(name)
+                .send();
             self.away.remove(name);
             self.arena.forget(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
@@ -4484,13 +4492,19 @@ impl World {
                     net::GHOST_CHAT if !p.dead() => return,
                     _ => channel,
                 };
-                let mut chat = p.logs(log::info("chat"));
-                if !to.is_empty() {
-                    chat = chat.other(&to);
+                let chat = p.logs(log::info("chat"));
+                let chat = match channel {
+                    net::WHISPER_CHAT => self.playing(&to, conn).map(|_| chat.other(&to)),
+                    net::TEAM_CHAT => p.team.map(|_| chat),
+                    net::TALK_CHAT | net::GHOST_CHAT | net::WORLD_CHAT => Some(chat),
+                    _ => None,
+                };
+                // What nobody can hear isn't kept.
+                if let Some(chat) = chat {
+                    chat.with("channel", record::channel(channel))
+                        .with("text", body.as_str())
+                        .send();
                 }
-                chat.with("channel", record::channel(channel))
-                    .with("text", body.as_str())
-                    .send();
                 let said = Down::Said {
                     channel,
                     from: p.hero.name.clone(),
@@ -5279,23 +5293,19 @@ impl World {
             return;
         }
         let acted = p.logs(log::info("moderated")).other(name);
-        match &act {
-            net::Moderation::Mute { minutes, .. } => acted.with("mute_minutes", *minutes),
-            net::Moderation::Kick { .. } => acted.with("kicked", true),
-            net::Moderation::Ban { banned, .. } => acted.with("banned", *banned),
-        }
-        .send();
         match act {
             net::Moderation::Mute { name, minutes } => {
                 let minutes = minutes.min(net::MUTE_MINUTES);
                 let until = self.now() + f64::from(minutes) * 60_000.0;
                 if let Err(e) = self.db.mute(account, until) {
                     log::error("save_failed", format!("{e:#}"))
+                        .account(account)
                         .hero(&name)
                         .with("what", "mute")
                         .send();
                     return;
                 }
+                acted.with("mute_minutes", minutes).send();
                 let line = match minutes {
                     0 => Line::new("unmuted"),
                     _ => Line::new("muted").with(Arg::Number(minutes)),
@@ -5316,6 +5326,7 @@ impl World {
                     p.refuse(Line::new("whisper_offline").with(Arg::Name(name)));
                     return;
                 };
+                acted.with("kicked", true).send();
                 self.players[&other].tell(Down::Refused("kicked".into()));
                 self.depart(other);
                 let told = Line::new("kick_done").with(Arg::Name(name));
@@ -5333,11 +5344,13 @@ impl World {
                 };
                 if let Err(e) = self.db.set_role(account, role) {
                     log::error("save_failed", format!("{e:#}"))
+                        .account(account)
                         .hero(&name)
                         .with("what", "ban")
                         .send();
                     return;
                 }
+                acted.with("banned", banned).send();
                 self.tick_roles();
                 let key = if banned { "ban_done" } else { "unban_done" };
                 self.players[&id].tell(Down::Notice(Line::new(key).with(Arg::Name(name))));

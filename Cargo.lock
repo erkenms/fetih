@@ -4084,6 +4084,7 @@ dependencies = [
  "flate2",
  "form_urlencoded",
  "image",
+ "libc",
  "minijinja",
  "net",
  "percent-encoding",

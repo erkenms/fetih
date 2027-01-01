@@ -22,9 +22,13 @@ pub fn send(key: &str, to: &str, subject: &str, text: String) {
             Ok(_) => {}
             Err(ureq::Error::Status(status, reply)) => {
                 let why = reply.into_string().unwrap_or_default();
-                // It may name the address, which the log never does.
-                eprintln!("sending a mail: {why}");
-                log::error("mail_failed", status).send();
+                // It may name an address, which the log never does.
+                let words = why.split_whitespace().map(|word| match word.contains('@') {
+                    true => "(address)",
+                    false => word,
+                });
+                let why = words.collect::<Vec<_>>().join(" ");
+                log::error("mail_failed", why).with("status", status).send();
             }
             Err(e) => log::error("mail_failed", e).send(),
         }

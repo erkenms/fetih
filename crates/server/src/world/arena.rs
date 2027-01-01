@@ -1006,6 +1006,19 @@ impl World {
                     if won && r.today_wins <= arena::HONOR_WINS {
                         honor = arena::honor(m.mode, r.points);
                         r.honor = r.honor.saturating_add(honor);
+                        // Its player may be gone already.
+                        if let Ok(account) = self.db.account_of(name) {
+                            let (what, amount) = (log::What::Honor, honor.into());
+                            log::Entry {
+                                account,
+                                hero: name.clone(),
+                                cause: "arena",
+                                other: None,
+                                what,
+                                amount,
+                            }
+                            .send();
+                        }
                     }
                 }
                 if let Some((&id, p)) = self.players.iter().find(|(_, p)| p.hero.name == *name) {

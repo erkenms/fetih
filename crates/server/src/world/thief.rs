@@ -506,6 +506,7 @@ impl World {
             return self.npc_says(id, npc_id, told("horses_ride"));
         }
         if p.hero.horses > HORSES {
+            record::cause("horse_trainer", None);
             let given = self.edit_items(id, |hero| {
                 let bag = rules::gear::Inventory::from_stacks(&hero.bag, &[], &[], false);
                 let Some(slot) = bag.free_spot(crop) else {
@@ -632,6 +633,7 @@ impl World {
         }
         let steed = rules::steed::for_saddle(self.below(1000) as usize);
         let saddle = data::get().items["saddle"];
+        record::cause("saddle", None);
         let changed = self.edit_items(id, |hero| {
             let slot = (hero.bag.iter()).position(|s| s.is_some_and(|[id, ..]| id == saddle));
             let Some(slot) = slot else { return false };

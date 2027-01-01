@@ -303,23 +303,24 @@ impl Db {
     }
 
     /// `account`'s hero `name` is to be deleted in `LEAVE_DAYS`, or stays after all.
-    pub fn leave(&self, name: &str, account: i64, leaves: bool) -> Result<()> {
+    /// False if it isn't `account`'s.
+    pub fn leave(&self, name: &str, account: i64, leaves: bool) -> Result<bool> {
         let days = if leaves { net::LEAVE_DAYS } else { 0 };
-        self.0.execute(
+        let found = self.0.execute(
             "UPDATE hero SET leaves = CASE ?3 WHEN 0 THEN 0 ELSE unixepoch() + ?3 * 86400 END
              WHERE name = ?1 AND account = ?2",
             params![name, account, days],
         )?;
-        Ok(())
+        Ok(found > 0)
     }
 
-    /// Deletes the heroes whose time has come, with all they hold, and names them. What they
-    /// gave others stays given.
-    pub fn delete_left(&self) -> Result<Vec<String>> {
+    /// Deletes the heroes whose time has come, with all they hold, and tells their names and
+    /// accounts. What they gave others stays given.
+    pub fn delete_left(&self) -> Result<Vec<(String, i64)>> {
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
-        let sql = "SELECT name FROM hero WHERE leaves BETWEEN 1 AND unixepoch()";
-        let names: Vec<String> = self.rows(sql, [], |r| r.get(0))?;
-        for name in &names {
+        let sql = "SELECT name, account FROM hero WHERE leaves BETWEEN 1 AND unixepoch()";
+        let names: Vec<(String, i64)> = self.rows(sql, [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        for (name, _) in &names {
             tx.execute(
                 "INSERT INTO present (receiver, sender, kind, day, amount)
                  SELECT receiver, receiver, kind, day, amount FROM present

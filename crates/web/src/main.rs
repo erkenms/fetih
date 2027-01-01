@@ -9,7 +9,7 @@ use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -106,6 +106,12 @@ impl Drop for Turn<'_> {
     }
 }
 
+static STOP: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn stop(_: libc::c_int) {
+    STOP.store(true, Ordering::Relaxed);
+}
+
 fn main() -> Result<()> {
     let mut site = Site {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
@@ -145,6 +151,18 @@ fn main() -> Result<()> {
     }
     store::open(&site.db)?;
     log::open(&site.db, "web");
+    for signal in [libc::SIGINT, libc::SIGTERM] {
+        // SAFETY: the handler only stores to an atomic.
+        unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
+    }
+    std::thread::spawn(|| {
+        while !STOP.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        log::info("stopped").send();
+        log::close();
+        std::process::exit(0);
+    });
     site.files = files::Files::open(&site.root, &sheet);
     site.words = read_words(&site.root)?;
     site.guide = read_guide(&site.root, &site.words)?;
@@ -457,7 +475,14 @@ impl Shown {
 
 impl Site {
     /// Mails a link to the page `path` of `email`'s account; false if it gets none now.
-    fn send_link(&self, c: &Connection, lang: Lang, email: &str, path: &str) -> Result<bool> {
+    fn send_link(
+        &self,
+        c: &Connection,
+        ip: Option<IpAddr>,
+        lang: Lang,
+        email: &str,
+        path: &str,
+    ) -> Result<bool> {
         let reset = path == "/reset-password";
         let Some(key) = store::new_link(c, email, reset)? else {
             return Ok(false);
@@ -478,6 +503,7 @@ impl Site {
         if let Some(account) = store::account(c, email)? {
             log::info("link_mailed")
                 .account(account)
+                .ip(ip)
                 .with("resets", reset)
                 .send();
         }
@@ -632,7 +658,11 @@ impl Site {
                     form_urlencoded::parse(query.as_bytes()).find(|(name, _)| name == "key")
                 {
                     match path.as_str() {
-                        "/confirm-email" if store::confirm(c, &key)? => {
+                        "/confirm-email" if let Some(id) = store::confirm(c, &key)? => {
+                            log::info("email_confirmed")
+                                .account(id)
+                                .ip(visitor(req))
+                                .send();
                             shown.notice = "email_confirmed";
                         }
                         "/reset-password" if store::link(c, &key, true)?.is_some() => {
@@ -769,6 +799,10 @@ impl Site {
             store::end_session(c, token)?;
             return Ok(redirect("/").with_header(cookie(req, "session", "", Some(0))));
         }
+        let banned = |id| {
+            did("login_refused", id).with("why", "banned").send();
+            text(403, "banned")
+        };
         // A login the game client remembers stands in for the password; guessing one is
         // hopeless, so it costs no try.
         let remembered = get("session");
@@ -786,7 +820,7 @@ impl Site {
         };
         if ticket && !remembered.is_empty() {
             return Ok(match store::session(c, remembered)? {
-                Some((_, _, Role::Banned)) => text(403, "banned"),
+                Some((id, _, Role::Banned)) => banned(id),
                 Some((id, _, _)) => {
                     did("ticket_given", id).with("by", "session").send();
                     shared(text(200, &store::new_ticket(c, id)?), remembered)
@@ -803,7 +837,7 @@ impl Site {
             };
             let session = store::new_session(c, code.account, store::REMEMBERED_LIFE)?;
             return Ok(match store::session(c, &session)? {
-                Some((_, _, Role::Banned)) | None => text(403, "banned"),
+                Some((_, _, Role::Banned)) | None => banned(code.account),
                 Some((id, email, _)) => {
                     let ticket = store::new_ticket(c, id)?;
                     did("ticket_given", id).with("by", "browser").send();
@@ -840,13 +874,16 @@ impl Site {
         } else {
             None
         };
-        let turn = refused.is_none().then(|| self.turn()).flatten();
-        if let Some(key) = refused.or(turn.is_none().then_some("busy")) {
+        let refuse = |key: &str| {
             log::info("form_refused")
                 .ip(ip)
                 .with("why", key)
                 .with("path", path)
                 .send();
+        };
+        let turn = refused.is_none().then(|| self.turn()).flatten();
+        if let Some(key) = refused.or(turn.is_none().then_some("busy")) {
+            refuse(key);
             return if ticket {
                 Ok(text(429, key))
             } else {
@@ -881,6 +918,7 @@ impl Site {
                 } else if password != get("confirm") {
                     Shown::error("passwords_differ", email)
                 } else if !self.take(NEW_ACCOUNTS, ip) {
+                    refuse("too_many_accounts");
                     Shown::error("too_many_accounts", email)
                 } else if let Some(id) = store::register(c, email, password)? {
                     // Cloudflare's guess by the address, in two letters.
@@ -888,7 +926,7 @@ impl Site {
                         .with("country", forwarded(req, "CF-IPCountry"))
                         .with("lang", preference(req).code())
                         .send();
-                    self.send_link(c, preference(req), email, "/confirm-email")?;
+                    self.send_link(c, ip, preference(req), email, "/confirm-email")?;
                     return self.logged_in(req, c, id, false, "/");
                 } else {
                     Shown::error("email_taken", email)
@@ -897,7 +935,7 @@ impl Site {
             "/forgot-password" => {
                 if valid_email(email) {
                     // Whether there is such an account only its mail tells.
-                    self.send_link(c, preference(req), email, "/reset-password")?;
+                    self.send_link(c, ip, preference(req), email, "/reset-password")?;
                     Shown {
                         notice: "reset_sent",
                         ..Shown::default()
@@ -932,7 +970,7 @@ impl Site {
                 } else {
                     did("email_changed", id).send();
                     account = store::session(c, token)?;
-                    if self.send_link(c, preference(req), email, path)? {
+                    if self.send_link(c, ip, preference(req), email, path)? {
                         Shown {
                             notice: "link_sent",
                             ..Shown::default()

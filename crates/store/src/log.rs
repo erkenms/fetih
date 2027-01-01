@@ -8,7 +8,7 @@ use std::net::IpAddr;
 use std::path::Path;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -43,6 +43,7 @@ CREATE INDEX IF NOT EXISTS event_kind ON event(kind, at);
 CREATE INDEX IF NOT EXISTS event_hero ON event(hero, at);
 CREATE INDEX IF NOT EXISTS event_account ON event(account, at);
 CREATE INDEX IF NOT EXISTS event_ip ON event(ip, at) WHERE ip IS NOT NULL;
+CREATE INDEX IF NOT EXISTS event_forget ON event(at) WHERE ip IS NOT NULL;
 -- Silver, honor and items a hero gained or lost. What only moves between its bag, its body and
 -- its bank is no row, but for silver, which has a balance in each. Arrows shot are not here.
 CREATE TABLE IF NOT EXISTS ledger (
@@ -63,7 +64,10 @@ CREATE TABLE IF NOT EXISTS ledger (
     plus INTEGER,
     bless INTEGER,
     bound INTEGER,
-    progress INTEGER
+    progress INTEGER,
+    points INTEGER,
+    -- A steed's, 0xRRGGBB.
+    colour INTEGER
 );
 CREATE INDEX IF NOT EXISTS ledger_at ON ledger(at);
 CREATE INDEX IF NOT EXISTS ledger_hero ON ledger(hero, at);
@@ -109,6 +113,7 @@ CREATE TABLE IF NOT EXISTS play (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS play_began ON play(began);
 CREATE INDEX IF NOT EXISTS play_ip ON play(ip, began) WHERE ip IS NOT NULL;
+CREATE INDEX IF NOT EXISTS play_forget ON play(began) WHERE ip IS NOT NULL;
 -- A number measured each minute, for a graph: 'server.online', 'web.requests'.
 CREATE TABLE IF NOT EXISTS sample (
     name TEXT NOT NULL,
@@ -151,12 +156,13 @@ const KEPT: [(i64, &str); 7] = [
     // What stays longer than two years stays without the address.
     (
         2 * 365,
-        "UPDATE event SET ip = NULL WHERE id IN (SELECT id FROM event
+        "UPDATE event SET ip = NULL WHERE id IN (SELECT id FROM event INDEXED BY event_forget
             WHERE ip IS NOT NULL AND at < ? LIMIT 5000)",
     ),
     (
         2 * 365,
-        "UPDATE play SET ip = NULL WHERE ip IS NOT NULL AND began < ?",
+        "UPDATE play SET ip = NULL WHERE (account, hero, began) IN (SELECT account, hero, began
+            FROM play INDEXED BY play_forget WHERE ip IS NOT NULL AND began < ? LIMIT 5000)",
     ),
 ];
 
@@ -179,6 +185,7 @@ enum Told {
     Play(Play),
     Sample(&'static str, String, i64, f64),
     Flush(Sender<()>),
+    Close(Sender<()>),
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -271,18 +278,25 @@ impl Event {
         self
     }
 
-    /// Also prints it, but for what players say.
     pub fn send(self) {
-        if self.kind != "chat" {
-            let names = [&self.hero, &self.other].into_iter().flatten();
-            let names: String = names.map(|name| format!(" {name}")).collect();
-            let detail = match self.detail.is_empty() {
-                true => String::new(),
-                false => format!(" {}", Value::Object(self.detail.clone())),
-            };
-            eprintln!("{} {}{names}{detail}", self.level.key(), self.kind);
+        match WRITER.get() {
+            Some(_) => tell(Told::Event(self)),
+            None => self.print(),
         }
-        tell(Told::Event(self));
+    }
+
+    /// All but what players say.
+    fn print(&self) {
+        if self.kind == "chat" {
+            return;
+        }
+        let names = [&self.hero, &self.other].into_iter().flatten();
+        let names: String = names.map(|name| format!(" {name}")).collect();
+        let detail = match self.detail.is_empty() {
+            true => String::new(),
+            false => format!(" {}", Value::Object(self.detail.clone())),
+        };
+        eprintln!("{} {}{names}{detail}", self.level.key(), self.kind);
     }
 }
 
@@ -306,6 +320,8 @@ pub enum What {
         bless: u32,
         bound: bool,
         progress: u32,
+        points: u32,
+        colour: [u8; 3],
     },
 }
 
@@ -381,19 +397,36 @@ fn tell(row: Told) {
 
 /// Waits until all that was told is written.
 pub fn flush() {
+    ask(Told::Flush);
+}
+
+/// As `flush`, and closes the file: nothing after it is written.
+pub fn close() {
+    ask(Told::Close);
+}
+
+fn ask(what: fn(Sender<()>) -> Told) {
+    let Some((_, writer)) = WRITER.get() else {
+        return;
+    };
+    let end = Instant::now() + Duration::from_secs(5);
     let (done, wait) = mpsc::channel();
-    if let Some((_, writer)) = WRITER.get()
-        && writer.try_send(Told::Flush(done)).is_ok()
-    {
-        let _ = wait.recv_timeout(Duration::from_secs(5));
+    let mut row = what(done);
+    while let Err(TrySendError::Full(back)) = writer.try_send(row) {
+        if Instant::now() >= end {
+            return;
+        }
+        row = back;
+        std::thread::sleep(Duration::from_millis(10));
     }
+    let _ = wait.recv_timeout(end.saturating_duration_since(Instant::now()));
 }
 
 /// Starts to log for this process, which is `source`, beside the game's database `db`; a panic is
 /// logged too. Until then, and if the file can't be opened, nothing is written.
 pub fn open(db: &Path, source: &'static str) {
     let path = db.with_file_name("log.db");
-    let c = match connect(&path) {
+    let c = match own(&path, db).and_then(|()| connect(&path)) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("no log in {}: {e:#}", path.display());
@@ -420,6 +453,21 @@ pub fn open(db: &Path, source: &'static str) {
     }));
 }
 
+/// Makes a new log the game database's owner's: root may be first, with `--role`. SQLite gives the
+/// files beside it the same owner.
+fn own(path: &Path, db: &Path) -> Result<()> {
+    if !path.exists() {
+        std::fs::File::create(path)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::{MetadataExt, chown};
+            let owner = std::fs::metadata(db)?;
+            chown(path, Some(owner.uid()), Some(owner.gid()))?;
+        }
+    }
+    Ok(())
+}
+
 fn connect(path: &Path) -> Result<Connection> {
     let c = Connection::open(path)?;
     c.busy_timeout(Duration::from_secs(30))?;
@@ -432,15 +480,22 @@ fn connect(path: &Path) -> Result<Connection> {
 fn write_all(mut c: Connection, path: &Path, source: &str, rows: &Receiver<Told>) {
     let mut strangers = HashMap::new();
     let mut minute = Instant::now();
-    let mut forget = Instant::now();
+    // The next time to delete what is old, and the rule of `KEPT` it is at.
+    let (mut due, mut step) = (Instant::now() + MINUTE, 0);
     let mut batch = Vec::new();
     loop {
         let mut flushed = Vec::new();
+        let mut closes = false;
         let end = Instant::now() + GATHER;
         loop {
             match rows.recv_timeout(end.saturating_duration_since(Instant::now())) {
                 Ok(Told::Flush(done)) => {
                     flushed.push(done);
+                    break;
+                }
+                Ok(Told::Close(done)) => {
+                    flushed.push(done);
+                    closes = true;
                     break;
                 }
                 Ok(Told::Event(e)) if e.account.is_none() && e.level == Level::Info => {
@@ -464,12 +519,19 @@ fn write_all(mut c: Connection, path: &Path, source: &str, rows: &Receiver<Told>
             let over = strangers.drain().map(|(_, n)| n.saturating_sub(STRANGERS));
             let lost = LOST.swap(0, Relaxed) + over.sum::<u32>();
             if source == "server" {
-                let size = std::fs::metadata(path).map_or(0, |file| file.len());
+                let files = [path, &path.with_extension("db-wal")];
+                let sizes = files.map(|path| std::fs::metadata(path).map_or(0, |file| file.len()));
+                let size: u64 = sizes.iter().sum();
                 let size = size as f64 / f64::from(1 << 20);
                 batch.push(Told::Sample("log.mb", String::new(), now(), size));
             }
             if lost > 0 {
                 batch.push(Told::Sample("log.lost", source.into(), now(), lost.into()));
+            }
+        }
+        for row in &batch {
+            if let Told::Event(e) = row {
+                e.print();
             }
         }
         if !batch.is_empty()
@@ -479,13 +541,25 @@ fn write_all(mut c: Connection, path: &Path, source: &str, rows: &Receiver<Told>
             LOST.fetch_add(batch.len() as u32, Relaxed);
         }
         batch.clear();
+        if closes {
+            drop(c);
+            for done in flushed {
+                let _ = done.send(());
+            }
+            return;
+        }
         for done in flushed {
             let _ = done.send(());
         }
-        if Instant::now() >= forget {
-            forget = Instant::now() + 60 * MINUTE;
-            if let Err(e) = forget_old(&c) {
+        // One process is enough, and a little each time: what is told waits meanwhile.
+        if source == "server" && Instant::now() >= due {
+            let more = forget(&c, step).unwrap_or_else(|e| {
                 eprintln!("deleting the old log: {e:#}");
+                false
+            });
+            step += usize::from(!more);
+            if step == KEPT.len() {
+                (due, step) = (Instant::now() + 60 * MINUTE, 0);
             }
         }
     }
@@ -527,12 +601,18 @@ fn write(c: &mut Connection, source: &str, rows: &[Told]) -> Result<()> {
                         bless,
                         bound,
                         progress,
-                    } => ("item", None, Some((id, plus, bless, bound, progress))),
+                        points,
+                        colour: [r, g, b],
+                    } => {
+                        let colour = u32::from_be_bytes([0, r, g, b]);
+                        let item = (id, plus, bless, bound, progress, points, colour);
+                        ("item", None, Some(item))
+                    }
                 };
                 t.prepare_cached(
                     "INSERT INTO ledger (at, account, hero, cause, other, what, amount, balance,
-                        item, plus, bless, bound, progress)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        item, plus, bless, bound, progress, points, colour)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 )?
                 .execute(params![
                     at,
@@ -548,6 +628,8 @@ fn write(c: &mut Connection, source: &str, rows: &[Told]) -> Result<()> {
                     item.map(|i| i.2),
                     item.map(|i| i.3),
                     item.map(|i| i.4),
+                    item.map(|i| i.5),
+                    item.map(|i| i.6),
                 ])?;
             }
             Told::Activity(at, a) => {
@@ -600,17 +682,16 @@ fn write(c: &mut Connection, source: &str, rows: &[Told]) -> Result<()> {
                 )?
                 .execute(params![name, label, at, value])?;
             }
-            Told::Flush(_) => {}
+            Told::Flush(_) | Told::Close(_) => {}
         }
     }
     t.commit()?;
     Ok(())
 }
 
-fn forget_old(c: &Connection) -> Result<()> {
-    for (days, sql) in KEPT {
-        let before = now() - days * 24 * 60 * 60 * 1000;
-        while c.execute(sql, [before])? > 0 {}
-    }
-    Ok(())
+/// Deletes some of what is too old by the rule `step` of `KEPT`; whether there may be more.
+fn forget(c: &Connection, step: usize) -> Result<bool> {
+    let (days, sql) = KEPT[step];
+    let before = now() - days * 24 * 60 * 60 * 1000;
+    Ok(c.execute(sql, [before])? > 0)
 }

@@ -170,7 +170,7 @@ fn main() -> Result<()> {
             .account(account.context("no account")?)
             .with("to", role.key())
             .send();
-        log::flush();
+        log::close();
         return Ok(());
     }
     log::open(&db, "server");
@@ -232,7 +232,7 @@ fn main() -> Result<()> {
         Err(e) => log::error("stopped", format!("{e:#}")),
     }
     .send();
-    log::flush();
+    log::close();
     ended
 }
 
@@ -360,6 +360,7 @@ fn serve(
                 Ok(key)
             })?;
             let Some((reader, writer, id)) = link else {
+                refused("ticket_expired").send();
                 return Ok(());
             };
             let db = db_conn.unwrap();
@@ -401,9 +402,27 @@ fn serve(
     let (heroes, slots) = roster(&db, account, world)?;
     net::send(&mut writer, &Down::Roster { heroes, slots })?;
     let mut pace = Pace::new();
-    let waiting = loop {
+    // Our client never says what can't be read; any other error is that it went.
+    let unread = |e: io::Error, hero: Option<&str>| {
+        if e.kind() == io::ErrorKind::InvalidData {
+            let mut row = log::warn("message_unreadable")
+                .account(account)
+                .ip(Some(ip));
+            if let Some(hero) = hero {
+                row = row.hero(hero);
+            }
+            row.with("error", e.to_string()).send();
+        }
+    };
+    let (waiting, name) = loop {
         thread::sleep(pace.wait(Instant::now()));
-        let msg = net::recv(&mut reader)?;
+        let msg = match net::recv(&mut reader) {
+            Ok(msg) => msg,
+            Err(e) => {
+                unread(e, None);
+                return Ok(());
+            }
+        };
         let replace = matches!(msg, Up::Enter { replace: true, .. });
         let chosen = match msg {
             Up::Enter { name, .. } => db
@@ -457,7 +476,7 @@ fn serve(
         world.send(Event::Joined {
             conn,
             account,
-            name,
+            name: name.clone(),
             replace,
             reply,
             out,
@@ -465,7 +484,7 @@ fn serve(
             browser,
         })?;
         match rx.recv()? {
-            Ok(()) => break frames,
+            Ok(()) => break (frames, name),
             Err(why) => net::send(&mut writer, &Down::Refused(why.into()))?,
         }
     };
@@ -487,14 +506,7 @@ fn serve(
         let msg = match net::recv(&mut reader) {
             Ok(msg) => msg,
             Err(e) => {
-                // Our client never says what can't be read.
-                if e.kind() == io::ErrorKind::InvalidData {
-                    log::warn("message_unreadable")
-                        .account(account)
-                        .ip(Some(ip))
-                        .with("error", e.to_string())
-                        .send();
-                }
+                unread(e, Some(&name));
                 break;
             }
         };
@@ -502,7 +514,11 @@ fn serve(
         let wait = pace.wait(Instant::now());
         if !wait.is_zero() && !flooded {
             flooded = true;
-            log::warn("flooded").account(account).ip(Some(ip)).send();
+            log::warn("flooded")
+                .account(account)
+                .hero(&name)
+                .ip(Some(ip))
+                .send();
         }
         thread::sleep(wait);
     }

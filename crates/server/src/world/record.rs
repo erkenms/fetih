@@ -141,8 +141,8 @@ pub(super) fn channel(channel: u8) -> &'static str {
     }
 }
 
-/// An item's type, plus, blessing, whether it is bound, and progress.
-type Kind = (u32, u32, u32, bool, u32);
+/// An item's type, plus, blessing, whether it is bound, progress, points and colour.
+type Kind = (u32, u32, u32, bool, u32, u32, [u8; 3]);
 
 /// Everything in the bag, on the body and in the bank of `hero`, `sign` times.
 fn held(all: &mut BTreeMap<Kind, i64>, hero: &net::Hero, sign: i64) {
@@ -150,7 +150,9 @@ fn held(all: &mut BTreeMap<Kind, i64>, hero: &net::Hero, sign: i64) {
     let here = hero.bag.iter().chain(&hero.worn).chain(&hero.alt);
     for &stack in here.chain(bank).flatten() {
         let s = rules::gear::Stack::from(stack);
-        let kind = (s.id, s.plus, s.bless, s.bound, s.progress);
+        let kind = (
+            s.id, s.plus, s.bless, s.bound, s.progress, s.points, s.colour,
+        );
         *all.entry(kind).or_default() += sign * i64::from(s.amount);
     }
 }
@@ -181,13 +183,15 @@ pub(super) fn changed(account: i64, before: &net::Hero, after: &net::Hero) {
     let mut items = BTreeMap::new();
     held(&mut items, before, -1);
     held(&mut items, after, 1);
-    for ((id, plus, bless, bound, progress), amount) in items {
+    for ((id, plus, bless, bound, progress, points, colour), amount) in items {
         let item = What::Item {
             id,
             plus,
             bless,
             bound,
             progress,
+            points,
+            colour,
         };
         write(item, amount);
     }
