@@ -37,6 +37,19 @@ impl Placed {
     pub(super) fn cell(&self) -> IVec2 {
         self.at.round().as_ivec2()
     }
+
+    fn told(&self, now: f64) -> Down {
+        Down::Placed {
+            id: self.id,
+            by: self.by,
+            skill: self.skill,
+            at: self.at.to_array(),
+            toward: self.toward.to_array(),
+            gear: self.gear,
+            age: (now - self.since) as u32,
+            hits: self.hits,
+        }
+    }
 }
 
 impl World {
@@ -103,7 +116,7 @@ impl World {
         placed
     }
 
-    /// Tells each hero of what it came to see: a trap only its archer's team sees.
+    /// Tells each hero of what it came to see: a trap only its archer's team sees, till it shuts.
     fn show_placed(&mut self, now: f64) {
         let mut all = std::mem::take(&mut self.placed);
         for placed in &mut all {
@@ -118,17 +131,7 @@ impl World {
             });
             let sees: Vec<u32> = sees.collect();
             let new = sees.iter().filter(|id| !placed.seen.contains(id));
-            let told = Down::Placed {
-                id: placed.id,
-                by: placed.by,
-                skill: placed.skill,
-                at: placed.at.to_array(),
-                toward: placed.toward.to_array(),
-                gear: placed.gear,
-                age: (now - placed.since) as u32,
-                hits: placed.hits,
-            };
-            self.tell_heroes(new.copied(), told);
+            self.tell_heroes(new.copied(), placed.told(now));
             let left = placed.seen.iter().filter(|id| !sees.contains(id));
             let left = left.filter(|id| self.players.contains_key(id));
             let id = placed.id;
@@ -136,6 +139,18 @@ impl World {
             placed.seen = sees;
         }
         self.placed = all;
+    }
+
+    /// Shows the `i`th thing placed to all near it.
+    fn reveal(&mut self, i: usize, now: f64) {
+        let placed = &self.placed[i];
+        let near = self.player_blocks.near(placed.map, placed.cell(), VIEW);
+        let new: Vec<u32> = near
+            .map(|(id, _)| id)
+            .filter(|id| self.players[id].room() == placed.room && !placed.seen.contains(id))
+            .collect();
+        self.tell_heroes(new.iter().copied(), placed.told(now));
+        self.placed[i].seen.extend(new);
     }
 
     /// Springs traps, and lets go what is past its time or whose hero left.
@@ -175,6 +190,7 @@ impl World {
         }
         for (id, target) in sprung {
             let i = self.placed.iter().position(|p| p.id == id).unwrap();
+            self.reveal(i, now);
             let placed = self.lift(i, true);
             let sp = Self::spell_of(&placed);
             self.schedule_hit(now, &sp, target, None);

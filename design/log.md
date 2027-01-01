@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: Everyone sees a Snare that has shut
+
+The caught player and all near see the jaws on the foe's feet and how they break. An open trap is still seen only by its archer and the team.
+
+From the owner. Filmed as the caught player and as one standing by.
+
 ## 2027-01-01: A sprung Snare stays shut on its foe
 
 The jaws close on the foe's feet, hold for as long as it is held, and then break down like a trap whose time is over. Before, the trap snapped and was gone at once. It breaks early if the foe dies or gets out of it.

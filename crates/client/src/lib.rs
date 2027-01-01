@@ -3738,10 +3738,16 @@ impl Game {
                 let snapping = now - shut < snare::SPRUNG_MS;
                 let held = trap.holds.and_then(|(foe, until)| {
                     let foe = match foe {
-                        net::Target::Monster(id) => Target::Monster(self.online.monster(id)?),
-                        net::Target::Hero(id) => self.online.role(id)?,
+                        net::Target::Monster(id) => {
+                            Some(Target::Monster(self.online.monster(id)?))
+                        }
+                        net::Target::Hero(id) => self.online.role(id),
                     };
-                    let here = self.target_spot(foe).filter(|_| self.target_alive(foe))?;
+                    let here = match foe {
+                        Some(foe) => self.target_spot(foe).filter(|_| self.target_alive(foe))?,
+                        None if self.hero.dead() => return None,
+                        None => self.hero.footing(&self.world),
+                    };
                     Some((here, until - f64::from(snare::GIVES_MS)))
                 });
                 if let Some((here, _)) = held.filter(|_| snapping) {
