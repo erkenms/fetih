@@ -4044,17 +4044,17 @@ impl Ui {
             && pen.gfx.texture_size(icon).is_some()
         {
             // The quiver fills only this much of its picture, from the top left.
-            const PART: [f32; 4] = [0.02, 0.035, 0.53, 0.79];
+            const PART: [f32; 4] = [0.027, 0.045, 0.528, 0.79];
             let shape = Vec2::new(PART[2] - PART[0], PART[3] - PART[1]);
             let draw = shape * (pistol::WIDE / shape.y);
-            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - 1.0 - draw.y);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - 2.5 - draw.y);
             pen.deep_shadow(|pen| pen.f.quad(icon, pos, draw, PART, WHITE));
             pen.f.quad(icon, pos, draw, PART, WHITE);
             let worn = self.inv.arrows();
             let total = worn.map_or(0, |s| s.amount) + self.arrow_reserve(hero);
             let amount = total.to_string();
-            let text_w = self.title.width(&amount, PX);
-            let (_, bottom) = self.title.figures(PX);
+            let text_w = self.font.width(&amount, PX);
+            let (_, bottom) = self.font.figures(PX);
             let text_at = Vec2::new(
                 pos.x + ((draw.x - text_w) * 0.5).round(),
                 pos.y + draw.y - bottom - 2.0,
@@ -4064,7 +4064,7 @@ impl Ui {
                 None if total > 0 => arena::GOLD,
                 None => NONE_LEFT,
             };
-            pen.edged(&self.title, &amount, text_at, PX, color, true);
+            pen.edged(&self.font, &amount, text_at, PX, color, true);
             self.touch("arrows", pos, draw, false);
         }
     }
