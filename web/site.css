@@ -291,9 +291,10 @@ th:last-child, td:last-child { text-align: right; }
 .guide :is(th, td) { text-align: left; vertical-align: top; }
 .guide .number { text-align: right; }
 .guide td.number { white-space: nowrap; }
+.guide table:has(th:nth-child(7)) :is(th, td) { padding-inline: 2px; font-size: 10px; }
+.guide .number + :is(th, td):not(.number) { padding-left: 8px; }
 .guide strong { color: inherit; }
 .guide ul { padding-left: 18px; }
-.read { --center-width: 760px; }
 .guide :is(h3, h4) { scroll-margin-top: 8px; }
 .guide h3 img { height: 32px; margin-right: 6px; vertical-align: middle; }
 .guide small { display: block; color: color-mix(in srgb, var(--leather) 75%, transparent); font-size: 10px; }
@@ -315,6 +316,7 @@ th:last-child, td:last-child { text-align: right; }
 .named { white-space: nowrap; }
 .guide td .named { display: block; font-size: 10px; font-weight: normal; }
 .named img { width: 18px; height: 18px; margin: -2px 4px -2px 0; vertical-align: middle; object-fit: contain; }
+.guide table:has(td:nth-child(6) > .named) .named img { display: block; margin: 4px 0 0; }
 .guide td:has(> .icon:first-child) { padding-left: 28px; text-indent: -24px; }
 .icon { width: 20px; height: 20px; margin: -3px 4px -3px 0; vertical-align: middle; object-fit: contain; }
 .drop { display: block; font-size: 10px; white-space: nowrap; }
