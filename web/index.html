@@ -59,7 +59,7 @@
     <h1><img src="/art/logo.png" alt="Fetih Online"></h1>
   </header>
   <nav aria-label="{{ t.menu }}">
-    {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/guide", t.guide), ("/download", t.download), ("/register", t.register)] if not (email and url == "/register") %}
+    {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/guide", t.guide), ("/play", t.play), ("/download", t.download), ("/register", t.register)] if not (email and url == "/register") %}
     <a href="{{ url }}"{% if path == url or (hero and url == "/rankings") or (guide and url == "/guide") %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb" target="_blank" rel="noopener">Discord</a>

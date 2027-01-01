@@ -235,19 +235,14 @@ footer {
 
 @media (max-width: 480px) {
   .box-row { grid-template-columns: 1fr; }
-
-  nav {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-
   nav a { padding-block: 10px; }
-  nav a:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 }
 
 /* Three columns plus the page gutters need 1008px. */
 @media (width < 1008px) {
   body { max-width: var(--center-width); }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); }
+  nav a:last-child:nth-child(4n + 3) { grid-column: span 2; }
   .columns { grid-template-columns: 1fr; }
   main { grid-row: 1; }
 
