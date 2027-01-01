@@ -3522,6 +3522,15 @@ impl World {
             };
             spell.by != id || !spell.in_hand
         });
+        // Bloody Scythe goes on there, and cuts nobody on the way.
+        for (_, what) in self.pending.iter_mut() {
+            if let Pending::Throw(t) = what
+                && t.spell.by == id
+                && skill(t.spell.id).is_some_and(|s| s.sort == REAP)
+            {
+                (t.at, t.spell.from, t.moved) = (shadow, shadow, Vec2::ZERO);
+            }
+        }
         if gone {
             self.send_to(id, map, geo::cell(shadow).to_array());
             return self.send_me(id);

@@ -31,8 +31,8 @@ These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1
 | The dash | Toward the mouse |
 | Cast it again | 0.75 to 8 seconds later: you go back to your shadow at once, from any distance, also through a portal |
 | You cannot go back | While you are stunned or disarmed |
-| It stops | A normal attack, a Q or MortalDrag that did not land yet |
-| It continues | ShurikenVortex |
+| It stops | A normal attack, TwofoldBlades or MortalDrag that did not land yet |
+| It continues | ShurikenVortex and BloodyScythe: the scythe finishes its turn around your shadow's place, and hits there |
 | It waits for | ToxicFog (0.8 seconds after you cast it) and PoisonStar (0.3 seconds). You throw first, then you go back |
 
 - **PoisonStar**: The range is 10 paces.

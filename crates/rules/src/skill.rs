@@ -220,9 +220,10 @@ pub fn back_of(target: Vec2, facing: f32, open: impl Fn(IVec2) -> bool) -> Optio
     geo::beside(target, open).max_by(|&a, &b| off(a).total_cmp(&off(b)))
 }
 
-/// Whether the ninja's blades strike in skill `s`: stepping back to the shadow cuts it short.
+/// Whether the ninja strikes one foe by hand in skill `s`: stepping back to the shadow cuts it
+/// short. Bloody Scythe goes on round its hero there.
 pub fn in_hand(s: &data::Skill) -> bool {
-    matches!(s.kind, TWOFOLD | SUPER_TWOFOLD) || matches!(s.sort, REAP | MORTAL_DRAG)
+    matches!(s.kind, TWOFOLD | SUPER_TWOFOLD) || s.sort == MORTAL_DRAG
 }
 
 /// How long after a Shadow Step it can step back, so that a key pressed twice in haste does not.

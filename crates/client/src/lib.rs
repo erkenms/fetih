@@ -2472,7 +2472,7 @@ impl Game {
         };
         let Some(hero) = hero else { return };
         self.puffs.push((SMOKE, hero.pos, now));
-        hero.blink(&self.world, at, now);
+        hero.step_back(&self.world, at, now);
         self.puffs.push((SMOKE, hero.pos, now));
         if peer.is_none() {
             self.online.stands(at);

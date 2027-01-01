@@ -31,8 +31,8 @@ Birden ortaya çıkar, bir yara açar ve yok olur.
 | Atılma | Fareye doğru |
 | Yeniden kullanınca | 0,75 ile 8 saniye arasında: her uzaklıktan, portaldan da, hemen gölgene dönersin |
 | Dönemezsin | Sersemlemiş ya da silahsız bırakılmışken |
-| Boşa gider | Henüz inmemiş düz vuruş, Q ya da CanKancası |
-| Sürer | YıldızGirdabı |
+| Boşa gider | Henüz inmemiş düz vuruş, İkiliKılıç ya da CanKancası |
+| Sürer | YıldızGirdabı ve KanlıTırpan: tırpan turunu gölgenin yerinde tamamlar ve orada vurur |
 | Bekler | ZehirliSis (kullandıktan 0,8 saniye sonra) ve ZehirYıldızı (0,3 saniye). Önce atarsın, sonra dönersin |
 
 - **ZehirYıldızı**: 10 adıma kadar ulaşır.

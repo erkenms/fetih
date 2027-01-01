@@ -930,6 +930,33 @@ impl Hero {
         self.clear_mount_state();
     }
 
+    /// Back at its shadow, where Bloody Scythe's swing goes on.
+    pub fn step_back(&mut self, world: &World, at: Vec2, now: f64) {
+        let over = self.cast_anim.filter(|c| {
+            c.action == WHIRL
+                && matches!(self.act, Act::Move { .. })
+                && now - c.start < f64::from(c.ms)
+        });
+        let swing = if let Some(over) = over {
+            self.face(over.aim);
+            Some(Act::Attack {
+                action: WHIRL,
+                start: over.start,
+                ms: over.ms,
+                hold: 0.0,
+                pace: over.pace,
+                lunge: Lunge::default(),
+            })
+        } else {
+            (self.striking() == Some(WHIRL))
+                .then(|| std::mem::replace(&mut self.act, Act::Stand { since: now }))
+        };
+        self.blink(world, at, now);
+        if let Some(swing) = swing {
+            self.act = swing;
+        }
+    }
+
     pub fn teleport(&mut self, world: &World, at: Vec2, now: f64) {
         self.blink(world, at, now);
         self.combo = None;
