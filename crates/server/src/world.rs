@@ -628,6 +628,7 @@ struct Player {
     /// When the next thief can come for it.
     thief_comes: f64,
     look: Look,
+    flower_suit: Option<data::Present>,
     gesture: u32,
     /// Its connection, gone once the client disconnects while the hero still lingers.
     link: Option<(Outbox, TcpStream)>,
@@ -1603,6 +1604,7 @@ impl World {
             fit: fight::Fit::of(&hero, [false; 2]),
             hero,
             look: Look::default(),
+            flower_suit: None,
             gesture: 0,
             link: Some((out, stream)),
             heroes: IdSet::default(),
@@ -1829,7 +1831,7 @@ impl World {
             .iter()
             .map(|(&id, p)| (id, self.title(&p.hero)));
         let titles: Vec<_> = titles.collect();
-        let marks = self.flower_marks();
+        let gifts = self.gift_states();
         self.donors = self.db.donors()?;
         self.gifts = gift::Board::load(&self.db, self.gifts.day)?;
         for (id, old) in titles {
@@ -1839,7 +1841,7 @@ impl World {
                 self.tell_title(id);
             }
         }
-        self.tell_changed_marks(marks);
+        self.sync_gifts(gifts, &[]);
         Ok(())
     }
 
@@ -4435,6 +4437,7 @@ impl World {
                 present,
                 top: self.gifts.top(present),
             }),
+            Up::FlowerSuit(suit) => self.set_flower_suit(conn, suit),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
                 let at_bank = self.at_counter(p, |job| matches!(job, Job::Bank));

@@ -93,6 +93,16 @@ pub fn charm(mark: net::FlowerMark) -> &'static str {
     }
 }
 
+/// The effect that plays once on a hero putting on a Flower Fairy suit (`CMsgSuitStatus`).
+pub fn suit_effect(flower: Present) -> &'static str {
+    match flower.index() {
+        0 => "TakeOnRoseSuit",
+        1 => "TakeOnLilySuit",
+        2 => "TakeOnOrchisSuit",
+        _ => "TakeOnTulipSuit",
+    }
+}
+
 /// What plays on who gives a present and on who gets it (`CHero::OnSendFlower`,
 /// `CHero::OnSendGift`).
 pub fn role_effects(present: Present, count: u32) -> [String; 2] {
@@ -288,6 +298,11 @@ impl Ui {
                         {
                             (open.present, open.page) = (Some(present), 0);
                             g.acts.push(net::Up::GiftRanks(present));
+                        } else if let Some(present) =
+                            key.strip_prefix("gift-suit ").and_then(Present::by_key)
+                        {
+                            let next = (g.mine.suit != Some(present)).then_some(present);
+                            g.acts.push(net::Up::FlowerSuit(next));
                         }
                     }
                 }
@@ -296,7 +311,7 @@ impl Ui {
     }
 
     /// Draws a hero's flower mark left of its name, `left` further for what is
-    /// between them.
+    /// between them, and clear of the bar, whose half width and foot are `under`.
     pub fn flower_mark(
         &self,
         gfx: &mut Gfx,
@@ -304,36 +319,32 @@ impl Ui {
         name: &str,
         mark: net::FlowerMark,
         top: Vec2,
+        under: Vec2,
         left: f32,
         px: f32,
         dpi: f32,
         now: f64,
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
-        let kind = if mark.today {
-            "today"
-        } else {
-            art(mark.flower).1
-        };
+        let kind = art(mark.flower).1;
         // Only the first's glitters, a second a frame.
         let frame = if mark.tier == 1 {
             (now / 1000.0) as u64 % 4 + 1
         } else {
             1
         };
-        let (side, gap) = (32.0 * px / PX, 6.0 * px / PX);
         let snap = |v: f32| pen.snap(v);
         let half_w = snap(self.role_name_width(name, px) / 2.0);
-        let at = Vec2::new(
-            top.x - half_w - snap(side + gap + left),
-            top.y - snap((side - px) / 2.0),
-        );
+        let side = snap(32.0 * px / PX);
+        let gap = snap(6.0 * px / PX);
+        let out = (half_w + left).max(snap(under.x)) + gap + side;
+        let at = Vec2::new(top.x - out, snap((top.y + under.y - side) / 2.0));
         draw_part(
             pen,
             &format!("data/interface/flower/{kind}{}{frame}.dds", mark.tier),
             at,
             Vec2::splat(side),
-            (0.0, side),
+            (0.0, 32.0),
         );
     }
 
@@ -350,16 +361,34 @@ impl Ui {
         pen.text(&self.font, s, at, px, ink.color);
     }
 
-    fn gift_button(&mut self, pen: &mut Pen, key: String, label: &str, at: Vec2, w: f32) {
-        // The list on show keeps its button down.
+    fn gift_button(
+        &mut self,
+        pen: &mut Pen,
+        key: String,
+        label: &str,
+        at: Vec2,
+        w: f32,
+        enabled: bool,
+    ) {
+        // The list on show, or the Flower Fairy suit worn, keeps its button down.
         let shown = self.gifts.open.as_ref().is_some_and(|o| match o.present {
             Some(p) => key.strip_prefix("gift-rank ") == Some(p.key()),
             None => key == "gift-senders",
-        });
-        let (art, color) = if shown || self.held(&key) {
-            ("art/ranking_button_on.png", WHITE)
+        }) || self
+            .gifts
+            .mine
+            .suit
+            .is_some_and(|p| key.strip_prefix("gift-suit ") == Some(p.key()));
+        let (art, tint, color) = if !enabled {
+            (
+                "art/ranking_button.png",
+                [0.55, 0.55, 0.55, 1.0],
+                [0.55, 0.55, 0.55, 1.0],
+            )
+        } else if shown || self.held(&key) {
+            ("art/ranking_button_on.png", WHITE, WHITE)
         } else {
-            ("art/ranking_button.png", kit::rgb(247, 219, 173))
+            ("art/ranking_button.png", WHITE, kit::rgb(247, 219, 173))
         };
         if pen.gfx.texture_size(art).is_some() {
             let cap = BUTTON_CAP / BUTTON.x;
@@ -370,7 +399,7 @@ impl Ui {
             ] {
                 let size = Vec2::new(wide, BUTTON.y);
                 pen.f
-                    .quad(art, at + Vec2::new(x, 0.0), size, [u0, 0.0, u1, 1.0], WHITE);
+                    .quad(art, at + Vec2::new(x, 0.0), size, [u0, 0.0, u1, 1.0], tint);
             }
         }
         let size = Vec2::new(w, BUTTON.y);
@@ -378,7 +407,9 @@ impl Ui {
         let words = Vec2::new(self.font.width(label, px), px + 2.0);
         let p = pen.f.snap_point(at + (size - words) / 2.0);
         pen.text(&self.font, label, p, px, color);
-        self.touch(key, at, size, true);
+        if enabled {
+            self.touch(key, at, size, true);
+        }
     }
 
     fn gift_sign(&mut self, pen: &mut Pen, key: &str, art: &str, at: Vec2) {
@@ -465,6 +496,7 @@ impl Ui {
                 &fill_in("gifts_board", &[present_name(p, false)]),
                 pos(x - 4.0, y + dy),
                 130.0,
+                true,
             );
         }
 
@@ -523,20 +555,39 @@ impl Ui {
             self.gift_text(pen, s, at, wide, ink(WHITE, Align::Center));
         }
 
-        self.gift_sign(pen, "gift-prev", "ranking_back", pos(left, FOOTER_Y - 1.0));
+        let suit = (whose && own)
+            .then(|| present.or(self.gifts.mine.suit))
+            .flatten();
+        let pager_x = if suit.is_some() { 76.0 } else { left };
+        let pager_w = if suit.is_some() { 34.0 } else { 50.0 };
+        self.gift_sign(pen, "gift-prev", "ranking_back", pos(pager_x, FOOTER_Y - 1.0));
         let label = format!("{}/{pages}", page + 1);
-        let at = pos(left + 24.0, FOOTER_Y + 3.0);
-        self.gift_text(pen, &label, at, 50.0, ink(WHITE, Align::Center));
+        let at = pos(pager_x + 24.0, FOOTER_Y + 3.0);
+        self.gift_text(pen, &label, at, pager_w, ink(WHITE, Align::Center));
         self.gift_sign(
             pen,
             "gift-next",
             "ranking_next",
-            pos(left + 76.0, FOOTER_Y - 1.0),
+            pos(pager_x + 24.0 + pager_w + 2.0, FOOTER_Y - 1.0),
         );
         if own {
             let label = data::text("gift_senders");
-            let at = pos(left + 130.0, FOOTER_Y);
-            self.gift_button(pen, "gift-senders".into(), label, at, 130.0);
+            let (sx, sw) = if suit.is_some() {
+                (172.0, 122.0)
+            } else {
+                (left + 130.0, 130.0)
+            };
+            self.gift_button(pen, "gift-senders".into(), label, pos(sx, FOOTER_Y), sw, true);
+        }
+        if let Some(flower) = suit {
+            self.gift_button(
+                pen,
+                format!("gift-suit {}", flower.key()),
+                &fill_in("flowers_fairy", &[present_name(flower, false)]),
+                pos(306.0, FOOTER_Y),
+                108.0,
+                self.gifts.mine.suits[flower.index()],
+            );
         }
         self.gift_close(pen, "gift-close", close);
     }
@@ -567,7 +618,7 @@ impl Ui {
         {
             let at = at + Vec2::new(150.0 + 74.0 * i as f32, 223.0);
             let label = data::text(key);
-            self.gift_button(pen, key.replace('_', "-"), label, at, 70.0);
+            self.gift_button(pen, key.replace('_', "-"), label, at, 70.0, true);
         }
         self.gift_close(pen, "gift-heart-close", text + Vec2::new(260.0, -28.0));
     }
@@ -629,6 +680,12 @@ mod tests {
             }
         }
         for flower in Present::to(true) {
+            let period = game.effects.period(&game.vfs, suit_effect(flower));
+            assert_eq!(
+                period,
+                Some(crate::hit_fx_ms(suit_effect(flower))),
+                "{flower:?}"
+            );
             for today in [false, true] {
                 let mark = net::FlowerMark {
                     flower,

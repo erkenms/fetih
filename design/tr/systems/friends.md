@@ -35,7 +35,7 @@ Bağışlanan gümüş bir unvan ve rozet verir, güç vermez.
 
 | | |
 |---|---|
-| <!-- icon card_flowers -->Çiçekler, hediyeler | 50. seviyeden itibaren günde bir ücretsiz. En çok verilenler bir listede durur ve bir işaret taşır |
+| <!-- icon card_flowers -->Çiçekler, hediyeler | 50. seviyeden itibaren günde bir ücretsiz. Her çiçekte günün veya tüm zamanların ilk üçü o çiçeğin işaretini ve giriş efektini alır (gününki önce gelir). Günün veya tüm zamanların birincisi o çiçeğin Perisi kılığına girebilir |
 | <!-- icon broadcast_scroll -->Konuşma | Yakın, takım, fısıltı, dünya, genel yayın; hayaletler kendi aralarında |
 | <!-- icon card_lucky_knot -->Şans Zamanı | Dua eden ya da birinin 3 kare yakınında duran en çok 2 saat biriktirir: %5 ihtimalle bir darbeyi ikiye katlar ya da birinden kurtulur |
 

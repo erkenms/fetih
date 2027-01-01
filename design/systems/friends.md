@@ -35,7 +35,7 @@ If you donate silver, you get a title and a badge. They give no power.
 
 | | |
 |---|---|
-| <!-- icon card_flowers -->Flowers, gifts | You can give one free each day from level 50. The players who get the most are on a list and have a mark |
+| <!-- icon card_flowers -->Flowers, gifts | You can give one free each day from level 50. The top three for each flower, today or all-time, get that flower's mark and entry charm (today first). The first in any flower, today or all-time, can wear its Flower Fairy suit |
 | <!-- icon broadcast_scroll -->Chat | Near, team, whisper, world, broadcast. Ghosts can only talk to ghosts |
 | <!-- icon card_lucky_knot -->Lucky Time | Pray, or stand within 3 cells of a player who prays, to collect up to 2 hours. You have a 5% chance to double a blow, and a 5% chance to avoid one |
 

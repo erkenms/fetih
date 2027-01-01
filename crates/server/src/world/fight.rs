@@ -681,6 +681,7 @@ impl Player {
             self.hero.hair,
             ghost,
             self.fight.status.mounted,
+            self.flower_suit,
         )
     }
 

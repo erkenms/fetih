@@ -969,6 +969,7 @@ fn hit_fx_ms(name: &str) -> f64 {
         _ if name.contains("-flower-") || name.starts_with("sen_") || name.starts_with("obt_") => {
             101.0 * 33.0
         }
+        _ if name.starts_with("TakeOn") && name.ends_with("Suit") => 121.0 * 33.0,
         _ => 2500.0,
     }
 }
@@ -2107,12 +2108,18 @@ impl Game {
         } else {
             &self.ui.inv
         };
+        let suit = if self.tried_look.is_some() {
+            None
+        } else {
+            self.ui.gifts.mine.suit
+        };
         let mut look = rules::hero::effective_look(
             inv,
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
             self.hero.mounted,
+            suit,
         );
         if let Some(hair) = self.tried_hair {
             // Without its helmet, to be seen.
@@ -7289,18 +7296,18 @@ impl Game {
             };
             // From the name outwards: the nobility, the face, the flower.
             let noble = (title, rules::hero::Look::is_female(hero.body));
+            let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
             let mut left = self
                 .ui
                 .noble_badge(gfx, ui_frame, name, noble, top, tag_px, dpi);
             if face {
                 let looks = (hero.body, looks);
-                let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
                 left +=
                     (self.ui).role_face(gfx, ui_frame, name, looks, top, under, left, tag_px, dpi);
             }
             if let Some(mark) = flowers {
                 self.ui
-                    .flower_mark(gfx, ui_frame, name, mark, top, left, tag_px, dpi, now);
+                    .flower_mark(gfx, ui_frame, name, mark, top, under, left, tag_px, dpi, now);
             }
             role_name(gfx, ui_frame, name, colors, top);
         };

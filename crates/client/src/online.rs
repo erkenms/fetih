@@ -1486,7 +1486,18 @@ impl Game {
                     peer.title = title;
                 }
             }
-            Down::Gifts(gifts) => self.ui.gifts.mine = gifts,
+            Down::Gifts(gifts) => {
+                let prev = self.ui.gifts.mine.suit;
+                let next = gifts.suit;
+                self.ui.gifts.mine = gifts;
+                if next != prev {
+                    self.refresh_model();
+                    if let Some(flower) = next {
+                        let fx = crate::ui::gifts::suit_effect(flower);
+                        self.hit_fx.push((None, fx.into(), now));
+                    }
+                }
+            }
             Down::GiftRanks { present, top } => self.ui.gifts.ranks(present, top),
             Down::FlowerMark(id, mark) => {
                 let shown = if id == o.id {
@@ -2365,6 +2376,8 @@ impl Game {
             }
             Down::Looked { id, look } => {
                 if let Some(p) = o.peer_mut(id) {
+                    let prev_armor = p.model.armor();
+                    let was_ghost = p.model.look_key().is_ghost();
                     if p.model.same_rider(&look) {
                         p.hero.show_mounted(look.mount.is_some(), now, &self.world);
                         let _ = p.hero.update_model(&mut p.model, &look, &self.db);
@@ -2377,6 +2390,12 @@ impl Game {
                     }
                     if look.is_ghost() {
                         p.hero.haunt(now);
+                    } else if !was_ghost
+                        && look.armor != prev_armor
+                        && let Some(flower) = rules::hero::flower_suit_of(look.armor)
+                    {
+                        let fx = crate::ui::gifts::suit_effect(flower);
+                        self.hit_fx.push((o.role(id), fx.into(), now));
                     }
                 }
             }

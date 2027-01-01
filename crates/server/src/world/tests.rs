@@ -1016,6 +1016,8 @@ fn presents_are_spent_ranked_and_kept() {
             total: counts,
             senders: vec![("Giver".into(), counts)],
             free: true,
+            suits: [true, true, false, false],
+            suit: None,
         }
     );
     let seen: Vec<_> = watcher.try_iter().collect();
@@ -1025,8 +1027,15 @@ fn presents_are_spent_ranked_and_kept() {
     assert_eq!(given.count(), 2);
     assert!(
         seen.iter()
-            .any(|m| matches!(m, Down::FlowerMark(2, Some(mark)) if mark.tier == 1 && !mark.today))
+            .any(|m| matches!(m, Down::FlowerMark(2, Some(mark)) if mark.tier == 1 && mark.today))
     );
+
+    // Putting on a Flower Fairy suit updates her look when #1, and is refused otherwise.
+    world.handle(2, Up::FlowerSuit(Some(data::Present::Orchid)));
+    assert_eq!(world.player(2).flower_suit, None);
+    world.handle(2, Up::FlowerSuit(Some(data::Present::Lily)));
+    assert_eq!(world.player(2).flower_suit, Some(data::Present::Lily));
+    assert_eq!(world.player(2).look.armor, rules::hero::FLOWER_SUITS[1].0);
 
     // The next day starts today's counts again, and gives another free one.
     let day = world.gifts.day;

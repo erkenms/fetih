@@ -72,32 +72,43 @@ impl Board {
         ranks.iter().take(net::TOP_GIFTS).cloned().collect()
     }
 
-    /// Her best place among all flowers given, or among today's.
+    /// Her best place among today's top three of any flower, or among all-time top three.
     pub(super) fn mark(&self, hero: &net::Hero) -> Option<net::FlowerMark> {
         if !rules::hero::Look::is_female(hero.body) {
             return None;
         }
-        [(&self.total, false), (&self.today, true)]
+        [(&self.today, true), (&self.total, false)]
             .into_iter()
             .find_map(|(ranks, today)| {
                 Present::to(true)
                     .into_iter()
                     .filter_map(|flower| {
-                        let top = ranks[flower as usize].iter().take(10);
+                        let top = ranks[flower as usize].iter().take(3);
                         let place = top.into_iter().position(|(n, _)| *n == hero.name)?;
                         Some((place, flower))
                     })
                     .min_by_key(|&(place, _)| place)
                     .map(|(place, flower)| net::FlowerMark {
                         flower,
-                        tier: match place {
-                            0 => 1,
-                            1 | 2 => 2,
-                            _ => 3,
-                        },
+                        tier: if place == 0 { 1 } else { 2 },
                         today,
                     })
             })
+    }
+
+    /// Which flowers `hero` leads (#1 today or all-time), by `Present::index`.
+    pub(super) fn suits(&self, hero: &net::Hero) -> [bool; 4] {
+        if !rules::hero::Look::is_female(hero.body) {
+            return [false; 4];
+        }
+        Present::to(true).map(|flower| {
+            let leads = |ranks: &[Ranks; 8]| {
+                ranks[flower as usize]
+                    .first()
+                    .is_some_and(|(name, _)| name == &hero.name)
+            };
+            leads(&self.today) || leads(&self.total)
+        })
     }
 }
 
@@ -114,21 +125,40 @@ impl World {
                 .map(|s| s.iter().take(MAX_SENDERS).cloned().collect())
                 .unwrap_or_default(),
             free: p.hero.gift_day < board.day,
+            suits: board.suits(&p.hero),
+            suit: p.flower_suit,
         }));
     }
 
-    pub(super) fn flower_marks(&self) -> Vec<(u32, Option<net::FlowerMark>)> {
+    pub(super) fn gift_states(&self) -> Vec<(u32, Option<net::FlowerMark>, [bool; 4])> {
         self.players
             .iter()
-            .map(|(&id, p)| (id, self.gifts.mark(&p.hero)))
+            .map(|(&id, p)| (id, self.gifts.mark(&p.hero), self.gifts.suits(&p.hero)))
             .collect()
     }
 
-    pub(super) fn tell_changed_marks(&self, before: Vec<(u32, Option<net::FlowerMark>)>) {
-        for (id, old) in before {
-            let mark = self.gifts.mark(&self.players[&id].hero);
-            if mark != old {
+    pub(super) fn sync_gifts(
+        &mut self,
+        before: Vec<(u32, Option<net::FlowerMark>, [bool; 4])>,
+        sent: &[u32],
+    ) {
+        for (id, old_mark, old_suits) in before {
+            let (mark, suits) = {
+                let hero = &self.players[&id].hero;
+                (self.gifts.mark(hero), self.gifts.suits(hero))
+            };
+            if mark != old_mark {
                 self.tell_near(id, Down::FlowerMark(id, mark));
+            }
+            let lost = self.players[&id]
+                .flower_suit
+                .is_some_and(|flower| !suits[flower.index()]);
+            if lost {
+                self.players.get_mut(&id).unwrap().flower_suit = None;
+                self.refresh_look(id);
+            }
+            if (lost || suits != old_suits) && !sent.contains(&id) {
+                self.send_gifts(&self.players[&id]);
             }
         }
     }
@@ -139,14 +169,35 @@ impl World {
         if day == self.gifts.day {
             return;
         }
-        let before = self.flower_marks();
+        let before = self.gift_states();
         self.gifts.day = day;
         self.gifts.today = Default::default();
         self.gifts.senders.clear();
-        for p in self.players.values() {
-            self.send_gifts(p);
+        let ids: Vec<u32> = self.players.keys().copied().collect();
+        self.sync_gifts(before, &ids);
+        for id in ids {
+            self.send_gifts(&self.players[&id]);
         }
-        self.tell_changed_marks(before);
+    }
+
+    pub(super) fn set_flower_suit(&mut self, id: u32, suit: Option<Present>) {
+        let now = self.now();
+        self.tick_gifts(now);
+        let p = &self.players[&id];
+        if let Some(flower) = suit
+            && (p.dead()
+                || !rules::hero::Look::is_female(p.hero.body)
+                || !flower.for_woman()
+                || !self.gifts.suits(&p.hero)[flower.index()])
+        {
+            return;
+        }
+        if self.players[&id].flower_suit == suit {
+            return;
+        }
+        self.players.get_mut(&id).unwrap().flower_suit = suit;
+        self.refresh_look(id);
+        self.send_gifts(&self.players[&id]);
     }
 
     pub(super) fn give(&mut self, id: u32, to: u32, slot: Option<usize>) {
@@ -198,12 +249,12 @@ impl World {
             return;
         }
         self.set_items(id, hero);
-        let before = self.flower_marks();
+        let before = self.gift_states();
         let amount = u64::from(what.count);
         add(&mut self.gifts.total[what.kind as usize], &names[1], amount);
         self.gifts
             .add_today(&names[1], &names[0], what.kind, amount);
-        self.tell_changed_marks(before);
+        self.sync_gifts(before, &[id, to]);
         for who in [id, to] {
             self.send_gifts(&self.players[&who]);
         }

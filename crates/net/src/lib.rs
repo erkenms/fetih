@@ -370,13 +370,17 @@ pub struct Gifts {
     pub senders: Vec<(String, [u64; 4])>,
     /// Today's free one is still to be sent.
     pub free: bool,
+    /// Which flowers this hero leads (#1 today or all-time), by `Present::index`.
+    pub suits: [bool; 4],
+    /// The Flower Fairy suit this hero is wearing.
+    pub suit: Option<data::Present>,
 }
 
-/// Beside the name of a woman among the ten given most of a flower.
+/// Beside the name of a woman among the top three given most of a flower (today or all-time).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FlowerMark {
     pub flower: data::Present,
-    /// 1 for the first, 2 for the next two, 3 for the rest.
+    /// 1 for the first, 2 for the next two.
     pub tier: u8,
     /// Of today's flowers, not all.
     pub today: bool,
@@ -1190,6 +1194,8 @@ pub enum Up {
     Donors,
     /// Asks for `Down::GiftRanks`.
     GiftRanks(data::Present),
+    /// Puts on or takes off a Flower Fairy suit (only while #1 in that flower, today or all-time).
+    FlowerSuit(Option<data::Present>),
     /// Raises the blessing of the bag slot's `stack` a step, for the gems it takes.
     Bless {
         slot: usize,

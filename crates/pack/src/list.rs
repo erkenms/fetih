@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use rules::hero::{HAIR, Look};
+use rules::hero::{FLOWER_SUITS, HAIR, Look};
 use tq::Vfs;
 use tq::dbc::{self, Part};
 
@@ -405,6 +405,11 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
     bodies.extend(data.monsters.values().filter(|m| !m.npc).map(|m| m.look));
     let mut worn: HashSet<u32> = items.clone();
     worn.extend(ARCHER_MASTER.iter().chain(&SHADOW));
+    worn.extend(
+        FLOWER_SUITS
+            .into_iter()
+            .flat_map(|(armor, head)| [armor, head]),
+    );
     // SuperCyclone and FatalStrike use the katana's level and quality numbering.
     for &id in &items {
         if id / 1000 == 601 {

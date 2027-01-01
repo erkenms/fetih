@@ -281,6 +281,7 @@ impl Db {
                     hero.hair,
                     hero.died_at != 0,
                     false,
+                    None,
                 ),
                 name: hero.name,
                 profession: hero.profession,

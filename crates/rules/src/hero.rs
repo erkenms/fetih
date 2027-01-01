@@ -430,19 +430,52 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
 /// `CPlayer::GetOffsetOfStatusSuit`).
 pub const SHADOW_ARMOR: u32 = 899_050;
 
+/// The four Flower Fairy suits (`suittype.dat` 1000..=1003): `(armor, head)` for
+/// Rose, Lily, Orchid, and Tulip.
+pub const FLOWER_SUITS: [(u32, u32); 4] = [
+    (899_000, 119_352),
+    (899_010, 119_353),
+    (899_020, 119_354),
+    (899_030, 119_355),
+];
+
+/// Which Flower Fairy suit wears `armor`, if any.
+pub fn flower_suit_of(armor: u32) -> Option<data::Present> {
+    let i = FLOWER_SUITS.iter().position(|&(a, _)| a == armor)?;
+    Some(data::Present::to(true)[i])
+}
+
 fn shadow_look(mut look: Look) -> Look {
     look.armor = SHADOW_ARMOR;
     look.head = 119_357;
     look
 }
 
-/// How a hero looks after ghost, assassin's suit, and mount overrides.
-pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounted: bool) -> Look {
+fn flower_look(mut look: Look, flower: data::Present) -> Look {
+    let (armor, head) = FLOWER_SUITS[flower.index()];
+    look.armor = armor;
+    look.head = head;
+    look
+}
+
+/// How a hero looks after ghost, Flower Fairy suit, assassin's suit, and mount overrides.
+pub fn effective_look(
+    inv: &Inventory,
+    body: u32,
+    hair: u32,
+    ghost: bool,
+    mounted: bool,
+    flower_suit: Option<data::Present>,
+) -> Look {
     let dressed = look(inv, body, hair);
     if ghost {
         return Look::ghost(dressed.body);
     }
-    let mut out = if inv.knife().is_some() {
+    let mut out = if let Some(flower) =
+        flower_suit.filter(|f| Look::is_female(body) && f.for_woman())
+    {
+        flower_look(dressed, flower)
+    } else if inv.knife().is_some() {
         shadow_look(dressed)
     } else {
         dressed
@@ -498,13 +531,16 @@ mod tests {
             };
             wear(Gear::Right, 500209, 1);
             wear(Gear::Left, 1050000, 50);
-            // Precedence: ghost > shadow + mount.
+            // Precedence: ghost > Flower Fairy suit > shadow + mount.
             let mounted = wear(Gear::Steed, 300172, 1);
-            assert!(effective_look(&mounted, 3, 0, true, true).is_ghost());
+            assert!(effective_look(&mounted, 3, 0, true, true, None).is_ghost());
             let inv = wear(Gear::Right, 613003, 1);
-            let mounted_shadow = effective_look(&inv, 3, 0, false, true);
+            let mounted_shadow = effective_look(&inv, 3, 0, false, true, None);
             assert!(mounted_shadow.mount.is_some());
             assert_eq!(mounted_shadow.armor, SHADOW_ARMOR);
+            let fairy = effective_look(&inv, 1, 0, false, false, Some(data::Present::RedRose));
+            assert_eq!(fairy.armor, FLOWER_SUITS[0].0);
+            assert_eq!(fairy.head, FLOWER_SUITS[0].1);
         }
     }
 }
