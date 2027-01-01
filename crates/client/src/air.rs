@@ -906,9 +906,10 @@ pub fn sand(
                     if !dry(p) {
                         continue;
                     }
-                    let land = 1 + (1..10)
-                        .filter(|&i| dry(p - along * 150.0 * i as f32))
-                        .count();
+                    let land = 1
+                        + (1..10)
+                            .filter(|&i| dry(p - along * 150.0 * i as f32))
+                            .count();
                     let carried = smooth(0.2, 1.0, land as f32 / 10.0);
                     let color = tint([color[0], color[1], color[2]], color[3] * edge * carried);
                     let corners = [

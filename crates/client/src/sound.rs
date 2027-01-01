@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Cursor;
-use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
 
 use crate::settings::Preferences;
 use glam::IVec2;
@@ -313,12 +313,7 @@ impl Sound {
                     {
                         for q in queued {
                             self.play_sample(
-                                &q.path,
-                                &sample,
-                                q.gain,
-                                q.share,
-                                q.speed,
-                                q.delay_ms,
+                                &q.path, &sample, q.gain, q.share, q.speed, q.delay_ms,
                             );
                         }
                     }

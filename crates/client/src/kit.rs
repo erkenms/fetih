@@ -104,12 +104,16 @@ impl<'a> Pen<'a> {
     }
 
     /// `draw` in black, eight times round each ring: its turn, its radius and how dark.
-    fn shade(&mut self, off: Vec2, rings: [(f32, f32, f32); 3], draw: impl Fn(&mut Self)) {
-        let d0 = self.f.cut();
-        let v0 = self.f.vertex_count();
-        let i0 = self.f.index_count();
+    fn shade(&mut self, off: Vec2, rings: [(f32, f32, f32); 3], draw: impl FnOnce(&mut Self)) {
+        let mark = self.f.mark();
         draw(self);
-        self.f.stamp_shadow(v0, i0, d0, off, rings);
+        let stamps = rings.into_iter().flat_map(|(ring, reach, dark)| {
+            (0..8).map(move |i| {
+                let turn = (i as f32 + ring) * std::f32::consts::FRAC_PI_4;
+                (off + Vec2::from_angle(turn) * reach, dark)
+            })
+        });
+        self.f.stamp(mark, stamps);
     }
 
     /// A menu button's painted frame and its well at any size, `FRAME` wide.
@@ -145,20 +149,6 @@ impl<'a> Pen<'a> {
     pub fn shaded(&mut self, font: &Font, s: &str, at: Vec2, drop: f32, px: f32, color: [f32; 4]) {
         self.text(font, s, at + drop, px, BLACK);
         self.text(font, s, at, px, color);
-    }
-
-    /// Like [`Pen::shaded`], without caching the string in `Font`'s run table.
-    pub fn shaded_uncached(
-        &mut self,
-        font: &Font,
-        s: &str,
-        at: Vec2,
-        drop: f32,
-        px: f32,
-        color: [f32; 4],
-    ) {
-        font.draw_uncached(self.gfx, self.f, s, at + drop, px, BLACK, self.dpi);
-        font.draw_uncached(self.gfx, self.f, s, at, px, color, self.dpi);
     }
 
     /// Words with a black edge `px` wide all round: `round` its corners too.

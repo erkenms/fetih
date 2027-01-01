@@ -692,7 +692,9 @@ impl Model {
             (0u8, &db.armor, look.armor, bare),
             (1u8, &db.armet, look.head, 0),
         ]
-        .map(|(tag, table, worn, plain)| load_parts(vfs, db, tag, table, bare + worn, plain, false));
+        .map(|(tag, table, worn, plain)| {
+            load_parts(vfs, db, tag, table, bare + worn, plain, false)
+        });
         // Its id without the quality, or a steed's without its lineage.
         let ridden_or_held = |tag, table, id: Option<u32>, digits: u32| -> Arc<[SubMesh]> {
             id.and_then(|id| load_parts(vfs, db, tag, table, id, id / digits * digits, true).ok())
@@ -3671,93 +3673,22 @@ fn carry_bones(
     w: f32,
     late: Option<(&Rig, f32)>,
 ) {
-    let n = bones.len();
-    if n != from.len() {
+    if bones.len() != from.len() {
         return;
     }
-    let start = start.filter(|start| start.len() == n);
-    // Avoid per-call heap allocations and redundant parent inversions for standard C3 rigs.
-    const STACK: usize = 128;
-    let mut to_stack = [Mat4::IDENTITY; STACK];
-    let mut to_heap = Vec::new();
-    let to: &[Mat4] = if n <= STACK {
-        to_stack[..n].copy_from_slice(bones);
-        &to_stack[..n]
-    } else {
-        to_heap.extend_from_slice(bones);
-        &to_heap
-    };
-    let mut state = [0u8; STACK];
-    let mut inv_to = [Mat4::IDENTITY; STACK];
-    let mut inv_from = [Mat4::IDENTITY; STACK];
-    let mut inv_start = [Mat4::IDENTITY; STACK];
-    let mut state_heap = if n > STACK { vec![0u8; n] } else { Vec::new() };
-    let mut inv_to_heap = if n > STACK {
-        vec![Mat4::IDENTITY; n]
-    } else {
-        Vec::new()
-    };
-    let mut inv_from_heap = if n > STACK {
-        vec![Mat4::IDENTITY; n]
-    } else {
-        Vec::new()
-    };
-    let mut inv_start_heap = if n > STACK && start.is_some() {
-        vec![Mat4::IDENTITY; n]
-    } else {
-        Vec::new()
-    };
-    let state_s = if n <= STACK {
-        &mut state[..n]
-    } else {
-        &mut state_heap[..]
-    };
-    let inv_to_s = if n <= STACK {
-        &mut inv_to[..n]
-    } else {
-        &mut inv_to_heap[..]
-    };
-    let inv_from_s = if n <= STACK {
-        &mut inv_from[..n]
-    } else {
-        &mut inv_from_heap[..]
-    };
-    let inv_start_s = if n <= STACK {
-        &mut inv_start[..n]
-    } else {
-        &mut inv_start_heap[..]
-    };
-    for j in joints {
-        if j.bone >= n || j.from.is_some_and(|p| p >= n) {
-            continue;
-        }
-        let on = j.from.filter(|&p| {
-            if state_s[p] == 0 {
-                let ok = turns(&to[p])
-                    && turns(&from[p])
-                    && turns(&bones[p])
-                    && start.is_none_or(|s| turns(&s[p]));
-                if ok {
-                    inv_to_s[p] = to[p].inverse();
-                    inv_from_s[p] = from[p].inverse();
-                    if let Some(s) = start {
-                        inv_start_s[p] = s[p].inverse();
-                    }
-                    state_s[p] = 2;
-                } else {
-                    state_s[p] = 1;
-                }
-            }
-            state_s[p] == 2
-        });
-        let a = on.map_or(to[j.bone], |p| inv_to_s[p] * to[j.bone]);
-        let f = on.map_or(from[j.bone], |p| inv_from_s[p] * from[j.bone]);
-        let b = match start
-            .map(|s| on.map_or(s[j.bone], |p| inv_start_s[p] * s[j.bone]))
-            .filter(turns)
-        {
-            Some(s) => a * s.inverse() * f,
-            None => f,
+    let to = bones.to_vec();
+    let start = start.filter(|start| start.len() == to.len());
+    let known = |j: &&Joint| j.bone.max(j.from.unwrap_or(0)) < to.len();
+    for j in joints.iter().filter(known) {
+        let on = j
+            .from
+            .filter(|&p| [&to[p], &from[p], &bones[p]].into_iter().all(turns));
+        let on = on.filter(|&p| start.is_none_or(|start| turns(&start[p])));
+        let hung = |all: &[Mat4]| on.map_or(all[j.bone], |p| all[p].inverse() * all[j.bone]);
+        let a = hung(&to);
+        let b = match start.map(hung).filter(turns) {
+            Some(start) => a * start.inverse() * hung(from),
+            None => hung(from),
         };
         let w = late.map_or(w, |(rig, late)| w + rig.upper_weight(j.bone, late - w));
         let now = blend_mat(a, b, w, Some(j.at));

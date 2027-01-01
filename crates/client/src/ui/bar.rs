@@ -465,23 +465,12 @@ impl Ui {
             return;
         }
         let color = if count > 0 { kit::CREAM } else { NONE_LEFT };
-        let mut buf = [0u8; 10];
-        let mut i = buf.len();
-        let mut n = count;
-        loop {
-            i -= 1;
-            buf[i] = b'0' + (n % 10) as u8;
-            n /= 10;
-            if n == 0 {
-                break;
-            }
-        }
-        let text = std::str::from_utf8(&buf[i..]).unwrap();
+        let text = count.to_string();
         let (top, _) = self.font.figures(COUNT_PX);
-        let off = Vec2::new(-self.font.width(text, COUNT_PX) - 2.0, 2.0 - top);
+        let off = Vec2::new(-self.font.width(&text, COUNT_PX) - 2.0, 2.0 - top);
         pen.edged(
             &self.font,
-            text,
+            &text,
             corner + off.round(),
             COUNT_PX,
             color,

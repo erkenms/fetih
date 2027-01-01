@@ -293,87 +293,38 @@ impl Frame {
         )
     }
 
-    pub fn vertex_count(&self) -> usize {
-        self.vertices.len()
+    /// Ends the draws so far, and says where what comes next begins.
+    pub fn mark(&mut self) -> [usize; 3] {
+        [self.cut(), self.vertices.len(), self.indices.len()]
     }
 
-    pub fn index_count(&self) -> usize {
-        self.indices.len()
-    }
-
-    /// Makes the quads from vertex `from` on black, `dark` where they were solid, and moves them.
-    pub fn blacken(&mut self, from: usize, by: Vec2, dark: f32) {
-        for v in &mut self.vertices[from..] {
-            (v.pos[0], v.pos[1]) = (v.pos[0] + by.x, v.pos[1] + by.y);
-            v.color = [0.0, 0.0, 0.0, dark * v.color[3]];
-        }
-    }
-
-    /// Stamps 24 blackened, offset copies of the geometry emitted since `(v0, i0, d0)` for each
-    /// `(ring, reach, dark)` in `rings` (8 directions per ring), replacing the original un-offset
-    /// copy in-place with the first pass so the caller's draw closure runs once instead of 24×.
-    pub fn stamp_shadow(
-        &mut self,
-        v0: usize,
-        i0: usize,
-        d0: usize,
-        off: Vec2,
-        rings: [(f32, f32, f32); 3],
-    ) {
-        let v1 = self.vertices.len();
-        let i1 = self.indices.len();
-        let d1 = self.draws.len();
-        if v0 == v1 || i0 == i1 || d0 == d1 {
-            return;
-        }
-        let v_len = v1 - v0;
-        let i_len = i1 - i0;
-        let d_len = d1 - d0;
-        self.vertices.reserve(v_len * 23);
-        self.indices.reserve(i_len * 23);
-        self.draws.reserve(d_len * 23);
-        let mut first_pass = None;
-        for (ring, reach, dark) in rings {
-            for k in 0..8 {
-                let turn = (k as f32 + ring) * std::f32::consts::FRAC_PI_4;
-                let shift = off + Vec2::from_angle(turn) * reach;
-                if first_pass.is_none() {
-                    first_pass = Some((shift, dark));
-                    continue;
-                }
-                let base_v = self.vertices.len();
-                let delta_v = (base_v - v0) as u32;
-                let base_i = self.indices.len();
-                for j in v0..v1 {
-                    let mut v = self.vertices[j];
-                    v.pos[0] += shift.x;
-                    v.pos[1] += shift.y;
-                    v.color = [0.0, 0.0, 0.0, dark * v.color[3]];
-                    self.vertices.push(v);
-                }
-                for j in i0..i1 {
-                    self.indices.push(self.indices[j] + delta_v);
-                }
-                for j in d0..d1 {
-                    let mut d = self.draws[j];
-                    d.first = base_i as u32 + (d.first - i0 as u32);
-                    if let Some(prev) = self.draws.last_mut()
-                        && prev.kind == d.kind
-                        && prev.clamp_uv == d.clamp_uv
-                        && prev.place == d.place
-                        && prev.first + prev.count == d.first
-                        && &self.names[prev.name.0 as usize..prev.name.1 as usize]
-                            == &self.names[d.name.0 as usize..d.name.1 as usize]
-                    {
-                        prev.count += d.count;
-                    } else {
-                        self.draws.push(d);
-                    }
+    /// Lays what was drawn since [`Frame::mark`] in black instead, once at each of `stamps`: how
+    /// far it moves, and how dark it is where it was solid.
+    pub fn stamp(&mut self, mark: [usize; 3], stamps: impl Iterator<Item = (Vec2, f32)>) {
+        let [first, vertex, index] = mark;
+        let draws = self.draws.split_off(first);
+        let vertices = self.vertices.split_off(vertex);
+        let indices = self.indices.split_off(index);
+        for (by, dark) in stamps {
+            let more = (self.vertices.len() - vertex) as u32;
+            let start = (self.indices.len() - index) as u32;
+            self.vertices.extend(vertices.iter().map(|v| Vertex {
+                pos: [v.pos[0] + by.x, v.pos[1] + by.y, v.pos[2]],
+                color: [0.0, 0.0, 0.0, dark * v.color[3]],
+                ..*v
+            }));
+            self.indices.extend(indices.iter().map(|i| i + more));
+            for d in &draws {
+                let d = Draw {
+                    first: d.first + start,
+                    ..*d
+                };
+                // One picture's stamps are one draw.
+                match self.draws[first..].last_mut() {
+                    Some(last) if draws.len() == 1 => last.count += d.count,
+                    _ => self.draws.push(d),
                 }
             }
-        }
-        if let Some((shift, dark)) = first_pass {
-            self.blacken(v0, shift, dark);
         }
     }
 
@@ -2006,7 +1957,8 @@ impl GroundCache {
                         continue;
                     }
                     let old = &old_tiles[i].1;
-                    if old == quad {
+                    // One before the last found has changed places with it.
+                    if i >= next && old == quad {
                         exact = Some(i);
                         break;
                     }
@@ -2020,9 +1972,7 @@ impl GroundCache {
             }
             if let Some(i) = exact {
                 used[i] = true;
-                if i >= next {
-                    next = i + 1;
-                }
+                next = i + 1;
                 continue;
             }
             if let Some(i) = near_hit {
@@ -2919,6 +2869,7 @@ impl Gfx {
         let views = [&mask, &self.noise, &carried, &self.heights];
         let group = reads(&self.device, &self.layouts.mask, &views);
         self.water_mask = Some(WaterMask { map, group, wet });
+        self.water_quads_key = None;
     }
 
     fn finish_on(&self, camera: &Camera) -> bool {
@@ -3396,13 +3347,6 @@ impl Gfx {
         self.queue
             .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
 
-        for &(_, frame) in layers {
-            for d in &frame.draws {
-                if let Some(Slot::Ready { used, .. }) = self.textures.get_mut(frame.texture(d)) {
-                    *used = self.tick;
-                }
-            }
-        }
         let shown: Vec<Shown> = layers
             .iter()
             .enumerate()
@@ -5697,14 +5641,14 @@ fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
 }
 
 fn sample(uv: vec2<f32>) -> vec4<f32> {
+    // Half a level sharper than plain trilinear, which reads soft.
+    let linear = textureSampleBias(tex, smp, uv, -0.5);
     let dims = vec2<f32>(textureDimensions(tex));
-    let dx = dpdx(uv);
-    let dy = dpdy(uv);
+    let st = uv * dims;
     // Texels per screen pixel; near 1:1 the stretched kernel would only blur.
-    let footprint = max(length(dx * dims), length(dy * dims));
+    let footprint = max(length(dpdx(st)), length(dpdy(st)));
     if footprint > 0.75 || dims.x < 2.0 || cam.options.x < 0.5 {
-        // Half a level sharper than plain trilinear (2^-0.5 == 0.70710678).
-        return textureSampleGrad(tex, smp, uv, dx * 0.70710678, dy * 0.70710678);
+        return linear;
     }
     return easu(uv, dims);
 }

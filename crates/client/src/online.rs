@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::net::TcpStream;
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -45,8 +45,7 @@ const PING_MS: f64 = 2000.0;
 const SILENT: Duration = Duration::from_secs(15);
 
 pub struct Online {
-    outbox: Sender<Up>,
-    shutdown: Option<TcpStream>,
+    stream: net::link::Writer<TcpStream>,
     inbox: Receiver<Down>,
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
@@ -79,10 +78,8 @@ pub struct Online {
 
 impl Drop for Online {
     fn drop(&mut self) {
-        // The reader and writer threads hold clones of the socket.
-        if let Some(sock) = &self.shutdown {
-            let _ = sock.shutdown(std::net::Shutdown::Both);
-        }
+        // The reader thread holds a clone of the socket.
+        let _ = self.stream.get_ref().shutdown(std::net::Shutdown::Both);
     }
 }
 
@@ -156,6 +153,19 @@ pub struct Npc {
     pub carpet: Option<(Model, Vec2, role::Hull)>,
 }
 
+/// How tall an NPC stands, which takes its whole mesh to know.
+fn cached_npc_height(look: u32, scale: f32, dir: u8, compute: impl FnOnce() -> f32) -> f32 {
+    static CACHE: OnceLock<Mutex<HashMap<(u32, u32, u8), f32>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (look, scale.to_bits(), dir);
+    if let Some(&h) = cache.lock().unwrap().get(&key) {
+        return h;
+    }
+    let h = compute();
+    cache.lock().unwrap().insert(key, h);
+    h
+}
+
 impl Npc {
     /// Its name in the language set now, when it's `npcs.toml`'s.
     pub fn relang(&mut self) {
@@ -195,18 +205,6 @@ impl Npc {
                 pos += rules::geo::screen(Vec2::new(0.0, -0.15));
             }
         }
-fn cached_npc_height(look: u32, scale: f32, dir: u8, compute: impl FnOnce() -> f32) -> f32 {
-    static CACHE: OnceLock<Mutex<HashMap<(u32, u32, u8), f32>>> = OnceLock::new();
-    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let key = (look, scale.to_bits(), dir);
-    if let Some(&h) = cache.lock().unwrap().get(&key) {
-        return h;
-    }
-    let h = compute();
-    cache.lock().unwrap().insert(key, h);
-    h
-}
-
         let height = cached_npc_height(look, scale, dir, || {
             let pose = role::Pose {
                 scale: role::ROLE_SCALE * scale,
@@ -539,33 +537,15 @@ impl Online {
     }
 
     fn welcomed(
-        mut stream: net::link::Writer<TcpStream>,
+        stream: net::link::Writer<TcpStream>,
         mut reader: net::link::Reader<TcpStream>,
         id: u32,
         hero: &net::Hero,
     ) -> Self {
-        let shutdown = stream.get_ref().try_clone().ok();
         let (tx, inbox) = mpsc::channel();
         std::thread::spawn(move || {
             while let Ok(msg) = net::recv(&mut reader) {
                 if tx.send(msg).is_err() {
-                    break;
-                }
-            }
-        });
-        let (outbox, out_rx) = mpsc::channel::<Up>();
-        std::thread::spawn(move || {
-            let mut buf = Vec::with_capacity(512);
-            while let Ok(first) = out_rx.recv() {
-                buf.clear();
-                let _ = net::append(&mut buf, &first);
-                while let Ok(more) = out_rx.try_recv() {
-                    let _ = net::append(&mut buf, &more);
-                    if buf.len() >= 16_384 {
-                        break;
-                    }
-                }
-                if stream.write_all(&buf).is_err() || stream.flush().is_err() {
                     break;
                 }
             }
@@ -575,8 +555,7 @@ impl Online {
             ..Sent::default()
         };
         Self {
-            outbox,
-            shutdown,
+            stream,
             inbox,
             id,
             role: hero.role,
@@ -601,7 +580,7 @@ impl Online {
 
     fn send(&mut self, msg: Up) {
         // A broken connection shows as the reader's end.
-        let _ = self.outbox.send(msg);
+        let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
     }
 
     /// A skill put the hero on `at`, as the server knows.

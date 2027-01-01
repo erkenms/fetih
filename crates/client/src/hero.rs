@@ -1231,14 +1231,14 @@ impl Hero {
         Ok(())
     }
 
-    /// Returns the model that `draw_pose` selected for this hero (either the departing mount
-    /// animation model during a vault, or `model`).
-    pub fn drawn_model<'a>(&'a mut self, model: &'a mut Model) -> &'a mut Model {
+    /// The model that `draw_pose` posed: the steed's rider while it vaults, or `model`.
+    pub fn drawn_model<'a>(&'a mut self, now: f64, model: &'a mut Model) -> &'a mut Model {
+        let vaults = self.vault(now).is_some();
         match &mut self.mount_anim {
             Some(MountAnim::Vault {
                 departing: Some(dep),
                 ..
-            }) => dep.as_mut(),
+            }) if vaults => dep.as_mut(),
             _ => model,
         }
     }

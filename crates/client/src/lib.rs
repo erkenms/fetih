@@ -1399,9 +1399,10 @@ impl Game {
             let dist = pos.distance_squared(p);
             let better = match best {
                 None => true,
-                Some((_, best_on, best_dist)) => {
-                    on.cmp(&best_on).then_with(|| best_dist.total_cmp(&dist)).is_gt()
-                }
+                Some((_, best_on, best_dist)) => on
+                    .cmp(&best_on)
+                    .then_with(|| best_dist.total_cmp(&dist))
+                    .is_gt(),
             };
             if better {
                 best = Some((u, on, dist));
@@ -4808,41 +4809,12 @@ impl Game {
         }
     }
 
-    fn ground_item_section<'a>(
-        map_icons: &tq::map::AniTable,
-        type_id: u32,
-        buf: &'a mut [u8; 10],
-    ) -> Option<&'a str> {
-        let fmt = |mut n: u32, buf: &'a mut [u8; 10]| -> &'a str {
-            let mut i = buf.len();
-            loop {
-                i -= 1;
-                buf[i] = b'0' + (n % 10) as u8;
-                n /= 10;
-                if n == 0 {
-                    break;
-                }
-            }
-            std::str::from_utf8(&buf[i..]).unwrap()
-        };
-        for id in [type_id, 3_000_000 + type_id] {
-            let mut tmp = [0u8; 10];
-            let mut i = tmp.len();
-            let mut n = id;
-            loop {
-                i -= 1;
-                tmp[i] = b'0' + (n % 10) as u8;
-                n /= 10;
-                if n == 0 {
-                    break;
-                }
-            }
-            let key = std::str::from_utf8(&tmp[i..]).unwrap();
-            if map_icons.len_of(key) > 0 {
-                return Some(fmt(id, buf));
-            }
-        }
-        (map_icons.len_of("default") > 0).then_some("default")
+    fn ground_item_section(map_icons: &tq::map::AniTable, type_id: u32) -> Option<String> {
+        [type_id, 3_000_000 + type_id]
+            .map(|id| id.to_string())
+            .into_iter()
+            .chain(["default".into()])
+            .find(|key| map_icons.len_of(key) > 0)
     }
 
     /// Most `MapItemIcon` sprites are 32×32 and vanish into HD floors; enlarge smaller ones while
@@ -4866,9 +4838,8 @@ impl Game {
     ) {
         let at = world.point_at(placed.at);
         let at = at - Vec2::new(0.0, world.stacked(placed.cell()) as f32);
-        let mut buf = [0u8; 10];
-        let section = Self::ground_item_section(map_icons, placed.gear, &mut buf);
-        if let Some(path) = section.and_then(|s| map_icons.get(s, 0))
+        let section = Self::ground_item_section(map_icons, placed.gear);
+        if let Some(path) = section.as_ref().and_then(|s| map_icons.get(s, 0))
             && let Some(size) = gfx.texture_size(path)
         {
             let drawn = size * (64.0 / size.x.max(size.y));
@@ -4886,10 +4857,10 @@ impl Game {
         g: &GroundItem,
         now: f64,
     ) {
-        let mut buf = [0u8; 10];
-        let Some(section) = Self::ground_item_section(map_icons, g.type_id, &mut buf) else {
+        let Some(section) = Self::ground_item_section(map_icons, g.type_id) else {
             return;
         };
+        let section = section.as_str();
         let len = map_icons.len_of(section);
         let idx = (now as u64 / 100) as usize % len;
         let center = world.cell_to_world(g.cell) - Vec2::new(0.0, world.stacked(g.cell) as f32);
@@ -5478,7 +5449,10 @@ impl Game {
         for i in peer_indices {
             peer_poses[i] = fig_iter.next().map(|(_, pose, _)| pose);
         }
-        debug_assert_eq!(peer_fig_start + peer_poses.iter().filter(|p| p.is_some()).count(), npc_fig_start);
+        debug_assert_eq!(
+            peer_fig_start + peer_poses.iter().filter(|p| p.is_some()).count(),
+            npc_fig_start
+        );
         for i in npc_indices {
             npc_poses[i] = fig_iter.next().map(|(_, pose, _)| pose);
         }
@@ -6416,10 +6390,9 @@ impl Game {
                         let sunlit = w.gate_at(hero.visual_cell(w)).is_none();
                         let shown = hero.shown(now);
                         let (model, mut pose) = match role {
-                            Role::Peer(i) => (
-                                hero.drawn_model(model),
-                                peer_poses[i].take().unwrap(),
-                            ),
+                            Role::Peer(i) => {
+                                (hero.drawn_model(now, model), peer_poses[i].take().unwrap())
+                            }
                             _ => hero.draw_pose(now, model, &self.db, w),
                         };
                         let first = f.counts().0;
@@ -6921,9 +6894,8 @@ impl Game {
             }
             let tag = |i: usize| {
                 let g = &self.ground[i];
-                let mut buf = [0u8; 10];
-                let icon_h = Self::ground_item_section(&self.map_icons, g.type_id, &mut buf)
-                    .and_then(|s| self.map_icons.get(s, 0))
+                let icon_h = Self::ground_item_section(&self.map_icons, g.type_id)
+                    .and_then(|s| self.map_icons.get(&s, 0))
                     .and_then(|p| gfx.texture_size(p))
                     .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
                 let anchor = self.world.cell_to_world(g.cell)
@@ -7166,18 +7138,6 @@ impl Game {
                 draw_monster_tag_at(gfx, &mut self.ui_frame, m, large, at, top, show_name);
             }
             // Booths show their number.
-            const STALL_DIGITS: [&str; 10] = [
-                "data/interface/Style01/Stall/0.dds",
-                "data/interface/Style01/Stall/1.dds",
-                "data/interface/Style01/Stall/2.dds",
-                "data/interface/Style01/Stall/3.dds",
-                "data/interface/Style01/Stall/4.dds",
-                "data/interface/Style01/Stall/5.dds",
-                "data/interface/Style01/Stall/6.dds",
-                "data/interface/Style01/Stall/7.dds",
-                "data/interface/Style01/Stall/8.dds",
-                "data/interface/Style01/Stall/9.dds",
-            ];
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
@@ -7187,30 +7147,19 @@ impl Game {
                     if on_screen(at) && gfx.texture_size(bg_path).is_some() {
                         let size = Vec2::splat(64.0) * s;
                         (self.ui_frame).quad(bg_path, at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
-                        let mut buf = [0u8; 10];
-                        let mut pos = buf.len();
-                        let mut rem = num;
-                        loop {
-                            pos -= 1;
-                            buf[pos] = (rem % 10) as u8;
-                            rem /= 10;
-                            if rem == 0 {
-                                break;
-                            }
-                        }
-                        let digits = &buf[pos..];
+                        let digits = num.to_string();
                         let (x, y) = match digits.len() {
                             1 => (13.0, 12.0),
                             count => (18.0 - 6.0 * count as f32, 15.0),
                         };
-                        for (k, &digit) in digits.iter().enumerate() {
-                            let path = STALL_DIGITS[digit as usize];
-                            if gfx.texture_size(path).is_some() {
+                        for (k, digit) in digits.chars().enumerate() {
+                            let path = format!("data/interface/Style01/Stall/{digit}.dds");
+                            if gfx.texture_size(&path).is_some() {
                                 let step = Vec2::new(12.0, -5.0) * k as f32;
                                 let to = at + (Vec2::new(x, y) + step) * s;
                                 let size = Vec2::new(16.0, 32.0) * s;
                                 (self.ui_frame).quad(
-                                    path,
+                                    &path,
                                     to,
                                     size,
                                     [0.0, 0.0, 1.0, 1.0],
@@ -8318,132 +8267,17 @@ fn build_monster(model: &mut Model, pose: &Pose, look: &gfx::Graphics, out: &mut
     }
 }
 
-/// Persistent 3-worker pool for parallel per-frame role skinning (avoids spawning OS threads
-/// every frame).
-#[cfg(not(target_arch = "wasm32"))]
-struct WorkerPool {
-    state: std::sync::Mutex<PoolState>,
-    wake: std::sync::Condvar,
-    done: std::sync::Condvar,
-    next: std::sync::atomic::AtomicUsize,
-    remaining: std::sync::atomic::AtomicUsize,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-struct PoolState {
-    epoch: u64,
-    len: usize,
-    run: Option<fn(*const (), usize)>,
-    ctx: usize,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl WorkerPool {
-    const WORKERS: usize = 3;
-
-    fn get() -> &'static Self {
-        static POOL: std::sync::OnceLock<Arc<WorkerPool>> = std::sync::OnceLock::new();
-        POOL.get_or_init(|| {
-            let pool = Arc::new(Self {
-                state: std::sync::Mutex::new(PoolState {
-                    epoch: 0,
-                    len: 0,
-                    run: None,
-                    ctx: 0,
-                }),
-                wake: std::sync::Condvar::new(),
-                done: std::sync::Condvar::new(),
-                next: std::sync::atomic::AtomicUsize::new(0),
-                remaining: std::sync::atomic::AtomicUsize::new(0),
-            });
-            for _ in 0..Self::WORKERS {
-                let p = Arc::clone(&pool);
-                std::thread::spawn(move || p.worker_loop());
-            }
-            pool
-        })
-    }
-
-    fn worker_loop(&self) {
-        use std::sync::atomic::Ordering;
-        let mut seen = 0u64;
-        loop {
-            let (len, run, ctx) = {
-                let mut st = self.state.lock().unwrap();
-                while st.epoch == seen {
-                    st = self.wake.wait(st).unwrap();
-                }
-                seen = st.epoch;
-                (st.len, st.run, st.ctx)
-            };
-            if let Some(run) = run {
-                loop {
-                    let i = self.next.fetch_add(1, Ordering::Relaxed);
-                    if i >= len {
-                        break;
-                    }
-                    run(ctx as *const (), i);
-                }
-            }
-            if self.remaining.fetch_sub(1, Ordering::AcqRel) == 1 {
-                let _lock = self.state.lock().unwrap();
-                self.done.notify_one();
-            }
-        }
-    }
-
-    fn execute<T: Send, F: Fn(&mut T) + Sync>(&self, jobs: &mut [T], work: &F) {
-        use std::sync::atomic::Ordering;
-        struct Ctx<'a, T, F> {
-            ptr: *mut T,
-            work: &'a F,
-        }
-        fn invoke<T, F: Fn(&mut T)>(ctx: *const (), i: usize) {
-            // SAFETY: each index `i` is claimed exclusively once via atomic `fetch_add`,
-            // `i < len`, and `execute` waits until all workers finish before returning.
-            unsafe {
-                let ctx = &*(ctx as *const Ctx<'_, T, F>);
-                (ctx.work)(&mut *ctx.ptr.add(i));
-            }
-        }
-        let ctx = Ctx {
-            ptr: jobs.as_mut_ptr(),
-            work,
-        };
-        let len = jobs.len();
-        self.next.store(0, Ordering::Relaxed);
-        self.remaining.store(Self::WORKERS, Ordering::Release);
-        {
-            let mut st = self.state.lock().unwrap();
-            st.len = len;
-            st.run = Some(invoke::<T, F>);
-            st.ctx = (&ctx as *const Ctx<'_, T, F>) as usize;
-            st.epoch = st.epoch.wrapping_add(1);
-            self.wake.notify_all();
-        }
-        loop {
-            let i = self.next.fetch_add(1, Ordering::Relaxed);
-            if i >= len {
-                break;
-            }
-            work(&mut jobs[i]);
-        }
-        let mut st = self.state.lock().unwrap();
-        while self.remaining.load(Ordering::Acquire) > 0 {
-            st = self.done.wait(st).unwrap();
-        }
-        st.run = None;
-    }
-}
-
-/// Does each job, four at once when there are enough to be worth it.
+/// Does each job, many at once when there are enough to be worth it.
 fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
     if jobs.len() < 6 {
         jobs.iter_mut().for_each(work);
         return;
     }
     #[cfg(not(target_arch = "wasm32"))]
-    WorkerPool::get().execute(jobs, &work);
+    {
+        use rayon::prelude::*;
+        jobs.par_iter_mut().for_each(&work);
+    }
     #[cfg(target_arch = "wasm32")]
     jobs.iter_mut().for_each(work);
 }

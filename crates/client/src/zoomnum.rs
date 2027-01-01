@@ -554,15 +554,7 @@ pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, middle
         } else {
             fmt_u32(value, &mut buf)
         };
-        string(
-            effects,
-            gfx,
-            f,
-            text,
-            at,
-            scale,
-            [1.0, 1.0, 1.0, alpha],
-        );
+        string(effects, gfx, f, text, at, scale, [1.0, 1.0, 1.0, alpha]);
     }
 }
 

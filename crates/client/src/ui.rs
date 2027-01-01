@@ -2918,14 +2918,6 @@ impl Ui {
             return Some(self.bar_at());
         }
         if window != "0" {
-            let mut buf = [0u8; 32];
-            if 2 + window.len() <= buf.len() {
-                buf[0] = b'0';
-                buf[1] = b'-';
-                buf[2..2 + window.len()].copy_from_slice(window.as_bytes());
-                let key = std::str::from_utf8(&buf[..2 + window.len()]).unwrap();
-                return Some(self.at(key)? + c.pos);
-            }
             return Some(self.at(&format!("0-{window}"))? + c.pos);
         }
         let extra = self.screen - Vec2::new(1024.0, 768.0);
@@ -2990,32 +2982,16 @@ impl Ui {
 
     /// Worn items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
     fn icon(&self, id: u32) -> Option<&str> {
-        fn icon_key(mut n: u32, buf: &mut [u8; 20]) -> &str {
-            let mut i = buf.len();
-            loop {
-                i -= 1;
-                buf[i] = b'0' + (n % 10) as u8;
-                n /= 10;
-                if n == 0 {
-                    break;
-                }
-            }
-            i -= 4;
-            buf[i..i + 4].copy_from_slice(b"item");
-            std::str::from_utf8(&buf[i..]).unwrap()
-        }
-        let mut buf = [0u8; 20];
         if rules::gear::is_steed(id) {
             return self
                 .icons
-                .first(icon_key(30_000_000 + rules::gear::steed_coat(id), &mut buf))
+                .first(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
                 .or_else(|| self.icons.first("item300000"))
                 .or_else(|| self.icons.first("itemdefault"));
         }
-        let mut buf2 = [0u8; 20];
         self.icons
-            .first(icon_key(id, &mut buf))
-            .or_else(|| self.icons.first(icon_key(3_000_000 + id, &mut buf2)))
+            .first(&format!("item{id}"))
+            .or_else(|| self.icons.first(&format!("item{}", 3_000_000 + id)))
             .or_else(|| self.icons.first("itemdefault"))
     }
 
@@ -3500,9 +3476,7 @@ impl Ui {
             self.layer(pen, "path", Self::path_menu);
         }
         self.layer(pen, "0-heart", Self::heart_window);
-        if self.booth_ask.is_some() {
-            self.layer(pen, "booth start", Self::booth_start_window);
-        }
+        self.layer(pen, "booth start", Self::booth_start_window);
         self.stack_windows(pen.f, windows);
         if self.exit {
             self.layer(pen, "exit", Self::exit_window);
@@ -3579,11 +3553,6 @@ impl Ui {
                 self.stack.push(w.name);
             }
         }
-        let open_count = windows.iter().filter(|w| !w.hot.is_empty()).count();
-        if open_count <= 1 {
-            self.layers.extend(windows);
-            return;
-        }
         let (Some(draws), Some(hot)) = (
             windows.first().map(|w| w.draws.start),
             windows.first().map(|w| w.hot.start),
@@ -3631,35 +3600,12 @@ impl Ui {
 
     /// A menu button and its word, in the language played in.
     fn menu_button(&self, pen: &mut Pen, art: &str, at: Vec2, held: bool) {
-        let static_pair = match art {
-            "status" => Some(("art/menu_status.png", "menu_status")),
-            "items" => Some(("art/menu_items.png", "menu_items")),
-            "quest" => Some(("art/menu_quest.png", "menu_quest")),
-            "trade" => Some(("art/menu_trade.png", "menu_trade")),
-            "team" => Some(("art/menu_team.png", "menu_team")),
-            "arena" => Some(("art/menu_arena.png", "menu_arena")),
-            "peace" => Some(("art/menu_peace.png", "menu_peace")),
-            "social" => Some(("art/menu_social.png", "menu_social")),
-            "pk" => Some(("art/menu_pk.png", "menu_pk")),
-            "pk_team" => Some(("art/menu_pk_team.png", "menu_pk_team")),
-            "capture" => Some(("art/menu_capture.png", "menu_capture")),
-            _ => None,
-        };
-        let owned_path;
-        let owned_key;
-        let (path, word_key) = match static_pair {
-            Some(pair) => pair,
-            None => {
-                owned_path = format!("art/menu_{art}.png");
-                owned_key = format!("menu_{art}");
-                (owned_path.as_str(), owned_key.as_str())
-            }
-        };
+        let path = format!("art/menu_{art}.png");
         let tint = if held { MENU_HELD } else { WHITE };
-        if !pen.tinted(path, at, kit::BUTTON, tint) {
+        if !pen.tinted(&path, at, kit::BUTTON, tint) {
             return;
         }
-        let word = data::text(word_key);
+        let word = data::text(&format!("menu_{art}"));
         let px = self.title.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
         let (_, bottom) = self.title.figures(px);
         let x = (kit::BUTTON.x - self.title.width(word, px)) / 2.0;
@@ -7538,36 +7484,16 @@ impl Ui {
         fps: u32,
         dpi: f32,
     ) {
-        use std::fmt::Write as _;
         let pen = &mut Pen::new(gfx, f, dpi);
-        let mut s = String::with_capacity(48);
-        let mut rest = data::text("status_line");
-        for i in 0..3 {
-            let Some((head, tail)) = rest.split_once("%s") else {
-                break;
-            };
-            s.push_str(head);
-            match i {
-                0 => {
-                    let _ = write!(&mut s, "{},{}", cell.x, cell.y);
-                }
-                1 => match ping {
-                    Some(ms) => {
-                        let _ = write!(&mut s, "{ms} ms");
-                    }
-                    None => s.push('–'),
-                },
-                _ => {
-                    let _ = write!(&mut s, "{fps}");
-                }
-            }
-            rest = tail;
+        let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
+        let mut s = data::text("status_line").to_owned();
+        for part in [format!("{},{}", cell.x, cell.y), ping, fps.to_string()] {
+            s = s.replacen("%s", &part, 1);
         }
-        s.push_str(rest);
         let at = Vec2::new(5.0, 2.0);
         let strip = 2.0 * at + Vec2::new(self.font.width(&s, PX) + 1.0, PX + 3.0);
         pen.fill(Vec2::ZERO, strip, [0.0, 0.0, 0.0, 0.8]);
-        pen.shaded_uncached(&self.font, &s, at, 1.0, PX, MSG_BODY);
+        pen.shaded(&self.font, &s, at, 1.0, PX, MSG_BODY);
     }
 
     pub fn role_name_width(&self, text: &str, px: f32) -> f32 {

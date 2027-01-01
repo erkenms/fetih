@@ -781,7 +781,11 @@ impl World {
         let mut walls = Vec::new();
         let mut through = Vec::new();
         let mut nearby = Vec::new();
-        self.sprites_in(low - Vec2::splat(800.0), high + Vec2::splat(200.0), &mut nearby);
+        self.sprites_in(
+            low - Vec2::splat(800.0),
+            high + Vec2::splat(200.0),
+            &mut nearby,
+        );
         for i in nearby {
             let s = &self.sprites[i];
             let near = (s.pos - high).max_element() < 200.0 && (low - s.pos).max_element() < 800.0;
@@ -1999,7 +2003,12 @@ impl Base {
 
 /// Draw order: each base goes after the last one it must follow, starting from x + y order.
 pub fn order(bases: &[Base]) -> Vec<usize> {
-    let mut start: Vec<(Base, usize)> = bases.iter().copied().enumerate().map(|(i, b)| (b, i)).collect();
+    let mut start: Vec<(Base, usize)> = bases
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(i, b)| (b, i))
+        .collect();
     start.sort_by_key(|&(b, _)| (b.x + b.y, b.x));
     let mut placed: Vec<(Base, usize)> = Vec::with_capacity(bases.len());
     for (base, i) in start {
