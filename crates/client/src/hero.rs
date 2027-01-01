@@ -919,6 +919,7 @@ impl Hero {
         self.pos = world.point_at(at);
         let h = world.stacked(self.cell) as f32;
         self.act = Act::Stand { since: now };
+        self.cast_anim = None;
         (self.lean, self.lag, self.chain, self.veer) = (Vec2::ZERO, Vec2::ZERO, None, 0.0);
         self.halt();
         self.queued_turn = None;

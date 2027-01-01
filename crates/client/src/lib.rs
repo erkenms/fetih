@@ -2383,11 +2383,7 @@ impl Game {
         self.spell = None;
         self.landing_action = None;
         self.strikes.clear();
-        for cast in &mut self.casts {
-            if skill::left_behind(cast.id, self.ui.magics[&cast.id].sort) {
-                cast.finish(now);
-            }
-        }
+        self.let_fall(None, now);
         self.status.drop_shadow();
         self.send_cast(skill::SHADOW_STEP, net::Aim::Ground(shadow.to_array()));
         if map == self.world.id {
@@ -2400,8 +2396,21 @@ impl Game {
         true
     }
 
+    /// What the hero or a `peer` still has in hand goes no further.
+    fn let_fall(&mut self, peer: Option<u32>, now: f64) {
+        let magics = &self.ui.magics;
+        self.casts.retain(|cast| {
+            let magic = &magics[&cast.id];
+            let rank = &magic.ranks[cast.level];
+            cast.replay != peer || now >= cast.start + skill::in_hand_ms(magic, rank.numbers)
+        });
+    }
+
     /// Shadow Step's ninja, the hero or a `peer`, is back at `at`, in a puff of smoke.
     fn leave_shadow(&mut self, peer: Option<u32>, at: Vec2, now: f64) {
+        if peer.is_some() {
+            self.let_fall(peer, now);
+        }
         let id = peer.unwrap_or(self.online.id);
         self.combo_images
             .retain(|image| image.0 != id || !matches!(image.4, Still::Shadow(_)));
