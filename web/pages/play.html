@@ -8,7 +8,7 @@
   <link rel="icon" href="/art/account.png">
   <link rel="stylesheet" href="/site.css?{{ style }}">
 </head>
-<body class="play" data-version="{{ version }}" data-socket="{{ socket }}"{% if email %} data-email="{{ email }}" data-session="{{ session }}"{% endif %}>
+<body class="play" data-version="{{ version }}" data-socket="{{ socket }}" data-stopped="{{ t.play_stopped }}" data-again="{{ t.play_again }}"{% if email %} data-email="{{ email }}" data-session="{{ session }}"{% endif %}>
   <canvas></canvas>
   <main>
     <img src="/art/logo.png" alt="Fetih Online">

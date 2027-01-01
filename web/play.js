@@ -122,7 +122,9 @@ const asked = {
     screen.hidden = true;
     begin();
   },
-  failed: fail,
+  failed({ how }) {
+    how.includes("no GPU") ? fail() : stopped();
+  },
   play,
   volume({ id, volume }) {
     const sound = sounds.get(id);
@@ -255,6 +257,7 @@ function begin() {
   }, { passive: false });
 
   addEventListener("keydown", event => {
+    if (!playing) return;
     wake();
     modifiers(event);
     down.add(event.code);
@@ -302,6 +305,22 @@ function pads() {
 }
 
 // The workers. Each pair that speaks has a line of its own: the game may be waiting.
+
+const workers = [];
+const run = name => {
+  workers.push(script(name));
+  return workers.at(-1);
+};
+
+// The game broke down. Its connection goes with it, so that the hero doesn't stand there alone.
+function stopped() {
+  for (const one of workers) one.terminate();
+  const told = document.body.dataset;
+  const again = Object.assign(document.createElement("a"), { href: "/play", textContent: told.again });
+  document.querySelector("[role=alert]")
+    .replaceChildren(told.stopped, document.createElement("br"), again);
+  fail();
+}
 
 let worker;
 if (!navigator.gpu || !crossOriginIsolated) fail();

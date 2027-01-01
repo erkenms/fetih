@@ -125,7 +125,7 @@ function guard(work) {
 function fail(error) {
   console.error(error);
   game = undefined;
-  postMessage({ what: "failed" });
+  tell("failed", String(error));
 }
 
 function keep() {

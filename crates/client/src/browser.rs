@@ -335,7 +335,9 @@ impl Player {
             backends: wgpu::Backends::BROWSER_WEBGPU,
             ..wgpu::InstanceDescriptor::new_without_display_handle()
         });
-        let surface = instance.create_surface(wgpu::SurfaceTarget::OffscreenCanvas(canvas))?;
+        let surface = instance
+            .create_surface(wgpu::SurfaceTarget::OffscreenCanvas(canvas))
+            .context("no GPU")?;
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -346,7 +348,14 @@ impl Player {
             .context("no GPU")?;
         let (device, queue) = adapter
             .request_device(&crate::gfx::wanted(&adapter))
-            .await?;
+            .await
+            .context("no GPU")?;
+        // Else the picture would stand still for good, and the game go on.
+        device.set_device_lost_callback(|why, words| {
+            if why != wgpu::DeviceLostReason::Destroyed {
+                tell("failed", &format!("the GPU is lost: {words}"));
+            }
+        });
         let cursors = cursor_art(&vfs);
         show_pointers(&cursors)?;
         let front = Front::new(&args, vfs.clone(), true)?;
