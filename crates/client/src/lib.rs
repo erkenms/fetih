@@ -860,7 +860,8 @@ struct Game {
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
-    sprung: Vec<(Vec2, f64)>,
+    /// Traps that caught a foe, or broke down.
+    sprung: Vec<(Vec2, f64, bool)>,
     splinters: Vec<(Vec2, f64, keg::Break)>,
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
@@ -3726,7 +3727,13 @@ impl Game {
                     self.ui.sync_cast(skill::POUNCE, now, now);
                 }
             }
-            skill::SNARE if spent => self.sprung.push((placed.at, now)),
+            skill::SNARE => {
+                self.sprung.push((placed.at, now, spent));
+                let here = self.world.cell_at(self.hero.pos);
+                if !spent && rules::geo::within(placed.at, here, 20) {
+                    self.sound.impact(&self.vfs, "sound/dropequip1.wav", now);
+                }
+            }
             skill::POWDER_KEG if spent => {
                 self.splinters.push((placed.at, now, keg::Break::Blast));
                 self.sound
@@ -4608,8 +4615,14 @@ impl Game {
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
         self.hold_snares(now);
-        self.sprung
-            .retain(|&(_, start)| now - start < snare::SPRUNG_MS);
+        self.sprung.retain(|&(_, start, caught)| {
+            let lasts = if caught {
+                snare::SPRUNG_MS
+            } else {
+                snare::BROKEN_MS
+            };
+            now - start < lasts
+        });
         self.splinters.retain(|&(_, start, _)| now - start < 1000.0);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.ropes
@@ -5611,13 +5624,17 @@ impl Game {
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
-        for &(at, since) in &self.sprung {
+        for &(at, since, caught) in &self.sprung {
             let cell = rules::geo::cell(at);
             extras.push(DrawExtra::Snare(snare::Shown {
                 ground: w.point_at(at),
                 stacked: w.stacked(cell) as f32,
                 high: 0.0,
-                pose: snare::Pose::Sprung(now - since),
+                pose: if caught {
+                    snare::Pose::Sprung(now - since)
+                } else {
+                    snare::Pose::Broken(now - since)
+                },
             }));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
         }
@@ -8399,7 +8416,8 @@ fn ground_prop(
     soft: bool,
     pose: impl Fn(Vec3) -> Vec3,
 ) {
-    mesh.close(art, 0, true, false);
+    let solid = mesh.vertices.iter().all(|v| v.color[3] >= 1.0);
+    mesh.close(art, 0, solid, false);
     let count = mesh.vertices.len();
     let first = mesh.indices.len();
     let mut lo = Vec2::INFINITY;
@@ -8410,7 +8428,7 @@ fn ground_prop(
         mesh.vertices[i].pos = project_prop(at, p);
         let shadow = p.truncate() + role::SHADOW_LIGHT.truncate() * (p.z / role::SHADOW_LIGHT.z);
         v.pos = project_prop(at, shadow.extend(0.0));
-        v.color = [p.z / 220.0, 0., 0., 1.];
+        v.color = [p.z / 220.0, 0., 0., v.color[3]];
         let xy = Vec2::new(v.pos[0], v.pos[1]);
         lo = lo.min(xy);
         hi = hi.max(xy);

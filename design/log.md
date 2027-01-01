@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: A Snare breaks down when its time is over
+
+Its jaws strain, the springs give way, and it falls to pieces that fade. Before, it was simply gone. The same shows when a third trap takes the place of the oldest, or its archer dies.
+
+From the owner. A scripted archer's trap was filmed to its end.
+
 ## 2027-01-01: The archer throws his Snare
 
 He stoops, and the trap flies out of his hand to the spot and springs open there. Before, he jumped in place and the trap came out of nothing. From a horse or the air he only throws it. It catches as soon as before.

@@ -1,5 +1,5 @@
 use crate::{Frame, Gfx, gfx, skill};
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 
 const ART: &str = "art/snare.png";
@@ -9,6 +9,7 @@ const IRON: Vec2 = Vec2::new(0.75, 0.25);
 const STEEL: Vec2 = Vec2::new(0.25, 0.75);
 const BRASS: Vec2 = Vec2::new(0.75, 0.75);
 pub const SPRUNG_MS: f64 = 325.0;
+pub const BROKEN_MS: f64 = 1300.0;
 
 /// The frame of the stoop at which it leaves the hand, and when that is.
 pub const LEAVES: f32 = 8.;
@@ -77,6 +78,8 @@ pub enum Pose {
     /// How far it has opened.
     Set(f32),
     Sprung(f64),
+    /// How long ago its time was over.
+    Broken(f64),
 }
 
 fn face<const N: usize>(mesh: &mut gfx::RoleMesh, metal: Vec2, shade: f32, points: [Vec3; N]) {
@@ -113,14 +116,17 @@ fn face<const N: usize>(mesh: &mut gfx::RoleMesh, metal: Vec2, shade: f32, point
     }
 }
 
-fn jaw(mesh: &mut gfx::RoleMesh, side: f32, angle: f32) {
+/// The quarters a jaw breaks into.
+const QUARTERS: usize = 4;
+
+fn jaw(mesh: &mut gfx::RoleMesh, side: f32, angle: f32, quarter: usize) {
     let hinge = Vec2::from_angle(angle);
     let point = |dir: Vec2, radius: f32, height: f32| {
         let yz = hinge.rotate(Vec2::new(dir.y * radius, height));
         Vec3::new(dir.x * radius, side * yz.x, 4.5 + yz.y)
     };
     let edge = |i: usize| Vec2::from_angle(0.105 + (PI - 0.21) * i as f32 / 24.);
-    for i in 0..24 {
+    for i in quarter * 6..quarter * 6 + 6 {
         let a = edge(i);
         let b = edge(i + 1);
         let mut band = |metal, light, r, z, next_r, next_z| {
@@ -142,7 +148,7 @@ fn jaw(mesh: &mut gfx::RoleMesh, side: f32, angle: f32) {
         band(IRON, 1.3, 31.5, 3.5, 27., 3.5);
         band(IRON, 0.74, 27., 3.5, 27., -3.);
     }
-    for i in 0..8 {
+    for i in quarter * 2..quarter * 2 + 2 {
         let a = edge(i * 3);
         let b = edge(i * 3 + 3);
         let mid = (a + b).normalize();
@@ -225,12 +231,34 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
             let recoil = ((age as f32 - 95.) / 78.).clamp(0., 1.);
             (t * t - 0.24 * recoil * (1. - recoil), 0., (t * 4.).min(1.))
         }
+        Pose::Broken(age) => {
+            // The jaws strain and shake before the springs give way, then lie flat.
+            let age = age as f32;
+            let t = (age / GIVES_MS).min(1.);
+            let flat = 1. - ((age - GIVES_MS) / 250.).clamp(0., 1.);
+            (t * flat * (0.2 + 0.05 * (age * 0.11).sin()), 0., 0.)
+        }
+    };
+    let age = match shown.pose {
+        Pose::Broken(age) => age as f32 - GIVES_MS,
+        _ => 0.,
     };
     let mesh = &mut f.role;
     chain(mesh);
-    bed(mesh, press);
-    for side in [-1., 1.] {
-        jaw(mesh, side, fold * 1.04);
+    bed(mesh);
+    let first = mesh.vertices.len();
+    plate(mesh, press);
+    fall(mesh, first, age, 8);
+    for (s, side) in [-1., 1.].into_iter().enumerate() {
+        for quarter in 0..QUARTERS {
+            let first = mesh.vertices.len();
+            jaw(mesh, side, fold * 1.04, quarter);
+            fall(mesh, first, age, s * QUARTERS + quarter);
+        }
+    }
+    let fade = 1. - ((age - 650.) / (BROKEN_MS as f32 - GIVES_MS - 650.)).clamp(0., 1.);
+    for v in &mut mesh.vertices {
+        v.color[3] = fade;
     }
 
     let turn = Vec2::from_angle(TURN - left * 2.4);
@@ -243,7 +271,44 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
     f.take_role(gfx::ground_depth(shown.ground, 0.));
 }
 
-fn bed(mesh: &mut gfx::RoleMesh, press: f32) {
+/// When the springs of a worn-out trap give way.
+const GIVES_MS: f32 = 170.;
+
+/// Throws the piece of vertices from `first` on off the trap, `age` ms after it broke, the `n`th.
+fn fall(mesh: &mut gfx::RoleMesh, first: usize, age: f32, n: usize) {
+    if age <= 0. {
+        return;
+    }
+    const G: f32 = 1100.;
+    let n = n as f32;
+    let some = |k: f32| (n * k).sin().abs();
+    let piece = &mut mesh.vertices[first..];
+    let middle = piece.iter().map(|v| Vec3::from(v.pos)).sum::<Vec3>() / piece.len() as f32;
+    let (t, up) = (age / 1000., 130. + 110. * some(2.3));
+    let air = 2. * up / G;
+    // It hops once more where it comes down.
+    let again = (t - air).clamp(0., air * 0.4);
+    let high = if t < air {
+        up * t - 0.5 * G * t * t
+    } else {
+        again * (up * 0.4 - 0.5 * G * again)
+    };
+    let out = middle.truncate().normalize_or(Vec2::from_angle(n * 2.1));
+    let gone = (t.min(air) + 0.4 * again) * (55. + 50. * some(4.1));
+    // Once over, and down flat.
+    let over = Quat::from_axis_angle(
+        Vec2::from_angle(n * 1.9).extend(0.),
+        TAU * (t / air).min(1.),
+    );
+    let round = Quat::from_rotation_z((some(5.7) - 0.5) * 3. * ((t.min(air) + again) / air));
+    let low = Vec3::Z * (middle.z - 3.5) * (t / air).min(1.);
+    let to = middle + (out * gone).extend(high) - low;
+    for v in piece {
+        v.pos = (to + round * over * (Vec3::from(v.pos) - middle)).into();
+    }
+}
+
+fn bed(mesh: &mut gfx::RoleMesh) {
     let end = |x| {
         [
             (-5., 0.),
@@ -301,6 +366,9 @@ fn bed(mesh: &mut gfx::RoleMesh, press: f32) {
             );
         }
     }
+}
+
+fn plate(mesh: &mut gfx::RoleMesh, press: f32) {
     let top = 9. - press * 4.;
     for i in 0..32 {
         let a = Vec2::from_angle(TAU * i as f32 / 32.) * 15.5;
