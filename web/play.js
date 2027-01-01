@@ -29,6 +29,7 @@ const faults = new Set();
 let gpu = "";
 function tellFault(what, why) {
   why = String(why ?? "");
+  if (leaving()) return setTimeout(tellFault, LEAVING_MS, what, why);
   console.warn(what, why);
   if (faults.size >= 15 || faults.has(what + why)) return;
   faults.add(what + why);
@@ -40,6 +41,7 @@ function tellFault(what, why) {
 // As the player leaves, the browser cuts off what is still on its way: that is no fault.
 const LEAVING_MS = 3000;
 let left = -Infinity;
+const leaving = () => performance.now() - left < LEAVING_MS;
 for (const name of ["beforeunload", "pagehide"])
   addEventListener(name, () => left = performance.now());
 // Back again, what was cut off stays so.
@@ -50,7 +52,7 @@ addEventListener("pageshow", event => event.persisted && location.reload());
 let over = false;
 function end(line, what, why) {
   if (over) return;
-  if (performance.now() - left < LEAVING_MS) return setTimeout(end, LEAVING_MS, line, what, why);
+  if (leaving()) return setTimeout(end, LEAVING_MS, line, what, why);
   over = true;
   tellFault(what, why);
   for (const one of workers) one.terminate();
@@ -407,10 +409,11 @@ else {
     const helper = run("play-worker");
     // The game goes on without.
     helper.onmessage = ({ data }) => {
-      if (data.what === "failed") tellFault("helper_failed", data.how);
+      if (data.what === "failed") tellFault(data.offline ? "offline" : "helper_failed", data.how);
+      if (data.what === "panicked") tellFault("helper_failed", data.how);
       if (data.what === "fault") asked.fault(data);
     };
-    helper.onerror = ({ message }) => tellFault("helper_failed", message);
+    helper.onerror = ({ message }) => tellFault(message ? "helper_failed" : "offline", message ?? "helper");
     helper.postMessage({ files, help: port2 }, [port2]);
     return port1;
   });

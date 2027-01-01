@@ -9,6 +9,8 @@ use web_sys::OffscreenCanvas;
 #[wasm_bindgen]
 pub struct Game(browser::Player);
 
+/// In each worker, as the program starts.
+#[wasm_bindgen(start)]
 fn tell_panics() {
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&info.to_string().into());
@@ -34,7 +36,6 @@ pub fn changed() -> Vec<JsValue> {
 /// Opens the game on `canvas`, for the website at `web` and the server at `server`.
 #[wasm_bindgen]
 pub async fn open(canvas: OffscreenCanvas, web: String, server: String) -> Result<Game, JsError> {
-    tell_panics();
     let player = browser::Player::open(canvas, (web, server)).await;
     player
         .map(Game)

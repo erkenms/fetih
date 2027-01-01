@@ -112,6 +112,8 @@ pub const APP_NAME: &str = "Fetih Online";
 
 /// The status a client ends with that can't use the graphics card: the launcher says so.
 pub const NO_GPU: i32 = 3;
+/// Set for a client by the launcher, which tells the player if it ends at once.
+pub const LAUNCHED: &str = "FETIH_LAUNCHED";
 
 /// The game's own folder: in `Application Support` on a Mac, the configuration folder
 /// elsewhere.

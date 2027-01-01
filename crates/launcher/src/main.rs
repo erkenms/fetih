@@ -256,7 +256,7 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
                     problem,
                     Problem::Running | Problem::Busy | Problem::DiskFull(_)
                 ) {
-                    tell("launcher_failed", format!("{job:?}: {problem:?}"));
+                    tell(home, "launcher_failed", format!("{job:?}: {problem:?}"));
                 }
                 stage(Stage::Failed(problem, installation(home)));
             }
@@ -282,23 +282,32 @@ fn browse(url: &'static str) {
 }
 
 /// Tells the website what went wrong, for its log.
-fn tell(what: &'static str, why: String) {
+fn tell(home: &Home, what: &'static str, mut why: String) {
     eprintln!("{what}: {why}");
+    let build = home.state().current.unwrap_or_default().to_string();
     std::thread::spawn(move || {
-        let home = std::env::home_dir().map_or(String::new(), |dir| dir.display().to_string());
-        // The player's folder has their name.
-        let why = match home.len() {
-            0 | 1 => why,
-            _ => why.replace(&home, "~"),
-        };
+        // The player's folder has their name; `Debug` doubles a path's backslashes.
+        if let Some(dir) = std::env::home_dir() {
+            let dir = dir.display().to_string();
+            if dir.len() > 1 {
+                why = why
+                    .replace(&dir, "~")
+                    .replace(&dir.replace('\\', "\\\\"), "~");
+            }
+        }
+        let why: String = why.chars().take(4000).collect();
         let system = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
         let form = [
             ("from", "launcher"),
             ("what", what),
             ("why", &why),
+            ("build", &build),
             ("system", &system),
         ];
-        let _ = ureq::post(&format!("{}/fault", launcher::WEB)).send_form(&form);
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(20))
+            .https_only(launcher::WEB.starts_with("https:"));
+        let _ = (agent.build().post(&format!("{}/fault", launcher::WEB))).send_form(&form);
     });
 }
 
@@ -313,7 +322,7 @@ fn starts(home: &Home) -> Started {
     let mut game = match home.play() {
         Ok(game) => game,
         Err(e) => {
-            tell("game_didnt_start", format!("{e:?}"));
+            tell(home, "game_didnt_start", format!("{e:?}"));
             return Started::Broke;
         }
     };
@@ -323,11 +332,11 @@ fn starts(home: &Home) -> Started {
         // It told why itself.
         Ok(Some(status)) if status.code() == Some(data::NO_GPU) => Started::NoGpu,
         Ok(Some(status)) => {
-            tell("game_didnt_start", status.to_string());
+            tell(home, "game_didnt_start", status.to_string());
             Started::Broke
         }
         Err(e) => {
-            tell("game_didnt_start", e.to_string());
+            tell(home, "game_didnt_start", e.to_string());
             Started::Broke
         }
     }

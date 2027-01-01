@@ -33,7 +33,6 @@ pub use native::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use std::path::PathBuf;
     use std::sync::{OnceLock, mpsc};
     use std::time::{Duration, Instant};
 
@@ -74,49 +73,56 @@ mod native {
         online::post(web, "fault", &form).is_ok()
     }
 
-    fn file() -> Option<PathBuf> {
-        Some(support_dir()?.join("crash.txt"))
-    }
-
-    /// From now on `web` is told; of the last run's end too, if it wasn't.
-    pub fn begin(web: &str) {
+    /// From now on `web` is told.
+    pub fn to(web: &str) {
         let _ = WEB.set(web.into());
-        std::thread::spawn(tell_crash);
     }
 
     /// Keeps why the game broke down in `crash.txt`, for a player to send: it may have no
     /// console, and no connection.
     pub fn note_crash(why: &str) {
-        if let Some(file) = file() {
-            let _ = file.parent().map(std::fs::create_dir_all);
+        if let Some(dir) = support_dir() {
+            let _ = std::fs::create_dir_all(&dir);
             let (system, build) = (system(), net::build());
-            let _ = std::fs::write(file, format!("{system}, build {build}\n{why}\n"));
+            let text = format!("{system}, build {build}\n{why}\n");
+            let _ = std::fs::write(dir.join("crash.txt"), text);
         }
     }
 
-    fn tell_crash() {
-        let Some(file) = file() else { return };
+    /// Tells of the last run's end, if it couldn't itself. Away from `crash.txt`, which this run
+    /// may write meanwhile.
+    pub fn tell_last() {
+        let Some(dir) = support_dir() else { return };
+        let _ = std::fs::rename(dir.join("crash.txt"), dir.join("crash-last.txt"));
+        std::thread::spawn(|| tell_crash("crash-last.txt"));
+    }
+
+    fn tell_crash(name: &str) {
+        let Some(dir) = support_dir() else { return };
+        let file = dir.join(name);
         if let Ok(why) = std::fs::read_to_string(&file)
-            && post("crashed", &why)
+            && post(if no_gpu(&why) { "no_gpu" } else { "crashed" }, &why)
         {
-            let _ = std::fs::rename(&file, file.with_file_name("crash-sent.txt"));
+            let _ = std::fs::rename(&file, dir.join("crash-sent.txt"));
         }
     }
 
-    /// The game broke down: tells the website and the player, and ends it.
-    pub fn end(since: Instant, no_gpu: bool) -> ! {
+    fn no_gpu(why: &str) -> bool {
+        why.contains("no GPU")
+    }
+
+    /// The game broke down, as `crash.txt` says: tells the website and the player, and ends it.
+    pub fn end(since: Instant) -> ! {
+        let why = support_dir().and_then(|dir| std::fs::read_to_string(dir.join("crash.txt")).ok());
+        let no_gpu = why.is_some_and(|why| no_gpu(&why));
         let (done, wait) = mpsc::channel();
         std::thread::spawn(move || {
-            tell_crash();
+            tell_crash("crash.txt");
             let _ = done.send(());
         });
         let _ = wait.recv_timeout(Duration::from_secs(5));
-        if since.elapsed() > STARTS {
-            let key = if no_gpu {
-                "game_no_gpu"
-            } else {
-                "game_stopped"
-            };
+        if since.elapsed() > STARTS || std::env::var_os(data::LAUNCHED).is_none() {
+            let key = if no_gpu { "game_no_gpu" } else { "game_stopped" };
             alert(data::text(key));
         }
         std::process::exit(if no_gpu { data::NO_GPU } else { 1 })

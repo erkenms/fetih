@@ -9148,14 +9148,15 @@ pub fn run() -> Result<()> {
     let args = args()?;
     if args.shot.is_some() || args.frames.is_some() {
         if online::on_this_machine(&args.web) {
-            fault::begin(&args.web);
+            fault::to(&args.web);
         }
         return play(args);
     }
     #[cfg(target_os = "macos")]
     launch_macos_bundle()?;
     let since = Instant::now();
-    fault::begin(&args.web);
+    fault::to(&args.web);
+    fault::tell_last();
     let told = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         told(info);
@@ -9163,17 +9164,16 @@ pub fn run() -> Result<()> {
         fault::note_crash(&format!("{info}\n{trace}"));
     }));
     let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(args)));
-    let no_gpu = match ended {
+    match ended {
         Ok(Ok(())) => return Ok(()),
         Ok(Err(e)) => {
             let why = format!("{e:?}");
             eprintln!("{why}");
             fault::note_crash(&why);
-            why.contains("no GPU")
         }
-        Err(_) => false,
-    };
-    fault::end(since, no_gpu)
+        Err(_) => {}
+    }
+    fault::end(since)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

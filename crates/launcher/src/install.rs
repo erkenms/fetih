@@ -640,6 +640,7 @@ impl Home {
             .arg("--pack")
             .arg(dir.join(pack))
             .args(&manifest.args)
+            .env(data::LAUNCHED, "1")
             .current_dir(&dir)
             .spawn()?)
     }

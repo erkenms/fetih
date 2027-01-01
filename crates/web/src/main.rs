@@ -9,7 +9,7 @@ use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -107,10 +107,26 @@ impl Drop for Turn<'_> {
     }
 }
 
-static STOP: AtomicBool = AtomicBool::new(false);
-
-extern "C" fn stop(_: libc::c_int) {
-    STOP.store(true, Ordering::Relaxed);
+/// Has the log written before the website ends.
+#[cfg(unix)]
+fn close_when_told() {
+    use std::sync::atomic::AtomicBool;
+    static STOP: AtomicBool = AtomicBool::new(false);
+    extern "C" fn stop(_: libc::c_int) {
+        STOP.store(true, Ordering::Relaxed);
+    }
+    for signal in [libc::SIGINT, libc::SIGTERM] {
+        // SAFETY: the handler only stores to an atomic.
+        unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
+    }
+    std::thread::spawn(|| {
+        while !STOP.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        log::info("stopped").send();
+        log::close();
+        std::process::exit(0);
+    });
 }
 
 fn main() -> Result<()> {
@@ -152,18 +168,8 @@ fn main() -> Result<()> {
     }
     store::open(&site.db)?;
     log::open(&site.db, "web");
-    for signal in [libc::SIGINT, libc::SIGTERM] {
-        // SAFETY: the handler only stores to an atomic.
-        unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
-    }
-    std::thread::spawn(|| {
-        while !STOP.load(Ordering::Relaxed) {
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        log::info("stopped").send();
-        log::close();
-        std::process::exit(0);
-    });
+    #[cfg(unix)]
+    close_when_told();
     site.files = files::Files::open(&site.root, &sheet);
     site.words = read_words(&site.root)?;
     site.guide = read_guide(&site.root, &site.words)?;
@@ -636,7 +642,7 @@ impl Site {
         let mut body = Vec::new();
         if req.method() == &Method::Post {
             // What went wrong in a game may be long.
-            let most = if path == "/fault" { 16384 } else { 4096 };
+            let most = if path == "/fault" { 65536 } else { 4096 };
             req.as_reader().take(most + 1).read_to_end(&mut body)?;
             if body.len() as u64 > most {
                 return Ok(text(413, ""));
