@@ -1,5 +1,5 @@
 //! HTTPS, which a browser wants of the game's server too.
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -55,31 +55,27 @@ impl Certificate {
 
     /// Speaks HTTPS over `heard`, what comes from `stream`.
     pub fn accept<R: Read>(&self, heard: R, stream: &TcpStream) -> Result<(Reader<R>, Writer)> {
-        let tls = Arc::new(Mutex::new(ServerConnection::new(self.config()?)?));
         let writer = Writer {
-            tls,
-            stream: stream.try_clone()?,
+            tls: Arc::new(Mutex::new(ServerConnection::new(self.config()?)?)),
+            stream: Arc::new(Mutex::new(stream.try_clone()?)),
         };
         let reader = Reader {
-            inner: heard,
-            writer: Writer {
-                tls: writer.tls.clone(),
-                stream: stream.try_clone()?,
-            },
+            inner: BufReader::new(heard),
+            writer: writer.clone(),
         };
         Ok((reader, writer))
     }
 }
 
 pub struct Reader<R> {
-    inner: R,
+    inner: BufReader<R>,
     /// For its part of the handshake.
     writer: Writer,
 }
 
 impl<R> Reader<R> {
     pub fn get_mut(&mut self) -> &mut R {
-        &mut self.inner
+        self.inner.get_mut()
     }
 }
 
@@ -91,37 +87,44 @@ impl<R: Read> Read for Reader<R> {
                 told => return told,
             }
             // Not locked here: the game speaks while this waits.
-            let mut raw = [0; 4096];
-            let n = self.inner.read(&mut raw)?;
-            if n == 0 {
+            let mut raw = self.inner.fill_buf()?;
+            if raw.is_empty() {
                 return Ok(0);
             }
-            let mut raw = &raw[..n];
             let mut tls = self.writer.tls.lock().unwrap();
-            while !raw.is_empty() {
-                tls.read_tls(&mut raw)?;
-                let told = tls.process_new_packets();
-                while tls.wants_write() {
-                    tls.write_tls(&mut self.writer.stream)?;
-                }
-                told.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            // Once a time: it takes no more while it has words that nobody has read.
+            let n = tls.read_tls(&mut raw)?;
+            let told = tls.process_new_packets();
+            let answers = tls.wants_write();
+            drop(tls);
+            self.inner.consume(n);
+            if answers {
+                self.writer.write(&[])?;
             }
+            told.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
         }
     }
 }
 
+#[derive(Clone)]
 pub struct Writer {
     tls: Arc<Mutex<ServerConnection>>,
-    stream: TcpStream,
+    /// Locked first, as what is encrypted must go in its order.
+    stream: Arc<Mutex<TcpStream>>,
 }
 
 impl Write for Writer {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let mut stream = self.stream.lock().unwrap();
         let mut tls = self.tls.lock().unwrap();
         let n = tls.writer().write(buf)?;
+        let mut raw = Vec::new();
         while tls.wants_write() {
-            tls.write_tls(&mut self.stream)?;
+            tls.write_tls(&mut raw)?;
         }
+        // Not locked here: a browser slow to listen is heard all the same.
+        drop(tls);
+        stream.write_all(&raw)?;
         Ok(n)
     }
 

@@ -568,3 +568,6 @@ html:has(> .play) { background: #000; }
 }
 .play main a:hover { color: var(--parchment); }
 .play .loading a { position: fixed; right: 20px; bottom: 18px; }
+.play > .waits { pointer-events: none; text-shadow: 0 1px 3px #000; }
+.play .waits > img, .play .waits .loading > :not(label) { display: none; }
+.play .waits .loading:not([hidden]) { display: block; text-align: center; }

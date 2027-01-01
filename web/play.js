@@ -19,12 +19,15 @@ loaded(0);
 let playing = false;
 
 function fail() {
+  clearTimeout(waiting);
+  screen.classList.remove("waits");
   screen.hidden = false;
   screen.querySelector(".loading").hidden = true;
   screen.querySelector("[role=alert]").hidden = false;
   canvas.hidden = true;
   playing = false;
   for (const sound of sounds.values()) sound.stop();
+  sounds.clear();
 }
 
 // What is heard.
@@ -36,21 +39,23 @@ const isMusic = path => path.endsWith(".mp3");
 
 async function bytesOf(path) {
   for (let tries = 0; ; tries++) {
-    const answer = await fetch(`${files}file/${encodeURI(path)}.bin`);
-    if (answer.ok) return answer.arrayBuffer();
-    // The website sends only so many big files at once.
-    if (![429, 503].includes(answer.status) || tries === 20) throw new Error(`no ${path}`);
+    const answer = await fetch(`${files}file/${encodeURI(path)}.bin`).catch(() => undefined);
+    if (answer?.ok) return answer.arrayBuffer();
+    // The website sends only so many big files at once, and is away while it is published.
+    const busy = !answer || answer.status === 429 || answer.status >= 502;
+    if (!busy || tries === 20) throw new Error(`no ${path}`);
     await new Promise(done => setTimeout(done, 500));
   }
 }
 
 function samples(path) {
-  if (!heard.has(path)) {
-    const sound = bytesOf(path).then(bytes => speakers.decodeAudioData(bytes));
-    sound.catch(() => heard.delete(path));
-    heard.set(path, sound);
-  }
-  return heard.get(path);
+  const sound = heard.get(path) ?? bytesOf(path).then(bytes => speakers.decodeAudioData(bytes));
+  sound.catch(() => heard.delete(path));
+  // The last heard stays longest: unpacked, all the game's sounds are too many to keep.
+  heard.delete(path);
+  heard.set(path, sound);
+  if (heard.size > 200) heard.delete(heard.keys().next().value);
+  return sound;
 }
 
 function play({ id, path, looped, skip, delay, speed, gain, volume }) {
@@ -77,11 +82,13 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
       loud.disconnect();
       URL.revokeObjectURL(song.src);
     };
-    sound.start = () => song.play().catch(() => {});
+    sound.start = () => song.paused && song.play().catch(() => {});
     sound.start();
   } : async () => {
     const buffer = await samples(path);
     if (sound.stopped) return;
+    // Else all of them would be heard at once with the first touch.
+    if (!looped && speakers.state !== "running") return ended();
     const source = new AudioBufferSourceNode(speakers, { buffer, loop: looped, playbackRate: speed });
     source.connect(loud);
     source.onended = ended;
@@ -101,9 +108,8 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
 
 // A browser lets a page be heard once the player has touched it.
 function wake() {
-  if (speakers.state === "running") return;
-  speakers.resume();
-  // At once: Safari lets a song begin only while the touch is being handled.
+  if (speakers.state !== "running") speakers.resume();
+  // At once: Safari lets each song begin only while a touch is being handled.
   for (const sound of sounds.values()) sound.start?.();
 }
 
@@ -115,13 +121,24 @@ function point() {
   canvas.style.cursor = shown ? pointers.get(pointed) ?? "default" : "none";
 }
 
+let waiting;
 const asked = {
   loaded: ({ how }) => loaded(how),
+  // The game can show nothing meanwhile.
+  waits({ how }) {
+    clearTimeout(waiting);
+    if (!playing) return;
+    screen.classList.toggle("waits", how);
+    if (how) waiting = setTimeout(() => screen.hidden = false, 1000);
+    else screen.hidden = true;
+  },
   ready() {
     screen.hidden = true;
     begin();
   },
-  failed: fail,
+  failed({ how }) {
+    how.includes("no GPU") ? fail() : stopped();
+  },
   play,
   volume({ id, volume }) {
     const sound = sounds.get(id);
@@ -192,9 +209,10 @@ const size = () => [
 const mac = navigator.platform.startsWith("Mac");
 let held = 0;
 const down = new Set();
+// AltGr, which types, says that it is Ctrl and Alt. Firefox calls a Mac's Option so too.
+const typingKey = event => !mac && event.getModifierState("AltGraph");
 function modifiers(event) {
-  // AltGr, which types, says that it is Ctrl and Alt.
-  const typing = event.getModifierState("AltGraph");
+  const typing = typingKey(event);
   const now = event.shiftKey | (event.ctrlKey && !typing) << 1 | (event.altKey && !typing) << 2
     | event.metaKey << 3;
   if (now !== held) say("modifiers", held = now);
@@ -202,15 +220,22 @@ function modifiers(event) {
 
 function text(event) {
   if (event.key === "Dead" || [...event.key].length !== 1) return;
-  const typing = event.getModifierState("AltGraph");
   // On a Mac, Option writes the letters' other signs.
   const held = event.ctrlKey || event.metaKey || event.altKey && !mac;
-  return held && !typing ? undefined : event.key;
+  return held && !typingKey(event) ? undefined : event.key;
 }
 
 function begin() {
   const resize = () => say("resize", size());
   addEventListener("resize", resize);
+  // On to a screen of other pixels, the page may keep its size.
+  const denser = () => {
+    matchMedia(`(resolution: ${scale()}dppx)`).addEventListener("change", () => {
+      resize();
+      denser();
+    }, { once: true });
+  };
+  denser();
   document.addEventListener("fullscreenchange", resize);
   const focus = () => {
     document.title = "Fetih Online";
@@ -254,19 +279,26 @@ function begin() {
   }, { passive: false });
 
   addEventListener("keydown", event => {
+    if (!playing) return;
     wake();
     modifiers(event);
+    // One let go with Cmd, and still held, is pressed anew.
+    const repeat = event.repeat && down.has(event.code);
     down.add(event.code);
     // The browser's own full screen, and its tools; and pasting comes as an event of its own.
     if (event.code === "F11" || event.metaKey && event.altKey) return;
     if (event.key.toLowerCase() === "v" && (event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    say("key", [event.code, text(event), true, event.repeat]);
+    say("key", [event.code, text(event), true, repeat]);
   });
   addEventListener("keyup", event => {
     modifiers(event);
-    down.delete(event.code);
-    say("key", [event.code, undefined, false, false]);
+    // A Mac doesn't say that a key is let go while Cmd is held.
+    const gone = mac && event.key === "Meta" ? [...down] : [event.code];
+    for (const code of gone) {
+      down.delete(code);
+      say("key", [code, undefined, false, false]);
+    }
   });
   addEventListener("paste", event => {
     event.preventDefault();
@@ -302,17 +334,35 @@ function pads() {
 
 // The workers. Each pair that speaks has a line of its own: the game may be waiting.
 
+const workers = [];
+const run = name => {
+  workers.push(script(name));
+  return workers.at(-1);
+};
+
+// The game broke down. Its connection goes with it, so that the hero doesn't stand there alone.
+function stopped() {
+  for (const one of workers) one.terminate();
+  const told = document.body.dataset;
+  const again = Object.assign(document.createElement("a"), { href: "/play", textContent: told.again });
+  const alert = document.querySelector("[role=alert]");
+  const client = alert.querySelector("a");
+  const line = () => document.createElement("br");
+  alert.replaceChildren(told.stopped, line(), again, line(), client);
+  fail();
+}
+
 let worker;
 if (!navigator.gpu || !crossOriginIsolated) fail();
 else {
-  worker = script("play-worker");
+  worker = run("play-worker");
   worker.onmessage = ({ data }) => asked[data.what](data);
-  worker.onerror = fail;
+  worker.onerror = stopped;
   const sockets = new MessageChannel();
-  script("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
+  run("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
   const helpers = [0, 1].map(() => {
     const { port1, port2 } = new MessageChannel();
-    script("play-worker").postMessage({ files, help: port2 }, [port2]);
+    run("play-worker").postMessage({ files, help: port2 }, [port2]);
     return port1;
   });
   let kept = [];
