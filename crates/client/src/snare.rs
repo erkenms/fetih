@@ -12,6 +12,8 @@ const BRASS: Vec2 = Vec2::new(0.75, 0.75);
 const SHUTS_MS: f32 = 75.;
 pub const CATCH_MS: f64 = 500.0;
 pub const BROKEN_MS: f64 = 1300.0;
+/// How long an enemy's takes to fade from sight.
+pub const HIDING_MS: f64 = 350.0;
 
 /// The frame of the stoop at which it leaves the hand, and when that is.
 pub const LEAVES: f32 = 8.;
@@ -37,6 +39,8 @@ pub struct Shown {
     pub turn: f32,
     pub tilt: f32,
     pub pose: Pose,
+    /// From 0, hidden, to 1.
+    pub seen: f32,
 }
 
 /// A trap whose work or time is over: shut on a foe, or broken down.
@@ -88,6 +92,7 @@ impl Spent {
             turn: jolt.turn,
             tilt: jolt.tilt,
             pose,
+            seen: 1.,
         }
     }
 }
@@ -166,6 +171,7 @@ impl Shown {
                 turn: (t - 1.) * 2.4,
                 tilt: (1. - t) * 1.1,
                 pose: Pose::Thrown(t),
+                seen: 1.,
             };
         }
         let down = hand.map_or(since, lands);
@@ -178,6 +184,7 @@ impl Shown {
             turn: knock.turn,
             tilt: knock.tilt,
             pose: Pose::Set(((now - down) / (ready - down)).min(1.) as f32),
+            seen: 1.,
         }
     }
 }
@@ -368,7 +375,7 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
     }
     let fade = 1. - ((age - 650.) / (BROKEN_MS as f32 - GIVES_MS - 650.)).clamp(0., 1.);
     for v in &mut mesh.vertices {
-        v.color[3] = fade;
+        v.color[3] = fade * shown.seen;
     }
 
     let turn = Vec2::from_angle(TURN + shown.turn);

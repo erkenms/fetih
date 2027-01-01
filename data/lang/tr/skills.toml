@@ -310,7 +310,7 @@ about = "Kalkanla: {secs} saniyeliğine kalkanlardan bir duvar kurar. Düşmanla
 
 [snare]
 name = "Kapan"
-about = "Yayla: {times} saniyeliğine düşmanların görmediği bir tuzak kurar. Üstüne ilk basanı {secs} saniye tutar ve %{share} hasar verir. Aynı anda 2 kapanın olabilir."
+about = "Yayla: {times} saniyeliğine bir tuzak kurar. Düşmanlar onu yalnızca ilk saniye görür. Üstüne ilk basanı {secs} saniye tutar ve %{share} hasar verir. Aynı anda 2 kapanın olabilir."
 
 [tumble]
 name = "Takla"

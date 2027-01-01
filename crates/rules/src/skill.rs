@@ -236,6 +236,8 @@ pub const TIDE_PUSH: i32 = 4;
 
 /// A trap opens this long after it is set.
 pub const SNARE_OPENS_MS: f64 = 500.0;
+/// Enemies see a Snare till this long after it is set: in the air, and a second once it is open.
+pub const SNARE_HIDES_MS: f64 = SNARE_OPENS_MS + 1000.0;
 /// How near to a Snare's middle a foe's own must come for its foot to be in the jaws, in cells. Less
 /// than 0.71 and a monster could stand on no cell that is near enough.
 pub const SNARE_REACH: f32 = 0.72;

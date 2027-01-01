@@ -116,7 +116,8 @@ impl World {
         placed
     }
 
-    /// Tells each hero of what it came to see: a trap only its archer's team sees, till it shuts.
+    /// Tells each hero of what it came to see: a trap that has hidden, only its archer's team sees,
+    /// till it shuts.
     fn show_placed(&mut self, now: f64) {
         let mut all = std::mem::take(&mut self.placed);
         for placed in &mut all {
@@ -126,6 +127,7 @@ impl World {
                 let p = &self.players[id];
                 p.room() == placed.room
                     && (placed.skill != SNARE
+                        || now < placed.since + SNARE_HIDES_MS
                         || *id == placed.by
                         || team.is_some() && p.team == team)
             });

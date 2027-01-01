@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: Everyone sees a Snare thrown
+
+All near see the trap fly out of the archer's hand, land and open. A second later it fades from the enemies' sight. Before, they never saw it until it shut.
+
+From the owner: League of Legends and other MOBAs do it so. Filmed as an enemy.
+
 ## 2027-01-01: A Snare catches only who steps in it
 
 It caught within 1.5 cells, twice as far as its jaws. Now it catches within 0.72, where a foot is in them, and the trap is smaller, up to the shin. So it needs a better aim.

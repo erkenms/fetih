@@ -311,7 +311,7 @@ about = "With a shield: make a wall of shields for {secs} seconds. It stops arro
 
 [snare]
 name = "Snare"
-about = "With a bow: put a trap on the ground for {times} seconds. Enemies cannot see it. It holds the first enemy that steps on it for {secs} seconds and does {share}% damage. You can have 2 traps."
+about = "With a bow: put a trap on the ground for {times} seconds. Enemies see it only for the first second. It holds the first enemy that steps on it for {secs} seconds and does {share}% damage. You can have 2 traps."
 
 [tumble]
 name = "Tumble"

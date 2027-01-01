@@ -183,6 +183,15 @@ impl Placed {
         rules::geo::cell(self.at)
     }
 
+    /// How much of a set snare is seen: one that is not `ours` hides in the ground.
+    fn seen(&self, ours: bool, now: f64) -> f32 {
+        if ours {
+            return 1.0;
+        }
+        let left = self.since + skill::SNARE_HIDES_MS - now;
+        (left / snare::HIDING_MS).clamp(0.0, 1.0) as f32
+    }
+
     /// Where the shields of a wall stand.
     fn shields(&self, world: &World) -> [Vec2; 3] {
         [-1.0, 0.0, 1.0].map(|side| {
@@ -3859,6 +3868,13 @@ impl Game {
                     self.ui.sync_cast(skill::POUNCE, now, now);
                 }
             }
+            // From a foe's eyes it has only hidden.
+            skill::SNARE
+                if !spent
+                    && placed.seen(
+                        placed.by == self.online.id || self.ui.teammate(placed.by),
+                        now,
+                    ) < 1.0 => {}
             skill::SNARE => {
                 if spent {
                     self.spawn_dust_burst(self.world.point_at(placed.at), 4, 10.0, now);
@@ -5803,7 +5819,11 @@ impl Game {
                 let mut cell = placed.cell();
                 extras.push(if placed.skill == skill::SNARE {
                     let (to, stacked) = (w.point_at(placed.at), w.stacked(cell) as f32);
-                    let shown = snare::Shown::new(to, stacked, placed.since, placed.hand, now);
+                    let ours = placed.by == self.online.id || self.ui.teammate(placed.by);
+                    let shown = snare::Shown {
+                        seen: placed.seen(ours, now),
+                        ..snare::Shown::new(to, stacked, placed.since, placed.hand, now)
+                    };
                     cell = w.world_to_cell(shown.ground);
                     DrawExtra::Snare(shown)
                 } else {
@@ -8003,7 +8023,9 @@ impl Game {
             let (radius, secs) = match placed.skill {
                 skill::SHIELD_WALL => (None, rank.step_secs),
                 skill::FIRE_WALL => (Some(rules::geo::edge(0)), rank.times),
-                skill::SNARE => (Some(skill::SNARE_REACH), rank.times),
+                skill::SNARE if own || self.ui.teammate(placed.by) => {
+                    (Some(skill::SNARE_REACH), rank.times)
+                }
                 skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
                     (Some(rules::geo::edge(rank.range)), rank.times)
                 }
