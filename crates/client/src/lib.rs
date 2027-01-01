@@ -796,7 +796,7 @@ struct Game {
     cursors: [Option<CursorArt>; POINTERS],
     pointer: (Pointer, f64),
     vfs: Arc<Vfs>,
-    db: RoleDb,
+    db: Arc<RoleDb>,
     effects: EffectDb,
     world: World,
     hero: Hero,
@@ -1105,7 +1105,7 @@ fn enter_named(
 
 /// What a hero plays with, read from the game's files.
 struct Loaded {
-    db: RoleDb,
+    db: Arc<RoleDb>,
     effects: EffectDb,
     ui: Ui,
     world: World,
@@ -1118,7 +1118,7 @@ impl Loaded {
         let headless = args.shot.is_some() || args.frames.is_some();
         let map_icons = (vfs.read("ani/MapItemIcon.Ani")).context("no ani/MapItemIcon.Ani")?;
         let (db, effects, ui, world, sound, map_icons) = task::scope(|s| {
-            let db = s.spawn(|| RoleDb::load(vfs));
+            let db = s.spawn(|| RoleDb::load(vfs).map(Arc::new));
             let effects = s.spawn(|| EffectDb::load(vfs));
             let ui = s.spawn(|| Ui::new(vfs));
             let sound = s.spawn(|| Sound::load(vfs, map, headless));
@@ -1369,6 +1369,15 @@ impl Game {
         // The hero's first moves, so its first steps don't wait on the disk.
         for action in hero::FIRST_MOVES {
             game.model.frames(&game.vfs, &game.db, action);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Ok(hero) = Model::load(&game.vfs, &game.db, &look) {
+            let casts = game.ui.magics.values().flat_map(|magic| &magic.ranks);
+            let casts = casts.map(|rank| rank.art.action);
+            let mut moves: Vec<u32> = online::MOVES.into_iter().chain(casts).collect();
+            moves.sort_unstable();
+            moves.dedup();
+            game.online.read_ahead(&game.db, hero, moves);
         }
         Ok(game)
     }

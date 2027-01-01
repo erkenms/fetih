@@ -53,11 +53,13 @@ pub struct Mesh {
     pub two_sided: bool,
 }
 
+#[derive(Clone)]
 struct Key {
     frame: f32,
     bones: Vec<Mat4>,
 }
 
+#[derive(Clone)]
 pub struct Motion {
     bones: usize,
     pub frames: u32,

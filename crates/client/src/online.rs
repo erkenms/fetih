@@ -4,6 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::io::Write;
 #[cfg(not(target_arch = "wasm32"))]
 use std::net::TcpStream;
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Arc;
 use std::sync::mpsc::TryRecvError;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc::{self, Receiver};
@@ -574,7 +576,64 @@ fn heard(mut reader: net::link::Reader<TcpStream>) -> Inbox {
     inbox
 }
 
+/// What figures do most, after they stand.
+#[cfg(not(target_arch = "wasm32"))]
+pub const MOVES: [u32; 16] = [
+    110, 111, 120, 121, 130, 300, 320, 330, 331, 401, 402, 403, 404, 405, 406, 230,
+];
+
+/// Reads what the figure in `msg` stands and is drawn with, if there is a new one.
+#[cfg(not(target_arch = "wasm32"))]
+fn read_figure(db: &RoleDb, msg: &Down) -> Option<Model> {
+    let mut figure = match msg {
+        Down::Appear { look, .. } | Down::Looked { look, .. } => model(db, *look),
+        Down::NpcAppear { look, .. } | Down::NpcShadow { look, .. } => {
+            Model::npc(&db.vfs, db, *look).ok()
+        }
+        Down::MonsterAppear { kind, .. } => {
+            let kind = data::get().monsters.get(kind)?;
+            crate::monster::model(&db.vfs, db, kind).ok()
+        }
+        _ => None,
+    }?;
+    figure.clip(&db.vfs, db, role::NPC_STANDBY);
+    Some(figure)
+}
+
 impl Online {
+    /// From now on, hands on what the server says once the figures in it are read from the disk,
+    /// so that no frame waits for them. Their `MOVES` are read after that, and those of the
+    /// hero's model, `moves`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn read_ahead(&mut self, db: &Arc<RoleDb>, hero: Model, moves: Vec<u32>) {
+        let (tx, ready) = mpsc::channel();
+        let (later, figures) = mpsc::channel::<Model>();
+        let said = std::mem::replace(&mut self.inbox, ready);
+        let reads = Arc::clone(db);
+        std::thread::spawn(move || {
+            for msg in said {
+                let figure = read_figure(&reads, &msg);
+                if tx.send(msg).is_err() {
+                    break;
+                }
+                if let Some(figure) = figure {
+                    let _ = later.send(figure);
+                }
+            }
+        });
+        let reads = Arc::clone(db);
+        std::thread::spawn(move || {
+            hero.read_moves(&reads, moves);
+            let mut known = HashSet::new();
+            for figure in figures {
+                let look = figure.look_key();
+                if known.insert((look.body, look.stance, look.left, look.right, look.mount)) {
+                    figure.read_moves(&reads, MOVES);
+                }
+            }
+        });
+    }
+
     /// Logs in with a ticket from [`ticket`].
     pub fn login(addr: &str, ticket: &str) -> Result<Lobby> {
         // A browser's has a whole address.
