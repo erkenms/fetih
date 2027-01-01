@@ -1,0 +1,14 @@
+{% extends "index.html" %}
+{% set title = t.register %}
+
+{% block content %}
+{% call box(title, "quill") %}
+{% if error %}<p role="alert">{{ t[error] }}{% if error == "email_taken" %} <a href="/forgot-password">{{ t.take_back }}</a>{% endif %}</p>{% endif %}
+<form class="account" method="post" action="/register" novalidate>
+  <label>{{ t.email }}<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ typed }}" required></label>
+  <label>{{ t.password }}<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="{{ t.password_rule }}" required></label>
+  <label>{{ t.confirm_password }}<input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="256" required></label>
+  <button>{{ title }}</button>
+</form>
+{% endcall %}
+{% endblock %}

@@ -120,6 +120,22 @@ pub fn rankings(
     })
 }
 
+/// An account's heroes, the highest first.
+pub fn of_account(c: &Connection, data: &Data, account: i64) -> Result<Vec<Value>> {
+    let mut stmt = c.prepare(
+        "SELECT name,profession,level,body,face FROM hero WHERE account=? ORDER BY level DESC,name",
+    )?;
+    let rows = stmt.query_map([account], |row| {
+        Ok(context! {
+            name => row.get::<_, String>(0)?,
+            profession => profession(data, row.get(1)?),
+            level => row.get::<_, u32>(2)?,
+            face => Look::resolved_face(row.get(3)?, row.get(4)?),
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>> {
     let Ok(name) = percent_encoding::percent_decode_str(slug).decode_utf8() else {
         return Ok(None);

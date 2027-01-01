@@ -1,19 +1,36 @@
 {% extends "index.html" %}
-{% set title = t.register if path == "/register" else t.change_password %}
+{% set title = t.account %}
 
 {% block content %}
-{% call box(title, "quill" if path == "/register" else "change") %}
-{% if error %}<p role="alert">{{ t[error] }}{% if error == "email_taken" %} <a href="/forgot-password">{{ t.take_back }}</a>{% endif %}</p>{% endif %}
+{% call box(title, "account") %}
+<form method="post" action="/logout">
+  <b class="email" title="{{ email }}">{{ email }}</b>
+  {% if unconfirmed %}<a href="/confirm-email">{{ t.confirm_email }}</a>{% endif %}
+  <div class="login-actions"><button>{{ t.sign_out }}</button></div>
+</form>
+{% if heroes %}
+<table class="ranks heroes">
+  <thead><tr><th>{{ t.character }}</th><th>{{ t.class }}</th><th>{{ t.level }}</th></tr></thead>
+  <tbody>
+    {% for h in heroes %}
+    <tr>
+      <td><a href="/character/{{ h.name }}"><img class="face" src="/portrait/{{ h.face }}.png" alt="">{{ h.name }}</a></td>
+      <td>{{ h.profession }}</td>
+      <td>{{ h.level }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endcall %}
+{% call box(t.change_password, "change") %}
+{% if error %}<p role="alert">{{ t[error] }}</p>{% endif %}
 {% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
-<form class="account" method="post" action="{{ path }}" novalidate>
-  {% if path == "/register" %}
-  <label>{{ t.email }}<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ typed }}" required></label>
-  {% else %}
+<form class="account" method="post" action="/account" novalidate>
   <label>{{ t.current_password }}<input type="password" name="current" autocomplete="current-password" required></label>
-  {% endif %}
-  <label>{{ t.new_password if path == "/password" else t.password }}<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="{{ t.password_rule }}" required></label>
+  <label>{{ t.new_password }}<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="256" placeholder="{{ t.password_rule }}" required></label>
   <label>{{ t.confirm_password }}<input type="password" name="confirm" autocomplete="new-password" minlength="8" maxlength="256" required></label>
-  <button>{{ title }}</button>
+  <button>{{ t.change_password }}</button>
 </form>
 {% endcall %}
 {% endblock %}

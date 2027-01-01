@@ -242,7 +242,6 @@ footer {
 @media (width < 1008px) {
   body { max-width: var(--center-width); }
   nav { display: grid; grid-template-columns: repeat(4, 1fr); }
-  nav a:last-child:nth-child(4n + 3) { grid-column: span 2; }
   .columns { grid-template-columns: 1fr; }
   main { grid-row: 1; }
 
@@ -477,6 +476,8 @@ kbd {
 .ranks tbody tr { border-bottom: 1px solid #866d4933; }
 .ranks td { padding-block: 6px; }
 .ranks :first-child:is(th, td) { text-align: center; width: 9%; white-space: nowrap; }
+.heroes :first-child:is(th, td) { text-align: start; width: auto; }
+.heroes { margin-top: 10px; }
 .ranks td:last-child { font: bold 15px Georgia, serif; }
 .ranks a::after { content: ""; position: absolute; inset: 0; }
 .ranks tbody tr:is(:hover, :focus-within) { background: #dfbd5f66; }

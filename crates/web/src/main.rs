@@ -762,7 +762,7 @@ impl Site {
         let page = match path {
             "/login" if let Some(next) = &next => next,
             "/login" | "/ticket" => "/",
-            "/register" | "/password" | "/forgot-password" | "/reset-password"
+            "/register" | "/account" | "/forgot-password" | "/reset-password"
             | "/confirm-email" => path,
             _ => return Ok(text(404, "")),
         };
@@ -957,9 +957,9 @@ impl Site {
         let page = match path {
             "/" => "home",
             "/register" if account.is_some() => return Ok(redirect("/")),
-            "/register" => "account",
-            "/password" if account.is_some() => "account",
-            "/password" => return Ok(redirect("/")),
+            "/register" => "register",
+            "/account" if account.is_some() => "account",
+            "/account" => return Ok(redirect("/")),
             "/confirm-email" if !unconfirmed && !told => return Ok(redirect("/")),
             "/reset-password" if shown.key.is_empty() && !told => {
                 return Ok(redirect("/forgot-password"));
@@ -991,6 +991,10 @@ impl Site {
         let board = matches!(path, "/" | "/rankings")
             .then(|| characters::rankings(data::of(lang), query, |tower| self.ranked(c, tower)))
             .transpose()?;
+        let heroes = match &account {
+            Some((id, ..)) if page == "account" => characters::of_account(c, data::of(lang), *id)?,
+            _ => Vec::new(),
+        };
         let mut env = Environment::new();
         env.set_undefined_behavior(UndefinedBehavior::SemiStrict);
         env.add_template_owned(
@@ -1030,7 +1034,7 @@ impl Site {
             });
         let game = game.map(|(port, shown)| format!("port={port}&game={shown}"));
         let html = env.get_template("page.html")?.render(context! {
-            path, status, board, hero, online, guide,
+            path, status, board, hero, heroes, online, guide,
             guide_parts => self.guide[lang as usize].parts,
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
@@ -1248,7 +1252,7 @@ mod tests {
     #[test]
     fn every_answer_has_the_guarding_headers() {
         let web = Running::new("headers");
-        for path in ["/", "/site.css", "/yok", "/password"] {
+        for path in ["/", "/site.css", "/yok", "/account"] {
             let head = web.get(path, "").head;
             for line in [
                 "X-Content-Type-Options: nosniff",
@@ -1269,13 +1273,13 @@ mod tests {
         let (old, here) = (old.cookie().unwrap(), here.cookie().unwrap());
 
         let form = "current=guess&password=yeniparola&confirm=yeniparola";
-        let wrong = web.post("/password", here, form);
+        let wrong = web.post("/account", here, form);
         assert!(wrong.body.contains(say("wrong_current_password")));
         assert!(web.get("/", old).body.contains("a@b.co"));
 
         let form = "current=password&password=yeniparola&confirm=yeniparola";
         assert!(
-            web.post("/password", here, form)
+            web.post("/account", here, form)
                 .body
                 .contains(say("password_changed"))
         );
@@ -1285,7 +1289,7 @@ mod tests {
         assert!(login("password").cookie().is_none());
         assert!(login("yeniparola").cookie().is_some());
         // Signed out, there is no password to change.
-        assert_eq!(web.post("/password", "", form).status, 303);
+        assert_eq!(web.post("/account", "", form).status, 303);
     }
 
     #[test]
