@@ -25,14 +25,20 @@ const heard = new Map();
 const isMusic = path => path.endsWith(".mp3");
 
 async function bytesOf(path) {
-  const answer = await fetch(`${files}file/${encodeURI(path)}.bin`);
-  if (!answer.ok) throw new Error(`no ${path}`);
-  return answer.arrayBuffer();
+  for (let tries = 0; ; tries++) {
+    const answer = await fetch(`${files}file/${encodeURI(path)}.bin`);
+    if (answer.ok) return answer.arrayBuffer();
+    // The website sends only so many big files at once.
+    if (![429, 503].includes(answer.status) || tries === 20) throw new Error(`no ${path}`);
+    await new Promise(done => setTimeout(done, 500));
+  }
 }
 
 function samples(path) {
   if (!heard.has(path)) {
-    heard.set(path, bytesOf(path).then(bytes => speakers.decodeAudioData(bytes)));
+    const sound = bytesOf(path).then(bytes => speakers.decodeAudioData(bytes));
+    sound.catch(() => heard.delete(path));
+    heard.set(path, sound);
   }
   return heard.get(path);
 }
@@ -86,9 +92,9 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
 // A browser lets a page be heard once the player has touched it.
 function wake() {
   if (speakers.state === "running") return;
-  speakers.resume().then(() => {
-    for (const sound of sounds.values()) sound.start?.();
-  });
+  speakers.resume();
+  // At once: Safari lets a song begin only while the touch is being handled.
+  for (const sound of sounds.values()) sound.start?.();
 }
 
 // What the game asks for.
@@ -140,7 +146,7 @@ const asked = {
     if (!how) return document.exitFullscreen().catch(() => {});
     // In full screen some browsers give the game even the keys that close a tab.
     document.documentElement.requestFullscreen()
-      .then(() => navigator.keyboard?.lock?.(), () => say("resize", size()));
+      .then(() => navigator.keyboard?.lock?.().catch(() => {}), () => say("resize", size()));
   },
   open({ how }) {
     open(how, "_blank", "noopener");
@@ -170,6 +176,7 @@ const size = () => [
   !!document.fullscreenElement,
 ];
 
+const mac = navigator.platform.startsWith("Mac");
 let held = 0;
 const down = new Set();
 function modifiers(event) {
@@ -183,7 +190,9 @@ function modifiers(event) {
 function text(event) {
   if (event.key === "Dead" || [...event.key].length !== 1) return;
   const typing = event.getModifierState("AltGraph");
-  return (event.ctrlKey || event.metaKey) && !typing ? undefined : event.key;
+  // On a Mac, Option writes the letters' other signs.
+  const held = event.ctrlKey || event.metaKey || event.altKey && !mac;
+  return held && !typing ? undefined : event.key;
 }
 
 function begin() {
@@ -197,7 +206,7 @@ function begin() {
   addEventListener("focus", focus);
   addEventListener("blur", () => {
     down.clear();
-    held = 0;
+    say("modifiers", held = 0);
     say("focus", false);
   });
   document.addEventListener("visibilitychange", () => say("hide", document.hidden));
@@ -237,7 +246,7 @@ function begin() {
     down.add(event.code);
     // The browser's own full screen, and its tools; and pasting comes as an event of its own.
     if (event.code === "F11" || event.metaKey && event.altKey) return;
-    if (event.code === "KeyV" && (event.ctrlKey || event.metaKey)) return;
+    if (event.key.toLowerCase() === "v" && (event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     say("key", [event.code, text(event), true, event.repeat]);
   });
@@ -264,6 +273,7 @@ function begin() {
 let chosen, told = "";
 const touched = () => navigator.getGamepads()[chosen];
 function pads() {
+  if (!playing) return;
   requestAnimationFrame(pads);
   const all = navigator.getGamepads().filter(pad => pad?.connected && pad.mapping === "standard");
   const used = pad => pad.buttons.some(b => b.pressed) || pad.axes.some(a => Math.abs(a) > 0.5);
@@ -292,9 +302,14 @@ else {
     script("play-worker").postMessage({ files, help: port2 }, [port2]);
     return port1;
   });
-  const kept = Object.entries(localStorage)
-    .filter(([name]) => name.startsWith(KEPT))
-    .map(([name, text]) => [name.slice(KEPT.length), text]);
+  let kept = [];
+  try {
+    kept = Object.entries(localStorage)
+      .filter(([name]) => name.startsWith(KEPT))
+      .map(([name, text]) => [name.slice(KEPT.length), text]);
+  } catch (error) {
+    console.warn(error);
+  }
   if (!kept.some(([file]) => file === "language")) kept.push(["language", document.documentElement.lang]);
   const server = new URL(socket, location);
   server.protocol = server.protocol.replace("http", "ws");

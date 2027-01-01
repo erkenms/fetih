@@ -6959,7 +6959,12 @@ impl Game {
             if let Ok(img) = rx.try_recv() {
                 #[cfg(target_arch = "wasm32")]
                 let img = img.picture();
-                gfx.upload("minimap", &img);
+                #[cfg(not(target_arch = "wasm32"))]
+                let img = Some(img);
+                match img {
+                    Some(img) => gfx.upload("minimap", &img),
+                    None => gfx.remove("minimap"),
+                }
                 self.minimap = None;
             } else if gfx.has("minimap") {
                 gfx.remove("minimap");
@@ -9800,9 +9805,7 @@ impl Launcher {
         self.mouse = app.mouse.max(Vec2::ZERO);
         self.playing = None;
         if let Err(e) = self.front.back(why) {
-            eprintln!("{e:#}");
-            self.quit = true;
-            return;
+            return self.fail(e);
         }
         self.title = Some(title(&self.vfs));
         self.start = Instant::now();
@@ -9873,11 +9876,19 @@ impl Launcher {
                 Some(app)
             }
             Err(e) => {
-                eprintln!("{e:#}");
-                self.quit = true;
+                self.fail(e);
                 None
             }
         }
+    }
+
+    /// Ends the game; a page says that it did.
+    fn fail(&mut self, e: anyhow::Error) {
+        if cfg!(target_arch = "wasm32") {
+            panic!("{e:#}");
+        }
+        eprintln!("{e:#}");
+        self.quit = true;
     }
 
     fn redraw(&mut self) -> Option<App> {

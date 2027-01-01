@@ -88,8 +88,9 @@ pub fn pad(family: u8, buttons: u32, sticks: &[f32]) {
 
 #[wasm_bindgen]
 impl Game {
-    pub fn frame(&mut self) {
-        self.0.frame();
+    /// Whether the player has left.
+    pub fn frame(&mut self) -> bool {
+        self.0.frame()
     }
 
     pub fn asked(&mut self) -> Vec<String> {

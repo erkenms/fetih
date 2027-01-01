@@ -5,6 +5,7 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::io::{self, Read, Write};
 use std::net::Shutdown;
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -52,7 +53,6 @@ extern "C" {
     #[wasm_bindgen(js_namespace = globalThis)]
     pub fn stop(id: u32);
 
-    #[derive(Clone)]
     type Line;
     /// A WebSocket, in a worker of its own.
     #[wasm_bindgen(js_namespace = globalThis)]
@@ -72,17 +72,25 @@ extern "C" {
 /// How long the server may take to answer: nothing moves meanwhile.
 const PATIENCE: Duration = Duration::from_secs(15);
 
+/// Closed once nobody has it.
+struct Held(Line);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
 /// A WebSocket as [`std::net::TcpStream`] is used.
 pub struct TcpStream {
-    line: Line,
+    line: Rc<Held>,
     wait: Cell<Duration>,
 }
 
 impl TcpStream {
     pub fn connect(url: &str) -> io::Result<Self> {
-        let line = dial(url);
-        if !line.opened(PATIENCE.as_secs_f64() * 1000.0) {
-            line.close();
+        let line = Rc::new(Held(dial(url)));
+        if !line.0.opened(PATIENCE.as_secs_f64() * 1000.0) {
             return Err(io::ErrorKind::ConnectionRefused.into());
         }
         Ok(Self {
@@ -108,14 +116,18 @@ impl TcpStream {
     }
 
     pub fn shutdown(&self, _: Shutdown) -> io::Result<()> {
-        self.line.close();
+        self.line.0.close();
         Ok(())
     }
 }
 
 impl Read for TcpStream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        match self.line.read(buf, self.wait.get().as_secs_f64() * 1000.0) {
+        match self
+            .line
+            .0
+            .read(buf, self.wait.get().as_secs_f64() * 1000.0)
+        {
             0 if !buf.is_empty() => Err(io::ErrorKind::WouldBlock.into()),
             n => Ok(n.max(0) as usize),
         }
@@ -124,7 +136,7 @@ impl Read for TcpStream {
 
 impl Write for TcpStream {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        if self.line.write(buf) {
+        if self.line.0.write(buf) {
             Ok(buf.len())
         } else {
             Err(io::ErrorKind::BrokenPipe.into())
@@ -274,13 +286,14 @@ pub fn map_picture(what: &str, map: net::MapId) -> Receiver<Help> {
 }
 
 impl Help {
-    pub fn picture(self) -> tq::tex::Rgba {
+    /// None if there was no answer.
+    pub fn picture(self) -> Option<tq::tex::Rgba> {
         let [width, height] = self.numbers.map(|n| n as u32);
-        tq::tex::Rgba {
+        (!self.bytes.is_empty()).then_some(tq::tex::Rgba {
             width,
             height,
             pixels: self.bytes,
-        }
+        })
     }
 }
 
@@ -358,16 +371,14 @@ impl Player {
         self.launcher.event(event);
     }
 
-    /// Goes on by one picture, or while nobody sees it without one.
-    pub fn frame(&mut self) {
+    /// Goes on by one picture, or while nobody sees it without one; true once the player quits.
+    pub fn frame(&mut self) -> bool {
         if !self.hidden && self.launcher.idle().is_none_or(|due| due <= Instant::now()) {
             self.event(Event::RedrawRequested);
         } else if self.hidden {
             self.launcher.idle();
         }
-        if self.launcher.quit {
-            tell("leave", "");
-        }
+        self.launcher.quit
     }
 
     /// The textures it waits for, for [`Player::load`].

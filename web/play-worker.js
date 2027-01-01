@@ -100,6 +100,10 @@ class Line {
   }
 
   close() {
+    // The other worker may be waiting for room.
+    Atomics.store(this.head, STATE, 2);
+    Atomics.store(this.head, READ, Atomics.load(this.head, WRITTEN));
+    Atomics.notify(this.head, READ);
     this.port.postMessage(null);
   }
 }
@@ -131,26 +135,29 @@ function keep() {
 
 function frame() {
   if (!game) return;
+  let over = false;
   guard(() => {
     const end = performance.now() + TEXTURES_MS;
     while (ready.length && performance.now() < end) game.load(ready.shift());
     if (!ready.length) letGo();
-    game.frame();
+    over = game.frame();
     for (const path of game.asked()) fetchTextures([path]).then(() => ready.push(path));
     const ahead = game.ahead();
     // First come the heroes to choose from, then each place.
     if (ahead.length) keepNear(ahead, told++ > 0);
     keep();
   });
-  next();
+  if (over) postMessage({ what: "leave" });
+  else next();
 }
 
 // Nobody sees a hidden page, and it gets no frames; the game goes on all the same.
-let due;
+let due, asked;
 function next() {
   clearTimeout(due);
+  cancelAnimationFrame(asked);
   if (hidden) due = setTimeout(frame, 16);
-  else requestAnimationFrame(frame);
+  else asked = requestAnimationFrame(frame);
 }
 
 const events = {
@@ -197,20 +204,30 @@ async function serve(port) {
     if (bytes && /^file\/(map|ani|ini)\//.test(path)) map.set(path, bytes);
     return bytes;
   };
-  port.onmessage = async ({ data: { id, what, how } }) => {
-    let answer;
+  const answer = async ({ id, what, how }) => {
+    let help;
     try {
       // A map's picture is of a thousand, and the game waits for none of them.
       await fetchAll(play.before_help(what, how), "low");
-      answer = play.help(what, how);
+      help = play.help(what, how);
     } catch (error) {
       console.error(what, how, error);
     }
-    const [numbers, bytes] = [answer?.numbers(), answer?.bytes()];
-    answer?.free();
+    const [numbers, bytes] = [help?.numbers(), help?.bytes()];
+    help?.free();
     letGo();
     port.postMessage({ id, numbers, bytes, map }, bytes ? [bytes.buffer] : []);
     map.clear();
+  };
+  // One at a time, as they share what was fetched; the newest first, as the hero is there now.
+  const jobs = [];
+  let busy = false;
+  port.onmessage = async ({ data }) => {
+    jobs.push(data);
+    if (busy) return;
+    busy = true;
+    while (jobs.length) await answer(jobs.pop());
+    busy = false;
   };
 }
 

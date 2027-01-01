@@ -10,20 +10,27 @@ export function filesAt(address) {
 const address = path => files + encodeURI(path) + ".bin";
 // The website sends only so many big files at once.
 const busy = status => status === 503 || status === 429;
+// A map's picture is of a thousand files, each a thread of the website's.
+const TOGETHER = 32;
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
 export async function fetchAll(paths, priority = "auto") {
-  await Promise.all(paths.filter(path => !held.has(path)).map(async path => {
-    for (let tries = 0; tries < 20; tries++) {
-      const answer = await fetch(address(path), { priority }).catch(() => undefined);
-      if (answer?.ok) {
-        const bytes = await answer.arrayBuffer().catch(() => undefined);
-        if (bytes) return held.set(path, new Uint8Array(bytes));
-      } else if (answer?.status === 404) return held.set(path, undefined);
-      else if (answer && !busy(answer.status)) return;
-      await rest(500);
-    }
+  const left = paths.filter(path => !held.has(path));
+  await Promise.all(Array.from({ length: Math.min(left.length, TOGETHER) }, async () => {
+    while (left.length) await fetchOne(left.shift(), priority);
   }));
+}
+
+async function fetchOne(path, priority) {
+  for (let tries = 0; tries < 20; tries++) {
+    const answer = await fetch(address(path), { priority }).catch(() => undefined);
+    if (answer?.ok) {
+      const bytes = await answer.arrayBuffer().catch(() => undefined);
+      if (bytes) return held.set(path, new Uint8Array(bytes));
+    } else if (answer?.status === 404) return held.set(path, undefined);
+    else if (answer && !busy(answer.status)) return;
+    await rest(500);
+  }
 }
 
 globalThis.ask = path => {

@@ -1253,9 +1253,10 @@ impl Game {
             self.gm.overview_key.clone_from(&key);
             e.overview = Some(bake(self.vfs.clone(), &self.world));
         }
-        if let Some(levels) = e.overview.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            #[cfg(target_arch = "wasm32")]
-            let levels = Levels::rgba(&levels.picture());
+        let made = e.overview.as_ref().and_then(|rx| rx.try_recv().ok());
+        #[cfg(target_arch = "wasm32")]
+        let made = made.and_then(|help| Some(Levels::rgba(&help.picture()?)));
+        if let Some(levels) = made {
             gfx.upload_levels(&key, &levels);
             e.overview = None;
         }
