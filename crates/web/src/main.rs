@@ -3,6 +3,7 @@ mod files;
 mod guide;
 mod lists;
 use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -591,13 +592,18 @@ impl Site {
                 }
                 Response::from_data(bytes).with_header(header("Content-Type", mime))
             }
-            Ok(bytes) => {
+            Ok(mut bytes) => {
+                if name.ends_with("-worker.js") {
+                    // Cloudflare has browsers keep a file for hours, whatever we say: what they
+                    // import needs a version in its address too.
+                    let versioned = format!("/game-files.js?{}\"", self.files.version);
+                    bytes = String::from_utf8(bytes)?
+                        .replace("/game-files.js\"", &versioned)
+                        .into_bytes();
+                }
                 let reply = Response::from_data(bytes).with_header(header("Content-Type", mime));
-                if name == "game-files.js" {
-                    // Safari wants it of what a worker imports too. Its address has no version, and
-                    // Cloudflare would keep the one before a deployment.
-                    isolated(reply).with_header(header("Cache-Control", "no-cache"))
-                } else if name.starts_with("play") {
+                // Safari wants it of what a worker imports too.
+                if name == "game-files.js" || name.starts_with("play") {
                     isolated(reply)
                 } else {
                     reply
@@ -838,13 +844,16 @@ impl Site {
                 |row| row.get::<_, usize>(0),
             )
             .optional()?;
+        // Apart from the version, which would have players download the game's files again.
+        let mut style = DefaultHasher::new();
+        std::fs::read(self.root.join("site.css"))?.hash(&mut style);
         let html = env.get_template("page.html")?.render(context! {
             path, status, board, hero, online, guide,
             guide_parts => self.guide[lang as usize].parts,
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),
-            version => self.files.version, socket => self.socket,
+            version => self.files.version, style => format!("{:016x}", style.finish()), socket => self.socket,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,
