@@ -653,8 +653,8 @@ pub struct Item {
     pub hair: Option<u32>,
     /// The city whose revive point this scroll uses.
     pub teleport: Option<MapId>,
-    /// The effect it goes off with, for all near to see.
-    pub firework: Option<String>,
+    /// The effects it goes off with, one after another, and the sound of each, for all near.
+    pub firework: Vec<(String, String)>,
     pub present: Option<PresentStack>,
     /// A steed's red, blue and green, as breeding mixes them.
     pub colour: [u8; 3],
@@ -829,7 +829,8 @@ struct RawItem {
     range: Option<Graded<u32>>,
     hair: Option<u32>,
     teleport: Option<String>,
-    firework: Option<String>,
+    #[serde(default)]
+    firework: Vec<(String, String)>,
     present: Option<PresentStack>,
     colour: Option<[u8; 3]>,
     #[serde(default)]

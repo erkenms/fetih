@@ -215,6 +215,17 @@ impl Placed {
     }
 }
 
+struct Firework {
+    effect: &'static str,
+    /// Until it is heard.
+    sound: Option<&'static str>,
+    at: Vec2,
+    start: f64,
+}
+
+/// How long after one burst of a firework the next goes off.
+const BURST_EVERY_MS: f64 = 700.0;
+
 struct GroundItem {
     id: u32,
     type_id: u32,
@@ -871,8 +882,7 @@ struct Game {
     trip: Option<trip::Trip>,
     /// What a present given or got plays over the screen, from when.
     gift_fx: Vec<(String, f64)>,
-    /// The effect of each, where it went off, and when.
-    fireworks: Vec<(&'static str, Vec2, f64)>,
+    fireworks: Vec<Firework>,
     /// When each spell may be cast again (`CoolDown`).
     cooldowns: HashMap<u32, f64>,
     status: rules::status::Status,
@@ -3779,9 +3789,14 @@ impl Game {
         }
         self.hit_fx
             .retain(|(_, name, at)| now < at + hit_fx_ms(name));
-        self.fireworks.retain(|&(name, _, at)| {
-            let length = self.effects.period(&self.vfs, name);
-            length.is_some_and(|length| now - at < length)
+        self.fireworks.retain_mut(|burst| {
+            if now >= burst.start
+                && let Some(sound) = burst.sound.take()
+            {
+                self.sound.impact(&self.vfs, sound, now);
+            }
+            let length = self.effects.period(&self.vfs, burst.effect);
+            length.is_some_and(|length| now - burst.start < length)
         });
         self.gift_fx.retain(|(name, at)| {
             (self.effects.period(&self.vfs, name)).is_some_and(|period| now < at + period)
@@ -6949,8 +6964,8 @@ impl Game {
                 *age,
             );
         }
-        for &(name, at, start) in &self.fireworks {
-            let age = now - start;
+        for burst in self.fireworks.iter().filter(|burst| now >= burst.start) {
+            let (name, at, age) = (burst.effect, burst.at, now - burst.start);
             fx.draw_once(vfs, gfx, f, name, at, 0.0, None, age, 0.0, 1.0);
         }
         if let Some(sky) = &sky {

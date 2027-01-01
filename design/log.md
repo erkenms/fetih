@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: All fireworks, and a full Pharmacist in the market
+
+The market's Pharmacist sells every potion and city scroll that the others do, and nine more fireworks of the original: one that says "I like you", three skyrockets that write poems, the signs of happiness and blessing, and strings of firecrackers. The original client does not say which effect and sound belong to which of the nine: we matched them by their names.
+
 ## 2027-01-01: A lost password comes back by e-mail
 
 "Forgot password?" sends a link that sets a new password. A new player plays at once: the link that confirms the address waits in the mail, and from the second day the game asks for it, at most once a day. A mistyped address can be changed until it is confirmed.

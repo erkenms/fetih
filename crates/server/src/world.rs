@@ -5069,7 +5069,7 @@ impl World {
                 scroll: true,
             });
             self.relocate(id, map, at);
-        } else if item.is_some_and(|item| item.firework.is_some()) {
+        } else if item.is_some_and(|item| !item.firework.is_empty()) {
             let (item, cell) = (stack.id, p.hero.cell);
             self.player(id).apply_inv(&inv);
             self.tell_near(id, Down::Firework { item, cell });

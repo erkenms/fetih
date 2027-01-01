@@ -5132,12 +5132,39 @@ name = "FantasyKnife"
 name = "RicePaper"
 about = "High quality paper, which can be widely used."
 
+[firework]
+name = "Firework"
+
 [endless_love]
 name = "EndlessLove"
 about = "Firework"
 
 [my_wish]
 name = "MyWish"
+about = "Firework"
+
+[fine_skyrocket]
+name = "FineSkyrocket"
+about = "Firework"
+
+[great_skyrocket]
+name = "GreatSkyrocket"
+about = "Firework"
+
+[super_skyrocket]
+name = "SuperSkyrocket"
+about = "Firework"
+
+[firecracker]
+name = "Firecracker"
+about = "Firework"
+
+[firecracker_string]
+name = "FirecrackerString"
+about = "Firework"
+
+[firecracker_curtain]
+name = "FirecrackerCurtain"
 about = "Firework"
 
 [soft_shield]
@@ -7466,3 +7493,11 @@ about = "Send 99 Jades to a male player to show your love!"
 [jade_999]
 name = "999Jades"
 about = "Send 999 Jades to a male player to show your love!"
+
+[happiness_firework]
+name = "HappinessFirework"
+about = "Firework"
+
+[blessing_firework]
+name = "BlessingFirework"
+about = "Firework"

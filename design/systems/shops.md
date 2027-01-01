@@ -53,7 +53,7 @@ A potion that heals all of your HP costs about as much silver as one kill at tha
 | Who | Sells | Price |
 |---|---|---|
 | <!-- icon kind/potion -->Pharmacist of each city | Potions, scrolls to the cities | 5-170, scrolls 100 |
-| <!-- icon kind/potion -->Pharmacist of the market | The three best potions, two fireworks | |
+| <!-- icon kind/potion -->Pharmacist of the market | The same potions and scrolls, all fireworks | The same, fireworks 1,000-15,000 |
 | Storekeeper of each city | Seven hair dyes | 200 |
 | <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
 | <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |

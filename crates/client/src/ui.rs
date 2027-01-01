@@ -1605,7 +1605,7 @@ fn shop_category(id: u32) -> ShopTab {
         Some(_) if is_look(id) => "shop_looks",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
-            Some(i) if i.firework.is_some() => "shop_fireworks",
+            Some(i) if !i.firework.is_empty() => "shop_fireworks",
             _ if rules::hero::Look::dye_color(id).is_some() => "shop_dyes",
             Some(i) if i.hp > 0 => "shop_hp",
             Some(i) if i.mp > 0 => "shop_mp",
@@ -8545,7 +8545,7 @@ impl Ui {
             return Some(Hit::Click);
         }
         let item = data::get().item(id)?;
-        if item.teleport.is_none() && item.firework.is_none() {
+        if item.teleport.is_none() && item.firework.is_empty() {
             return None;
         }
         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));

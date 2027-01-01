@@ -5132,12 +5132,39 @@ name = "DüşBıçak"
 name = "PirinçKâğıdı"
 about = "Pek çok işte kullanılan, yüksek kaliteli kâğıt."
 
+[firework]
+name = "HavaiFişek"
+
 [endless_love]
 name = "SonsuzAşk"
 about = "HavaiFişek"
 
 [my_wish]
 name = "Dileğim"
+about = "HavaiFişek"
+
+[fine_skyrocket]
+name = "İyiFişek"
+about = "HavaiFişek"
+
+[great_skyrocket]
+name = "BüyükFişek"
+about = "HavaiFişek"
+
+[super_skyrocket]
+name = "SüperFişek"
+about = "HavaiFişek"
+
+[firecracker]
+name = "Çatapat"
+about = "HavaiFişek"
+
+[firecracker_string]
+name = "ÇatapatDizisi"
+about = "HavaiFişek"
+
+[firecracker_curtain]
+name = "ÇatapatPerdesi"
 about = "HavaiFişek"
 
 [soft_shield]
@@ -7466,3 +7493,11 @@ about = "Sevgini göstermek için 99 Yeşimi bir erkek oyuncuya gönder!"
 [jade_999]
 name = "999Yeşim"
 about = "Sevgini göstermek için 999 Yeşimi bir erkek oyuncuya gönder!"
+
+[happiness_firework]
+name = "MutlulukFişeği"
+about = "HavaiFişek"
+
+[blessing_firework]
+name = "HayırDuasıFişeği"
+about = "HavaiFişek"

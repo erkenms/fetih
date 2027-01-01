@@ -1553,11 +1553,37 @@ bird_island_accessories = [
 ]
 
 market_pharmacy = [
+    "stancher",
+    "resolutive",
+    "painkiller",
+    "amrita",
+    "panacea",
     "ginseng",
     "vanilla",
     "life_potion",
+    "agrypnotic",
+    "tonic",
+    "pearl_ointment",
+    "recovery_pill",
+    "soul_pill",
+    "refreshing_pill",
+    "chant_pill",
+    "twin_city_gate",
+    "castle_gate",
+    "ape_city_gate",
+    "desert_city_gate",
+    "bird_island_gate",
+    "firework",
     "endless_love",
     "my_wish",
+    "fine_skyrocket",
+    "great_skyrocket",
+    "super_skyrocket",
+    "happiness_firework",
+    "blessing_firework",
+    "firecracker",
+    "firecracker_string",
+    "firecracker_curtain",
 ]
 
 florist = [

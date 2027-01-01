@@ -25,7 +25,7 @@ use crate::ui::path::{Goal, Spot};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::{World, cells_between};
 use crate::zoomnum::{self, ZoomNum};
-use crate::{Game, GroundItem, Instant, Target};
+use crate::{BURST_EVERY_MS, Firework, Game, GroundItem, Instant, Target};
 
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
@@ -1984,10 +1984,15 @@ impl Game {
                 self.refresh_model();
             }
             Down::Firework { item, cell } => {
-                if let Some(effect) = data::get().item(item).and_then(|i| i.firework.as_deref()) {
-                    let at = self.world.cell_to_world(cell.into());
-                    self.fireworks.push((effect, at, now));
-                    self.sound.impact(&self.vfs, "sound/firework1.wav", now);
+                let at = self.world.cell_to_world(cell.into());
+                let bursts = data::get().item(item).into_iter().flat_map(|i| &i.firework);
+                for (n, (effect, sound)) in bursts.enumerate() {
+                    self.fireworks.push(Firework {
+                        effect,
+                        sound: Some(sound),
+                        at,
+                        start: now + n as f64 * BURST_EVERY_MS,
+                    });
                 }
             }
             Down::Rose(id) => {

@@ -7,7 +7,7 @@
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
 # higher rank of its class; `sex`, `male` or `female`, whom a garment is cut for; `hair`, the hair
 # it puts on the hero while worn; `present`, what it is when given to another hero;
-# `firework`, the effect it goes off with; `honor`, what it costs in arena honor instead of silver.
+# `firework`, the effects it goes off with, one after another, and the sound of each; `honor`, what it costs in arena honor instead of silver.
 
 [iron_helmet]
 type = 111003
@@ -13009,19 +13009,73 @@ type = 711444
 kind = "quest"
 price = 10
 
+[firework]
+type = 720030
+kind = "leisure"
+price = 3000
+range = 0
+firework = [["firework-like", "sound/firework1.wav"]]
+
 [endless_love]
 type = 720031
 kind = "leisure"
 price = 6000
 range = 0
-firework = "firework-2love"
+firework = [["firework-2love", "sound/firework1.wav"]]
 
 [my_wish]
 type = 720032
 kind = "leisure"
 price = 6000
 range = 0
-firework = "firework-1love"
+firework = [["firework-1love", "sound/firework1.wav"]]
+
+[fine_skyrocket]
+type = 720036
+kind = "leisure"
+price = 4000
+range = 0
+firework = [["l-rocket1", "sound/skyrocket1.wav"], ["l-rocket2", "sound/skyrocket2.wav"]]
+
+[great_skyrocket]
+type = 720037
+kind = "leisure"
+price = 8000
+range = 0
+firework = [
+    ["m-rocket1", "sound/skyrocket1.wav"],
+    ["m-rocket2", "sound/skyrocket2.wav"],
+    ["m-rocket3", "sound/skyrocket3.wav"],
+    ["m-rocket4", "sound/skyrocket4.wav"],
+]
+
+[super_skyrocket]
+type = 720038
+kind = "leisure"
+price = 15000
+range = 0
+firework = [["o-rocket", "sound/skyrocket6.wav"]]
+
+[firecracker]
+type = 723505
+kind = "leisure"
+price = 1000
+range = 0
+firework = [["firecracker2", "sound/firework2.wav"]]
+
+[firecracker_string]
+type = 723506
+kind = "leisure"
+price = 2000
+range = 0
+firework = [["firecracker-single", "sound/firework2.wav"]]
+
+[firecracker_curtain]
+type = 723507
+kind = "leisure"
+price = 3000
+range = 0
+firework = [["firecracker1", "sound/firework2.wav"]]
 
 [soft_shield]
 type = 900003
@@ -16563,3 +16617,17 @@ type = 758999
 kind = "gift"
 price = 299700
 present = { kind = "jade", count = 999 }
+
+[happiness_firework]
+type = 3000025
+kind = "leisure"
+price = 10000
+range = 0
+firework = [["x-rocket", "sound/skyrocket3.wav"]]
+
+[blessing_firework]
+type = 3000026
+kind = "leisure"
+price = 10000
+range = 0
+firework = [["benison", "sound/skyrocket4.wav"]]
