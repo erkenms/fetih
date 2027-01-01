@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use data::Lang;
@@ -121,6 +121,16 @@ fn main() -> Result<()> {
     eprintln!("web http://{}", server.server_addr());
     let thread = || std::thread::Builder::new().name(ANSWERING.into());
     std::thread::scope(|scope| {
+        // tiny_http 0.12 can leave one of the connections that a browser opens together waiting
+        // until another closes. A new one that closes at once frees it.
+        if let Some(addr) = server.server_addr().to_ip() {
+            scope.spawn(move || {
+                loop {
+                    std::thread::sleep(Duration::from_millis(250));
+                    drop(std::net::TcpStream::connect(addr));
+                }
+            });
+        }
         for _ in 0..THREADS {
             thread().spawn_scoped(scope, || {
                 loop {
