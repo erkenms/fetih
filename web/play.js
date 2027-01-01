@@ -46,12 +46,13 @@ async function bytesOf(path) {
 }
 
 function samples(path) {
-  if (!heard.has(path)) {
-    const sound = bytesOf(path).then(bytes => speakers.decodeAudioData(bytes));
-    sound.catch(() => heard.delete(path));
-    heard.set(path, sound);
-  }
-  return heard.get(path);
+  const sound = heard.get(path) ?? bytesOf(path).then(bytes => speakers.decodeAudioData(bytes));
+  sound.catch(() => heard.delete(path));
+  // The last heard stays longest: unpacked, all the game's sounds are too many to keep.
+  heard.delete(path);
+  heard.set(path, sound);
+  if (heard.size > 200) heard.delete(heard.keys().next().value);
+  return sound;
 }
 
 function play({ id, path, looped, skip, delay, speed, gain, volume }) {
@@ -78,11 +79,13 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
       loud.disconnect();
       URL.revokeObjectURL(song.src);
     };
-    sound.start = () => song.play().catch(() => {});
+    sound.start = () => song.paused && song.play().catch(() => {});
     sound.start();
   } : async () => {
     const buffer = await samples(path);
     if (sound.stopped) return;
+    // Else all of them would be heard at once with the first touch.
+    if (!looped && speakers.state !== "running") return ended();
     const source = new AudioBufferSourceNode(speakers, { buffer, loop: looped, playbackRate: speed });
     source.connect(loud);
     source.onended = ended;
@@ -102,9 +105,8 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
 
 // A browser lets a page be heard once the player has touched it.
 function wake() {
-  if (speakers.state === "running") return;
-  speakers.resume();
-  // At once: Safari lets a song begin only while the touch is being handled.
+  if (speakers.state !== "running") speakers.resume();
+  // At once: Safari lets each song begin only while a touch is being handled.
   for (const sound of sounds.values()) sound.start?.();
 }
 
@@ -337,14 +339,14 @@ function stopped() {
 let worker;
 if (!navigator.gpu || !crossOriginIsolated) fail();
 else {
-  worker = script("play-worker");
+  worker = run("play-worker");
   worker.onmessage = ({ data }) => asked[data.what](data);
-  worker.onerror = fail;
+  worker.onerror = stopped;
   const sockets = new MessageChannel();
-  script("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
+  run("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
   const helpers = [0, 1].map(() => {
     const { port1, port2 } = new MessageChannel();
-    script("play-worker").postMessage({ files, help: port2 }, [port2]);
+    run("play-worker").postMessage({ files, help: port2 }, [port2]);
     return port1;
   });
   let kept = [];
