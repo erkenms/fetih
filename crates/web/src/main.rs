@@ -593,9 +593,11 @@ impl Site {
             }
             Ok(bytes) => {
                 let reply = Response::from_data(bytes).with_header(header("Content-Type", mime));
-                match name.starts_with("play") {
-                    true => isolated(reply),
-                    false => reply,
+                // Safari wants it of what a worker imports too.
+                if name.starts_with("play") || name == "game-files.js" {
+                    isolated(reply)
+                } else {
+                    reply
                 }
             }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => text(404, ""),

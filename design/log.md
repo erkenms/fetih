@@ -6,7 +6,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 The download page has "In your browser": the whole game at `/play`, with nothing to install, the same heroes and the same world. It needs a browser with WebGPU. Exit goes back to the website.
 
-From the owner. Played in Chromium on a Mac: signing in, a new hero, hunting, skills, chat, the market and a lost connection. With a connection of 60 ms and nothing kept, a hero was in the world about 4 seconds after it was chosen. A browser hero and an installed one saw each other. Not yet tried: Windows, Safari, Firefox, and the real machine.
+From the owner. Played in Chromium on a Mac: signing in, a new hero, hunting, skills, chat, the market and a lost connection. With a connection of 60 ms and nothing kept, a hero was in the world about 4 seconds after it was chosen. A browser hero and an installed one saw each other. Safari's engine on a Mac too: signing in, walking and a skill. Not yet tried: Windows, Firefox, and the real machine.
 
 ## 2027-01-01: Everyone sees a Snare thrown
 
