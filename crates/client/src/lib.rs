@@ -861,7 +861,7 @@ struct Game {
     /// Shadow Step's smoke, where and since when.
     /// Effects that play once on the ground, where and since when.
     /// Traps that caught a foe, or broke down.
-    sprung: Vec<(Vec2, f64, bool)>,
+    sprung: Vec<snare::Spent>,
     splinters: Vec<(Vec2, f64, keg::Break)>,
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
@@ -3712,6 +3712,57 @@ impl Game {
         }
     }
 
+    /// The trap that caught `foe` holds it, if that is what `spell` does to it.
+    fn shut_snare(
+        &mut self,
+        spell: Option<(u32, usize)>,
+        foe: net::Target,
+        impact: net::SkillImpact,
+        now: f64,
+    ) {
+        if let net::SkillImpact::Hold { secs, .. } = impact
+            && spell.is_some_and(|(id, _)| id == skill::SNARE)
+            && let Some(trap) = (self.sprung.iter_mut().rev())
+                .find(|s| s.shut.is_some() && s.holds.is_none() && s.broke.is_none())
+        {
+            trap.holds = Some((foe, now + f64::from(secs) * 1000.0));
+        }
+    }
+
+    /// Spent traps stay shut on whom they hold, then break down.
+    fn break_snares(&mut self, now: f64) {
+        let mut sprung = std::mem::take(&mut self.sprung);
+        sprung.retain(|s| s.broke.is_none_or(|at| now - at < snare::BROKEN_MS));
+        for trap in sprung.iter_mut().filter(|s| s.broke.is_none()) {
+            if let Some(shut) = trap.shut {
+                let snapping = now - shut < snare::SPRUNG_MS;
+                let held = trap.holds.and_then(|(foe, until)| {
+                    let foe = match foe {
+                        net::Target::Monster(id) => Target::Monster(self.online.monster(id)?),
+                        net::Target::Hero(id) => self.online.role(id)?,
+                    };
+                    let here = self.target_spot(foe).filter(|_| self.target_alive(foe))?;
+                    Some((here, until - f64::from(snare::GIVES_MS)))
+                });
+                if let Some((here, _)) = held.filter(|_| snapping) {
+                    trap.to = here;
+                }
+                // A foe that is dead, washed free or thrown off is no longer in it.
+                let holds =
+                    held.is_some_and(|(here, until)| now < until && here.distance(trap.to) < 0.75);
+                if snapping || holds {
+                    continue;
+                }
+            }
+            trap.broke = Some(now);
+            let here = self.world.cell_at(self.hero.pos);
+            if rules::geo::within(trap.to, here, 20) {
+                self.sound.impact(&self.vfs, "sound/dropequip1.wav", now);
+            }
+        }
+        self.sprung = sprung;
+    }
+
     /// A thing on the ground goes, by what it did if `spent`.
     fn unplaced(&mut self, placed: &Placed, spent: bool, now: f64) {
         match placed.skill {
@@ -3736,11 +3787,13 @@ impl Game {
                 }
             }
             skill::SNARE => {
-                self.sprung.push((placed.at, now, spent));
-                let here = self.world.cell_at(self.hero.pos);
-                if !spent && rules::geo::within(placed.at, here, 20) {
-                    self.sound.impact(&self.vfs, "sound/dropequip1.wav", now);
-                }
+                self.sprung.push(snare::Spent {
+                    at: placed.at,
+                    to: placed.at,
+                    shut: spent.then_some(now),
+                    holds: None,
+                    broke: None,
+                });
             }
             skill::POWDER_KEG if spent => {
                 self.splinters.push((placed.at, now, keg::Break::Blast));
@@ -4620,14 +4673,7 @@ impl Game {
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
         self.hold_snares(now);
-        self.sprung.retain(|&(_, start, caught)| {
-            let lasts = if caught {
-                snare::SPRUNG_MS
-            } else {
-                snare::BROKEN_MS
-            };
-            now - start < lasts
-        });
+        self.break_snares(now);
         self.splinters.retain(|&(_, start, _)| now - start < 1000.0);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.ropes
@@ -5629,17 +5675,14 @@ impl Game {
         let mut traces = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
-        for &(at, since, caught) in &self.sprung {
+        for trap in &self.sprung {
+            let (at, pose) = trap.shown(now);
             let cell = rules::geo::cell(at);
             extras.push(DrawExtra::Snare(snare::Shown {
                 ground: w.point_at(at),
                 stacked: w.stacked(cell) as f32,
                 high: 0.0,
-                pose: if caught {
-                    snare::Pose::Sprung(now - since)
-                } else {
-                    snare::Pose::Broken(now - since)
-                },
+                pose,
             }));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
         }

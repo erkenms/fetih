@@ -8,6 +8,8 @@ const TIGER: Vec2 = Vec2::new(0.25, 0.25);
 const IRON: Vec2 = Vec2::new(0.75, 0.25);
 const STEEL: Vec2 = Vec2::new(0.25, 0.75);
 const BRASS: Vec2 = Vec2::new(0.75, 0.75);
+/// How long a sprung trap takes to shut, and to come to rest.
+const SHUTS_MS: f32 = 95.;
 pub const SPRUNG_MS: f64 = 325.0;
 pub const BROKEN_MS: f64 = 1300.0;
 
@@ -32,6 +34,29 @@ pub struct Shown {
     pub stacked: f32,
     pub high: f32,
     pub pose: Pose,
+}
+
+/// A trap whose work or time is over: shut on a foe, or broken down.
+pub struct Spent {
+    /// Where it lay, and where the foe's feet are that it closes on, in cells.
+    pub at: Vec2,
+    pub to: Vec2,
+    pub shut: Option<f64>,
+    /// Whom it holds, and until when.
+    pub holds: Option<(net::Target, f64)>,
+    pub broke: Option<f64>,
+}
+
+impl Spent {
+    /// Where it is, in cells, and its pose.
+    pub fn shown(&self, now: f64) -> (Vec2, Pose) {
+        let t = (self.shut).map_or(0., |shut| ((now - shut) as f32 / SHUTS_MS).min(1.));
+        let pose = match (self.broke, self.shut) {
+            (Some(broke), shut) => Pose::Broken(now - broke, shut.is_some()),
+            (_, shut) => Pose::Sprung(now - shut.unwrap_or(now)),
+        };
+        (self.at.lerp(self.to, t), pose)
+    }
 }
 
 fn flight_ms(way: Vec2) -> f32 {
@@ -78,8 +103,8 @@ pub enum Pose {
     /// How far it has opened.
     Set(f32),
     Sprung(f64),
-    /// How long ago its time was over.
-    Broken(f64),
+    /// How long ago its time was over, and whether it was shut.
+    Broken(f64, bool),
 }
 
 fn face<const N: usize>(mesh: &mut gfx::RoleMesh, metal: Vec2, shade: f32, points: [Vec3; N]) {
@@ -227,20 +252,22 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
             (1. - open * open + 0.16 * recoil * (1. - recoil), 0., 0.)
         }
         Pose::Sprung(age) => {
-            let t = (age as f32 / 95.).min(1.);
-            let recoil = ((age as f32 - 95.) / 78.).clamp(0., 1.);
+            let t = (age as f32 / SHUTS_MS).min(1.);
+            let recoil = ((age as f32 - SHUTS_MS) / 78.).clamp(0., 1.);
             (t * t - 0.24 * recoil * (1. - recoil), 0., (t * 4.).min(1.))
         }
-        Pose::Broken(age) => {
+        Pose::Broken(age, shut) => {
             // The jaws strain and shake before the springs give way, then lie flat.
             let age = age as f32;
             let t = (age / GIVES_MS).min(1.);
             let flat = 1. - ((age - GIVES_MS) / 250.).clamp(0., 1.);
-            (t * flat * (0.2 + 0.05 * (age * 0.11).sin()), 0., 0.)
+            let (fold, press) = if shut { (1., 1.) } else { (t * 0.2, 0.) };
+            let shake = t * 0.05 * (age * 0.11).sin();
+            ((fold + shake) * flat, 0., press)
         }
     };
     let age = match shown.pose {
-        Pose::Broken(age) => age as f32 - GIVES_MS,
+        Pose::Broken(age, _) => age as f32 - GIVES_MS,
         _ => 0.,
     };
     let mesh = &mut f.role;
@@ -272,7 +299,7 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
 }
 
 /// When the springs of a worn-out trap give way.
-const GIVES_MS: f32 = 170.;
+pub const GIVES_MS: f32 = 170.;
 
 /// Throws the piece of vertices from `first` on off the trap, `age` ms after it broke, the `n`th.
 fn fall(mesh: &mut gfx::RoleMesh, first: usize, age: f32, n: usize) {

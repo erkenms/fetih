@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: A sprung Snare stays shut on its foe
+
+The jaws close on the foe's feet, hold for as long as it is held, and then break down like a trap whose time is over. Before, the trap snapped and was gone at once. It breaks early if the foe dies or gets out of it.
+
+From the owner. Monsters were filmed held, and killed by the trap.
+
 ## 2027-01-01: Poison's numbers move about the body
 
 Each bite's number stands in a slightly different spot, smaller than before, and is gone before the next. It sits about the middle of the monster's own body, so a pheasant's is low and a flying snake's is up where it flies.
