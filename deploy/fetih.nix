@@ -72,11 +72,12 @@ let
       trap 'rm -rf "$dir"' EXIT
       mkdir "$dir"
       # `.backup` would begin anew each time the game writes.
-      sqlite3 -readonly ${log} ".timeout 20000" "VACUUM INTO '$dir/log.db'"
+      sqlite3 ${log} ".timeout 20000" "VACUUM INTO '$dir/log.db'"
       zstd -q --rm "$dir/log.db"
       name=log/$(date -u +%Y-%m-%d/%H%M%SZ).db.zst
       rclone copyto "$dir/log.db.zst" "$bucket/$name"
-      rclone delete --min-age 7d "$bucket/log"
+      # An hour less than the week: else one made a little late stays a day more.
+      rclone delete --min-age 167h "$bucket/log"
       echo "$name"
     '';
   };
@@ -156,6 +157,7 @@ in
   networking.firewall.allowedTCPPorts = [ 5816 ];
   environment.systemPackages = [
     backup
+    backupLog
     restore
     server
   ];
