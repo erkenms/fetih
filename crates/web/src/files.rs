@@ -43,7 +43,9 @@ impl Files {
     pub fn open(web: &Path, sheet: &Path) -> Self {
         let dir = tq::pack_dir();
         let pack = Vfs::pack(&dir).unwrap_or_else(|e| {
-            eprintln!("web: {e:#}");
+            store::log::error("load_failed", format!("{e:#}"))
+                .with("what", "pack")
+                .send();
             Vfs::default()
         });
         let mut all = DefaultHasher::new();

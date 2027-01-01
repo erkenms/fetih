@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use store::log;
+
 /// Replies to what we send reach us.
 const FROM: &str = "Fetih Online <gm@fetihoyun.com>";
 
@@ -20,9 +22,11 @@ pub fn send(key: &str, to: &str, subject: &str, text: String) {
             Ok(_) => {}
             Err(ureq::Error::Status(status, reply)) => {
                 let why = reply.into_string().unwrap_or_default();
-                eprintln!("sending a mail: {status} {why}");
+                // It may name the address, which the log never does.
+                eprintln!("sending a mail: {why}");
+                log::error("mail_failed", status).send();
             }
-            Err(e) => eprintln!("sending a mail: {e}"),
+            Err(e) => log::error("mail_failed", e).send(),
         }
     });
 }

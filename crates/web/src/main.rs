@@ -9,7 +9,7 @@ use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,7 @@ use data::Lang;
 use minijinja::{Environment, UndefinedBehavior, context};
 use net::Role;
 use rusqlite::{Connection, OptionalExtension, params};
+use store::log;
 use tiny_http::{Header, Method, Request, Response, Server};
 
 type Reply = Response<std::io::Cursor<Vec<u8>>>;
@@ -70,6 +71,8 @@ struct Site {
     hashing: Mutex<()>,
     queued: AtomicUsize,
     sending: AtomicUsize,
+    /// Since the last sample: requests answered, the microseconds that took, and the longest.
+    answered: [AtomicU64; 3],
 }
 
 /// A login in the browser for the installed game, which fetches it with this.
@@ -119,6 +122,7 @@ fn main() -> Result<()> {
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
         sending: AtomicUsize::new(0),
+        answered: Default::default(),
     };
     let mut addr = "127.0.0.1:8080".to_string();
     let mut sheet = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/sheet"));
@@ -139,10 +143,11 @@ fn main() -> Result<()> {
             ),
         }
     }
+    store::open(&site.db)?;
+    log::open(&site.db, "web");
     site.files = files::Files::open(&site.root, &sheet);
     site.words = read_words(&site.root)?;
     site.guide = read_guide(&site.root, &site.words)?;
-    store::open(&site.db)?;
 
     // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
     let hook = std::panic::take_hook();
@@ -154,6 +159,7 @@ fn main() -> Result<()> {
     }));
     let server = Server::http(addr).map_err(|e| anyhow::anyhow!("{e}"))?;
     eprintln!("web http://{}", server.server_addr());
+    log::info("started").send();
     let thread = || std::thread::Builder::new().name(ANSWERING.into());
     std::thread::scope(|scope| {
         // tiny_http 0.12 can leave one of the connections that a browser opens together waiting
@@ -166,6 +172,16 @@ fn main() -> Result<()> {
                 }
             });
         }
+        scope.spawn(|| {
+            loop {
+                std::thread::sleep(Duration::from_secs(60));
+                let [n, took, longest] =
+                    (site.answered.each_ref()).map(|n| n.swap(0, Ordering::Relaxed) as f64);
+                log::sample("web.requests", n);
+                log::sample("web.answer_ms", took / n.max(1.0) / 1000.0);
+                log::sample("web.answer_ms_most", longest / 1000.0);
+            }
+        });
         for _ in 0..THREADS {
             thread().spawn_scoped(scope, || {
                 loop {
@@ -175,7 +191,8 @@ fn main() -> Result<()> {
                         }
                         Ok(request) => site.answer(request),
                         Err(e) => {
-                            eprintln!("web: {e}");
+                            log::error("listening_failed", e).send();
+                            log::flush();
                             std::process::exit(1);
                         }
                     }
@@ -458,6 +475,12 @@ impl Site {
         let body = body.replace("%s", &link);
         let text = format!("{body}\n{}\n{city} ({x}, {y})\n", captain.name);
         mail::send(&self.mail_key, email, subject, text);
+        if let Some(account) = store::account(c, email)? {
+            log::info("link_mailed")
+                .account(account)
+                .with("resets", reset)
+                .send();
+        }
         Ok(true)
     }
 
@@ -504,10 +527,23 @@ impl Site {
         email: &str,
         password: &str,
     ) -> Result<Result<i64, &'static str>> {
+        let refused = |why: &str| -> Result<()> {
+            let event = log::info("login_refused").ip(ip).with("why", why);
+            match store::account(c, email)? {
+                Some(account) => event.account(account),
+                None => event,
+            }
+            .send();
+            Ok(())
+        };
         if !self.take(WRONG_PASSWORDS, ip) {
+            refused("too_many_tries")?;
             return Ok(Err("too_many_tries"));
         }
         let told = store::authenticate(c, email, password)?;
+        if let Err(why) = told {
+            refused(why)?;
+        }
         if told != Err("wrong_password") {
             self.give_back(WRONG_PASSWORDS, ip);
         }
@@ -527,13 +563,24 @@ impl Site {
     }
 
     fn answer(&self, mut request: Request) {
+        let began = Instant::now();
         let reply = catch_unwind(AssertUnwindSafe(|| self.handle(&mut request)))
-            .unwrap_or_else(|_| Err(anyhow::anyhow!("panicked at {}", request.url())))
+            .unwrap_or_else(|_| Err(anyhow::anyhow!("panicked")))
             .unwrap_or_else(|e| {
-                eprintln!("web: {e:#}");
+                // Not what follows `?`, where the keys of mailed links are.
+                let path = request.url().split('?').next().unwrap_or_default();
+                log::error("answer_failed", format!("{e:#}"))
+                    .ip(visitor(&request))
+                    .with("path", path)
+                    .send();
                 let lang = selection(&request).unwrap_or_else(|| preference(&request));
                 text(500, &self.words[lang as usize]["server_error"])
             });
+        let took = began.elapsed().as_micros() as u64;
+        let [answered, all, longest] = &self.answered;
+        answered.fetch_add(1, Ordering::Relaxed);
+        all.fetch_add(took, Ordering::Relaxed);
+        longest.fetch_max(took, Ordering::Relaxed);
         let size = reply.data_length().filter(|&n| n > BIG).unwrap_or(0);
         let (reply, size) = if size > 0
             && self
@@ -709,11 +756,16 @@ impl Site {
         if !game && !ours {
             return Ok(text(403, ""));
         }
+        let ip = visitor(req);
+        let did = |kind, account: i64| log::info(kind).account(account).ip(ip);
         let form = form_urlencoded::parse(body.as_bytes()).collect::<HashMap<_, _>>();
         let get = |key: &str| form.get(key).map_or("", |s| s.as_ref());
         let email = get("email").trim();
         let password = get("password");
         if path == "/logout" {
+            if let Some((id, ..)) = account {
+                did("logged_out", id).send();
+            }
             store::end_session(c, token)?;
             return Ok(redirect("/").with_header(cookie(req, "session", "", Some(0))));
         }
@@ -735,7 +787,10 @@ impl Site {
         if ticket && !remembered.is_empty() {
             return Ok(match store::session(c, remembered)? {
                 Some((_, _, Role::Banned)) => text(403, "banned"),
-                Some((id, _, _)) => shared(text(200, &store::new_ticket(c, id)?), remembered),
+                Some((id, _, _)) => {
+                    did("ticket_given", id).with("by", "session").send();
+                    shared(text(200, &store::new_ticket(c, id)?), remembered)
+                }
                 None => text(403, "session_ended"),
             });
         }
@@ -751,6 +806,7 @@ impl Site {
                 Some((_, _, Role::Banned)) | None => text(403, "banned"),
                 Some((id, email, _)) => {
                     let ticket = store::new_ticket(c, id)?;
+                    did("ticket_given", id).with("by", "browser").send();
                     text(200, &format!("{ticket}\n{session}\n{email}"))
                 }
             });
@@ -779,7 +835,6 @@ impl Site {
         if path == "/register" && account.is_some() {
             return Ok(redirect("/"));
         }
-        let ip = visitor(req);
         let refused = if !self.take(FORMS, ip) {
             Some("too_many_tries")
         } else {
@@ -787,6 +842,11 @@ impl Site {
         };
         let turn = refused.is_none().then(|| self.turn()).flatten();
         if let Some(key) = refused.or(turn.is_none().then_some("busy")) {
+            log::info("form_refused")
+                .ip(ip)
+                .with("why", key)
+                .with("path", path)
+                .send();
             return if ticket {
                 Ok(text(429, key))
             } else {
@@ -798,13 +858,17 @@ impl Site {
                 // With the login to remember on the next line.
                 Ok(id) if ticket => {
                     let ticket = store::new_ticket(c, id)?;
+                    did("ticket_given", id).with("by", "password").send();
                     if get("remember") != "on" {
                         return Ok(text(200, &ticket));
                     }
                     let session = store::new_session(c, id, store::REMEMBERED_LIFE)?;
                     return Ok(shared(text(200, &format!("{ticket}\n{session}")), &session));
                 }
-                Ok(id) => return self.logged_in(req, c, id, get("remember") == "on", page),
+                Ok(id) => {
+                    did("logged_in", id).send();
+                    return self.logged_in(req, c, id, get("remember") == "on", page);
+                }
                 Err(why @ "too_many_tries") if ticket => return Ok(text(429, why)),
                 Err(why) if ticket => return Ok(text(403, why)),
                 Err(why) => fail(why),
@@ -819,6 +883,7 @@ impl Site {
                 } else if !self.take(NEW_ACCOUNTS, ip) {
                     Shown::error("too_many_accounts", email)
                 } else if let Some(id) = store::register(c, email, password)? {
+                    did("registered", id).send();
                     self.send_link(c, preference(req), email, "/confirm-email")?;
                     return self.logged_in(req, c, id, false, "/");
                 } else {
@@ -843,6 +908,7 @@ impl Site {
                 } else if password != get("confirm") {
                     fail("passwords_differ")
                 } else if let Some(id) = store::reset_password(c, get("key"), password)? {
+                    did("password_reset", id).send();
                     return self.logged_in(req, c, id, false, "/");
                 } else {
                     Shown::error("old_link", "")
@@ -860,6 +926,7 @@ impl Site {
                 } else if !store::change_email(c, id, email)? {
                     Shown::error("email_taken", email)
                 } else {
+                    did("email_changed", id).send();
                     account = store::session(c, token)?;
                     if self.send_link(c, preference(req), email, path)? {
                         Shown {
@@ -890,6 +957,7 @@ impl Site {
                         params![store::hash_password(password)?, id],
                     )?;
                     store::end_other_sessions(c, *id, token)?;
+                    did("password_changed", *id).send();
                     Shown {
                         notice: "password_changed",
                         ..Shown::default()
@@ -1129,6 +1197,7 @@ mod tests {
                     hashing: Mutex::default(),
                     queued: AtomicUsize::new(0),
                     sending: AtomicUsize::new(0),
+                    answered: Default::default(),
                 },
                 server: Server::http("127.0.0.1:0").unwrap(),
                 asked: std::cell::Cell::new(0),
