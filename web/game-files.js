@@ -33,15 +33,23 @@ async function fetchOne(path, priority, most) {
   }
 }
 
+// The page shows that the game stands still for a file (`play.js`).
+let waits = false;
+function wait(on) {
+  if (waits !== on && globalThis.crossOriginIsolated) postMessage({ what: "waits", how: waits = on });
+}
+export const waited = () => wait(false);
+
+// Waits for it as long as it takes: the game can't do without.
 globalThis.ask = path => {
   if (held.has(path)) return held.get(path);
-  // A slow file may take longer; only new tries end.
-  const end = performance.now() + 30000;
-  while (performance.now() < end) {
+  wait(true);
+  for (let tries = 1; ; tries++) {
     const request = new XMLHttpRequest();
     try {
       request.open("GET", address(path), false);
-      request.timeout = 120000;
+      // For a line that went dead; each time longer, for one that is only slow.
+      request.timeout = 120000 * tries;
       request.responseType = "arraybuffer";
       request.send();
     } catch {}

@@ -1,5 +1,5 @@
 // Runs the game (`crates/play`) beside its page, or helps the one that does.
-import { fetchAll, fetchTextures, filesAt, hold, keepNear, letGo, program } from "./game-files.js";
+import { fetchAll, fetchTextures, filesAt, hold, keepNear, letGo, program, waited } from "./game-files.js";
 
 const WRITTEN = 0, READ = 1, STATE = 2, BELL = 3;
 const RING = 1 << 20;
@@ -90,7 +90,6 @@ class Line {
     const count = Math.min(many, into.length, RING - at);
     into.set(this.ring.subarray(at, at + count));
     Atomics.store(this.head, READ, (read + count) | 0);
-    Atomics.notify(this.head, READ);
     return count;
   }
 
@@ -100,11 +99,12 @@ class Line {
     return true;
   }
 
+  keep(bytes) {
+    this.port.postMessage({ keep: bytes.slice() });
+  }
+
   close() {
-    // The other worker may be waiting for room.
     Atomics.store(this.head, STATE, 2);
-    Atomics.store(this.head, READ, Atomics.load(this.head, WRITTEN));
-    Atomics.notify(this.head, READ);
     this.port.postMessage(null);
   }
 }
@@ -148,6 +148,7 @@ function frame() {
     if (ahead.length) keepNear(ahead, told++ > 0);
     keep();
   });
+  waited();
   if (over) postMessage({ what: "leave" });
   else next();
 }

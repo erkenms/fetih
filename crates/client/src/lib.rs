@@ -1101,6 +1101,47 @@ fn enter_named(
     Ok(Err(lobby))
 }
 
+/// What a hero plays with, read from the game's files.
+struct Loaded {
+    db: RoleDb,
+    effects: EffectDb,
+    ui: Ui,
+    world: World,
+    sound: Sound,
+    map_icons: tq::map::AniTable,
+}
+
+impl Loaded {
+    fn new(args: &Args, vfs: &Arc<Vfs>, map: net::MapId) -> Result<Self> {
+        let headless = args.shot.is_some() || args.frames.is_some();
+        let map_icons = (vfs.read("ani/MapItemIcon.Ani")).context("no ani/MapItemIcon.Ani")?;
+        let (db, effects, ui, world, sound, map_icons) = task::scope(|s| {
+            let db = s.spawn(|| RoleDb::load(vfs));
+            let effects = s.spawn(|| EffectDb::load(vfs));
+            let ui = s.spawn(|| Ui::new(vfs));
+            let sound = s.spawn(|| Sound::load(vfs, map, headless));
+            let map_icons = s.spawn(|| tq::map::AniTable::parse(&map_icons));
+            let world = World::load(vfs, map);
+            (
+                db.join().unwrap(),
+                effects.join().unwrap(),
+                ui.join().unwrap(),
+                world,
+                sound.join().unwrap(),
+                map_icons.join().unwrap(),
+            )
+        });
+        Ok(Self {
+            db: db?,
+            effects: effects?,
+            ui: ui?,
+            world: world?,
+            sound,
+            map_icons,
+        })
+    }
+}
+
 impl Game {
     /// Logs in, making the hero of `--class` if it's new.
     #[cfg(test)]
@@ -1111,35 +1152,34 @@ impl Game {
             Ok(entered) => entered,
             Err(lobby) => make_hero(args, lobby)?,
         };
-        Self::enter(args, vfs, entered)
+        Self::enter(args, vfs, entered, None)
     }
 
-    /// Plays the hero the server welcomed.
+    /// Plays the hero the server welcomed, with what was `loaded` for it already.
     fn enter(
         args: &Args,
         vfs: Arc<Vfs>,
         (online, saved, now_ms): (online::Online, net::Hero, u64),
+        loaded: Option<Loaded>,
     ) -> Result<Self> {
         let headless = args.shot.is_some() || args.frames.is_some();
         let map = saved.map;
-        let map_icons = (vfs.read("ani/MapItemIcon.Ani")).context("no ani/MapItemIcon.Ani")?;
-        let (db, effects, ui, world, mut sound, map_icons) = task::scope(|s| {
-            let db = s.spawn(|| RoleDb::load(&vfs));
-            let effects = s.spawn(|| EffectDb::load(&vfs));
-            let ui = s.spawn(|| Ui::new(&vfs));
-            let sound = s.spawn(|| Sound::load(&vfs, map, headless));
-            let map_icons = s.spawn(|| tq::map::AniTable::parse(&map_icons));
-            let world = World::load(&vfs, map);
-            (
-                db.join().unwrap(),
-                effects.join().unwrap(),
-                ui.join().unwrap(),
-                world,
-                sound.join().unwrap(),
-                map_icons.join().unwrap(),
-            )
-        });
-        let (db, effects, world, mut ui) = (db?, effects?, world?, ui?);
+        let loaded = match loaded {
+            Some(loaded) => loaded,
+            None => Loaded::new(args, &vfs, map)?,
+        };
+        let Loaded {
+            db,
+            effects,
+            mut ui,
+            mut world,
+            mut sound,
+            map_icons,
+        } = loaded;
+        if world.id != map {
+            world = World::load(&vfs, map)?;
+            sound.set_map(map);
+        }
         ui.scale = ui_scale(args.size, ui.prefs.interface);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
@@ -9156,7 +9196,7 @@ fn play(mut args: Args) -> Result<()> {
     }
     if headless_run {
         let mut game = match entered {
-            Some(entered) => Some(Game::enter(&args, vfs, entered)?),
+            Some(entered) => Some(Game::enter(&args, vfs, entered, None)?),
             None => headless_front(&mut args, &mut front)?,
         };
         while let Some(playing) = &mut game {
@@ -9179,7 +9219,7 @@ fn play(mut args: Args) -> Result<()> {
     let mut playing = None;
     if let Some(entered) = entered {
         front.select = None;
-        let game = Game::enter(&args, vfs.clone(), entered)?;
+        let game = Game::enter(&args, vfs.clone(), entered, None)?;
         playing = Some(Box::new(App::new(game, None)));
     }
     let cursors = cursor_art(&vfs);
@@ -9653,7 +9693,9 @@ impl Front {
                 self.sign_out("");
             }
             Select(Enter(name, replace)) => {
-                self.go_in(Box::new(move |lobby| lobby.enter(&name, replace)));
+                let heroes = self.lobby.iter().flat_map(|l| l.heroes.iter().flatten());
+                let map = heroes.filter(|h| h.name == name).map(|h| h.map).next();
+                self.go_in(map, Box::new(move |lobby| lobby.enter(&name, replace)));
             }
             Select(select::Outcome::Create) => self.make("", now)?,
             Select(Swap(a, b)) => {
@@ -9681,28 +9723,40 @@ impl Front {
                 body,
             }) => {
                 let platform = self.select().empty_chosen() as u8;
-                self.go_in(Box::new(move |lobby| {
-                    lobby.create(&name, profession, body, platform)
-                }));
+                self.go_in(
+                    None,
+                    Box::new(move |lobby| lobby.create(&name, profession, body, platform)),
+                );
             }
             Create(create::Outcome::Quit) => self.create = None,
         }
         Ok(())
     }
 
-    /// Asks the server in, and loads the game if it lets the hero in, away from the screens.
-    fn go_in(&mut self, enter: Enter) {
+    /// Asks the server in, and loads the game if it lets the hero in, away from the screens. The
+    /// hero was last on `map`, or is new.
+    fn go_in(&mut self, map: Option<net::MapId>, enter: Enter) {
         let Some(lobby) = self.lobby.take() else {
             return;
         };
         let (args, vfs) = (self.args.clone(), self.vfs.clone());
-        self.entering = Some(Task::new(move || match enter(lobby) {
-            Ok(Ok(entered)) => match Game::enter(&args, vfs, entered) {
-                Ok(game) => Answer::Plays(Box::new(game)),
-                Err(e) => Answer::Broken(e),
-            },
-            Ok(Err((lobby, why))) => Answer::Refused(lobby, why),
-            Err(e) => Answer::Dropped(e),
+        self.entering = Some(Task::new(move || {
+            // A browser fetches it all first, which may take minutes: the hero is not yet in the
+            // world, and the server waits.
+            let map = map.unwrap_or(data::get().home().map);
+            let loaded = cfg!(target_arch = "wasm32").then(|| Loaded::new(&args, &vfs, map));
+            let loaded = match loaded.transpose() {
+                Ok(loaded) => loaded,
+                Err(e) => return Answer::Broken(e),
+            };
+            match enter(lobby) {
+                Ok(Ok(entered)) => match Game::enter(&args, vfs, entered, loaded) {
+                    Ok(game) => Answer::Plays(Box::new(game)),
+                    Err(e) => Answer::Broken(e),
+                },
+                Ok(Err((lobby, why))) => Answer::Refused(lobby, why),
+                Err(e) => Answer::Dropped(e),
+            }
         }));
     }
 

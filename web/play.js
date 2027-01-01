@@ -19,6 +19,8 @@ loaded(0);
 let playing = false;
 
 function fail() {
+  clearTimeout(waiting);
+  screen.classList.remove("waits");
   screen.hidden = false;
   screen.querySelector(".loading").hidden = true;
   screen.querySelector("[role=alert]").hidden = false;
@@ -119,8 +121,17 @@ function point() {
   canvas.style.cursor = shown ? pointers.get(pointed) ?? "default" : "none";
 }
 
+let waiting;
 const asked = {
   loaded: ({ how }) => loaded(how),
+  // The game can show nothing meanwhile.
+  waits({ how }) {
+    clearTimeout(waiting);
+    if (!playing) return;
+    screen.classList.toggle("waits", how);
+    if (how) waiting = setTimeout(() => screen.hidden = false, 1000);
+    else screen.hidden = true;
+  },
   ready() {
     screen.hidden = true;
     begin();

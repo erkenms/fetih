@@ -65,6 +65,9 @@ extern "C" {
     fn read(this: &Line, into: &mut [u8], ms: f64) -> i32;
     #[wasm_bindgen(method)]
     fn write(this: &Line, bytes: &[u8]) -> bool;
+    /// Has `bytes` said again and again while the game says nothing.
+    #[wasm_bindgen(method)]
+    fn keep(this: &Line, bytes: &[u8]);
     #[wasm_bindgen(method)]
     fn close(this: &Line);
 }
@@ -104,6 +107,14 @@ impl TcpStream {
             line: self.line.clone(),
             wait: self.wait.clone(),
         })
+    }
+
+    /// Keeps the hero in the world while the game stops for a file, however long it takes.
+    pub fn keep(&self) {
+        let mut ping = Vec::new();
+        if net::append(&mut ping, &net::Up::Ping).is_ok() {
+            self.line.0.keep(&ping);
+        }
     }
 
     pub fn set_nodelay(&self, _: bool) -> io::Result<()> {

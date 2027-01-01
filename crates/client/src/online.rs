@@ -626,6 +626,8 @@ impl Online {
         hero: &net::Hero,
     ) -> Self {
         #[cfg(target_arch = "wasm32")]
+        stream.get_ref().keep();
+        #[cfg(target_arch = "wasm32")]
         let inbox = Inbox::new(reader);
         #[cfg(not(target_arch = "wasm32"))]
         let inbox = heard(reader);
