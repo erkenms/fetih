@@ -36,7 +36,7 @@ Başkalarının yaptıkları bunun çeyreği kadar duyulur. Yeni bir ses, tavand
 | `Desert` | Çöl Şehri, Mistik Kale, Kilin Mağarası |
 | `BigMap` | Kuş Adası, kodes |
 
-**Varışlar.** Bir şehir parşömeni bir uçuş gösterir; geçitler ve rehberler göstermez. Her birinin, tavana 2 desibel yakın, yüksek tek bir sesi vardır. Rüzgârlar yumuşak bir başlangıçla kaydedilmiştir, bu yüzden en yüksek yerlerinin hemen öncesinden girerler. Karakter bu sırada hep hareket edebilir. Sonuncusu da geçince şehrin adı belirir; tek bir harita içindeki uçuştan sonra da.
+**Varışlar.** Bir şehir parşömeni bir uçuş gösterir; geçitler ve Kondüktörler göstermez. Her birinin, tavana 2 desibel yakın, yüksek tek bir sesi vardır. Rüzgârlar yumuşak bir başlangıçla kaydedilmiştir, bu yüzden en yüksek yerlerinin hemen öncesinden girerler. Karakter bu sırada hep hareket edebilir. Sonuncusu da geçince şehrin adı belirir; tek bir harita içindeki uçuştan sonra da.
 
 | Şehir | Ne geçer | Sesi | Zemin kaç saniyede açılır |
 |---|---|---|---|
@@ -51,7 +51,7 @@ Başkalarının yaptıkları bunun çeyreği kadar duyulur. Yeni bir ses, tavand
 - Bir akşamda belki on parşömen vardır. Varış, iki yer arasında bir nefestir, asla bir bekleyiş değil.
 - Yüksek ses, nadir ya da önemli olan içindir: bir rütbe, bir kral, kendi ultin. Bugün yalnızca yüksek kaydedilmiş olanda var.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Bir ulti ana darbeden yüksek değil, bazı sınıflarda daha bile sessiz.
 - Henüz kimse tamamını dinlemedi; sayılar ölçüldü, duyulmadı.

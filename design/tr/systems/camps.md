@@ -107,7 +107,7 @@ Yaya ya da binekte, bir av yerine giden yol:
 
 ### Ne kadar zorlar
 
-Betikle oynanan karakterler, mağaza ekipmanı, dolu yetenekler, iksirsiz, kamp başına 42 saniye, 2026-12-30 düzenlemesinden önce:
+Betikle oynanan karakterler, dükkân ekipmanı, dolu yetenekler, iksirsiz, kamp başına 42 saniye, 2026-12-30 düzenlemesinden önce:
 
 | Av yeri | Seviye | Truvan temizledi | Okçu | Taoist | Yalnızca vuran kaç saniyede düşer |
 |---|---:|---:|---:|---:|---:|
@@ -149,7 +149,7 @@ Diğerleri çoğunlukla 1-3 düşman kalmış hâlde hâlâ dövüşüyordu.
 - Çizilmiş haritaları, şehirleri ya da Market'i değiştirme.
 - Boş bir yeri boş diye doldurma.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Haydutların yerini tek başına oynayan yaklaşık beş altı karakter doldurur, çünkü her biri üç kamplık bir tur atar. Dağınık haydutlar bunun iki katından fazlasını beslerdi. Çok kişi oynadığında önce buraya bakılmalı.
 - Kamplar yol ilerledikçe çok az zorlaşıyor.

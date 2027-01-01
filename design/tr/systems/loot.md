@@ -1,6 +1,6 @@
 # Canavarlar ne bırakır
 
-Tek kural: **herkes taşıyabileceğini bırakır.** Hiçbir kumru kılıç bırakmaz. Hepsi yalnızca ruhu bir küpe giren canavarlardan ve bosslardan gelir (`../game.md`, "Kaptanın küpü").
+Tek kural: **herkes üstünde ne taşıyabilirse onu bırakır.** Kumrudan kılıç çıkmaz. Hepsi yalnızca ruhu bir küpe giren canavarlardan ve bosslardan gelir (`../game.md`, "Kaptanın küpü").
 
 ## Gümüş
 
@@ -10,7 +10,7 @@ Hiçbir öldürme kendi başına gümüş vermez: her öldürmede gelen küçük
 |---|---|---|---|
 | Haydutlar, soyguncular | Bir kese | 4'te 1 | 2-6 öldürme |
 | Kralları ve bossları | Bir kese | Her zaman | 5-15 öldürme |
-| Hayvanlar, ruhlar | Kendine ait bir şey: yumurta, tüy, diş, cevher | 10'da 1 | 10 öldürme, herhangi bir mağazada |
+| Hayvanlar, ruhlar | Kendine ait bir şey: yumurta, tüy, diş, cevher | 10'da 1 | 10 öldürme, herhangi bir dükkânda |
 | Kralları ve bossları | O şey | Her zaman | 10 öldürme |
 
 **Bir öldürme ortalama 50 + seviyesi kadar gümüş eder:**
@@ -50,6 +50,6 @@ Kaç öldürmede bir:
 | Haydutlardan ayrıca: +1 parça | Yaklaşık 7 |
 | Haydutlardan ayrıca: rafine parça | 4 |
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Bu oranlar öldürme sayarak çıkarıldı. Kimse onlarla bir hafta avlanmadı.

@@ -1,27 +1,27 @@
 # Sınıflar yan yana
 
-Her birinin burada kendi sayfası var. Hepsinin bedeni aynıdır (`../systems/hero.md`); farkı ekipman ve yetenekler yaratır.
+Her sınıfın kendi sayfası var. Bedenleri aynıdır (`../systems/hero.md`); farkı ekipman ve yetenekler yaratır.
 
-## Her biri oyuncusuna ne sorar
+## Her sınıf sana ne sorar
 
-| Sınıf | Menzil | Soru | Neyle oynar | Durum |
+| Sınıf | Menzil | Soru | Neyle oynarsın | Durum |
 |---|---|---|---|---|
-| <!-- icon kind/blade -->[Truvan](trojan.md) | Yakın | Ne kadar kalmaya cesaretin var? | Kendi canı | Yapıldı |
+| <!-- icon kind/blade -->[Truvan](trojan.md) | Yakın | Dövüşün içinde ne kadar kalabilirsin? | Kendi canın | Yapıldı |
 | <!-- icon kind/glaive -->[Savaşçı](warrior.md) | Yakın | Nerede duruyorsun, ne zaman direniyorsun? | Düşmanın darbesi | Yapıldı |
 | <!-- icon kind/bow -->[Okçu](archer.md), yay | Uzak | Ne kadar uzaktasın? | Mesafe | Yapıldı |
-| <!-- icon kind/throwing_knife -->[Okçu](archer.md), bıçak | Orta | Bıçakların nerede yatıyor? | Aradaki yol | Yapıldı |
+| <!-- icon kind/throwing_knife -->[Okçu](archer.md), bıçak | Orta | Bıçakların nerede yatıyor? | Bıçaklarınla aranızdaki yol | Yapıldı |
 | <!-- icon kind/katana -->[Ninja](ninja.md) | Yakın | Kimi vuracaksın ve nasıl çıkacaksın? | Dönüş yolu | Yapıldı |
-| <!-- icon kind/prayer_beads -->[Rahip](monk.md) | Yakın | Onları nereye koyuyorsun? | Düşmanların bedenleri | Yapıldı |
-| <!-- icon kind/pistol -->[Korsan](pirate.md) | İkisi de | Ne hazırladın? | Yere kurduğu şey | Yapıldı |
-| <!-- icon skill/fire_meteor -->[Taoist](taoist.md), ateş | Uzak | Onu beslemeyi ne zaman bırakıyorsun? | Zaman | Yapıldı |
-| <!-- icon skill/healing_rain -->[Taoist](taoist.md), su | Uzak | Su nerede duruyor? | Zemin | Yapıldı |
-| <!-- icon kind/dagger -->[Truvan](trojan.md), hançer | Yakın | Kimin sırtını görüyorsun? | Yerdeki hançerleri | Yapıldı |
+| <!-- icon kind/prayer_beads -->[Rahip](monk.md) | Yakın | Düşmanlarını nereye koyuyorsun? | Düşmanların kendisi | Yapıldı |
+| <!-- icon kind/pistol -->[Korsan](pirate.md) | İkisi de | Ne hazırladın? | Yere bıraktığın fıçılar | Yapıldı |
+| <!-- icon skill/fire_meteor -->[Taoist](taoist.md), ateş | Uzak | Alevi beslemeyi ne zaman bırakıyorsun? | Zaman | Yapıldı |
+| <!-- icon skill/healing_rain -->[Taoist](taoist.md), su | Uzak | Suyu nereye seriyorsun? | Zemin | Yapıldı |
+| <!-- icon kind/dagger -->[Truvan](trojan.md), hançer | Yakın | Kimin sırtını görüyorsun? | Yerdeki hançerlerin | Yapıldı |
 
-## Her birinin ekipmanı 1. seviyede ne verir
+## Ekipmanları 1. seviyede ne verir
 
 1 + (seviye - 1) / 100 ile çarp. Kalite ve artılar bunun üstüne gelir (`../systems/gear.md`).
 
-| Sınıf | Olağan silah | El | Saldırı | Büyü saldırısı | Erim | Zırh: savunma / büyü | Başlık: savunma / büyü |
+| Sınıf | Olağan silah | El | Saldırı | Büyü saldırısı | Menzil | Zırh: savunma / büyü | Başlık: savunma / büyü |
 |---|---|---|---:|---:|---:|---:|---:|
 | Truvan | Pala | 40'tan itibaren iki tane | 27 | | 2 | 12 / 6 | 6 / 1 |
 | Savaşçı | Kazıklı kılıç | Çift elli | 40 | | 3 | 12 / 5 | 7 / 1 |
@@ -32,7 +32,7 @@ Her birinin burada kendi sayfası var. Hepsinin bedeni aynıdır (`../systems/he
 | Korsan | <!-- icon kind/rapier -->Flöre | Tek, yanında tabanca (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
 | Taoist | <!-- icon kind/backsword -->Meç | Tek | 14 | 32 | 2 | 6 / 7, 6 büyü saldırısı | 4 / 2, 8 büyü saldırısı |
 
-## Her birinin sade ekipmanla değerleri
+## Sade ekipmanla değerleri
 
 Yukarıdaki olağan silahla, o seviyenin en iyi sade ekipmanıyla; ağaç, kutsama ve binekten hiçbir şey eklenmeden. Truvan, rahip ve ninja iki silah tutar ve ikisi de tam sayılır. Korsanın yalnızca flöresi vardır, savaşçının kalkanı yoktur.
 
@@ -89,8 +89,8 @@ Yukarıdaki olağan silahla, o seviyenin en iyi sade ekipmanıyla; ağaç, kutsa
 | Ninja | İkiliKılıç / KanlıTırpan | ZehirliSis / ZehirYıldızı | GölgeAdımı | ÖlümcülVuruş | OkçuKabusu / CanKancası | YıldızGirdabı |
 | Rahip | IşıyanAvuç | Sükûnet | UçanTekme | HafızaKaybı | SakatlayanAvuç | KasırgaTekme |
 | Korsan | KartalGözü | FırtınaBombası | KılıçFırtınası | TopYağmuru | Karasakal'ınÖfkesi | BarutFıçısı |
-| Taoist, genç | Yıldırım | Yayılım | Görünmezlik | | | |
+| Taoist, 40'ın altında | Yıldırım | Yayılım | Görünmezlik | | | |
 | Taoist, ateş | Yıldırım | Hortum | AlevAdımı | CennetKılıcı / Volkan | AteşDuvarı | AteşMeteoru |
 | Taoist, su | Yıldırım | ŞifaYağmuru | Gelgit | Dua | Şifa | GökmavisiKalkan |
 
-Sınıfların eşit olması gerekmez: biri düelloları kaybedip yine de takımın yanında görmek için para vereceği sınıf olabilir. Her biri 1'den 140'a dengeli büyümeli ve başkalarının istediği bir şeye sahip olmalı.
+Sınıfların eşit olması gerekmez: biri düelloları kaybeder ama her takım onu ister. Yeter ki her biri 1'den 140'a dengeli büyüsün ve diğerlerinde olmayan bir şeyi olsun.

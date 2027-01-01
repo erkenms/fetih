@@ -1,6 +1,6 @@
 # Okçu
 
-Uzakta ve asla yerinde durmaz. Eline bıçak alınca bir suikastçı.
+Uzaktan dövüşür, hiç yerinde durmazsın. Eline bıçak alınca bir suikastçısın.
 
 ## Temel değerler
 
@@ -14,12 +14,12 @@ Uzakta ve asla yerinde durmaz. Eline bıçak alınca bir suikastçı.
 | Başlık: savunma / büyü savunması | 4 / 1 |
 | Can, mana, kendi saldırısı | 600, 40, 40-44; ayrıntısı `../systems/hero.md` |
 
-Sadak, yayın kullanabileceği her oku sayar; çantadaki yedek desteler de dahil.
+Sadak, yayının kullanabileceği tüm okları gösterir; çantandaki yedekleri de sayar.
 
 ## Onu özel kılan
 
-- **Bir arada iki sınıf.** Yay ile bıçağın yetenekleri neredeyse her tuşta farklıdır. Okçu, eline bıçak aldığı anda suikastçıya dönüşür.
-- Uç ile 6-10 saniye boyunca hiçbir düz vuruş ona ulaşamaz; oklar, bıçaklar, tabancalar, büyüler ve işaretli darbeler ulaşır. Havadayken zıplayamaz.
+- **Bir arada iki sınıf.** Yay ile bıçağın yetenekleri neredeyse her tuşta farklıdır. Eline bıçak aldığın anda suikastçı olursun.
+- **Uç** seni 6-10 saniye havada tutar. Düz vuruşlar sana yetişmez; oklar, bıçaklar, tabancalar, büyüler ve işaretli darbeler yetişir. Havadayken zıplayamazsın.
 
 ## Yetenekler
 
@@ -29,17 +29,17 @@ Sadak, yayın kullanabileceği her oku sayar; çantadaki yedek desteler de dahil
 
 <!-- skills kinetic_spark -->
 
-- Yayda sonucu oklar belirler: zehirli olanlar zehirler (`../systems/gear.md`).
+- Yayla etkiyi oklar belirler: zehirli oklar düşmanı zehirler (`../systems/gear.md`).
 
 ## Hedef
 
-Altı tuşla oynar; yayla mesafeyi korur ya da bıçaklarını yerleştirip geri çağırır.
+Altı tuşun da işe yarar. Yayla mesafeni korur, bıçaklarını ise atar ve geri çağırırsın.
 
-- **Ona verilecek cevap**: yaya yaklaş; bıçakların arasında değil, yanında dur.
+- **Okçuya karşı**: yaya yaklaş. Bıçakların yolunda değil, yanında dur.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
-İşaretli darbesi olmayan yakın dövüşçü canavarlardan oluşan bir kampta uçan bir okçu, yürürken hâlâ 6-10 saniye güvendedir. Yayın mesafeyle değişen hasarının kulede ve okçuların zaten ölümün eşiğinde bitirdiği 62. ve 77. seviyelerde nasıl hissettirdiğine bakılmalı.
+Yakından dövüşen ve işaretli darbesi olmayan canavarların kampında uçan bir okçu hâlâ 6-10 saniye güvende. Yayın kulede ve okçuların ucu ucuna kurtulduğu 62. ve 77. seviyelerde nasıl hissettirdiğine bakmalıyız.
 
 Bir sürüye karşı süre (yaydan yavaş olan yalnızca su taoisti):
 

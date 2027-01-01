@@ -41,7 +41,7 @@ Bir soru, hiçbir şeyi değiştirmeyen cevapta başlar. Evet denecek tek bir ş
 
 **Titreşim.** Kaybedilen can kolu titretir; ne kadar çoksa o kadar çok. Mac'te yok, orada kitaplık yapamıyor.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Kimse gerçek bir kolla denemedi: düğmelere betikler bastı. Çubuğun ne kadar yatması gerektiği ve ne kadar titreyeceği birer tahmin.
 - Oyun yöneticisinin araçları ve dünya düzenleyicisi fare ister, bir şehir muhafızına saldırmak da.

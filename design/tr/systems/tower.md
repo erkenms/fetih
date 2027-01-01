@@ -83,6 +83,6 @@ Bir karakterin katı durum penceresinde, ekipmanını gösteren pencerede ve sit
 
 "214. kattayım." Herkes anlar ve yarın 217 olabilir. Kimse kat satın alamaz ya da taşınamaz. Bir karakteri durduran kat nedenini söyler: daha iyisini yapabilirim ya da önce büyümeliyim.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Henüz hiçbir insan tırmanmadı: betikler on katı ve on kralı oynadı.

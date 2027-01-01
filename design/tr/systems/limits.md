@@ -25,7 +25,7 @@ Oyuncunun karşılaşabileceği ama hiçbir yerde okumadığı kurallar. Kendi s
 | Elde olmayan bir hançer | O dönene kadar iki takımdaki silahlar da değiştirilemez |
 | Hançerler dışarıdayken hançer yetenekleri | Eldeki hançerler kadar güçlü; GömülüHançer hep ikisiyleymiş gibi |
 | Pusu'dan sonraki darbe ve GömülüHançer'in saplanışı | Hareketle iptal edilemez |
-| Öncekinin bitmesini bekleyen, erimdeki bir yetenek | Karaktere yürümesi söylense de yapılır; erim dışındaki bırakılır |
+| Öncekinin bitmesini bekleyen, menzildeki bir yetenek | Sen yürü desen de yapılır; menzil dışındaki bırakılır |
 | KırlangıçDönüşü'nü yeniden yapmak | En erken 1 saniye sonra |
 | Krallar, bosslar, muhafızlar | Sersemletilemez, yavaşlatılamaz, yerinden oynatılamaz |
 | Ağaçtaki son nefes | 3 dakikada bir |
@@ -52,7 +52,7 @@ Oyuncunun karşılaşabileceği ama hiçbir yerde okumadığı kurallar. Kendi s
 
 | Kural | Sayı |
 |---|---|
-| Karakterler kime bakar | 6 kareden yakına gelene ya da 10 kare içinde konuşana; görünmeze asla |
+| Karakterin kime bakar | 6 kareden yakına gelen ya da 10 kare içinde konuşan oyuncuya; görünmez olana asla |
 | Sol el | Tek başına bir şey tutmaz: sağ eldeki çantaya giderken onu da götürür, iki takımda da |
 | Kalktıktan sonra | 5 saniye hasar alınmaz |
 | Dövüşte oyundan çıkmak | Karakter 10 saniye kalır |

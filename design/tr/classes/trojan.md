@@ -1,6 +1,6 @@
 # Truvan
 
-İki silah, her şeyin ortasında, hep hareket hâlinde.
+İki silahla düşmanın ortasında dövüşürsün ve hiç durmazsın.
 
 ## Temel değerler
 
@@ -16,8 +16,8 @@
 
 ## Onu özel kılan
 
-- Silahıyla seçer: en yüksek saldırı için pala ya da kılıç, çok düşman için gürz, zırha karşı balta, kanatmak için kanca, arkadan vurmak için hançer (`../systems/gear.md`).
-- **Kalbi KanBorcu'dur.** 4 saniye boyunca kaybettiği canı aklında tutar, sonra bunu çevresine hasar, kendine şifa olarak geri öder. Kalabalık içindeki uzun dövüşleri kazanır, tek bir büyük darbeye yenilir.
+- Tarzını silahın belirler: en yüksek saldırı için pala ya da kılıç, kalabalık için gürz, zırha karşı balta, kanatmak için kanca, arkadan vurmak için hançer (`../systems/gear.md`).
+- **Kalbi KanBorcu'dur.** 4 saniye boyunca kaybettiğin canı aklında tutar, sonra bunu çevrene hasar, sana şifa olarak öder. Kalabalığa karşı uzun dövüşleri kazanırsın ama tek bir büyük darbe seni devirebilir.
 
 ## Yetenekler
 
@@ -29,58 +29,58 @@
 
 ## Hançerler
 
-**Kimin sırtını görüyorsun?** Ayrı bir sınıf değil, onun kendine özgü bir biçimi: elinde hançer varken bu dördüne sahiptir, Herkül ile KanBorcu da kalır. Buradaki her sayı bir ilk tahmindir.
+**Kimin sırtını görüyorsun?** Ayrı bir sınıf değil, truvanı oynamanın başka bir yolu: eline hançer alınca bu dört yetenek gelir, Herkül ile KanBorcu da kalır. Buradaki her sayı bir ilk tahmindir.
 
 <!-- skills skipping_blade swallow_return pounce buried_blade -->
 
 **Ayrıntılar**
 
 - **SekenHançer**: Son düşmanın 4 adım arkasına düşer.
-- **KırlangıçDönüşü**: Hançer 1 saniye sonra yere düşer, kullanımdan 6 saniye sonra eline döner.
+- **KırlangıçDönüşü**: Hançer 1 saniye sonra yere düşer, kullandıktan 6 saniye sonra eline döner.
 
-- Yerdeki bir hançere 2 adım yaklaşınca onu alır: yürüyerek, zıplayarak ya da Pusu ile. Pusu, çemberinin üstünden geçtiği her hançeri de yakalar ve uçarken döner. Hâlâ havada olanı alamaz ama tam o düşerken inecek şekilde sıçrayabilir.
-- SekenHançer ve KırlangıçDönüşü gerçek hançerleri fırlatır. Önce sağ eldeki gider, soldaki sağa geçer; ikisi de dışarıdayken yalnızca yumrukları kalır. İlk dönen sağ ele gider. Kuşandıkları değişmez ve bu sırada silah değiştiremez.
-- Eli boşken de Pusu ve GömülüHançer çalışır: Pusu onu hançerlerine götüren yoldur, GömülüHançer'inki ise sihirlidir, kendisininkilerden değildir. O hep aynı güçtedir. Geri kalan her şey elindeki hançerlerin gücündedir: SekenHançer fırlattığı andaki, dönüş ise hançer ele geldikten sonraki güçle.
-- Bu sırada verilen hiçbir emir, Pusu'dan sonraki darbeyi ya da GömülüHançer'in saplanışını iptal etmez; oraya ondan sonra gider.
-- Yerde bırakılan hançer süresi dolunca eline döner, yani onu asla kaybetmez.
-- Birini alırken bir kez döner; bıçakları 3 adım içinde, koştuğu yol boyunca da, rastladıklarını %60-100 hasarla keser ve Pusu yeniden hazır olur.
-- Böylece Q ardından E, Q'nun vurduğu düşmana yine ulaşabilir: çemberin ona bakan kenarına in. Pusu için çember, farenin yalnızca yakınında durduğu bir düşmandan önce gelir.
-- Hançerler dik durur ve bir çember nereden alınabileceklerini hep gösterir: kendi tarafı için mavi, diğerleri için kırmızı.
-- Arkadan her hançer darbesi kritiktir, yetenekler de; GömülüHançer'in tüm kanaması da arkadansa kritiktir (`../systems/gear.md`). Pusu'dan sonra bir canavarın dönmesi bir saniye sürer, yani tek başınayken de sırt bulur.
-- R tek bir düşman ve onun sırtı içindir. İçinde dönüş ya da hançer yağmuru yok: hançer başındaki dönüş zaten Katarina'nındır.
-- Yerdeki ve havadaki hançerler elindekinin aynısıdır, sırttaki sihirli hançer kırmızıdır ve dönüşte her bıçağın ışığı kendi hançerinin rengindedir. Tek hançer uzun tek bir ışık çizer.
-- Yalnızca GömülüHançer'in saplanışı sayı gösterir. Sonrasında, içeride kaldığı sürece hançerden kan damlar.
-- Ninja olduğu yere *geri döner*, suikastçı bıçaklarını *çağırır*, o ise hançerlerinin yattığı yere gider.
-- Hançerleri herkes görür. Cevaplar: yerdekinin üstünde dur, sırtını bir duvara ver, sırtındakini temizlet ve yüzünü ona dön.
-- Gizlenme ve soyma yok: bunlarla birlikte fazla olurlardı.
+- **Hançeri geri almak**: 2 adım yakınına gel; yürüyerek, zıplayarak ya da Pusu ile. Pusu, çemberinin üstünden geçtiğin her hançeri de yakalar. Hâlâ havada olanı alamazsın ama tam o düşerken inecek şekilde zıplayabilirsin.
+- **Gerçek hançerlerin**: SekenHançer ve KırlangıçDönüşü elindekileri fırlatır, önce sağdakini. İkisi de dışarıdayken yumruklarınla kalırsın. İlk dönen sağ eline gelir. Onlar dönene kadar silah değiştiremezsin.
+- **Elin boşken** de Pusu ve GömülüHançer çalışır. Pusu seni hançerlerine götürür; GömülüHançer'inki ise sihirlidir ve hep aynı güçtedir. Diğer yetenekler elindeki hançerler kadar güçlüdür.
+- **İptal edemezsin**: Pusu'dan sonraki darbe ve GömülüHançer'in saplanışı yarıda kalmaz. Bu sırada yürü dersen ondan sonra yürürsün.
+- **Hançerin asla kaybolmaz.** Süresi dolunca eline döner.
+- **Birini alınca** bir kez dönersin: bıçakların 3 adım içindekileri, yolunun üstündekileri de, %60-100 hasarla keser ve Pusu yeniden hazır olur.
+- **Q ardından E**, Q'nun vurduğu düşmana yine ulaşır: çemberin ona bakan kenarına in. Fare hem bir çemberin hem bir düşmanın yakınındaysa Pusu çembere gider.
+- **Çember**, hançeri nereden alabileceğini gösterir: senin tarafın için mavi, diğerleri için kırmızı.
+- **Arkadan** her hançer darbesi kritiktir, yetenekler de; arkadan sapladıysan GömülüHançer'in tüm kanaması da (`../systems/gear.md`). Pusu'dan sonra bir canavarın dönmesi bir saniye sürer, yani yalnızken de sırt bulursun.
+- **R tek bir düşman** ve onun sırtı içindir. Dönüş ya da hançer yağmuru yok: hançer başındaki dönüş zaten League of Legends'taki Katarina'yı andırıyor.
+- **Renkler**: yerdeki ve havadaki hançerler elindekilerin aynısıdır, düşmanın sırtındaki sihirli hançer kırmızıdır. Dönüşte her bıçağın ışığı kendi hançerinin rengindedir. Tek hançer tek bir uzun ışık çizer.
+- **Sayılar**: GömülüHançer'in yalnızca saplanışı sayı gösterir. Sonra, içeride kaldığı sürece hançerden kan damlar.
+- **Üç sınıfın farkı**: ninja gölgesine *geri döner*, suikastçı bıçaklarını *geri çağırır*, truvan hançerlerinin *yanına gider*.
+- **Hançerli truvana karşı**: hançerleri herkes görür. Yerdekinin üstünde dur, sırtını bir duvara ver, sırtındakini Sükûnet ya da GökmavisiKalkan ile temizlet ve yüzünü ondan ayırma.
+- Gizlenme ve çalma yok: bunlarla birlikte fazla güçlü olurdu.
 
 ## Hedef
 
-Altı tuşla oynar, KanBorcu birçok düşmanın arasında geri ödesin diye dövüşün içinde canını ortaya koyar.
+Altı tuşun da işe yarar. Dövüşün içinde canını ortaya koyarsın, çok düşman varsa KanBorcu onu geri verir.
 
 - Bir kampta KanBorcu'nu büyük darbeden sonra değil, hemen önce aç. 42. seviye bir truvanla, yeteneğin son seviyesinde ölçüldü:
 
-| Yanındaki haydut | Kaybettiği can | Geri aldığı |
+| Yanındaki haydut | Kaybettiğin can | Geri aldığın |
 |---|---:|---:|
 | 1 | 50 | 10 |
 | 3 | 175 | 105 |
 | 7 | 491 | 441 |
 
-- **Ona verilecek cevap**: o hatırlarken uzaklaş ya da onu tek darbede öldür.
+- **Truvana karşı**: KanBorcu sayarken uzaklaş ya da onu tek darbede öldür.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
-- Betiklerle yapılan düellolarda hâlâ sondan ikinci: 40 ile 120. seviyeler arasında diğer sekizine karşı %33-39.
+- Betiklerin düellolarında hâlâ sondan ikinci: 40 ile 120. seviyeler arasında diğer sekizine karşı %33-39.
 
-HızlıPala ile EsintiKılıcı ikizdir ama eski oyuncular için bu oyunun kalbidirler ve kalırlar.
+HızlıPala ile EsintiKılıcı aslında aynı yetenek. Ama eski oyuncular ikisini de sever, o yüzden kalırlar.
 
-Bir haydut kampını (bir yaver, bir elit, bir ulak ve dört haydut daha) temizleme süresi; 32. seviye, mağaza ekipmanı, ultisiz, bir betikle:
+Bir haydut kampını (bir yaver, bir elit, bir ulak ve dört haydut daha) temizleme süresi; 32. seviye, dükkân ekipmanı, ultisiz, bir betikle:
 
 | Truvan | Okçu | Ninja |
 |---:|---:|---:|
 | 19-21 sn | 30-40 sn | 35-50 sn |
 
-İki silah ona ikisinin etkisini birden verir. Bunun her dövüşte savaşçının çift elli silahından daha değerli olmadığı kontrol edilmeli.
+İki silah iki etkiyi birden verir. Bunun savaşçının çift elli silahından her dövüşte daha iyi olmadığına bakmalıyız.
 
 ---
 
