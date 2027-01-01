@@ -5493,6 +5493,7 @@ impl Game {
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
+        f.view = Some((view_min, view_max));
 
         let w = &self.world;
         let tile = Vec2::splat(w.tile_px);

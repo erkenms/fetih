@@ -307,6 +307,8 @@ pub struct Frame {
     has_3d: bool,
     /// View depth at the middle of the depth range; the world's camera sets it.
     pub depth_origin: f32,
+    /// The part of the world that shows, if only that need be drawn.
+    pub view: Option<(Vec2, Vec2)>,
     pub monsters: Vec<MonsterMesh>,
     reused_indices: usize,
     /// Draws before this are the back layers.
@@ -938,13 +940,7 @@ impl Frame {
             ..Place::STILL
         });
         self.has_3d |= !mesh.batches.is_empty();
-        if self.ground.is_some()
-            && let Some((lo, hi)) = mesh.shadow_bounds
-        {
-            let (lo, hi) = (lo + at, hi + at);
-            let (min, max) = self.shadows.get_or_insert((lo, hi));
-            *min = min.min(lo);
-            *max = max.max(hi);
+        if let Some((lo, hi)) = self.cast(mesh, at) {
             let quad = tinted(corners(lo, hi - lo), [-1., -1., 1., 1.], [1.; 4]);
             self.quads_of(Kind::Penumbra, "", quad);
         }
@@ -966,6 +962,40 @@ impl Frame {
         }
     }
 
+    /// Counts the shadow of `mesh` to those cast on the ground, and says where it falls.
+    fn cast(&mut self, mesh: &RoleMesh, at: Vec2) -> Option<(Vec2, Vec2)> {
+        let (lo, hi) = (mesh.shadow_bounds).filter(|_| self.ground.is_some())?;
+        let (lo, hi) = (lo + at, hi + at);
+        let (min, max) = self.shadows.get_or_insert((lo, hi));
+        *min = min.min(lo);
+        *max = max.max(hi);
+        Some((lo, hi))
+    }
+
+    /// Whether `mesh` is too far off the view for it, its shadow or its reflection to show. If
+    /// so, only the reach of its shadow counts, which the shadows' picture is sized by.
+    fn unseen(&mut self, mesh: &RoleMesh, at: Vec2) -> bool {
+        const MARGIN: f32 = 160.0;
+        /// How high one may be over the ground that mirrors it.
+        const LIFT: f32 = 400.0;
+        let Some((min, max)) = self.view else {
+            return false;
+        };
+        let (mut lo, mut hi) = mesh.around;
+        if let Some((a, b)) = mesh.shadow_bounds {
+            (lo, hi) = (lo.min(a), hi.max(b));
+        }
+        // Water shows it upside down below its feet.
+        hi.y += hi.y - lo.y + LIFT;
+        let (lo, hi) = (lo + at - MARGIN, hi + at + MARGIN);
+        if lo.cmple(max).all() && hi.cmpge(min).all() {
+            return false;
+        }
+        self.cast(mesh, at);
+        self.glow = 0.0;
+        true
+    }
+
     /// Draws a copy of `mesh`, for what is drawn after to change.
     pub fn figure(&mut self, mesh: &RoleMesh, depth: f32) {
         let base = self.vertices.len() as u32;
@@ -980,6 +1010,9 @@ impl Frame {
         if self.ground.is_none() {
             return self.figure(mesh, depth);
         }
+        if self.unseen(mesh, Vec2::ZERO) {
+            return;
+        }
         let first = self.share(mesh);
         self.mesh(mesh, first, Vec2::ZERO, depth);
     }
@@ -993,6 +1026,9 @@ impl Frame {
 
     pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {
         let mesh = Arc::clone(&self.monsters[slot].mesh);
+        if self.unseen(&mesh, at) {
+            return;
+        }
         let first = match self.monsters[slot].first {
             Some(first) => {
                 self.reused_indices += mesh.indices.len();
