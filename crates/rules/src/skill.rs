@@ -240,6 +240,9 @@ pub const TIDE_PUSH: i32 = 4;
 
 /// A trap opens this long after it is set.
 pub const SNARE_OPENS_MS: f64 = 500.0;
+/// How near to a Snare's middle a foe's own must come for its foot to be in the jaws, in cells. Less
+/// than 0.71 and a monster could stand on no cell that is near enough.
+pub const SNARE_REACH: f32 = 0.72;
 
 pub const KEG_PUSH: i32 = 4;
 /// How near the caster's keg Gale Bomb throws enemies to it, not away, in cells.

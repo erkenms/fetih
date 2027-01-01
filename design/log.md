@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: A Snare catches only who steps in it
+
+It caught within 1.5 cells, twice as far as its jaws. Now it catches within 0.72, where a foot is in them, and the trap is smaller, up to the shin. So it needs a better aim.
+
+The jaws spring shut, bounce, and the trap hops and slides with the foot. A living foe pulls at it. On one who jumps in, it shuts at the landing. It stays shut for its full 2 seconds on all it catches: before, it broke at once on a boss, the training bandit, the dead, and one who jumped. SoulShackle's chains no longer show on the foe.
+
+From the owner. Filmed on a player who stood, one who jumped in, a monster and the training bandit.
+
 ## 2027-01-01: Everyone sees a Snare that has shut
 
 The caught player and all near see the jaws on the foe's feet and how they break. An open trap is still seen only by its archer and the team.

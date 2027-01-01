@@ -21,6 +21,8 @@ pub enum Shape {
     Hook(i32),
     /// All within this many cells of the hero.
     Around(i32),
+    /// Who steps on a spot up to `reach` cells away.
+    Trap(i32),
     /// All within `radius` cells of a spot up to `reach` cells away.
     Ground { reach: i32, radius: i32 },
     /// The same, round where the hero lands.
@@ -51,7 +53,8 @@ impl Shape {
             | Shape::Hook(r)
             | Shape::Around(r)
             | Shape::Dash(r)
-            | Shape::Knives(r) => edge(r),
+            | Shape::Knives(r)
+            | Shape::Trap(r) => edge(r),
             Shape::Ground { reach, .. }
             | Shape::Leap { reach, .. }
             | Shape::Burn { reach, .. }
@@ -87,6 +90,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             reach,
             half: radius,
         },
+        SET if s.kind == SNARE => Trap(reach),
         _ if skill::placed(s) => Ground { reach, radius },
         AREA | VORTEX | WHIRLWIND_KICK | FLURRY | WARCRY_SORT => Around(radius),
         FAN if s.represent == FAN_ARROWS => Fan { reach, half: 120.0 },
@@ -145,8 +149,8 @@ pub struct View {
 /// A trap, a keg or a wall that stands on the ground, in cells.
 pub struct Standing {
     pub at: Vec2,
-    /// How far from it whoever comes near is hit; a wall has none.
-    pub radius: Option<i32>,
+    /// How far from it whoever comes near is hit, in cells; a wall has none.
+    pub radius: Option<f32>,
     /// Where a wall faces, or how far from `at` the water of a wave goes on.
     pub toward: Vec2,
     /// The hero's own or a teammate's.
@@ -698,7 +702,7 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
     for (index, it) in all.iter().enumerate() {
         if let (Some(owner), Some(radius)) = (it.keg, it.radius) {
             for other in &all[..index] {
-                if other.keg != Some(owner) || !rules::geo::within(it.at, other.at, 2 * radius) {
+                if other.keg != Some(owner) || it.at.distance(other.at) > 2. * radius - BODY {
                     continue;
                 }
                 let (a, b) = (it.at, other.at);
@@ -737,7 +741,7 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
                 glow: (0.23, 0.25),
                 fill: (0.0, 0.08),
             };
-            pen.figure((it.at, it.at), &circle(it.at, edge(radius)), blast, |_| 1.);
+            pen.figure((it.at, it.at), &circle(it.at, radius), blast, |_| 1.);
             let timer = Ink {
                 tone: Tone {
                     line: [0.22, 0.72, 1.],
@@ -765,7 +769,7 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
             continue;
         };
         let ends = [it.at, it.at + it.toward];
-        let mut ring = circle(Vec2::ZERO, edge(radius));
+        let mut ring = circle(Vec2::ZERO, radius);
         for c in &mut ring {
             *c += ends[usize::from(c.dot(it.toward) >= 0.0)];
         }
@@ -1023,6 +1027,13 @@ impl View {
                 }
                 pen.blast(centre, edge(radius));
                 hits = around(centre, radius);
+            }
+            Shape::Trap(reach) => {
+                pen.reach(hero, far);
+                let centre = place(hero, aim, reach);
+                let centre = set_at(hero, centre, |c| pen.world.walkable(c));
+                pen.blast(centre, skill::SNARE_REACH);
+                hits = geo::on_spot(foes(), centre, skill::SNARE_REACH);
             }
             Shape::Across { reach, half } => {
                 pen.reach(hero, far);

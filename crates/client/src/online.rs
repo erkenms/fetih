@@ -650,7 +650,7 @@ impl Online {
     }
 
     /// The hero of `id` as effects name it: none for the player's own.
-    pub(crate) fn role(&self, id: u32) -> Option<Target> {
+    fn role(&self, id: u32) -> Option<Target> {
         (id != self.id).then_some(Target::Peer(id))
     }
 
@@ -1064,7 +1064,7 @@ impl Game {
             }
         }
         self.hook((by, spell), self.online.role(id), now);
-        self.shut_snare(spell, net::Target::Hero(id), impact, now);
+        self.shut_snare(spell, net::Target::Hero(id));
         // What else it does to the hero the server sends as its numbers and status.
         let Displace { at, motion } = impact else {
             return;
@@ -2011,7 +2011,7 @@ impl Game {
                     }
                 }
                 self.hook((by, spell), Some(Target::Monster(i)), now);
-                self.shut_snare(spell, net::Target::Monster(id), impact, now);
+                self.shut_snare(spell, net::Target::Monster(id));
                 let m = &mut self.monsters[i];
                 match impact {
                     SkillImpact::Dare { secs, .. } => m.dared_until = until(secs),

@@ -179,8 +179,7 @@ impl World {
         let mut sprung = Vec::new();
         for placed in &self.placed {
             if placed.skill == SNARE && now >= placed.since + SNARE_OPENS_MS {
-                let reach = skill(SNARE).map_or(0, |s| s.ranks[placed.level].range);
-                let near = self.around(placed.by, placed.at, reach, geo::MOST, None, now);
+                let near = geo::on_spot(self.hostiles(placed.by, now), placed.at, SNARE_REACH);
                 let walks = |t: &Target| match t {
                     Target::Hero(q) => !self.players[q].fight.status.flying(now),
                     Target::Monster(_) => true,

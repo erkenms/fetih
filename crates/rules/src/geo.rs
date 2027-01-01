@@ -60,6 +60,15 @@ pub fn around<T: Copy + PartialEq>(
     nearest(near, limit)
 }
 
+/// Those of `hostiles` whose feet are within `radius` of `centre`, nearest first.
+pub fn on_spot<T: Copy>(
+    hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
+    centre: Vec2,
+    radius: f32,
+) -> Vec<T> {
+    in_oval(hostiles, centre, Vec2::X, Vec2::splat(radius - BODY))
+}
+
 /// Those of `hostiles` whose bodies touch the oval about `centre` that goes `half.x` along unit
 /// `dir` and `half.y` to either side, nearest first.
 pub fn in_oval<T: Copy>(

@@ -3721,51 +3721,57 @@ impl Game {
         }
     }
 
-    /// The trap that caught `foe` holds it, if that is what `spell` does to it.
-    fn shut_snare(
-        &mut self,
-        spell: Option<(u32, usize)>,
-        foe: net::Target,
-        impact: net::SkillImpact,
-        now: f64,
-    ) {
-        if let net::SkillImpact::Hold { secs, .. } = impact
-            && spell.is_some_and(|(id, _)| id == skill::SNARE)
+    /// The trap `spell` is of has caught `foe`.
+    fn shut_snare(&mut self, spell: Option<(u32, usize)>, foe: net::Target) {
+        if spell.is_some_and(|(id, _)| id == skill::SNARE)
             && let Some(trap) = (self.sprung.iter_mut().rev())
-                .find(|s| s.shut.is_some() && s.holds.is_none() && s.broke.is_none())
+                .find(|s| s.shut.is_some() && s.foe.is_none() && s.broke.is_none())
         {
-            trap.holds = Some((foe, now + f64::from(secs) * 1000.0));
+            trap.foe = Some(foe);
         }
     }
 
-    /// Spent traps stay shut on whom they hold, then break down.
+    /// Where the feet of `foe` are or come down, in cells, and whether it is in the air.
+    fn feet(&self, foe: net::Target) -> Option<(Vec2, bool)> {
+        let hero = match foe {
+            net::Target::Monster(id) => {
+                let at = self.monsters[self.online.monster(id)?].cell;
+                return Some((at.as_vec2(), false));
+            }
+            net::Target::Hero(id) if id == self.online.id => &self.hero,
+            net::Target::Hero(id) => &self.peer(id)?.hero,
+        };
+        Some(match hero.jump_dest() {
+            Some(to) => (to, true),
+            None => (hero.footing(&self.world), false),
+        })
+    }
+
+    /// Spent traps stay shut on whom they caught, then break down.
     fn break_snares(&mut self, now: f64) {
         let mut sprung = std::mem::take(&mut self.sprung);
         sprung.retain(|s| s.broke.is_none_or(|at| now - at < snare::BROKEN_MS));
         for trap in sprung.iter_mut().filter(|s| s.broke.is_none()) {
             if let Some(shut) = trap.shut {
-                let snapping = now - shut < snare::SPRUNG_MS;
-                let held = trap.holds.and_then(|(foe, until)| {
-                    let foe = match foe {
-                        net::Target::Monster(id) => {
-                            Some(Target::Monster(self.online.monster(id)?))
-                        }
-                        net::Target::Hero(id) => self.online.role(id),
-                    };
-                    let here = match foe {
-                        Some(foe) => self.target_spot(foe).filter(|_| self.target_alive(foe))?,
-                        None if self.hero.dead() => return None,
-                        None => self.hero.footing(&self.world),
-                    };
-                    Some((here, until - f64::from(snare::GIVES_MS)))
-                });
-                if let Some((here, _)) = held.filter(|_| snapping) {
-                    trap.to = here;
+                let feet = trap.foe.and_then(|foe| self.feet(foe));
+                if let Some((feet, flying)) = feet.filter(|_| now - shut < snare::CATCH_MS) {
+                    trap.to = feet;
+                    // It waits for the foot to come down in it.
+                    if flying {
+                        trap.shut = Some(now);
+                    }
                 }
-                // A foe that is dead, washed free or thrown off is no longer in it.
-                let holds =
-                    held.is_some_and(|(here, until)| now < until && here.distance(trap.to) < 0.75);
-                if snapping || holds {
+                // A body does not struggle.
+                trap.still = match trap.foe {
+                    Some(net::Target::Monster(id)) => {
+                        (self.online.monster(id)).is_none_or(|i| !self.monsters[i].alive())
+                    }
+                    Some(net::Target::Hero(id)) if id == self.online.id => self.hero.dead(),
+                    Some(net::Target::Hero(id)) => self.peer(id).is_none_or(|p| p.hero.dead()),
+                    None => true,
+                };
+                let torn = feet.is_some_and(|(at, _)| at.distance(trap.to) > 0.75);
+                if !torn && now < trap.gives {
                     continue;
                 }
             }
@@ -3802,11 +3808,18 @@ impl Game {
                 }
             }
             skill::SNARE => {
+                if spent {
+                    self.spawn_dust_burst(self.world.point_at(placed.at), 4, 10.0, now);
+                }
+                let secs =
+                    (self.ui.magics.get(&skill::SNARE)).map_or(0, |m| m.ranks[0].numbers.step_secs);
                 self.sprung.push(snare::Spent {
                     at: placed.at,
                     to: placed.at,
                     shut: spent.then_some(now),
-                    holds: None,
+                    gives: now + f64::from(secs) * 1000.0 - f64::from(snare::GIVES_MS),
+                    foe: None,
+                    still: true,
                     broke: None,
                 });
             }
@@ -5691,14 +5704,10 @@ impl Game {
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
         for trap in &self.sprung {
-            let (at, pose) = trap.shown(now);
+            let at = trap.lies(now);
             let cell = rules::geo::cell(at);
-            extras.push(DrawExtra::Snare(snare::Shown {
-                ground: w.point_at(at),
-                stacked: w.stacked(cell) as f32,
-                high: 0.0,
-                pose,
-            }));
+            let stacked = w.stacked(cell) as f32;
+            extras.push(DrawExtra::Snare(trap.shown(w.point_at(at), stacked, now)));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
         }
         for &(at, since, burst) in &self.splinters {
@@ -7924,7 +7933,7 @@ impl Game {
             if skill::leaves_dagger(placed.skill) {
                 return Some(reach::Standing {
                     at: placed.at,
-                    radius: Some(skill::DAGGER_REACH),
+                    radius: Some(rules::geo::edge(skill::DAGGER_REACH)),
                     toward: Vec2::ZERO,
                     ours: own || self.ui.teammate(placed.by),
                     ward: false,
@@ -7938,9 +7947,10 @@ impl Game {
             let rank = magic.ranks.get(level)?;
             let (radius, secs) = match placed.skill {
                 skill::SHIELD_WALL => (None, rank.step_secs),
-                skill::FIRE_WALL => (Some(0), rank.times),
-                skill::SNARE | skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
-                    (Some(rank.range), rank.times)
+                skill::FIRE_WALL => (Some(rules::geo::edge(0)), rank.times),
+                skill::SNARE => (Some(skill::SNARE_REACH), rank.times),
+                skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
+                    (Some(rules::geo::edge(rank.range)), rank.times)
                 }
                 _ => return None,
             };
@@ -7963,7 +7973,7 @@ impl Game {
         let wards = wards.filter_map(|m| {
             Some(reach::Standing {
                 at: self.world.cell_at(m.pos),
-                radius: Some(m.kind.ward?),
+                radius: Some(rules::geo::edge(m.kind.ward?)),
                 toward: Vec2::ZERO,
                 ours: false,
                 ward: true,

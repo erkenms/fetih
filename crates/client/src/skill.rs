@@ -220,13 +220,7 @@ fn dress(id: u32, art: &mut Art) {
             "sound/drum2.wav",
         ),
         SHIELD_WALL => (903, "", "sound/Shieldparry.wav", "", ""),
-        SNARE => (
-            crate::hero::PICK,
-            "",
-            "",
-            "wssfs_app",
-            "sound/wssfs_app.wav",
-        ),
+        SNARE => (crate::hero::PICK, "", "", "", "sound/twoknife_hit.wav"),
         POWDER_KEG => (927, "", "sound/dropitem.wav", "Rab_Est_acc", ""),
         RECALL => (
             401,

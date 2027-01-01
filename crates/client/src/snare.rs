@@ -8,9 +8,9 @@ const TIGER: Vec2 = Vec2::new(0.25, 0.25);
 const IRON: Vec2 = Vec2::new(0.75, 0.25);
 const STEEL: Vec2 = Vec2::new(0.25, 0.75);
 const BRASS: Vec2 = Vec2::new(0.75, 0.75);
-/// How long a sprung trap takes to shut, and to come to rest.
-const SHUTS_MS: f32 = 95.;
-pub const SPRUNG_MS: f64 = 325.0;
+/// How long a sprung trap takes to shut, and its foe to come to a stop in it.
+const SHUTS_MS: f32 = 75.;
+pub const CATCH_MS: f64 = 500.0;
 pub const BROKEN_MS: f64 = 1300.0;
 
 /// The frame of the stoop at which it leaves the hand, and when that is.
@@ -33,29 +33,110 @@ pub struct Shown {
     pub ground: Vec2,
     pub stacked: f32,
     pub high: f32,
+    /// How far it is turned on the ground, and tilted off it.
+    pub turn: f32,
+    pub tilt: f32,
     pub pose: Pose,
 }
 
 /// A trap whose work or time is over: shut on a foe, or broken down.
 pub struct Spent {
-    /// Where it lay, and where the foe's feet are that it closes on, in cells.
+    /// Where it lay, and where the feet are that it closes on, in cells.
     pub at: Vec2,
     pub to: Vec2,
     pub shut: Option<f64>,
-    /// Whom it holds, and until when.
-    pub holds: Option<(net::Target, f64)>,
+    /// When its springs give way, if it is shut.
+    pub gives: f64,
+    pub foe: Option<net::Target>,
+    /// Nothing alive is in it to pull at it.
+    pub still: bool,
     pub broke: Option<f64>,
 }
 
 impl Spent {
-    /// Where it is, in cells, and its pose.
-    pub fn shown(&self, now: f64) -> (Vec2, Pose) {
-        let t = (self.shut).map_or(0., |shut| ((now - shut) as f32 / SHUTS_MS).min(1.));
-        let pose = match (self.broke, self.shut) {
-            (Some(broke), shut) => Pose::Broken(now - broke, shut.is_some()),
-            (_, shut) => Pose::Sprung(now - shut.unwrap_or(now)),
+    /// Where it lies, in cells: the foot that it bites carries it along.
+    pub fn lies(&self, now: f64) -> Vec2 {
+        let t = (self.shut).map_or(0., |shut| ((now - shut) as f32 / 170.).clamp(0., 1.));
+        self.at.lerp(self.to, 1. - (1. - t).powi(3))
+    }
+
+    pub fn shown(&self, ground: Vec2, stacked: f32, now: f64) -> Shown {
+        let grip = if self.foe.is_some() { GRIP } else { 1. };
+        let age = self.shut.map_or(f32::MAX, |shut| (now - shut) as f32);
+        let mut jolt = Jolt::after(age - SHUTS_MS, 1.);
+        let pose = match self.broke {
+            Some(broke) => Pose::Broken(now - broke, self.shut.map_or(0., |_| grip)),
+            None => {
+                let t = (age / SHUTS_MS).min(1.);
+                let bounce = (age - SHUTS_MS).max(0.);
+                let mut fold = t * t * grip;
+                fold -= 0.22 * (-bounce / 65.).exp() * (bounce * 0.036).sin().abs();
+                if !self.still {
+                    for (k, tug) in TUGS_MS.into_iter().enumerate() {
+                        let pull = Jolt::after(age - tug, [0.45, -0.6, 0.5][k]);
+                        fold -= pull.high * 0.012;
+                        jolt = jolt + pull;
+                    }
+                }
+                Pose::Sprung(fold, t)
+            }
         };
-        (self.at.lerp(self.to, t), pose)
+        Shown {
+            ground,
+            stacked,
+            high: jolt.high,
+            turn: jolt.turn,
+            tilt: jolt.tilt,
+            pose,
+        }
+    }
+}
+
+/// When a foe pulls at the trap that holds it.
+const TUGS_MS: [f32; 3] = [560., 980., 1430.];
+/// How far the jaws close on a leg, of all the way.
+const GRIP: f32 = 0.92;
+/// How far a shut jaw stands up, in radians.
+const UPRIGHT: f32 = 1.45;
+/// The jaws end half a foot short of where they catch: a cell is 45.25 pixels on the ground, and the
+/// model's rim 33.
+const SIZE: f32 = (skill::SNARE_REACH - 0.12) * 45.25 / 33.;
+
+/// How a knock throws a trap about: it hops twice, twists and rocks, each less and less.
+#[derive(Default)]
+struct Jolt {
+    high: f32,
+    turn: f32,
+    tilt: f32,
+}
+
+impl Jolt {
+    /// `age` ms after a knock of `force`; one the other way is negative.
+    fn after(age: f32, force: f32) -> Self {
+        if !(0. ..1000.).contains(&age) {
+            return Self::default();
+        }
+        let hop = |from: f32, lasts: f32, top: f32| {
+            let t = ((age - from) / lasts).clamp(0., 1.);
+            top * 4. * t * (1. - t)
+        };
+        Self {
+            high: force.abs() * (hop(0., 190., 8.) + hop(190., 100., 2.2)),
+            turn: force * 0.24 * (-age / 130.).exp() * (age * 0.022).sin(),
+            tilt: force * 0.2 * (-age / 140.).exp() * (age * 0.03).sin(),
+        }
+    }
+}
+
+impl std::ops::Add for Jolt {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            high: self.high + other.high,
+            turn: self.turn + other.turn,
+            tilt: self.tilt + other.tilt,
+        }
     }
 }
 
@@ -82,15 +163,20 @@ impl Shown {
                 ground: hand.ground + way * t,
                 stacked: hand.stacked + (stacked - hand.stacked) * t,
                 high: hand.high * (1. - t) + arc,
+                turn: (t - 1.) * 2.4,
+                tilt: (1. - t) * 1.1,
                 pose: Pose::Thrown(t),
             };
         }
         let down = hand.map_or(since, lands);
         let ready = (since + skill::SNARE_OPENS_MS).max(down + 90.);
+        let knock = Jolt::after((now - down) as f32, if hand.is_some() { 0.5 } else { 0. });
         Self {
             ground: to,
             stacked,
-            high: 0.,
+            high: knock.high,
+            turn: knock.turn,
+            tilt: knock.tilt,
             pose: Pose::Set(((now - down) / (ready - down)).min(1.) as f32),
         }
     }
@@ -102,9 +188,10 @@ pub enum Pose {
     Thrown(f32),
     /// How far it has opened.
     Set(f32),
-    Sprung(f64),
-    /// How long ago its time was over, and whether it was shut.
-    Broken(f64, bool),
+    /// How far its jaws and its plate have gone.
+    Sprung(f32, f32),
+    /// How long ago its time was over, and how far it was shut.
+    Broken(f64, f32),
 }
 
 fn face<const N: usize>(mesh: &mut gfx::RoleMesh, metal: Vec2, shade: f32, points: [Vec3; N]) {
@@ -251,17 +338,13 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
             let recoil = ((t - 0.8) / 0.2).clamp(0., 1.);
             (1. - open * open + 0.16 * recoil * (1. - recoil), 0., 0.)
         }
-        Pose::Sprung(age) => {
-            let t = (age as f32 / SHUTS_MS).min(1.);
-            let recoil = ((age as f32 - SHUTS_MS) / 78.).clamp(0., 1.);
-            (t * t - 0.24 * recoil * (1. - recoil), 0., (t * 4.).min(1.))
-        }
+        Pose::Sprung(fold, press) => (fold, 0., press),
         Pose::Broken(age, shut) => {
             // The jaws strain and shake before the springs give way, then lie flat.
             let age = age as f32;
             let t = (age / GIVES_MS).min(1.);
             let flat = 1. - ((age - GIVES_MS) / 250.).clamp(0., 1.);
-            let (fold, press) = if shut { (1., 1.) } else { (t * 0.2, 0.) };
+            let (fold, press) = if shut > 0. { (shut, 1.) } else { (t * 0.2, 0.) };
             let shake = t * 0.05 * (age * 0.11).sin();
             ((fold + shake) * flat, 0., press)
         }
@@ -279,7 +362,7 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
     for (s, side) in [-1., 1.].into_iter().enumerate() {
         for quarter in 0..QUARTERS {
             let first = mesh.vertices.len();
-            jaw(mesh, side, fold * 1.04, quarter);
+            jaw(mesh, side, fold * UPRIGHT, quarter);
             fall(mesh, first, age, s * QUARTERS + quarter);
         }
     }
@@ -288,11 +371,13 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
         v.color[3] = fade;
     }
 
-    let turn = Vec2::from_angle(TURN - left * 2.4);
-    let size = 1. - 0.35 * left;
+    let turn = Vec2::from_angle(TURN + shown.turn);
+    let tilt = Quat::from_rotation_y(shown.tilt);
+    let size = SIZE * (1. - 0.35 * left);
     let lift = shown.high / std::f32::consts::FRAC_PI_6.cos();
     let at = shown.ground - Vec2::Y * shown.stacked;
     crate::ground_prop(mesh, ART, at, gfx.look().soft_shadows > 0., |p| {
+        let p = tilt * p;
         (turn.rotate(p.truncate()).extend(p.z) * size) + Vec3::Z * lift
     });
     f.take_role(gfx::ground_depth(shown.ground, 0.));

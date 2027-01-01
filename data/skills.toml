@@ -538,7 +538,6 @@ represent = 1
 levels = 5
 power = { base = 30120, step = 20 }
 distance = 7
-range = 1
 percent = 100
 secs = 2
 times = 30
