@@ -149,6 +149,8 @@ in
     serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --socket wss://${host}:5816 --url https://fetihoyun.com";
     serviceConfig.EnvironmentFile = "-${state}/secrets/mail.env";
     serviceConfig.MemoryMax = "300M";
+    # Else it is away for the minute that the game server takes to stop, and the game needs its files.
+    stopIfChanged = false;
     # It ends itself when out of files, as many visitors can make it.
     serviceConfig.LimitNOFILE = 65536;
     unitConfig.StartLimitIntervalSec = 0;
