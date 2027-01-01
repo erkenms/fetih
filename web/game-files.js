@@ -9,7 +9,7 @@ export function filesAt(address) {
 
 const address = path => files + encodeURI(path) + ".bin";
 // The website sends only so many big files at once, and is away while it is published.
-const busy = status => status === 429 || status >= 500;
+const busy = status => status === 429 || status >= 502;
 // A map's picture is of a thousand files, each a thread of the website's.
 const TOGETHER = 32;
 const rest = ms => new Promise(done => setTimeout(done, ms));
@@ -35,12 +35,13 @@ async function fetchOne(path, priority, most) {
 
 globalThis.ask = path => {
   if (held.has(path)) return held.get(path);
+  // A slow file may take longer; only new tries end.
   const end = performance.now() + 30000;
   while (performance.now() < end) {
     const request = new XMLHttpRequest();
     try {
       request.open("GET", address(path), false);
-      request.timeout = 30000;
+      request.timeout = 120000;
       request.responseType = "arraybuffer";
       request.send();
     } catch {}

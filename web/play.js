@@ -25,6 +25,7 @@ function fail() {
   canvas.hidden = true;
   playing = false;
   for (const sound of sounds.values()) sound.stop();
+  sounds.clear();
 }
 
 // What is heard.
@@ -39,7 +40,7 @@ async function bytesOf(path) {
     const answer = await fetch(`${files}file/${encodeURI(path)}.bin`).catch(() => undefined);
     if (answer?.ok) return answer.arrayBuffer();
     // The website sends only so many big files at once, and is away while it is published.
-    const busy = !answer || answer.status === 429 || answer.status >= 500;
+    const busy = !answer || answer.status === 429 || answer.status >= 502;
     if (!busy || tries === 20) throw new Error(`no ${path}`);
     await new Promise(done => setTimeout(done, 500));
   }
@@ -270,12 +271,14 @@ function begin() {
     if (!playing) return;
     wake();
     modifiers(event);
+    // One let go with Cmd, and still held, is pressed anew.
+    const repeat = event.repeat && down.has(event.code);
     down.add(event.code);
     // The browser's own full screen, and its tools; and pasting comes as an event of its own.
     if (event.code === "F11" || event.metaKey && event.altKey) return;
     if (event.key.toLowerCase() === "v" && (event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
-    say("key", [event.code, text(event), true, event.repeat]);
+    say("key", [event.code, text(event), true, repeat]);
   });
   addEventListener("keyup", event => {
     modifiers(event);
@@ -331,8 +334,10 @@ function stopped() {
   for (const one of workers) one.terminate();
   const told = document.body.dataset;
   const again = Object.assign(document.createElement("a"), { href: "/play", textContent: told.again });
-  document.querySelector("[role=alert]")
-    .replaceChildren(told.stopped, document.createElement("br"), again);
+  const alert = document.querySelector("[role=alert]");
+  const client = alert.querySelector("a");
+  const line = () => document.createElement("br");
+  alert.replaceChildren(told.stopped, line(), again, line(), client);
   fail();
 }
 
