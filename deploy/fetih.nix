@@ -3,6 +3,8 @@
 #   pack/        `build/pack`, sent by deploy.sh
 #   web-art/     `assets/game/web`, sent by deploy.sh
 #   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket
+#                acme.env: CLOUDFLARE_DNS_API_TOKEN, which may edit the domain's DNS, for the
+#                certificate of the game server's address
 #                tunnel.env: TUNNEL_TOKEN, of the Cloudflare Tunnel to http://localhost:8080
 {
   pkgs,
@@ -16,6 +18,8 @@ let
   state = "/var/lib/fetih";
   db = "${state}/fetih.db";
   bucket = "fetihoyun-backup";
+  # The game server's own address: in Cloudflare's DNS, but not behind its proxy.
+  host = "game.fetihoyun.com";
 
   # The website's files, with its texts and art where it looks for them.
   site = pkgs.runCommand "fetih-site" { } ''
@@ -132,7 +136,7 @@ in
   systemd.services.fetih-server = lib.recursiveUpdate service {
     description = "Fetih Online game server";
     # Players are told, and have a minute; heroes are saved as it stops.
-    serviceConfig.ExecStart = "${lib.getExe' server "server"} --db ${db}";
+    serviceConfig.ExecStart = "${lib.getExe' server "server"} --db ${db} --cert /var/lib/acme/${host}";
     serviceConfig.TimeoutStopSec = 120;
     serviceConfig.OOMScoreAdjust = -500;
     # A connection waiting to log in takes 3, a player 4.
@@ -141,7 +145,7 @@ in
 
   systemd.services.fetih-web = lib.recursiveUpdate service {
     description = "Fetih Online website";
-    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --bind 127.0.0.1:8081 --socket /play/socket";
+    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --socket wss://${host}:5816";
     serviceConfig.MemoryMax = "300M";
     # It ends itself when out of files, as many visitors can make it.
     serviceConfig.LimitNOFILE = 65536;
@@ -150,41 +154,16 @@ in
     serviceConfig.CPUWeight = 20;
   };
 
-  # The tunnel's one address: a browser that plays speaks to the game server, all else is the
-  # website's. Both read the headers Cloudflare sent, so none is set but the host.
-  services.nginx = {
-    enable = true;
-    # A player holds two for as long as they play; the 512 it has by itself are soon gone.
-    eventsConfig = "worker_connections 8192;";
-    appendConfig = "worker_rlimit_nofile 16384;";
-    virtualHosts.fetih = {
-      listen = [
-        {
-          addr = "127.0.0.1";
-          port = 8080;
-        }
-      ];
-      extraConfig = "proxy_set_header Host $http_host;";
-      locations."/".proxyPass = "http://127.0.0.1:8081";
-      locations."= /play/socket" = {
-        proxyPass = "http://127.0.0.1:5816";
-        # A location that sets a header takes none from above.
-        extraConfig = ''
-          # Not from other websites' pages.
-          if ($http_origin != "https://$http_host") { return 403; }
-          proxy_http_version 1.1;
-          proxy_set_header Host $http_host;
-          proxy_set_header Upgrade $http_upgrade;
-          proxy_set_header Connection "upgrade";
-          proxy_buffering off;
-          proxy_read_timeout 1h;
-        '';
-      };
+  # For browsers, which play at the game server itself. It sees when this is renewed.
+  security.acme = {
+    acceptTerms = true;
+    defaults.email = "gm@fetihoyun.com";
+    certs.${host} = {
+      dnsProvider = "cloudflare";
+      environmentFile = "${state}/secrets/acme.env";
+      group = "fetih";
     };
   };
-
-  # The website had nginx's port before.
-  systemd.services.nginx.after = [ "fetih-web.service" ];
 
   systemd.services.fetih-tunnel = {
     description = "Cloudflare Tunnel to the website";

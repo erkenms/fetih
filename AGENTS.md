@@ -5,7 +5,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 ## Crates
 
 - **`client`**: The game; needs `web` and `server` running. `--email E --password P --name N [--class C]` signs in and plays; `--lang en|tr`. Headless: `--script`, `--shot`, `--frames`; two scripted clients can play together, in real time.
-- **`server`**: One process on port 5816, for the game and for browsers (WebSocket, only from this machine), saves to `state/fetih.db`. It decides everything: the client sends intents (`Up`), plays them at once, and corrects itself by `Down`. `--role EMAIL=game_master` gives a role; a GM has orders in the chat (`/` lists them) and F12 (Tab: the world editor, which writes `data/*.toml`: commit those).
+- **`server`**: One process on port 5816, for the game and for browsers (a WebSocket over HTTPS with `--cert DIR`; from this machine without), saves to `state/fetih.db`. It decides everything: the client sends intents (`Up`), plays them at once, and corrects itself by `Down`. `--role EMAIL=game_master` gives a role; a GM has orders in the chat (`/` lists them) and F12 (Tab: the world editor, which writes `data/*.toml`: commit those).
 - **`web`**: The website on 127.0.0.1:8080, in English and Turkish (`data/lang/*/web.toml`). Only it sees passwords; it gives the game one-time tickets.
 - **`sheet`**: Draws `/character/NAME` in the visitor's browser with the client's code (`ui/profile.rs`). Run `crates/sheet/build.sh` after changing the client, `net`, `rules` or `data/`, then start `web` again: it makes this and `play`.
 - **`play`**: The whole game in a browser, at `/play`: `client` with the feature `game`, in a worker (`web/play*.js`). Needs WebGPU. It reads each file as it needs it, and a file not yet here stops the game: `Player::ahead` names what to fetch first.
@@ -17,7 +17,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 - **`publish`**: `push` and `pull` sync `assets/` with the private bucket `fetihoyun-source`; `release` publishes to `fetihoyun-download`. Keys come only from the environment. Never change `cut.rs`'s numbers: every player would download everything again.
 - **`launcher`**: Installs, updates and starts the game. Raise `manifest::FORMAT` if older launchers would install a manifest wrongly.
 
-**Deploying**: the "Publish" workflow on `main`, by hand (`gh workflow run publish.yml`). Tick the pack after a change to it or the website's art. The machine is NixOS, all of it in `deploy/` and `flake.nix`: never change it by hand. Its state is in `/var/lib/fetih`; `fetih-restore` lists the backups. New machine: `deploy/install.sh`, a deployment with the pack, `deploy/secrets.sh`, `fetih-restore NAME`, then the DNS record `game` and GitHub's `FETIH_MACHINE` and `FETIH_MACHINE_KEY`.
+**Deploying**: the "Publish" workflow on `main`, by hand (`gh workflow run publish.yml`). Tick the pack after a change to it or the website's art. The machine is NixOS, all of it in `deploy/` and `flake.nix`: never change it by hand. Its state is in `/var/lib/fetih`; `fetih-restore` lists the backups. New machine: `deploy/install.sh`, a deployment with the pack, `deploy/secrets.sh`, `fetih-restore NAME`, then the DNS record `game` ("DNS only": Cloudflare's proxy would slow the game) and GitHub's `FETIH_MACHINE` and `FETIH_MACHINE_KEY`.
 
 ## Data and assets
 
