@@ -18,17 +18,61 @@ loaded(0);
 
 let playing = false;
 
-function fail() {
+const workers = [];
+const run = name => {
+  workers.push(script(name));
+  return workers.at(-1);
+};
+
+// Tells the website what went wrong, for its log: each thing once.
+const faults = new Set();
+let gpu = "";
+function tellFault(what, why) {
+  why = String(why ?? "");
+  console.warn(what, why);
+  if (faults.size >= 15 || faults.has(what + why)) return;
+  faults.add(what + why);
+  const system = `${navigator.userAgent} ${gpu}`.trim();
+  const body = new URLSearchParams({ from: "browser", what, why: why.slice(0, 4000), build: version, system });
+  fetch("/fault", { method: "POST", keepalive: true, body }).catch(() => {});
+}
+
+// As the player leaves, the browser cuts off what is still on its way: that is no fault.
+const LEAVING_MS = 3000;
+let left = -Infinity;
+for (const name of ["beforeunload", "pagehide"])
+  addEventListener(name, () => left = performance.now());
+// Back again, what was cut off stays so.
+addEventListener("pageshow", event => event.persisted && location.reload());
+
+// The game can't go on, and the page says why: `line` is one of its `data-`. Its connection goes
+// with it, so that the hero doesn't stand there alone.
+let over = false;
+function end(line, what, why) {
+  if (over) return;
+  if (performance.now() - left < LEAVING_MS) return setTimeout(end, LEAVING_MS, line, what, why);
+  over = true;
+  tellFault(what, why);
+  for (const one of workers) one.terminate();
   clearTimeout(waiting);
+  const told = document.body.dataset;
+  const alert = screen.querySelector("[role=alert]");
+  const br = () => document.createElement("br");
+  const again = Object.assign(document.createElement("a"), { href: "/play", textContent: told.again });
+  alert.prepend(told[line], br(), ...line === "failed" ? [] : [again, br()]);
+  alert.hidden = false;
   screen.classList.remove("waits");
   screen.hidden = false;
   screen.querySelector(".loading").hidden = true;
-  screen.querySelector("[role=alert]").hidden = false;
   canvas.hidden = true;
   playing = false;
   for (const sound of sounds.values()) sound.stop();
   sounds.clear();
 }
+
+addEventListener("error", ({ message, filename, lineno }) =>
+  tellFault("page_failed", `${message} ${filename}:${lineno}`));
+addEventListener("unhandledrejection", ({ reason }) => tellFault("page_failed", reason?.stack ?? reason));
 
 // What is heard.
 
@@ -101,7 +145,7 @@ function play({ id, path, looped, skip, delay, speed, gain, volume }) {
     };
   };
   begin().catch(error => {
-    console.warn(path, error);
+    tellFault("sound_failed", `${path}: ${error}`);
     ended();
   });
 }
@@ -121,7 +165,7 @@ function point() {
   canvas.style.cursor = shown ? pointers.get(pointed) ?? "default" : "none";
 }
 
-let waiting;
+let waiting, panic;
 const asked = {
   loaded: ({ how }) => loaded(how),
   // The game can show nothing meanwhile.
@@ -136,9 +180,18 @@ const asked = {
     screen.hidden = true;
     begin();
   },
-  failed({ how }) {
-    how.includes("no GPU") ? fail() : stopped();
+  failed({ how, offline }) {
+    if (offline) end("offline", "offline", how);
+    else if (how.includes("no GPU")) end("gpu", "no_gpu", how);
+    else end("stopped", "crashed", panic ? `${panic}\n${how}` : how);
   },
+  // Comes before `failed`, which has only where.
+  panicked: ({ how }) => panic = how,
+  fault({ how }) {
+    const [what, ...why] = how.split("\n");
+    tellFault(what, why.join("\n"));
+  },
+  gpu: ({ how }) => gpu = how,
   play,
   volume({ id, volume }) {
     const sound = sounds.get(id);
@@ -334,35 +387,31 @@ function pads() {
 
 // The workers. Each pair that speaks has a line of its own: the game may be waiting.
 
-const workers = [];
-const run = name => {
-  workers.push(script(name));
-  return workers.at(-1);
-};
-
-// The game broke down. Its connection goes with it, so that the hero doesn't stand there alone.
-function stopped() {
-  for (const one of workers) one.terminate();
-  const told = document.body.dataset;
-  const again = Object.assign(document.createElement("a"), { href: "/play", textContent: told.again });
-  const alert = document.querySelector("[role=alert]");
-  const client = alert.querySelector("a");
-  const line = () => document.createElement("br");
-  alert.replaceChildren(told.stopped, line(), again, line(), client);
-  fail();
-}
+// One that doesn't even start gives no message.
+const broke = ({ message, filename, lineno }) =>
+  message ? end("stopped", "crashed", `${message} ${filename}:${lineno}`) : end("offline", "offline", "worker");
 
 let worker;
-if (!navigator.gpu || !crossOriginIsolated) fail();
+if (!navigator.gpu || !crossOriginIsolated)
+  end("failed", "cant_run", navigator.gpu ? "not isolated" : "no WebGPU");
 else {
   worker = run("play-worker");
   worker.onmessage = ({ data }) => asked[data.what](data);
-  worker.onerror = stopped;
+  worker.onerror = broke;
   const sockets = new MessageChannel();
-  run("play-socket").postMessage({ port: sockets.port2 }, [sockets.port2]);
+  const connections = run("play-socket");
+  connections.onerror = broke;
+  connections.postMessage({ port: sockets.port2 }, [sockets.port2]);
   const helpers = [0, 1].map(() => {
     const { port1, port2 } = new MessageChannel();
-    run("play-worker").postMessage({ files, help: port2 }, [port2]);
+    const helper = run("play-worker");
+    // The game goes on without.
+    helper.onmessage = ({ data }) => {
+      if (data.what === "failed") tellFault("helper_failed", data.how);
+      if (data.what === "fault") asked.fault(data);
+    };
+    helper.onerror = ({ message }) => tellFault("helper_failed", message);
+    helper.postMessage({ files, help: port2 }, [port2]);
     return port1;
   });
   let kept = [];

@@ -12,6 +12,7 @@ pub struct Game(browser::Player);
 fn tell_panics() {
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&info.to_string().into());
+        browser::tell("panicked", &info.to_string());
     }));
 }
 

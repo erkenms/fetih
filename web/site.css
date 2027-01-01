@@ -526,7 +526,7 @@ kbd {
 /* The game itself, over the whole window. */
 html:has(> .play) { background: #000; }
 .play { margin: 0; overflow: hidden; }
-.play > canvas { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; outline: 0; }
+.play > canvas:not([hidden]) { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; outline: 0; }
 .play > main:not([hidden]) {
   position: fixed;
   inset: 0;

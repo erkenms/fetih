@@ -30,6 +30,7 @@ struct Limit(u32, u32);
 const FORMS: Limit = Limit(60, 1);
 const WRONG_PASSWORDS: Limit = Limit(10, 30);
 const NEW_ACCOUNTS: Limit = Limit(10, 360);
+const FAULTS: Limit = Limit(20, 360);
 
 /// The limits of one /48, which one person can get whole, in those of a /64.
 const WIDER: u32 = 5;
@@ -634,8 +635,10 @@ impl Site {
         // A slow body mustn't hold the database's files.
         let mut body = Vec::new();
         if req.method() == &Method::Post {
-            req.as_reader().take(4097).read_to_end(&mut body)?;
-            if body.len() > 4096 {
+            // What went wrong in a game may be long.
+            let most = if path == "/fault" { 16384 } else { 4096 };
+            req.as_reader().take(most + 1).read_to_end(&mut body)?;
+            if body.len() as u64 > most {
                 return Ok(text(413, ""));
             }
         }
@@ -775,10 +778,10 @@ impl Site {
         token: &str,
         mut account: Option<(i64, String, Role)>,
     ) -> Result<Reply> {
-        // The game client asks for its tickets and ends its remembered login without a cookie,
-        // so with no origin either.
+        // The game client asks for its tickets, ends its remembered login and tells of faults
+        // without a cookie, so with no origin either.
         let ticket = path == "/ticket";
-        let game = ticket || path == "/forget";
+        let game = ticket || matches!(path, "/forget" | "/fault");
         let host = field(req, "Host");
         let origin = field(req, "Origin");
         let ours = !host.is_empty()
@@ -808,6 +811,37 @@ impl Site {
         let remembered = get("session");
         if path == "/forget" {
             store::end_session(c, remembered)?;
+            return Ok(text(200, ""));
+        }
+        if path == "/fault" {
+            if !self.take(FAULTS, ip) {
+                return Ok(text(429, ""));
+            }
+            // Only the game's own page has the website's login.
+            let account = match remembered.is_empty() {
+                true => account.filter(|_| ours),
+                false => store::session(c, remembered)?,
+            };
+            let short = |key: &str, most| get(key).chars().take(most).collect::<String>();
+            let what = short("what", 40);
+            let row = match &*what {
+                // Mostly the player's line or computer.
+                "cant_run" | "no_gpu" | "offline" | "cant_connect" | "lost_server" => {
+                    log::info("client_fault")
+                }
+                _ => log::warn("client_fault"),
+            };
+            let row = match account {
+                Some((id, ..)) => row.account(id),
+                None => row,
+            };
+            row.ip(ip)
+                .with("what", what)
+                .with("from", short("from", 20))
+                .with("why", short("why", 4000))
+                .with("build", short("build", 20))
+                .with("system", short("system", 300))
+                .send();
             return Ok(text(200, ""));
         }
         // The game in a browser has the website's login, and says if it outlives the browser.

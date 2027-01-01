@@ -76,9 +76,26 @@ export async function fetchTextures(paths) {
 }
 
 // The program `name`, started; `came` hears how many of its bytes are here.
+// Three workers ask for it together, and one of them may be cut short.
 export async function program(name, came) {
+  for (let tries = 1; ; tries++) {
+    try {
+      return await started(name, came);
+    } catch (error) {
+      // What `fetch` and `import` throw when it doesn't come.
+      if (!(error instanceof TypeError || error instanceof Offline)) throw error;
+      if (tries === 5) throw new Offline(String(error));
+      await rest(1000 * tries);
+    }
+  }
+}
+
+export class Offline extends Error {}
+
+async function started(name, came) {
   const made = await import(files + name + ".js");
   const code = await fetch(files + name + "_bg.wasm.bin");
+  if (!code.ok) throw new Offline(`${name}: ${code.status}`);
   let bytes = 0;
   if (came) code.clone().body
     .pipeTo(new WritableStream({ write: part => came(bytes += part.length) }))

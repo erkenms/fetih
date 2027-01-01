@@ -1,5 +1,5 @@
 // Runs the game (`crates/play`) beside its page, or helps the one that does.
-import { fetchAll, fetchTextures, filesAt, hold, keepNear, letGo, program, waited } from "./game-files.js";
+import { Offline, fetchAll, fetchTextures, filesAt, hold, keepNear, letGo, program, waited } from "./game-files.js";
 
 const WRITTEN = 0, READ = 1, STATE = 2, BELL = 3;
 const RING = 1 << 20;
@@ -125,7 +125,8 @@ function guard(work) {
 function fail(error) {
   console.error(error);
   game = undefined;
-  tell("failed", String(error));
+  const how = `${error}\n${error?.stack ?? ""}`;
+  postMessage({ what: "failed", how, offline: error instanceof Offline });
 }
 
 function keep() {
@@ -198,15 +199,7 @@ async function start({ canvas, kept, web, socket, ports }) {
 }
 
 async function serve(port) {
-  // Three workers ask for it together, and one of them may be cut short.
-  for (let tries = 1; !play; tries++) {
-    try {
-      play = await program("play");
-    } catch (error) {
-      if (tries === 5) throw error;
-      await new Promise(done => setTimeout(done, 1000));
-    }
-  }
+  play = await program("play");
   // What it reads of a map goes with the answer: the hero is often on the way there.
   const read = globalThis.ask, map = new Map();
   globalThis.ask = path => {
@@ -221,7 +214,7 @@ async function serve(port) {
       await fetchAll(play.before_help(what, how), "low");
       help = play.help(what, how);
     } catch (error) {
-      console.error(what, how, error);
+      tell("fault", `helper_failed\n${what} ${how}: ${error}`);
     }
     const [numbers, bytes] = [help?.numbers(), help?.bytes()];
     help?.free();

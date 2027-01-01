@@ -132,7 +132,7 @@ const KEPT: [(i64, &str); 7] = [
     (
         90,
         "DELETE FROM event WHERE id IN (SELECT id FROM event
-            WHERE kind IN ('connection_failed', 'form_refused') AND at < ? LIMIT 5000)",
+            WHERE kind IN ('connection_failed', 'form_refused', 'client_fault') AND at < ? LIMIT 5000)",
     ),
     (
         365,
@@ -498,7 +498,7 @@ fn write_all(mut c: Connection, path: &Path, source: &str, rows: &Receiver<Told>
                     closes = true;
                     break;
                 }
-                Ok(Told::Event(e)) if e.account.is_none() && e.level == Level::Info => {
+                Ok(Told::Event(e)) if e.account.is_none() && e.level != Level::Error => {
                     let seen: &mut u32 = strangers.entry(e.kind).or_default();
                     *seen += 1;
                     if *seen <= STRANGERS {

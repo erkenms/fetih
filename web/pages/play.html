@@ -8,7 +8,7 @@
   <link rel="icon" href="/art/account.png">
   <link rel="stylesheet" href="/site.css?{{ style }}">
 </head>
-<body class="play" data-version="{{ version }}" data-socket="{{ socket }}" data-stopped="{{ t.play_stopped }}" data-again="{{ t.play_again }}"{% if email %} data-email="{{ email }}" data-session="{{ session }}"{% endif %}>
+<body class="play" data-version="{{ version }}" data-socket="{{ socket }}" data-failed="{{ t.play_failed }}" data-gpu="{{ t.play_no_gpu }}" data-offline="{{ t.play_offline }}" data-stopped="{{ t.play_stopped }}" data-again="{{ t.play_again }}"{% if email %} data-email="{{ email }}" data-session="{{ session }}"{% endif %}>
   <canvas></canvas>
   <main>
     <img src="/art/logo.png" alt="Fetih Online">
@@ -18,7 +18,7 @@
       <progress id="loaded" max="{{ game_size }}" value="0"></progress>
       <a href="/download">{{ t.download_client }}</a>
     </div>
-    <p role="alert" hidden>{{ t.play_failed }}<br><a href="/download">{{ t.download_client }}</a></p>
+    <p role="alert" hidden><a href="/download">{{ t.download_client }}</a></p>
   </main>
   <script type="module" src="/play.js?{{ version }}"></script>
 </body>
