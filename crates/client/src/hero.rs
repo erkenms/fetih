@@ -428,7 +428,7 @@ impl Pace {
             // It throws until frame 17 and holds the scythe out to 23.
             DRAG => Some(Self {
                 first: [
-                    (0.0, 8.0),
+                    (0.0, DRAG_SKIP),
                     (DRAG_OUT_MS as f32, 17.0),
                     (DRAG_PULL_MS as f32, 23.0),
                     (0.0, 0.0),
@@ -445,6 +445,10 @@ impl Pace {
 /// Bloody Scythe's and Mortal Drag's clips.
 const WHIRL: u32 = 932;
 const DRAG: u32 = 933;
+/// The frame Mortal Drag's clip starts at.
+const DRAG_SKIP: f32 = 8.0;
+/// How long its scythe takes back from as far out as it goes.
+const REEL_MS: f32 = 240.0;
 
 // CRole::Emotion transitions cool, sit and lie down to looping clips.
 /// The "Cool" action, which `cool` goes with.
@@ -683,6 +687,8 @@ pub struct Hero {
     pub(crate) movement: Movement,
     /// Where a skill has the tip of its scythe, off its feet on the ground, and how surely.
     pub tip: Option<(Vec2, f32)>,
+    /// The same as Mortal Drag's throw was cut short, and when: it goes back the way it came.
+    reeled: Option<(Vec2, f32, f64)>,
     pub exp: u64,
     pub skills: Vec<Skill>,
     pub subclasses: net::Subclasses,
@@ -810,6 +816,7 @@ impl Hero {
             max_vigor: rules::gear::BASE_VIGOR,
             mount_speed: 1.0,
             tip: None,
+            reeled: None,
             run: true,
             leg: (Vec2::NAN, Vec2::NAN),
             ..Self::default()
@@ -930,7 +937,8 @@ impl Hero {
         self.clear_mount_state();
     }
 
-    /// Back at its shadow, where Bloody Scythe's swing goes on.
+    /// Back at its shadow, where its scythe goes on: round with Bloody Scythe or back with Mortal
+    /// Drag, whose throw it takes back.
     pub fn step_back(&mut self, world: &World, at: Vec2, now: f64) {
         let over = self.cast_anim.filter(|c| {
             c.action == WHIRL
@@ -948,10 +956,36 @@ impl Hero {
                 lunge: Lunge::default(),
             })
         } else {
-            (self.striking() == Some(WHIRL))
+            matches!(self.striking(), Some(WHIRL | DRAG))
                 .then(|| std::mem::replace(&mut self.act, Act::Stand { since: now }))
         };
         self.blink(world, at, now);
+        let swing = swing.map(|swing| match swing {
+            Act::Attack {
+                action: DRAG,
+                start,
+                pace,
+                ..
+            } if now - start < rules::skill::DRAG_PULL_MS => {
+                self.reeled = self.tip.map(|(at, w)| (at, w, now));
+                let strike = pace.frame((now - start) as f32);
+                let far = ((strike - DRAG_SKIP) / 9.0).clamp(0.1, 1.0);
+                let ms = REEL_MS * far;
+                Act::Attack {
+                    action: DRAG,
+                    start: now,
+                    ms,
+                    hold: 0.0,
+                    pace: Pace {
+                        strike,
+                        after: -ms / (strike - DRAG_SKIP).max(0.1),
+                        ..Pace::PLAIN
+                    },
+                    lunge: Lunge::default(),
+                }
+            }
+            swing => swing,
+        });
         if let Some(swing) = swing {
             self.act = swing;
         }
@@ -2171,10 +2205,12 @@ impl Hero {
     fn note_clip(&mut self, now: f64, db: &RoleDb, model: &mut Model) {
         let pose = self.pose(now, model, db);
         let shown = (pose.action, pose.frame);
-        let action = matches!(
-            self.act,
-            Act::Attack { .. } | Act::Jump { .. } | Act::Dash { .. }
-        );
+        let action = match self.act {
+            // One that goes back has not begun anew.
+            Act::Attack { pace, .. } => pace.after > 0.0,
+            Act::Jump { .. } | Act::Dash { .. } => true,
+            _ => false,
+        };
         let stands = !self.mounted && self.fly_height == 0.0 && self.lowering.is_none();
         let stands = stands && matches!(shown.0, STAND | BATTLE_STAND);
         // It steps along where it stands: the clip goes on, the feet do not slide.
@@ -3426,6 +3462,7 @@ impl Hero {
                         touch: None,
                     })
                 })
+                .or_else(|| self.reeling(now))
                 .or(chain),
             upper,
             mount: mount_pose,
@@ -3444,6 +3481,36 @@ impl Hero {
             drawn: model.drawn,
             fade,
         }
+    }
+
+    /// Where the tip of its scythe is as it takes Mortal Drag's throw back.
+    fn reeling(&self, now: f64) -> Option<role::Tip> {
+        use rules::skill::{BLADE_FRAME_MS, hook_tip};
+        let (at, w, since) = self.reeled?;
+        let Act::Attack {
+            action: DRAG,
+            start,
+            ms,
+            pace,
+            ..
+        } = self.act
+        else {
+            return None;
+        };
+        if start != since {
+            return None;
+        }
+        let out = |age: f32| {
+            let frame = f64::from(pace.frame(age) - DRAG_SKIP);
+            hook_tip(at.length(), frame * BLADE_FRAME_MS)
+        };
+        let age = (now - start) as f32;
+        Some(role::Tip {
+            at: at * (out(age) / out(0.0)),
+            w: w * (1.0 - smooth(age / ms * 2.0 - 1.0)),
+            high: None,
+            touch: None,
+        })
     }
 
     /// Where it would come down, in cells, if it broke off its jump here: under it, or the first

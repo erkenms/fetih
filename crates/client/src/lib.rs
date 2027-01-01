@@ -2431,11 +2431,13 @@ impl Game {
     /// to its end.
     fn let_fall(&mut self, peer: Option<u32>, now: f64) {
         let magics = &self.ui.magics;
-        self.casts.retain(|cast| {
+        self.casts.retain_mut(|cast| {
             let magic = &magics[&cast.id];
             if cast.replay != peer || !skill::in_hand(magic) {
                 return true;
             }
+            // Once Mortal Drag's scythe is on its way back it comes, but holds nobody.
+            let comes = cast.drawn.is_some();
             let art = &magic.ranks[cast.level].art;
             let age = now - cast.start;
             let (cuts, rings) = match cast.id {
@@ -2445,7 +2447,11 @@ impl Game {
                     age >= skill::SUPER_TWOFOLD_CLASH_MS,
                 ),
                 _ if cast.struck.is_empty() => ([f64::INFINITY; 2], false),
-                _ => return false,
+                _ => {
+                    cast.struck.clear();
+                    cast.finish(now);
+                    return comes;
+                }
             };
             if !rings {
                 (self.sound).hush(&art.sound, peer.is_some(), now);
@@ -2463,7 +2469,8 @@ impl Game {
                 let (body, stance) = (self.hero.body, self.model.stance());
                 (self.sound).hush_action(body, stance, art.action, at);
             }
-            false
+            cast.finish(now);
+            comes
         });
     }
 
