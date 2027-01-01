@@ -54,31 +54,25 @@ too_many_links = "Sana zaten birkaç bağlantı gönderdik. Gereksiz posta klas�
 email_confirmed = "E-posta adresin doğrulandı."
 mail_confirm_subject = "E-posta adresini doğrula"
 mail_confirm = """
-Selam yolcu,
+Fetih Online’a hoş geldin! İkiz Şehir’in kapıları artık sana açık.
 
-İkiz Şehir’in kapıları sana açık. Geriye tek bir iş kaldı: bu adresin senin olduğunu göster.
+Aşağıdaki bağlantıdan e-posta adresini doğrulamayı unutma:
 
 %s
 
-Bir gün parolanı kaybedersen dönüş yolunu buraya göndeririz.
+Olur da parolanı unutursan sana bu adresten ulaşacağız.
 
-Kapımızı çalan sen değilsen bu mektuba aldırma.
-
-Fetih Online
-https://fetihoyun.com
+Bir yanlışlık olduğunu düşünüyorsan bu e-postayı yanıtlaman yeterli.
 """
 mail_reset_subject = "Yeni parola belirle"
 mail_reset = """
-Selam yolcu,
-
-Hesabın için yeni bir parola istendi. İsteyen sensen bir saat içinde bu bağlantıyı aç:
+Parolanı mı unuttun? Olur öyle şeyler. Aşağıdaki bağlantıdan yenisini belirleyebilirsin:
 
 %s
 
-Sen değilsen aldırma. Eski parolan hâlâ geçerli.
+Bağlantı bir saat boyunca geçerli.
 
-Fetih Online
-https://fetihoyun.com
+Parola yenilemeyi sen talep etmediysen endişelenme, parolan hâlâ aynı.
 """
 change_password = "Parola Değiştir"
 current_password = "Mevcut parola"

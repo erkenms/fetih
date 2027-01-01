@@ -452,7 +452,12 @@ impl Site {
             (&words["mail_confirm_subject"], &words["mail_confirm"])
         };
         let link = format!("{}{path}?lang={}&key={key}", self.url, lang.code());
-        mail::send(&self.mail_key, email, subject, body.replace("%s", &link));
+        let data = data::of(lang);
+        let captain = data.npc("twin_city_captain").context("no captain")?;
+        let (city, [x, y]) = (&data.map(captain.place.map).name, captain.place.at);
+        let body = body.replace("%s", &link);
+        let text = format!("{body}\n{}\n{city} ({x}, {y})\n", captain.name);
+        mail::send(&self.mail_key, email, subject, text);
         Ok(true)
     }
 
