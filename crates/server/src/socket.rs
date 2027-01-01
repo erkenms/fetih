@@ -9,6 +9,9 @@ use anyhow::{Context, Result, ensure};
 const HEAD: u64 = 16 << 10;
 /// The key of every WebSocket (RFC 6455).
 const KEY: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
+/// How many frames in a row may bring nothing. `web/play-socket.js` sends one each 45 s, so a player
+/// who does nothing else leaves after half an hour.
+const EMPTY: u32 = 40;
 
 /// Opens the WebSocket that a browser asks `r` for, and tells whose address Cloudflare names.
 pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Option<IpAddr>)> {
@@ -43,6 +46,7 @@ pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Option<Ip
         left: 0,
         mask: [0; 4],
         at: 0,
+        empty: 0,
     };
     Ok((reader, ip))
 }
@@ -66,6 +70,8 @@ pub struct Reader<R> {
     left: u64,
     mask: [u8; 4],
     at: usize,
+    /// How many frames brought nothing since the last that did.
+    empty: u32,
 }
 
 impl<R: Read> Reader<R> {
@@ -103,6 +109,10 @@ impl<R: Read> Reader<R> {
                     self.left = 0;
                 }
                 _ => return Err(bad()),
+            }
+            self.empty = if self.left == 0 { self.empty + 1 } else { 0 };
+            if self.empty > EMPTY {
+                return Err(io::ErrorKind::TimedOut.into());
             }
         }
         Ok(true)
