@@ -4455,7 +4455,11 @@ impl Game {
     }
 
     fn attack_target(&self) -> Option<Target> {
-        self.target.map(Target::Monster).or_else(|| {
+        let mode = self.hero.pk_mode;
+        let guard = |i: usize| self.monsters.get(i).is_some_and(|m| m.kind.guard);
+        let monster =
+            (self.target).filter(|&i| rules::pk::may_attack_monster(mode, guard(i), true));
+        monster.map(Target::Monster).or_else(|| {
             self.foe
                 .filter(|&id| self.peer(id).is_some_and(|p| self.may_attack(p)))
                 .map(Target::Peer)
@@ -4523,6 +4527,10 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
+        if self.attack_target().is_none() {
+            // Who may not be struck any more is not struck by itself once they may be again.
+            (self.target, self.foe) = (None, None);
+        }
         if std::mem::take(&mut self.steps_back) {
             self.step_back(now);
         }
