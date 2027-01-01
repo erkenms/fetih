@@ -1,4 +1,4 @@
-//! A hero's page on the website, drawn in the visitor's browser by the game's own code.
+//! A hero's page and the guide's figures on the website, drawn in the visitor's browser by the game's own code.
 //! `build.sh` compiles it to WebAssembly; `web/sheet-worker.js` runs it.
 #![cfg(target_arch = "wasm32")]
 
@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use client::Gfx;
-use client::profile::{Page, Picture, Tip};
+use client::profile::{Figures, Page, Picture, Tip};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, OffscreenCanvas};
@@ -45,8 +45,7 @@ const SHOW: &str = "
 const DRAWN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const SHOWN: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
-#[wasm_bindgen]
-pub struct Sheet {
+struct Screen {
     canvas: OffscreenCanvas,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
@@ -54,8 +53,20 @@ pub struct Sheet {
     show: wgpu::RenderPipeline,
     /// What pictures are drawn on, of the last one's size.
     drawn: Option<wgpu::Texture>,
+}
+
+#[wasm_bindgen]
+pub struct Sheet {
+    screen: Screen,
     page: Page,
     tips: Vec<Tip>,
+}
+
+/// The guide's monsters and NPCs.
+#[wasm_bindgen]
+pub struct Cast {
+    screen: Screen,
+    figures: Figures,
 }
 
 fn js<T>(result: Result<T>) -> Result<T, JsError> {
@@ -65,16 +76,39 @@ fn js<T>(result: Result<T>) -> Result<T, JsError> {
 /// Opens the page of `hero`, a `net::Character` as JSON.
 #[wasm_bindgen]
 pub async fn open(canvas: OffscreenCanvas, hero: String, lang: String) -> Result<Sheet, JsError> {
+    tell_panics();
+    data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
+    let open = async {
+        let hero = serde_json::from_str(&hero)?;
+        let (screen, vfs, gfx) = Screen::new(canvas).await?;
+        Ok(Sheet {
+            page: Page::new(vfs, gfx, &hero)?,
+            screen,
+            tips: Vec::new(),
+        })
+    };
+    js(open.await)
+}
+
+#[wasm_bindgen]
+pub async fn cast(canvas: OffscreenCanvas) -> Result<Cast, JsError> {
+    tell_panics();
+    let cast = async {
+        let (screen, vfs, gfx) = Screen::new(canvas).await?;
+        let figures = Figures::new(vfs, gfx)?;
+        Ok(Cast { screen, figures })
+    };
+    js(cast.await)
+}
+
+fn tell_panics() {
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&info.to_string().into());
     }));
-    data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
-    js(Sheet::new(canvas, &hero).await)
 }
 
-impl Sheet {
-    async fn new(canvas: OffscreenCanvas, hero: &str) -> Result<Self> {
-        let hero = serde_json::from_str(hero)?;
+impl Screen {
+    async fn new(canvas: OffscreenCanvas) -> Result<(Self, Arc<tq::Vfs>, Gfx)> {
         // Every browser has WebGL.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::GL,
@@ -122,19 +156,18 @@ impl Sheet {
         });
         let vfs = Arc::new(tq::Vfs::web(ask));
         let gfx = Gfx::new(device.clone(), queue.clone(), vfs.clone());
-        Ok(Self {
-            page: Page::new(vfs, gfx, &hero)?,
+        let screen = Self {
             canvas,
             surface,
             device,
             queue,
             show,
             drawn: None,
-            tips: Vec::new(),
-        })
+        };
+        Ok((screen, vfs, gfx))
     }
 
-    fn show(&mut self, picture: &Picture) -> Result<ImageBitmap> {
+    fn show(&mut self, gfx: &mut Gfx, picture: &Picture) -> Result<ImageBitmap> {
         let (width, height) = picture.size;
         let size = wgpu::Extent3d {
             width,
@@ -173,7 +206,7 @@ impl Sheet {
         let drawn = self.drawn.as_ref().context("drawn")?;
         let drawn = drawn.create_view(&Default::default());
         let layer = (&picture.camera, &picture.frame);
-        self.page.gfx.render(&drawn, picture.size, &[layer]);
+        gfx.render(&drawn, picture.size, &[layer]);
 
         let (wgpu::CurrentSurfaceTexture::Success(onto)
         | wgpu::CurrentSurfaceTexture::Suboptimal(onto)) = self.surface.get_current_texture()
@@ -219,7 +252,7 @@ impl Sheet {
         if self.page.gfx.loading() > 0 {
             return Ok(None);
         }
-        js(self.show(&picture).map(Some))
+        js(self.screen.show(&mut self.page.gfx, &picture).map(Some))
     }
 
     /// The textures it waits for, asked for as `copy/PATH`.
@@ -247,6 +280,27 @@ impl Sheet {
         if self.page.gfx.loading() > 0 {
             return Ok(None);
         }
-        js(self.show(&picture).map(Some))
+        js(self.screen.show(&mut self.page.gfx, &picture).map(Some))
+    }
+}
+
+#[wasm_bindgen]
+impl Cast {
+    /// The figure `name` at `now` (ms), once all it shows is loaded.
+    pub fn draw(&mut self, name: &str, now: f64) -> Result<Option<ImageBitmap>, JsError> {
+        let picture = js(self.figures.draw(name, now))?;
+        if self.figures.gfx.loading() > 0 {
+            return Ok(None);
+        }
+        js(self.screen.show(&mut self.figures.gfx, &picture).map(Some))
+    }
+
+    /// The textures it waits for, asked for as `copy/PATH`.
+    pub fn asked(&self) -> Vec<String> {
+        self.figures.gfx.asked()
+    }
+
+    pub fn load(&self, path: String) {
+        self.figures.load(path);
     }
 }

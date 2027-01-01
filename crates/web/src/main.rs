@@ -545,7 +545,12 @@ impl Site {
             self.root.join("../assets/game/web").join(name)
         } else if matches!(
             name,
-            "site.css" | "profile.js" | "sheet-worker.js" | "robots.txt" | "sitemap.txt"
+            "site.css"
+                | "profile.js"
+                | "figures.js"
+                | "sheet-worker.js"
+                | "robots.txt"
+                | "sitemap.txt"
         ) {
             self.root.join(name)
         } else {

@@ -1,6 +1,9 @@
-//! A hero's equipment page, for the website: `crates/sheet` draws it in the visitor's browser.
+//! A hero's equipment page and the figures of the guide, for the website: `crates/sheet` draws
+//! them in the visitor's browser.
 use super::*;
-use crate::{Camera, EffectDb, Model, sheet_figure};
+use crate::role::{NPC_STANDBY, Pose, ROLE_SCALE};
+use crate::{Camera, EffectDb, Model, draw_model_hull, draw_role_effects, monster, sheet_figure};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 pub(super) fn face(body: u32, face: u16) -> String {
@@ -138,6 +141,116 @@ impl Page {
             };
             let pen = &mut Pen::new(&mut page.gfx, f, DPI);
             page.ui.item_tip(pen, &page.hero, item, stack, None)
+        })
+    }
+
+    /// Loads a texture that `gfx` asked for.
+    pub fn load(&self, path: String) {
+        self.gfx.load(&self.vfs, path);
+    }
+}
+
+struct Figure {
+    model: Model,
+    pose: Pose,
+    frames: u32,
+    /// How long a frame lasts, in ms.
+    lasts: f32,
+    /// What the camera looks at, and how close.
+    middle: Vec2,
+    zoom: f32,
+}
+
+/// The monsters and NPCs of the guide, each standing in a box of its own.
+pub struct Figures {
+    vfs: Arc<Vfs>,
+    db: RoleDb,
+    effects: EffectDb,
+    pub gfx: Gfx,
+    seen: HashMap<String, Figure>,
+}
+
+impl Figures {
+    /// A box's sides, in the page's pixels.
+    pub const BOX: f32 = 120.0;
+    /// How much larger than in the game a small one is drawn.
+    const NEAREST: f32 = 1.4;
+
+    pub fn new(vfs: Arc<Vfs>, gfx: Gfx) -> Result<Self> {
+        Ok(Self {
+            db: RoleDb::load(&vfs)?,
+            effects: EffectDb::load(&vfs)?,
+            seen: HashMap::new(),
+            vfs,
+            gfx,
+        })
+    }
+
+    /// `name` is `monster/KEY` or `npc/KEY`, by the keys of `data/`.
+    fn figure(&mut self, name: &str) -> Result<Figure> {
+        let (vfs, db) = (&self.vfs, &self.db);
+        let (kind, key) = name.split_once('/').context("no kind")?;
+        let (mut model, look, scale, facing) = if kind == "npc" {
+            let mut npcs = data::get().npcs.iter();
+            let npc = npcs.find(|n| n.key == key).context("no such NPC")?;
+            let (scale, _) = db.npc_dress(npc.look);
+            let model = Model::npc(vfs, db, npc.look)?;
+            (model, npc.look, scale, f32::from(npc.dir) * 45.0)
+        } else {
+            let kind = data::get().monsters.get(key).context("no such monster")?;
+            let model = monster::model(vfs, db, kind)?;
+            (model, kind.look, kind.size as f32 / 100.0, 30.0)
+        };
+        let frames = model.frames(vfs, db, NPC_STANDBY).max(1);
+        let mut pose = Pose {
+            scale: ROLE_SCALE * scale,
+            ..Pose::still(Vec2::ZERO, 0.0, facing, (NPC_STANDBY, 0.0))
+        };
+        let (mut min, mut max) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+        for frame in (0..frames).step_by(frames.div_ceil(6) as usize) {
+            pose.frame = frame as f32;
+            let drawn = &mut Frame::default();
+            let hull = draw_model_hull(&mut model, &pose, &mut self.gfx, drawn).1;
+            if let Some((least, most)) = hull.bounds() {
+                (min, max) = (min.min(least), max.max(most));
+            }
+        }
+        anyhow::ensure!(min.cmple(max).all(), "{name} has no body");
+        let side = (max - min).max_element() + 8.0;
+        Ok(Figure {
+            model,
+            pose,
+            frames,
+            lasts: monster::stand_ms(look, frames),
+            middle: (min + max) / 2.0,
+            zoom: (Self::BOX / side).min(Self::NEAREST),
+        })
+    }
+
+    /// The figure `name` at `now` (ms).
+    pub fn draw(&mut self, name: &str, now: f64) -> Result<Picture> {
+        self.gfx.receive();
+        if !self.seen.contains_key(name) {
+            let figure = self.figure(name)?;
+            self.seen.insert(name.to_owned(), figure);
+        }
+        let figure = self.seen.get_mut(name).context("figure")?;
+        let scale = DPI * figure.zoom;
+        let mut frame = Frame::default();
+        frame.snap = DPI;
+        figure.pose.frame = (now / f64::from(figure.lasts) % f64::from(figure.frames)) as f32;
+        let (model, pose, gfx) = (&mut figure.model, &figure.pose, &mut self.gfx);
+        let (depth, _) = draw_model_hull(model, pose, gfx, &mut frame);
+        let (effects, vfs) = (&mut self.effects, &self.vfs);
+        draw_role_effects(model, pose, effects, vfs, gfx, &mut frame, depth, now);
+        let side = (Self::BOX * DPI) as u32;
+        Ok(Picture {
+            frame,
+            camera: Camera {
+                origin: figure.middle - Self::BOX / figure.zoom / 2.0,
+                scale,
+            },
+            size: (side, side),
         })
     }
 

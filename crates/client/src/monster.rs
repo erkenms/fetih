@@ -187,19 +187,31 @@ pub struct Monster {
     fade: Option<(u32, f32, f64, f32)>,
 }
 
+pub fn model(vfs: &Vfs, db: &RoleDb, kind: &Kind) -> Result<Model> {
+    if kind.steed {
+        Model::steed(vfs, db, kind.look)
+    } else if kind.npc {
+        Model::npc(vfs, db, kind.look)
+    } else {
+        Model::load(vfs, db, &Look::monster(kind.look))
+    }
+}
+
+/// A stand is a breath, but a bat's (206, 246) and a robin's (132) beat their wings.
+pub fn stand_ms(look: u32, frames: u32) -> f32 {
+    if matches!(look % 100, 6 | 32 | 46) {
+        STAND_MS
+    } else {
+        crate::role::stand_frame_ms(frames, STAND_MS)
+    }
+}
+
 /// How long a whole bar of lost life takes to drain away.
 const DRAIN_MS: f32 = 1200.0;
 
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
-        let look = Look::monster(kind.look);
-        let mut model = if kind.steed {
-            Model::steed(vfs, db, kind.look)?
-        } else if kind.npc {
-            Model::npc(vfs, db, kind.look)?
-        } else {
-            Model::load(vfs, db, &look)?
-        };
+        let mut model = model(vfs, db, kind)?;
         model
             .clip(vfs, db, STAND)
             .with_context(|| format!("{} has no stand", kind.name))?;
@@ -948,13 +960,8 @@ impl Monster {
         }
     }
 
-    /// A stand is a breath, but a bat's (206, 246) and a robin's (132) beat their wings.
     fn stand_ms(&self, frames: u32) -> f32 {
-        if matches!(self.kind.look % 100, 6 | 32 | 46) {
-            STAND_MS
-        } else {
-            crate::role::stand_frame_ms(frames, STAND_MS)
-        }
+        stand_ms(self.kind.look, frames)
     }
 
     /// The clip it plays at `now`, and the frame.

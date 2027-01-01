@@ -1,4 +1,5 @@
-// Runs the game's own drawing of a hero's page (`crates/sheet`) beside the page.
+// Runs the game's own drawing (`crates/sheet`) of a hero's page, or of the guide's figures,
+// beside the page.
 // What every hero's page reads, asked for at once; the rest is asked for as it's needed.
 const always = {
   "copy/data/pic/firelight": "01.dds 02.dds 03.dds 04.dds 05.dds 06.dds 07.dds 08.dds",
@@ -51,12 +52,36 @@ async function whole(sheet, draw) {
   }
 }
 
-async function start(hero, lang) {
+async function load(folders) {
   const program = import(files + "sheet.js");
-  const paths = Object.entries(always).flatMap(([folder, names]) =>
+  const paths = Object.entries(folders).flatMap(([folder, names]) =>
     names.split(" ").map(name => `${folder}/${name}`));
-  const [{ open }] = await Promise.all([program, fetchAll(paths), program.then(p =>
+  const [made] = await Promise.all([program, fetchAll(paths), program.then(p =>
     p.default({ module_or_path: files + "sheet_bg.wasm.bin" }))]);
+  return made;
+}
+
+// Draws the figures it is told, each as soon as it can.
+async function stage() {
+  const { cast } = await load({ "file/ini": always["file/ini"], "file/ini/tme": always["file/ini/tme"] });
+  const figures = await cast(new OffscreenCanvas(2, 2));
+  onmessage = async ({ data: { names, now } }) => {
+    for (const name of names) {
+      try {
+        const picture = await whole(figures, () => figures.draw(name, now));
+        postMessage({ name, picture }, [picture]);
+      } catch (error) {
+        console.error(name, error);
+        postMessage({ name });
+      }
+    }
+    postMessage({ done: true });
+  };
+  postMessage({ done: true });
+}
+
+async function start(hero, lang) {
+  const { open } = await load(always);
   const sheet = await open(new OffscreenCanvas(2, 2), hero, lang);
   const picture = await whole(sheet, () => sheet.draw(0));
   postMessage({ picture }, [picture]);
@@ -73,7 +98,7 @@ async function start(hero, lang) {
 
 onmessage = ({ data }) => {
   files = data.files;
-  start(data.hero, data.lang).catch(error => {
+  (data.hero ? start(data.hero, data.lang) : stage()).catch(error => {
     console.error(error);
     postMessage({ failed: true });
   });

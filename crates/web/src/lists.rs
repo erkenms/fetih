@@ -618,18 +618,6 @@ impl<'a> Lists<'a> {
     }
 
     fn monsters(&self) -> Vec<Value> {
-        let head = [
-            self.word("guide_monster"),
-            self.word("level"),
-            self.word("guide_life"),
-            data::text("stat_attack"),
-            data::text("stat_defense"),
-            self.word("guide_exp"),
-            self.word("guide_many"),
-            self.word("guide_returns"),
-            self.word("guide_marks"),
-            self.word("guide_leaves"),
-        ];
         let mut blocks = Vec::new();
         let mut seen = Vec::new();
         for (id, map) in self.maps() {
@@ -653,7 +641,7 @@ impl<'a> Lists<'a> {
             if !monsters.is_empty() {
                 blocks.push(heading(&map.key, &map.name, None));
                 let rows = monsters.iter().map(|&(m, n)| self.monster(m, n)).collect();
-                blocks.push(table(&head, rows));
+                blocks.push(creatures(rows, false));
             }
         }
         let mut nowhere: Vec<_> = (self.data.monsters.values())
@@ -664,7 +652,7 @@ impl<'a> Lists<'a> {
             let word = self.word("guide_nowhere");
             blocks.push(heading("nowhere", word, None));
             let rows = nowhere.iter().map(|m| self.monster(m, (0, 0))).collect();
-            blocks.push(table(&head, rows));
+            blocks.push(creatures(rows, false));
         }
         blocks
     }
@@ -709,24 +697,32 @@ impl<'a> Lists<'a> {
             0 => String::new(),
             n => data::number(n),
         };
-        context! {id => m.key, cells => vec![
-            context! {text => m.name, strong => true, under => (!is.is_empty()).then(|| self.word(is))},
-            number(data::number(m.level)),
-            number(data::number(m.life)),
-            number(match m.attack {
-                (_, 0) => String::new(),
-                (least, most) => format!("{}-{}", data::number(least), data::number(most)),
-            }),
-            number(some(m.defense)),
-            number(some(m.exp)),
-            number(some(count)),
-            number(match back {
-                0 => String::new(),
-                secs => self.word("guide_secs").replace("%s", &data::number(secs)),
-            }),
-            context! {lines => marks},
-            context! {pictures => leaves},
-        ]}
+        let back = match back {
+            0 => String::new(),
+            secs => self.word("guide_secs").replace("%s", &data::number(secs)),
+        };
+        let attack = match m.attack {
+            (_, 0) => String::new(),
+            (least, most) => format!("{}-{}", data::number(least), data::number(most)),
+        };
+        let facts = [
+            (self.word("level"), data::number(m.level)),
+            (self.word("guide_life"), data::number(m.life)),
+            (data::text("stat_attack"), attack),
+            (data::text("stat_defense"), some(m.defense)),
+            (self.word("guide_exp"), some(m.exp)),
+            (self.word("guide_many"), some(count)),
+            (self.word("guide_returns"), back),
+        ];
+        context! {
+            id => m.key,
+            figure => format!("monster/{}", m.key),
+            name => m.name,
+            under => (!is.is_empty()).then(|| self.word(is)),
+            facts => facts.map(|(name, value)| context! {name, value}),
+            lines => marks,
+            pictures => leaves,
+        }
     }
 
     /// A marked blow: its ground, how long it shows, how often it comes, its harm, and the rest.
@@ -777,21 +773,20 @@ impl<'a> Lists<'a> {
                     let sells = matches!(n.job, Some(Job::Sells(_)));
                     let shop = format!("/guide/shops-{}#{}", address(&map.key), n.key);
                     let [x, y] = n.place.at;
-                    context! {id => n.key, cells => vec![
-                        context! {
-                            picture => n.face.map(|f| format!("/portrait/{f}.png")),
-                            text => n.name,
-                            link => sells.then_some(shop),
-                        },
-                        text(&n.job.as_ref().map_or(String::new(), |job| self.job(job))),
-                        number(format!("{x}, {y}")),
-                    ]}
+                    let does = n.job.as_ref().map_or(String::new(), |job| self.job(job));
+                    context! {
+                        id => n.key,
+                        figure => format!("npc/{}", n.key),
+                        name => n.name,
+                        face => n.face.map(|f| format!("/portrait/{f}.png")),
+                        link => sells.then_some(shop),
+                        lines => [does, format!("{x}, {y}")],
+                    }
                 })
                 .collect();
             if !rows.is_empty() {
                 blocks.push(heading(&map.key, &map.name, None));
-                let head = ["guide_person", "guide_does", "guide_stands"];
-                blocks.push(table(&head.map(|w| self.word(w)), rows));
+                blocks.push(creatures(rows, true));
             }
         }
         blocks
@@ -843,6 +838,11 @@ pub struct Page {
     pub title: String,
     pub picture: Option<String>,
     pub blocks: Vec<Value>,
+}
+
+/// Monsters or NPCs with their figures, two in a row if `pairs`.
+fn creatures(cards: Vec<Value>, pairs: bool) -> Value {
+    context! {kind => "creatures", cards, pairs}
 }
 
 /// What an NPC sells, for silver or honor.

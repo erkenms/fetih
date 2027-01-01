@@ -4625,6 +4625,12 @@ impl Hull {
         *self = Self::default();
     }
 
+    /// The box round the figure, if it is drawn.
+    pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
+        let (min, max) = (self.min + self.offset, self.max + self.offset);
+        (!self.tris.is_empty()).then_some((min, max))
+    }
+
     pub fn at(&self, offset: Vec2) -> Self {
         Self {
             offset,

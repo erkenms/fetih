@@ -305,7 +305,7 @@ th:last-child, td:last-child { text-align: right; }
 .guide small { display: block; color: color-mix(in srgb, var(--leather) 75%, transparent); font-size: 10px; }
 .guide td small:first-child { margin-top: 0; }
 .guide .note { margin: 8px 0 0; font-size: 10px; }
-.guide :is(tr, .skill):target { background: #dfbd5f66; }
+.guide :is(tr, .skill, .creature):target { background: #dfbd5f66; }
 .listed th { vertical-align: bottom; }
 .listed th.number { text-align: right; }
 .listed td { vertical-align: middle; border-bottom: 1px solid #866d4933; }
@@ -328,6 +328,17 @@ th:last-child, td:last-child { text-align: right; }
 .gallery li { padding: 5px 4px; text-align: center; background: #866d4914; border: 1px solid #866d4944; }
 .gallery li:target { background: #dfbd5f66; }
 .gallery img { display: block; width: 48px; height: 48px; margin: 0 auto 3px; object-fit: contain; }
+.creatures.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 10px; }
+.creature { display: flex; gap: 10px; align-items: center; padding: 4px; border-bottom: 1px solid #866d4944; }
+.creature canvas { flex: none; width: 120px; height: 120px; }
+.creature > div { flex: 1; min-width: 0; }
+.creature b { font: bold 14px Georgia, serif; color: var(--crimson); }
+.creature .face { float: left; width: 32px; height: 32px; margin: 0 8px 4px 0; }
+.creature .is { display: inline; margin-left: 6px; }
+.creature dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); margin: 4px 0; }
+.creature dt { font-size: 10px; color: #6f5c40; }
+.creature dd { margin: 0; }
+.creature .drop { display: inline-block; margin: 4px 14px 0 0; }
 .skill { display: flex; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #866d4944; }
 .skill > img { flex: none; width: 50px; height: 50px; }
 .skill > div { flex: 1; min-width: 0; }
