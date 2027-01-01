@@ -356,8 +356,20 @@ impl Vfs {
 
     /// A picture's pixels at its original size: its copy's level that big, or its own file.
     pub fn picture(&self, path: &str) -> Option<crate::tex::Rgba> {
-        if let Some(copy) = self.hd(path) {
-            return copy.shrunk();
+        if self.ask.is_some() {
+            if let Some(copy) = self.hd(path) {
+                return copy.shrunk();
+            }
+        } else if let Some(e) = self.copy(&normalize(path)) {
+            // Only that level is read: the finer ones are most of the copy.
+            let level = Hd::original_level(e.width, e.border, e.original);
+            let finer = (0..level).map(|l| Hd::level_len(e.width, e.height, l));
+            let mut data = vec![0; Hd::level_len(e.width, e.height, level)];
+            let at = e.at + finer.sum::<usize>() as u64;
+            self.blobs[e.file as usize].read_exact_at(&mut data, at)?;
+            let size = |n: u32| (n >> level).max(1);
+            let whole = unpack((size(e.width), size(e.height)), &data);
+            return Some(within(whole, size(e.width), e.border >> level, e.original));
         }
         crate::tex::decode(&self.read(path)?).ok()
     }
@@ -468,44 +480,62 @@ impl Hd {
     /// A level's size and its pixels, for a processor to draw with: it would unpack a BC7 texel
     /// each time it reads one.
     pub fn unpacked(&self, level: u32) -> Option<(u32, u32, Vec<u8>)> {
-        let size = |n: u32, level: u32| (n >> level).max(1);
-        let from: usize = (0..level)
-            .map(|l| size(self.width, l).div_ceil(4) * size(self.height, l).div_ceil(4) * 16)
-            .sum::<u32>() as usize;
-        let (across, down) = (size(self.width, level), size(self.height, level));
-        let wide = across.next_multiple_of(4) as usize;
-        let mut whole = vec![0; wide * down.next_multiple_of(4) as usize * 4];
-        let blocks = self.data.get(from..)?.as_chunks::<16>().0.iter();
-        let count = (across.div_ceil(4) * down.div_ceil(4)) as usize;
-        for (i, block) in blocks.take(count).enumerate() {
-            let (x, y) = (i % (wide / 4) * 4, i / (wide / 4) * 4);
-            bcdec_rs::bc7(block, &mut whole[(y * wide + x) * 4..], wide * 4);
-        }
-        let row = across as usize * 4;
-        if wide == across as usize {
-            whole.truncate(row * down as usize);
-            return Some((across, down, whole));
-        }
-        let lines = whole.chunks_exact(wide * 4).take(down as usize);
-        let pixels = lines.flat_map(|line| &line[..row]).copied().collect();
-        Some((across, down, pixels))
+        let size = |n: u32| (n >> level).max(1);
+        let finer = (0..level).map(|l| Self::level_len(self.width, self.height, l));
+        let (across, down) = (size(self.width), size(self.height));
+        let data = self.data.get(finer.sum()..)?;
+        Some((across, down, unpack((across, down), data)))
+    }
+
+    /// The level as big as the original.
+    fn original_level(width: u32, border: u32, original: (u32, u32)) -> u32 {
+        ((width - 2 * border) / original.0).ilog2()
+    }
+
+    /// The bytes of a level's blocks.
+    fn level_len(width: u32, height: u32, level: u32) -> usize {
+        let blocks = |n: u32| (n >> level).max(1).div_ceil(4) as usize;
+        blocks(width) * blocks(height) * 16
     }
 
     fn shrunk(&self) -> Option<crate::tex::Rgba> {
-        let (w, h) = self.original;
-        let level = ((self.width - 2 * self.border) / w).ilog2();
+        let level = Self::original_level(self.width, self.border, self.original);
         let (across, _, whole) = self.unpacked(level)?;
-        let wide = across as usize;
-        let edge = (self.border >> level) as usize;
-        let pixels = (edge..edge + h as usize)
-            .flat_map(|y| &whole[(y * wide + edge) * 4..][..w as usize * 4])
-            .copied()
-            .collect();
-        Some(crate::tex::Rgba {
-            width: w,
-            height: h,
-            pixels,
-        })
+        Some(within(whole, across, self.border >> level, self.original))
+    }
+}
+
+/// The pixels of a picture's BC7 blocks.
+fn unpack((across, down): (u32, u32), data: &[u8]) -> Vec<u8> {
+    let wide = across.next_multiple_of(4) as usize;
+    let mut whole = vec![0; wide * down.next_multiple_of(4) as usize * 4];
+    let count = (across.div_ceil(4) * down.div_ceil(4)) as usize;
+    let blocks = data.as_chunks::<16>().0.iter();
+    for (i, block) in blocks.take(count).enumerate() {
+        let (x, y) = (i % (wide / 4) * 4, i / (wide / 4) * 4);
+        bcdec_rs::bc7(block, &mut whole[(y * wide + x) * 4..], wide * 4);
+    }
+    let row = across as usize * 4;
+    if wide != across as usize {
+        for y in 1..down as usize {
+            whole.copy_within(y * wide * 4..y * wide * 4 + row, y * row);
+        }
+    }
+    whole.truncate(row * down as usize);
+    whole
+}
+
+/// The picture inside its border of `edge` texels.
+fn within(whole: Vec<u8>, across: u32, edge: u32, (width, height): (u32, u32)) -> crate::tex::Rgba {
+    let (wide, edge) = (across as usize, edge as usize);
+    let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+    for y in edge..edge + height as usize {
+        pixels.extend_from_slice(&whole[(y * wide + edge) * 4..][..width as usize * 4]);
+    }
+    crate::tex::Rgba {
+        width,
+        height,
+        pixels,
     }
 }
 
