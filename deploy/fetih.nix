@@ -1,5 +1,6 @@
 # The game server, the website and their backups. What isn't in this repo is in /var/lib/fetih:
 #   fetih.db     accounts and heroes
+#   log.db       what happened, for some months; not backed up
 #   pack/        `build/pack`, sent by deploy.sh
 #   web-art/     `assets/game/web`, sent by deploy.sh
 #   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket

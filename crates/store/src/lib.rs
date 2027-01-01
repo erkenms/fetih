@@ -1,3 +1,5 @@
+pub mod log;
+
 use std::path::Path;
 use std::time::Duration;
 
@@ -485,6 +487,12 @@ pub fn authenticate(
         return Ok(Err("banned"));
     }
     Ok(Ok(id))
+}
+
+/// The account of `email`, if it has one.
+pub fn account(c: &Connection, email: &str) -> Result<Option<i64>> {
+    let sql = "SELECT id FROM account WHERE email = ?";
+    Ok(c.query_row(sql, [email], |r| r.get(0)).optional()?)
 }
 
 /// Makes an account; none if `email` has one.

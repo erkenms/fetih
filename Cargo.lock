@@ -3399,6 +3399,7 @@ dependencies = [
  "password-hash",
  "postcard",
  "rusqlite",
+ "serde_json",
  "sha2",
 ]
 
