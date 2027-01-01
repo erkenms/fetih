@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
 use bytemuck::{Pod, Zeroable};
-use glam::{IVec2, Vec2};
+use glam::{IVec2, Vec2, Vec4, Vec4Swizzles};
 use tq::Vfs;
 use wgpu::util::DeviceExt;
 
@@ -208,6 +208,20 @@ pub struct RoleMesh {
     pub indices: Vec<u32>,
     pub batches: Vec<Batch>,
     pub shadow_bounds: Option<(Vec2, Vec2)>,
+    /// A box round all its vertices but the shadow's, also those of no triangle.
+    pub around: (Vec2, Vec2),
+    /// The box round its triangles but the shadow's, once asked for.
+    close: OnceLock<Option<(Vec2, Vec2)>>,
+}
+
+/// The least and the greatest place of `vertices` on the screen, all numbers of one at once.
+pub fn around(vertices: &[Vertex]) -> (Vec2, Vec2) {
+    let (mut min, mut max) = (Vec4::INFINITY, Vec4::NEG_INFINITY);
+    for v in vertices {
+        let at = Vec4::new(v.pos[0], v.pos[1], v.pos[2], v.uv[0]);
+        (min, max) = (min.min(at), max.max(at));
+    }
+    (min.xy(), max.xy())
 }
 
 impl RoleMesh {
@@ -216,6 +230,18 @@ impl RoleMesh {
         self.indices.clear();
         self.batches.clear();
         self.shadow_bounds = None;
+        self.close = OnceLock::new();
+    }
+
+    /// The box round its triangles but the shadow's, if it has any.
+    pub fn close_box(&self) -> Option<(Vec2, Vec2)> {
+        *self.close.get_or_init(|| {
+            let corners = self.lit().flatten().flatten().map(|&i| {
+                let [x, y, _] = self.vertices[i as usize].pos;
+                (Vec2::new(x, y), Vec2::new(x, y))
+            });
+            corners.reduce(|(min, max), (p, _)| (min.min(p), max.max(p)))
+        })
     }
 
     /// Ends a batch: the indices from `first` on.
@@ -239,10 +265,19 @@ impl RoleMesh {
     }
 }
 
+/// `mesh`, emptied to be built again, or a new one where the mouse may still ask for the old.
+pub fn anew(mesh: &mut Arc<RoleMesh>) -> &mut RoleMesh {
+    if Arc::get_mut(mesh).is_none() {
+        *mesh = Arc::default();
+    }
+    let mesh = Arc::get_mut(mesh).expect("nobody else has it");
+    mesh.clear();
+    mesh
+}
+
 #[derive(Default)]
 pub struct MonsterMesh {
-    pub mesh: RoleMesh,
-    pub hull: crate::role::Hull,
+    pub mesh: Arc<RoleMesh>,
     pub min: Vec2,
     pub max: Vec2,
     first: Option<u32>,
@@ -920,14 +955,13 @@ impl Frame {
     }
 
     pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {
-        let mesh = std::mem::take(&mut self.monsters[slot].mesh);
+        let mesh = Arc::clone(&self.monsters[slot].mesh);
         let first = self.monsters[slot].first;
         if first.is_some() {
             self.reused_indices += mesh.indices.len();
         }
         let first = self.mesh(&mesh, first, at, depth);
-        let m = &mut self.monsters[slot];
-        (m.mesh, m.first) = (mesh, Some(first));
+        self.monsters[slot].first = Some(first);
     }
 }
 
@@ -968,7 +1002,7 @@ fn clipped_effect_keeps_texture_aligned_at_the_wall() {
 fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
     let mut frame = Frame::default();
     frame.monsters.push(MonsterMesh::default());
-    let mesh = &mut frame.monsters[0].mesh;
+    let mesh = Arc::get_mut(&mut frame.monsters[0].mesh).unwrap();
     mesh.vertices = vec![Vertex::zeroed(); 3];
     mesh.indices = vec![0, 1, 2];
     mesh.batches.push(Batch {

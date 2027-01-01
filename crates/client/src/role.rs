@@ -8,7 +8,7 @@ use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part, PathTable};
 
-use crate::gfx::{Graphics, RoleMesh, Vertex};
+use crate::gfx::{Graphics, RoleMesh, Vertex, anew, around};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
@@ -468,9 +468,9 @@ pub struct Model {
     pub drawn: bool,
     /// Drawn lift of the rider during the last `build` call (for aligning weapon effects).
     last_rider_lift: f32,
-    /// Skinned ahead for the next draw: where it stands, its triangles, and the mesh.
-    pub ready: Option<(Vec2, Hull)>,
-    pub mesh: RoleMesh,
+    /// Where it stands in `mesh`, if that was skinned ahead for the next draw.
+    pub ready: Option<Vec2>,
+    pub mesh: Arc<RoleMesh>,
     /// How the body was last built, and the time before.
     seen: [Drawn; 2],
     /// How it was as the fade it is in began.
@@ -1675,6 +1675,13 @@ impl Model {
         }
     }
 
+    /// `build` into its own mesh.
+    pub fn rebuild(&mut self, pose: &Pose, look: &Graphics) {
+        let mut mesh = std::mem::take(&mut self.mesh);
+        self.build(pose, look, anew(&mut mesh));
+        self.mesh = mesh;
+    }
+
     /// Skins the model as `pose` has it into world-pixel vertices around its feet.
     pub fn build(&mut self, pose: &Pose, look: &Graphics, out: &mut RoleMesh) {
         let mut room = std::mem::take(&mut self.room);
@@ -2400,13 +2407,10 @@ impl Model {
                 );
             }
             if shadow && look.soft_shadows > 0.0 && first_vertex < out.vertices.len() {
-                let (mut lo, mut hi) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
-                for v in &out.vertices[first_vertex..] {
-                    let p = Vec2::new(v.pos[0], v.pos[1]);
-                    lo = lo.min(p);
-                    hi = hi.max(p);
-                }
-                out.shadow_bounds = Some((lo, hi));
+                out.shadow_bounds = Some(around(&out.vertices[first_vertex..]));
+            }
+            if !shadow {
+                out.around = around(&out.vertices[first_vertex..]);
             }
         }
         (self.marks, self.held_marks) = (marks, held_marks);
@@ -4626,28 +4630,36 @@ impl Pose {
     }
 }
 
-/// A role's drawn triangles with their 2D bounding box for fast mouse picking.
+/// A role's drawn triangles for mouse picking.
 #[derive(Clone, Default)]
 pub struct Hull {
     offset: Vec2,
-    min: Vec2,
-    max: Vec2,
-    tris: std::sync::Arc<Vec<[Vec2; 3]>>,
+    mesh: Option<Arc<RoleMesh>>,
 }
 
+impl From<Arc<RoleMesh>> for Hull {
+    fn from(mesh: Arc<RoleMesh>) -> Self {
+        Self {
+            offset: Vec2::ZERO,
+            mesh: Some(mesh),
+        }
+    }
+}
+
+#[cfg(test)]
 impl From<Vec<[Vec2; 3]>> for Hull {
     fn from(tris: Vec<[Vec2; 3]>) -> Self {
-        let (mut min, mut max) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
-        for [a, b, c] in &tris {
-            min = min.min(a.min(*b).min(*c));
-            max = max.max(a.max(*b).max(*c));
-        }
-        Self {
-            min,
-            max,
-            offset: Vec2::ZERO,
-            tris: tris.into(),
-        }
+        let mut mesh = RoleMesh::default();
+        mesh.vertices
+            .extend(tris.as_flattened().iter().map(|p| Vertex {
+                pos: [p.x, p.y, 0.0],
+                uv: [0.0; 2],
+                color: [1.0; 4],
+            }));
+        mesh.indices.extend(0..mesh.vertices.len() as u32);
+        mesh.close("", 0, true, false);
+        mesh.around = around(&mesh.vertices);
+        Arc::new(mesh).into()
     }
 }
 
@@ -4658,8 +4670,8 @@ impl Hull {
 
     /// The box round the figure, if it is drawn.
     pub fn bounds(&self) -> Option<(Vec2, Vec2)> {
-        let (min, max) = (self.min + self.offset, self.max + self.offset);
-        (!self.tris.is_empty()).then_some((min, max))
+        let (min, max) = self.mesh.as_ref()?.close_box()?;
+        Some((min + self.offset, max + self.offset))
     }
 
     pub fn at(&self, offset: Vec2) -> Self {
@@ -4672,11 +4684,14 @@ impl Hull {
     /// Whether a world point falls in the box around the figure, and if so whether on the
     /// figure itself: the mouse needn't find the mesh between legs or arms.
     pub fn reach(&self, p: Vec2) -> Option<bool> {
-        let p = p - self.offset;
-        if !(p.cmpge(self.min).all() && p.cmple(self.max).all()) || self.tris.is_empty() {
+        let (mesh, p) = (self.mesh.as_ref()?, p - self.offset);
+        let within = |(min, max): (Vec2, Vec2)| p.cmpge(min).all() && p.cmple(max).all();
+        if !within(mesh.around) || !mesh.close_box().is_some_and(within) {
             return None;
         }
-        Some(self.tris.iter().any(|&[a, b, c]| {
+        let at = |i: u32| Vec3::from(mesh.vertices[i as usize].pos).truncate();
+        Some(mesh.lit().flatten().any(|t| {
+            let [a, b, c] = t.map(at);
             let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
             let sides = [side(a, b), side(b, c), side(c, a)];
             sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
@@ -4685,11 +4700,9 @@ impl Hull {
 
     /// How far a world point is from the box around the figure, endless if it isn't drawn.
     pub fn distance(&self, p: Vec2) -> f32 {
-        if self.tris.is_empty() {
-            return f32::INFINITY;
-        }
         let q = p - self.offset;
-        q.distance(q.max(self.min).min(self.max))
+        let close = self.mesh.as_ref().and_then(|mesh| mesh.close_box());
+        close.map_or(f32::INFINITY, |(min, max)| q.distance(q.max(min).min(max)))
     }
 }
 

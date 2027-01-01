@@ -5647,6 +5647,8 @@ impl Game {
                 continue;
             }
             let mut pose = m.pose(now, &self.vfs, &self.db);
+            // Every hull is let go before its mesh is built again, and comes back as that is drawn.
+            m.set_hull(role::Hull::default());
             let at = w.world_to_cell(m.pos);
             let key = (
                 m.kind.npc,
@@ -5696,6 +5698,7 @@ impl Game {
         for (i, p) in self.online.peers.iter_mut().enumerate() {
             p.model.ready = None;
             if in_view(p.hero.pos) {
+                p.hull.clear();
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
                 let (model, pose) = p.hero.draw_pose(now, &mut p.model, &self.db, w);
                 peer_indices.push(i);
@@ -5707,6 +5710,7 @@ impl Game {
         for (i, n) in self.online.npcs.iter_mut().enumerate() {
             n.model.ready = None;
             if in_view(n.pos) {
+                n.hull.clear();
                 roles.push((n.cell, Role::Npc(i)));
                 let pose = n.pose(now, &self.db);
                 npc_indices.push(i);
@@ -5719,11 +5723,8 @@ impl Game {
                 build_monster(model, pose, &look, monster);
                 return;
             }
-            let mut mesh = std::mem::take(&mut model.mesh);
-            mesh.clear();
-            model.build(pose, &look, &mut mesh);
-            model.ready = Some((pose.feet, hull(&mesh)));
-            model.mesh = mesh;
+            model.rebuild(pose, &look);
+            model.ready = Some(pose.feet);
         });
         let mut peer_poses: Vec<Option<Pose>> =
             std::iter::repeat_with(|| None).take(peer_count).collect();
@@ -6412,6 +6413,7 @@ impl Game {
             let ground = n.ground;
             if let Some((carpet, pos, hull)) = &mut n.carpet {
                 let pose = Pose::still(*pos, ground, 225.0, (role::NPC_STANDBY, 0.0));
+                hull.clear();
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
         }
@@ -6686,16 +6688,16 @@ impl Game {
                             }
                             _ => hero.draw_pose(now, model, &self.db, w),
                         };
+                        hull_out.clear();
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
-                            hull_out.clear();
                             draw_model_alpha(model, &pose, gfx, f, 0.45, sunlit)
                         } else {
                             let alpha = if effects.protected { 0.7 } else { 1.0 };
                             let tint = [1.0, 1.0, 1.0, alpha * shown];
                             let (layer, built) =
-                                draw_model_with(model, &pose, gfx, f, tint, sunlit, true);
+                                draw_model_with(model, &pose, gfx, f, tint, sunlit);
                             *hull_out = built;
                             layer
                         };
@@ -6776,7 +6778,7 @@ impl Game {
                         let pos = m.drawn_at(now);
                         let layer = gfx::ground_depth(pos, m.lift);
                         let model = &f.monsters[slot];
-                        m.set_hull(model.hull.at(pos));
+                        m.set_hull(role::Hull::from(Arc::clone(&model.mesh)).at(pos));
                         let pad = Vec2::new(1.0, 0.5) * (look.soft_shadows * gfx::SHADOW_RADIUS);
                         if (model.max + pos + pad).cmpge(view_min).all()
                             && (model.min + pos - pad).cmple(view_max).all()
@@ -8574,17 +8576,8 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Baking {
 }
 
 fn build_monster(model: &mut Model, pose: &Pose, look: &gfx::Graphics, out: &mut gfx::MonsterMesh) {
-    let mesh = &mut out.mesh;
-    mesh.clear();
-    model.build(pose, look, mesh);
-    out.hull = hull(mesh);
-    out.min = Vec2::splat(f32::INFINITY);
-    out.max = Vec2::splat(f32::NEG_INFINITY);
-    for v in &mesh.vertices {
-        let p = Vec2::new(v.pos[0], v.pos[1]);
-        out.min = out.min.min(p);
-        out.max = out.max.max(p);
-    }
+    model.build(pose, look, gfx::anew(&mut out.mesh));
+    (out.min, out.max) = gfx::around(&out.mesh.vertices);
 }
 
 /// Does each job, many at once when there are enough to be worth it.
@@ -8600,16 +8593,6 @@ fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
     }
     #[cfg(target_arch = "wasm32")]
     jobs.iter_mut().for_each(work);
-}
-
-/// Picking triangles in the same space as the mesh.
-fn hull(f: &gfx::RoleMesh) -> role::Hull {
-    let at = |i: u32| Vec3::from(f.vertices[i as usize].pos).truncate();
-    let mut tris = Vec::with_capacity(f.indices.len() / 3);
-    for batch in f.lit() {
-        tris.extend(batch.iter().map(|&[a, b, c]| [at(a), at(b), at(c)]));
-    }
-    tris.into()
 }
 
 fn draw_status(
@@ -9011,7 +8994,7 @@ fn draw_combo(
         let shadow = matches!(still, Still::Shadow(_));
         let trail = matches!(still, Still::Trail);
         let from = f.marks();
-        draw_model_with(model, pose, gfx, f, tint, shadow, false);
+        draw_model_with(model, pose, gfx, f, tint, shadow);
         if shadow || trail {
             // The way it came never covers the one who runs.
             let back = if trail { 400.0 } else { 0.0 };
@@ -9027,46 +9010,36 @@ fn draw_model_with(
     f: &mut Frame,
     tint: [f32; 4],
     keep_shadow: bool,
-    need_hull: bool,
 ) -> (f32, role::Hull) {
-    let ready = model.ready.take_if(|(feet, _)| *feet == pose.feet);
-    let ahead = ready.is_some();
-    if ahead {
-        std::mem::swap(&mut f.role, &mut model.mesh);
-    } else {
-        let look = *gfx.look();
-        model.build(pose, &look, &mut f.role);
+    if model.ready.take_if(|feet| *feet == pose.feet).is_none() {
+        model.rebuild(pose, gfx.look());
     }
-    if !keep_shadow {
-        f.role.batches.retain(|b| !b.shadow);
-        f.role.shadow_bounds = None;
-    }
-    if tint != [1.0; 4] {
-        for b in &mut f.role.batches {
-            if !b.shadow {
-                b.opaque = 0;
+    if !keep_shadow || tint != [1.0; 4] {
+        let mesh = Arc::get_mut(&mut model.mesh).expect("built for this");
+        if !keep_shadow {
+            mesh.batches.retain(|b| !b.shadow);
+            mesh.shadow_bounds = None;
+        }
+        if tint != [1.0; 4] {
+            for b in &mut mesh.batches {
+                if !b.shadow {
+                    b.opaque = 0;
+                }
+            }
+            for v in &mut mesh.vertices {
+                for (c, t) in v.color.iter_mut().zip(tint) {
+                    *c *= t;
+                }
             }
         }
-        for v in &mut f.role.vertices {
-            for (c, t) in v.color.iter_mut().zip(tint) {
-                *c *= t;
-            }
-        }
     }
-    let h = match ready {
-        Some((_, hull)) => hull,
-        None if need_hull => hull(&f.role),
-        None => role::Hull::default(),
-    };
-    for b in &f.role.batches {
+    let mesh = &model.mesh;
+    for b in &mesh.batches {
         gfx.texture_size(&b.texture);
     }
     let depth = gfx::ground_depth(pose.feet, pose.lift);
-    f.take_role(depth);
-    if ahead {
-        std::mem::swap(&mut f.role, &mut model.mesh);
-    }
-    (depth, h)
+    f.figure(mesh, depth);
+    (depth, Arc::clone(mesh).into())
 }
 
 fn draw_model_hull(
@@ -9075,7 +9048,7 @@ fn draw_model_hull(
     gfx: &mut Gfx,
     f: &mut Frame,
 ) -> (f32, role::Hull) {
-    draw_model_with(model, pose, gfx, f, [1.0; 4], true, true)
+    draw_model_with(model, pose, gfx, f, [1.0; 4], true)
 }
 
 fn draw_model_alpha(
@@ -9086,16 +9059,7 @@ fn draw_model_alpha(
     alpha: f32,
     keep_shadow: bool,
 ) -> f32 {
-    draw_model_with(
-        model,
-        pose,
-        gfx,
-        f,
-        [1.0, 1.0, 1.0, alpha],
-        keep_shadow,
-        false,
-    )
-    .0
+    draw_model_with(model, pose, gfx, f, [1.0, 1.0, 1.0, alpha], keep_shadow).0
 }
 
 fn draw_role_effects(
