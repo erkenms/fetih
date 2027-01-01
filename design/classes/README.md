@@ -6,16 +6,16 @@ Each class has its own page here. The body is the same for all (`../systems/hero
 
 | Class | Range | The question for the player | You use | State |
 |---|---|---|---|---|
-| [Trojan](trojan.md) | Close | How long can you stay in the fight? | Your own HP | Built |
-| [Warrior](warrior.md) | Close | Where do you stand, and when do you block? | The blow of the enemy | Built |
-| [Archer](archer.md), bow | Far | How far away are you? | Distance | Built |
-| [Archer](archer.md), knives | Middle | Where are your knives? | The line between you and the knives | Built |
-| [Ninja](ninja.md) | Close | Which enemy do you attack, and how do you get out? | The way back | Built |
-| [Monk](monk.md) | Close | Where do you put your enemies? | The enemies themselves | Built |
-| [Pirate](pirate.md) | Both | What did you prepare? | The kegs that you put down | Built |
-| [Taoist](taoist.md), fire | Far | When do you stop adding flames? | Time | Built |
-| [Taoist](taoist.md), water | Far | Where do you put the water? | The ground | Built |
-| [Trojan](trojan.md), daggers | Close | Whose back can you see? | Your daggers on the ground | Built |
+| <!-- icon kind/blade -->[Trojan](trojan.md) | Close | How long can you stay in the fight? | Your own HP | Built |
+| <!-- icon kind/glaive -->[Warrior](warrior.md) | Close | Where do you stand, and when do you block? | The blow of the enemy | Built |
+| <!-- icon kind/bow -->[Archer](archer.md), bow | Far | How far away are you? | Distance | Built |
+| <!-- icon kind/throwing_knife -->[Archer](archer.md), knives | Middle | Where are your knives? | The line between you and the knives | Built |
+| <!-- icon kind/katana -->[Ninja](ninja.md) | Close | Which enemy do you attack, and how do you get out? | The way back | Built |
+| <!-- icon kind/prayer_beads -->[Monk](monk.md) | Close | Where do you put your enemies? | The enemies themselves | Built |
+| <!-- icon kind/pistol -->[Pirate](pirate.md) | Both | What did you prepare? | The kegs that you put down | Built |
+| <!-- icon skill/fire_meteor -->[Taoist](taoist.md), fire | Far | When do you stop adding flames? | Time | Built |
+| <!-- icon skill/healing_rain -->[Taoist](taoist.md), water | Far | Where do you put the water? | The ground | Built |
+| <!-- icon kind/dagger -->[Trojan](trojan.md), daggers | Close | Whose back can you see? | Your daggers on the ground | Built |
 
 ## The gear of each class at level 1
 
@@ -25,12 +25,12 @@ For a higher level, multiply by 1 + (level - 1) / 100. Grades and pluses add mor
 |---|---|---|---:|---:|---:|---:|---:|
 | Trojan | Blade | Two of them from 40 | 27 | | 2 | 12 / 6 | 6 / 1 |
 | Warrior | Glaive | Two-handed | 40 | | 3 | 12 / 5 | 7 / 1 |
-| Archer | Bow | Two-handed | 28 | | far | 8 / 6 | 4 / 1 |
+| Archer | <!-- icon kind/bow -->Bow | Two-handed | 28 | | far | 8 / 6 | 4 / 1 |
 | Archer | Throwing knife | One | 22 | | far | 8 / 6 | 4 / 1 |
-| Ninja | Katana | Two of them | 21 | | 2 | 10 / 5 | 5 / 1 |
-| Monk | Prayer beads | Two of them from 40 | 26 | | 1 | 11 / 6 | 7 / 1 |
-| Pirate | Rapier | One, and a pistol (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
-| Taoist | Backsword | One | 14 | 32 | 2 | 6 / 7, 6 magic attack | 4 / 2, 8 magic attack |
+| Ninja | <!-- icon kind/katana -->Katana | Two of them | 21 | | 2 | 10 / 5 | 5 / 1 |
+| Monk | <!-- icon kind/prayer_beads -->Prayer beads | Two of them from 40 | 26 | | 1 | 11 / 6 | 7 / 1 |
+| Pirate | <!-- icon kind/rapier -->Rapier | One, and a pistol (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
+| Taoist | <!-- icon kind/backsword -->Backsword | One | 14 | 32 | 2 | 6 / 7, 6 magic attack | 4 / 2, 8 magic attack |
 
 ## The full numbers in plain gear
 

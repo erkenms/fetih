@@ -33,11 +33,11 @@ A player comes back because the world is good. The game never tells a player wha
 
 | | Each day | Time | Only this gives |
 |---|---|---|---|
-| Hunting | The captain's jar, 300 souls from level 40 | 30 min | Experience, silver, meteors |
-| Tower | 3 new floors | 8 min | Power that you keep forever, floor by floor |
-| Arena | Until 5 wins | During the other things | Honor, for looks that nobody sells |
-| Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A better steed |
-| Forge | Use what you found | 2 min | Better gear |
+| <!-- icon menu_quest -->Hunting | The captain's jar, 300 souls from level 40 | 30 min | Experience, silver, meteors |
+| <!-- icon node_orb_01 -->Tower | 3 new floors | 8 min | Power that you keep forever, floor by floor |
+| <!-- icon menu_arena -->Arena | Until 5 wins | During the other things | Honor, for looks that nobody sells |
+| <!-- icon item/Saddle -->Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A better steed |
+| <!-- icon item/Meteor -->Forge | Use what you found | 2 min | Better gear |
 
 - The Quest window shows what is left for today, and the way to each.
 - The first 40 minutes give 70-80% of what a day can give.

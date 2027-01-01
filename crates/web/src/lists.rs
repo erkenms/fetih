@@ -151,17 +151,53 @@ impl<'a> Lists<'a> {
         })
     }
 
-    /// Every name of an item, with its picture and place in the guide.
-    pub fn item_names(&self) -> HashMap<&'static str, (String, String)> {
-        let pages = KINDS.iter().flat_map(|(_, pages)| pages.iter());
-        pages
-            .flat_map(|kinds| kinds.iter().map(|kind| (kinds[0], *kind)))
-            .flat_map(|(page, kind)| self.items(kind).into_iter().map(move |i| (page, i)))
-            .map(|(page, item)| {
-                let link = format!("/guide/{}#i{}", address(page), item.id);
-                (bare(item), (format!("/item/{}.png", item.id), link))
-            })
-            .collect()
+    /// Every name of an item, with its picture and place in the guide, and every name of a kind
+    /// of gear in small letters, as a text writes it.
+    pub fn item_names(&self) -> HashMap<String, (String, String)> {
+        let mut names = HashMap::new();
+        for kinds in KINDS.iter().flat_map(|(_, pages)| pages.iter()) {
+            let page = format!("/guide/{}", address(kinds[0]));
+            for kind in *kinds {
+                for item in self.items(kind) {
+                    let place = (
+                        format!("/item/{}.png", item.id),
+                        format!("{page}#i{}", item.id),
+                    );
+                    names.insert(bare(item).to_owned(), place);
+                }
+                if let Some(picture) = self.icon(&format!("kind/{kind}"))
+                    && self.data.gear.contains_key(*kind)
+                {
+                    let link = match kinds.len() {
+                        1 => page.clone(),
+                        _ => format!("{page}#{kind}"),
+                    };
+                    names.insert(self.kind_name(kind).to_lowercase(), (picture, link));
+                }
+            }
+        }
+        names
+    }
+
+    /// The address of a picture for the eye to find a line by: of an item by its English
+    /// name, a skill by its key, a kind's middle item, or of the game's windows.
+    pub fn icon(&self, name: &str) -> Option<String> {
+        let item = |i: &Item| format!("/item/{}.png", i.id);
+        match name.split_once('/') {
+            Some(("item", name)) => {
+                let mut items = data::of(data::Lang::En).all_items();
+                items.find(|i| i.name == name).map(item)
+            }
+            Some(("kind", kind)) => {
+                let items = self.items(kind);
+                items.get(items.len() / 2).copied().map(item)
+            }
+            Some(("skill", key)) => {
+                let skill = self.data.skills.get(key)?;
+                Some(format!("/skill/{}.png", skill.kind))
+            }
+            _ => Some(format!("/icon/{name}.png")),
+        }
     }
 
     /// The items of `kind`, the lowest first, without their finer grades.
@@ -214,12 +250,11 @@ impl<'a> Lists<'a> {
                     blocks.push(self.kind(kind));
                 }
                 let names: Vec<_> = kinds.iter().map(|k| self.kind_name(k)).collect();
-                let items = self.items(kinds[0]);
                 Page {
                     part,
                     slug: address(kinds[0]),
                     title: names.join(", "),
-                    picture: (items.get(items.len() / 2)).map(|i| format!("/item/{}.png", i.id)),
+                    picture: self.icon(&format!("kind/{}", kinds[0])),
                     blocks,
                 }
             })
@@ -497,18 +532,42 @@ impl<'a> Lists<'a> {
 
     /// The pages of the world: its monsters, its people, its shops, and what a hero can become.
     pub fn others(&self) -> Vec<Page> {
-        let page = |part, slug: &str, word, blocks| Page {
+        let page = |part, slug: &str, word, icon, blocks| Page {
             part,
             slug: slug.to_owned(),
             title: self.word(word).to_owned(),
-            picture: None,
+            picture: self.icon(icon),
             blocks,
         };
         let mut pages = vec![
-            page("guide_game", "levels", "guide_levels", vec![self.levels()]),
-            page("guide_game", "passives", "guide_passives", self.passives()),
-            page("guide_world", "bestiary", "guide_monsters", self.monsters()),
-            page("guide_world", "people", "guide_people", self.people()),
+            page(
+                "guide_game",
+                "levels",
+                "guide_levels",
+                "round_plus",
+                vec![self.levels()],
+            ),
+            page(
+                "guide_game",
+                "passives",
+                "guide_passives",
+                "tab_tree_on",
+                self.passives(),
+            ),
+            page(
+                "guide_world",
+                "bestiary",
+                "guide_monsters",
+                "blacklist",
+                self.monsters(),
+            ),
+            page(
+                "guide_world",
+                "people",
+                "guide_people",
+                "menu_status",
+                self.people(),
+            ),
         ];
         for (id, map) in self.maps() {
             let mut blocks = Vec::new();
@@ -527,7 +586,7 @@ impl<'a> Lists<'a> {
                     part: "guide_goods",
                     slug: format!("shops-{}", address(&map.key)),
                     title: self.word("guide_shops_of").replace("%s", &map.name),
-                    picture: None,
+                    picture: self.icon("silver"),
                     blocks,
                 });
             }

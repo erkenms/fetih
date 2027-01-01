@@ -23,11 +23,11 @@ From level 10 on, a price is a part of the silver that you earn in the five leve
 
 | Piece | Part |
 |---|---:|
-| Two-handed weapon, bow | 14% |
+| <!-- icon kind/glaive -->Two-handed weapon, bow | 14% |
 | Backsword | 12% |
-| Armor | 10% |
-| One-handed weapon, shield | 7% |
-| Hat, jewelry, boots | 5.5% |
+| <!-- icon kind/warrior_armor -->Armor | 10% |
+| <!-- icon kind/blade -->One-handed weapon, shield | 7% |
+| <!-- icon kind/necklace -->Hat, jewelry, boots | 5.5% |
 
 | Level | Silver from five levels | One-handed weapon | Two-handed weapon | Armor | Hat, ring, boots |
 |---:|---:|---:|---:|---:|---:|
@@ -52,12 +52,12 @@ A potion that heals all of your HP costs about as much silver as one kill at tha
 
 | Who | Sells | Price |
 |---|---|---|
-| Pharmacist of each city | Potions, scrolls to the cities | 5-170, scrolls 100 |
-| Pharmacist of the market | The three best potions, two fireworks | |
+| <!-- icon kind/potion -->Pharmacist of each city | Potions, scrolls to the cities | 5-170, scrolls 100 |
+| <!-- icon kind/potion -->Pharmacist of the market | The three best potions, two fireworks | |
 | Storekeeper of each city | Seven hair dyes | 200 |
-| Florist | Flowers, presents | Up to 299,700 |
-| Stable, trainer | Steeds | 5,000 |
-| WisdomSage, in the market | All skill points back | A Dragon Ball |
+| <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
+| <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |
+| <!-- icon tab_tree_on -->WisdomSage, in the market | All skill points back | A Dragon Ball |
 
 - You cannot buy garments and weapon looks with silver. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
 - Put the mouse on a look or a dye to see your own hero with it.

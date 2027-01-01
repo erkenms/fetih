@@ -62,7 +62,7 @@ Market'teki RüzgarUsta her seviyeden karaktere, istendiği kadar çalışır. *
 |---|---|---|
 | Meteor | Üstündekinin seviyesini; giyebileceğin ya da meteorların yettiği en yükseğe kadar | Aşağıda |
 | EjderTopu | Üstündekinin kalitesini | Rafine 1, yekta 1, elit 2, süper 3 |
-| İkinci bir parça ya da taş | Artıyı | Aşağıda |
+| <!-- icon item/+1Stone -->İkinci bir parça ya da taş | Artıyı | Aşağıda |
 
 121\. seviyenin üstündeki ekipman yalnızca buradan çıkar. Kırbaç da EjderTopu alır.
 
@@ -106,9 +106,9 @@ A seviyesinden B seviyesine **meteor**: (B x (40 + B) - A x (40 + A)) / 400, yuk
 | Bağlı | Neden |
 |---|---|
 | Yeni bir karakterin başladıkları | Yoksa yeni karakterler yalnızca bunları satmak için açılırdı |
-| İtibarla alınan görünümler | İtibar satın alınamaz |
-| Eyerler ve karşılığında verilen binekler | Günün avı kişinin kendisinindir |
-| Eğitimcinin verdiği kırbaç | Bir işin ödülü |
+| <!-- icon menu_arena -->İtibarla alınan görünümler | İtibar satın alınamaz |
+| <!-- icon item/Saddle -->Eyerler ve karşılığında verilen binekler | Günün avı kişinin kendisinindir |
+| <!-- icon item/RidingCrop -->Eğitimcinin verdiği kırbaç | Bir işin ödülü |
 
 Bağlı bir parçayla birleştirilen parça da bağlı olur. Yükseltmek kendi başına hiçbir şeyi bağlamaz.
 

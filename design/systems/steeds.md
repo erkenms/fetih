@@ -36,7 +36,7 @@ A steed from a shop (5,000 silver) is +0, so it gives only its color. The time t
 | Who sees the thief | Only you. The small map shows a light every 8 seconds |
 | Hiding | The thief hides at least 22 cells away. After you find the thief, it hides again if you are 20 cells away for 5 seconds |
 | Defense | The thief throws a net in your way. It slows you for 2 seconds |
-| Reward | **Always a saddle.** The officer gives you a +1 steed of a random common color for it. Both are bound |
+| <!-- icon item/Saddle -->Reward | **Always a saddle.** The officer gives you a +1 steed of a random common color for it. Both are bound |
 
 ## The rope
 
@@ -65,8 +65,8 @@ Every hero has these skills from the start.
 | From level | 30 |
 | Who gives it | The MountTrainer of Twin City, if you do not have one |
 | For | Five horses that ran away to the Wind Plain |
-| What you get | A normal riding crop, bound. No shop sells it |
-| A better grade | With Dragon Balls (`gear.md`) |
+| <!-- icon item/RidingCrop -->What you get | A normal riding crop, bound. No shop sells it |
+| <!-- icon item/DragonBall -->A better grade | With Dragon Balls (`gear.md`) |
 
 ## Want
 

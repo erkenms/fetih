@@ -4,19 +4,19 @@
 
 | It comes from | See |
 |---|---|
-| Purses from bandits, robbers and their leaders | `loot.md` |
+| <!-- icon silver -->Purses from bandits, robbers and their leaders | `loot.md` |
 | Things from animals, sold to any shop | `loot.md` |
-| Gear that you sell to a shop | `shops.md` |
+| <!-- icon tab_equipment_on -->Gear that you sell to a shop | `shops.md` |
 | Other players | below |
 
 | It goes to | How much |
 |---|---|
-| Gear, potions, steeds, looks | `shops.md` |
-| The market | 5% of each sale at a booth |
-| The warehouse | 25,000 for each extra tab |
-| Broadcasts | 2,500, or 7,500 for the top place. One each minute |
-| Titles | Donations from 5,000 (`friends.md`) |
-| A player who kills you | 10-30% of the silver that you carry (`pk.md`) |
+| <!-- icon tab_equipment_on -->Gear, potions, steeds, looks | `shops.md` |
+| <!-- icon booth_sign -->The market | 5% of each sale at a booth |
+| <!-- icon save -->The warehouse | 25,000 for each extra tab |
+| <!-- icon broadcast_scroll -->Broadcasts | 2,500, or 7,500 for the top place. One each minute |
+| <!-- icon nob_infante32 -->Titles | Donations from 5,000 (`friends.md`) |
+| <!-- icon menu_pk -->A player who kills you | 10-30% of the silver that you carry (`pk.md`) |
 
 ## What you can trade
 
@@ -32,10 +32,10 @@ So you can sell a finished weapon. And if you find a +1 armor for another class,
 
 | Way | How it works |
 |---|---|
-| Trade window | You stand near the other player. When the window is open, there is no time limit |
-| Booth | In the market. You can offer up to 96 cells from your bag or your warehouse, with your own message. You stay at your flag, and you can hide the window |
-| Ground | Everybody can take what you drop |
-| Warehouse | 8 tabs. All heroes of an account share them |
+| <!-- icon menu_trade -->Trade window | You stand near the other player. When the window is open, there is no time limit |
+| <!-- icon booth_sign -->Booth | In the market. You can offer up to 96 cells from your bag or your warehouse, with your own message. You stay at your flag, and you can hide the window |
+| <!-- icon menu_items -->Ground | Everybody can take what you drop |
+| <!-- icon save -->Warehouse | 8 tabs. All heroes of an account share them |
 
 We sometimes change the size of an item. At your next login, the game tries its old place, then the first free place in the bag, and then the first warehouse tab with space. If there is no space, you cannot log in, but your items stay safe.
 

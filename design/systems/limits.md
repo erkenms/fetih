@@ -10,7 +10,7 @@ These are rules that you can notice in the game, but that the game does not expl
 | Your position | You can stand on any point, not only in the middle of a cell. This is true for steps, jumps, dashes, traps and blows. Monsters always stand on full cells, also after a throw |
 | A click very near your hero (less than a quarter of a cell) | You turn, but you do not walk |
 | A dash of less than 1 cell | It does not happen, and it costs nothing |
-| Lucky Time | 5% chance to double a blow, and 5% chance to avoid one |
+| <!-- icon card_lucky_knot -->Lucky Time | 5% chance to double a blow, and 5% chance to avoid one |
 | Thunder | If it kills a monster, you get 10% of your mana back |
 | ShieldBlock | In the first half second, it stops a full blow, and your next Dash stuns |
 | GapingWounds, on a king or in the tower | At most the damage of three blows. On other enemies, a percentage of their HP |
@@ -31,16 +31,16 @@ These are rules that you can notice in the game, but that the game does not expl
 | LastBreath, from the tree | Once every 3 minutes |
 | Cooldowns, from the tree | At most 60% shorter |
 | The bonus for carried silver, from the tree | You have all of it when you carry 1,500,000 silver |
-| Potions | They heal during 5 seconds. You can use the next one after 20 seconds |
+| <!-- icon kind/potion -->Potions | They heal during 5 seconds. You can use the next one after 20 seconds |
 | Controller buttons, just after a window opens or closes | They do nothing for a moment, so that you do not buy or jump by mistake |
 
 ## Hunting and loot
 
 | Rule | Number |
 |---|---|
-| The daily jar | One for an account, not one for each hero |
-| What monsters drop | Only a monster whose soul goes into your jar drops something. A boss always does |
-| Silver | One in four drops a purse. A boss drops as much as ten kills |
+| <!-- icon menu_quest -->The daily jar | One for an account, not one for each hero |
+| <!-- icon menu_items -->What monsters drop | Only a monster whose soul goes into your jar drops something. A boss always does |
+| <!-- icon silver -->Silver | One in four drops a purse. A boss drops as much as ten kills |
 | Refined, unique, elite, super | 1 in 70, 400, 1,800 and 20,000. Five times as often from aides, messengers and elites |
 | A piece with +1 | 1 in 40. Five times as often from aides, messengers and elites |
 | A boss | Always a piece of gear. 1 in 5 drops a plus stone, and 1 in 20 a gem |
@@ -57,10 +57,10 @@ These are rules that you can notice in the game, but that the game does not expl
 | After you stand up again | Nothing can hurt you for 5 seconds |
 | You leave the game during a fight | Your hero stays in the world for 10 seconds |
 | Another player kills you | You lose nothing below level 40. After a loss, you lose nothing more for 10 minutes (`pk.md`) |
-| PK points | One goes away every 6 minutes, and three in jail. A pirate gets only half |
-| You are off the steed | You can ride again after 60 seconds if an enemy threw you off, and after 5 seconds if you attacked |
-| Marriage | From level 20; a divorce costs 3 meteors |
-| Chat | One line each second, and up to eight at once |
+| <!-- icon menu_pk -->PK points | One goes away every 6 minutes, and three in jail. A pirate gets only half |
+| <!-- icon icon_skill7001 -->You are off the steed | You can ride again after 60 seconds if an enemy threw you off, and after 5 seconds if you attacked |
+| <!-- icon heart -->Marriage | From level 20; a divorce costs 3 meteors |
+| <!-- icon broadcast_scroll -->Chat | One line each second, and up to eight at once |
 | A message on the screen | It goes away after 2 minutes, and you see it again while the chat bar is open. If the same message comes again, it flashes for 3 seconds and makes no new line |
 | A moderator mutes you | No hero of your account can use chat, whisper, broadcast or a booth message. It takes 10 minutes, or another time up to a week (`trade.md`) |
 | A jump | It takes as long on the server as on your screen. This stops cheats |
@@ -80,8 +80,8 @@ These limits are for one internet address. One IPv6 network (/64) counts as one 
 
 | Rule | Number |
 |---|---|
-| Tower | From level 40. You get 3 floors a day, and at most 9 wait. Every tenth floor gives 3 HP, and every fiftieth gives 1 attack |
+| <!-- icon node_orb_01 -->Tower | From level 40. You get 3 floors a day, and at most 9 wait. Every tenth floor gives 3 HP, and every fiftieth gives 1 attack |
 | Some tower floors | A dead enemy stands up again after 8 seconds if its twin still lives |
-| Arena | From level 40. The first 5 wins of a day give honor. Only 2 wins against the same account count |
+| <!-- icon menu_arena -->Arena | From level 40. The first 5 wins of a day give honor. Only 2 wins against the same account count |
 | Another player attacks you when the arena calls | The second time on that day, you cannot sign up for 10 minutes |
-| Saddle thieves | You get 3 a day, and at most 9 wait |
+| <!-- icon item/Saddle -->Saddle thieves | You get 3 a day, and at most 9 wait |

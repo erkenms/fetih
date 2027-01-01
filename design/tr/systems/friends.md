@@ -4,13 +4,13 @@
 
 | | |
 |---|---|
-| Büyüklük | 5 |
+| <!-- icon menu_team -->Büyüklük | 5 |
 | Davetler | Aynı anda en çok dört, cevap için 30 saniye; yerleri ilk kabul edenler alır |
 | Takıma başvurmak | Her seferinde bir tane. Cevap gelmezse 30 saniye sonra yeniden |
 | Bir ruh | Yakındaki her takım arkadaşının küpüne girer (`hero.md`, "Seviyeler") |
 | Darbelerin tecrübesi | Kimseyle paylaşılmaz |
 | Dövüşmek demek | Vurmak ya da vuranı iyileştirmek |
-| Gümüş ve eşyalar | Paylaşılıp paylaşılmayacağına lider karar verir |
+| <!-- icon silver -->Gümüş ve eşyalar | Paylaşılıp paylaşılmayacağına lider karar verir |
 | Meteor, EjderTopu | Asla paylaşılmaz |
 
 ## Evlilik
@@ -24,20 +24,20 @@ Bağışlanan gümüş bir unvan ve rozet verir, güç vermez.
 
 | Unvan | Ne için |
 |---|---|
-| Şövalye | 300.000 |
-| Baron | 1.000.000 |
-| Kont | 2.000.000 |
-| Dük | Herkesin ilk 50'si |
-| Prens | İlk 15 |
-| Kral | İlk 3 |
+| <!-- icon nob_guard32 -->Şövalye | 300.000 |
+| <!-- icon nob_nobility32 -->Baron | 1.000.000 |
+| <!-- icon nob_uncle32 -->Kont | 2.000.000 |
+| <!-- icon nob_marquis32 -->Dük | Herkesin ilk 50'si |
+| <!-- icon nob_father32 -->Prens | İlk 15 |
+| <!-- icon nob_infante32 -->Kral | İlk 3 |
 
 ## Küçük şeyler
 
 | | |
 |---|---|
-| Çiçekler, hediyeler | 50. seviyeden itibaren günde bir ücretsiz. En çok verilenler bir listede durur ve bir işaret taşır |
-| Konuşma | Yakın, takım, fısıltı, dünya, genel yayın; hayaletler kendi aralarında |
-| Şans Zamanı | Dua eden ya da birinin 3 kare yakınında duran en çok 2 saat biriktirir: %5 ihtimalle bir darbeyi ikiye katlar ya da birinden kurtulur |
+| <!-- icon card_flowers -->Çiçekler, hediyeler | 50. seviyeden itibaren günde bir ücretsiz. En çok verilenler bir listede durur ve bir işaret taşır |
+| <!-- icon broadcast_scroll -->Konuşma | Yakın, takım, fısıltı, dünya, genel yayın; hayaletler kendi aralarında |
+| <!-- icon card_lucky_knot -->Şans Zamanı | Dua eden ya da birinin 3 kare yakınında duran en çok 2 saat biriktirir: %5 ihtimalle bir darbeyi ikiye katlar ya da birinden kurtulur |
 
 <!-- skills bless -->
 

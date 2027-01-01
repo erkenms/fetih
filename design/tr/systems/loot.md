@@ -17,7 +17,7 @@ Hiçbir öldürme kendi başına gümüş vermez: her öldürmede gelen küçük
 
 | Seviye | 1 | 40 | 102 |
 |---|---:|---:|---:|
-| Gümüş | 51 | 90 | 152 |
+| <!-- icon silver -->Gümüş | 51 | 90 | 152 |
 
 ## Malzemeler ve ekipman
 
@@ -32,8 +32,8 @@ Kaç öldürmede bir:
 | Yekta parça | asla | 400 | 80 | %40 |
 | Elit parça | asla | 1.800 | 360 | %15 |
 | Süper parça | asla | 20.000 | 4.000 | %2 |
-| Artı taşı | asla | asla | asla | 5 |
-| Süper Kaplumbağa Cevheri | asla | asla | asla | 20 |
+| <!-- icon item/+1Stone -->Artı taşı | asla | asla | asla | 5 |
+| <!-- icon item/SuperTortoiseGem -->Süper Kaplumbağa Cevheri | asla | asla | asla | 20 |
 
 - Kral ya da boss her zaman, yüzdelerinin söylediği kalitede bir parça bırakır.
 - Bir parça herhangi bir sınıf ve yer için, canavarın 14 seviye altından 2 üstüne kadardır. Birinin giyemediğini başkası ister.
@@ -45,8 +45,8 @@ Kaç öldürmede bir:
 
 | 300'lük bir küpün getirdiği | |
 |---|---|
-| Meteor | Yaklaşık 2 |
-| EjderTopu | Beş günde bir |
+| <!-- icon item/Meteor -->Meteor | Yaklaşık 2 |
+| <!-- icon item/DragonBall -->EjderTopu | Beş günde bir |
 | Haydutlardan ayrıca: +1 parça | Yaklaşık 7 |
 | Haydutlardan ayrıca: rafine parça | 4 |
 

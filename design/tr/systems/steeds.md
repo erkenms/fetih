@@ -36,7 +36,7 @@ Mağazanın bineği (5.000 gümüş) +0'dır: yalnızca rengini verir. Bir artı
 | Kim görür | Yalnızca kendi karakteri. Küçük harita 8 saniyede bir pırıltı gösterir |
 | Saklanır | En az 22 kare uzakta; 20 karede 5 saniye sonra yeniden |
 | Karşı koyar | Yoluna attığı bir ağ seni 2 saniye yavaşlatır |
-| Bırakır | **Her zaman eyerini.** Subay karşılığında rastgele sıradan renkte +1 bir binek verir. İkisi de bağlıdır |
+| <!-- icon item/Saddle -->Bırakır | **Her zaman eyerini.** Subay karşılığında rastgele sıradan renkte +1 bir binek verir. İkisi de bağlıdır |
 
 ## İp
 
@@ -65,8 +65,8 @@ Her karakterde baştan beri vardır.
 | Seviye | 30'dan itibaren |
 | Kim verir | İkiz Şehir'in BinekEğitimcisi, kırbacın yoksa |
 | Karşılığı | Rüzgâr Ovası'na kaçan beş at |
-| Ne alırsın | Normal, bağlı bir kırbaç. Hiçbir mağaza satmaz |
-| Daha iyi kalite | EjderToplarıyla (`gear.md`) |
+| <!-- icon item/RidingCrop -->Ne alırsın | Normal, bağlı bir kırbaç. Hiçbir mağaza satmaz |
+| <!-- icon item/DragonBall -->Daha iyi kalite | EjderToplarıyla (`gear.md`) |
 
 ## Hedef
 

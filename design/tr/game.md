@@ -33,11 +33,11 @@ Oyuncu, dünya buna değdiği için geri gelir. Oyun yarın neyin beklediğini a
 
 | | Her gün | Süre | Başka hiçbir şeyin vermediği |
 |---|---|---|---|
-| Av | Kaptanın küpü, 40. seviyeden itibaren 300 ruh | 30 dk | Tecrübe, gümüş, meteor |
-| Kule | 3 yeni kat | 8 dk | Kat kat büyüyen kalıcı güç |
-| Arena | 5 galibiyete kadar | Diğerlerinin yanında | Kimsenin satmadığı görünümler için itibar |
-| Eyer haydutları | Kaplan Mağarası'nda 3 haydut; ileride üç mağarada 9 | 2 dk; ileride 5 | Daha iyi bir binek |
-| Demirci ocağı | Avdan kalanlar | 2 dk | Daha iyi ekipman |
+| <!-- icon menu_quest -->Av | Kaptanın küpü, 40. seviyeden itibaren 300 ruh | 30 dk | Tecrübe, gümüş, meteor |
+| <!-- icon node_orb_01 -->Kule | 3 yeni kat | 8 dk | Kat kat büyüyen kalıcı güç |
+| <!-- icon menu_arena -->Arena | 5 galibiyete kadar | Diğerlerinin yanında | Kimsenin satmadığı görünümler için itibar |
+| <!-- icon item/Saddle -->Eyer haydutları | Kaplan Mağarası'nda 3 haydut; ileride üç mağarada 9 | 2 dk; ileride 5 | Daha iyi bir binek |
+| <!-- icon item/Meteor -->Demirci ocağı | Avdan kalanlar | 2 dk | Daha iyi ekipman |
 
 - Görev penceresi günden geriye ne kaldığını ve her birine giden yolu gösterir.
 - İlk 40 dakika, bir günün verebileceğinin %70-80'ini verir.

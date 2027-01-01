@@ -60,9 +60,9 @@ ArtisanWind in the market works for every level, as often as you want. **The wor
 
 | Bring | To raise | How many |
 |---|---|---|
-| Meteors | The level of a piece that you wear, up to your own limit or as far as the meteors reach | See below |
-| Dragon Balls | The grade of a piece that you wear | Refined 1, unique 1, elite 2, super 3 |
-| A second piece, or a stone | The plus | See below |
+| <!-- icon item/Meteor -->Meteors | The level of a piece that you wear, up to your own limit or as far as the meteors reach | See below |
+| <!-- icon item/DragonBall -->Dragon Balls | The grade of a piece that you wear | Refined 1, unique 1, elite 2, super 3 |
+| <!-- icon item/+1Stone -->A second piece, or a stone | The plus | See below |
 
 This is the only way to get gear above level 121. You can use Dragon Balls for the riding crop too.
 
@@ -106,9 +106,9 @@ Bound things have the mark (B). You cannot sell them, trade them or put them in 
 | Bound | Why |
 |---|---|
 | The first gear of a new hero | So that nobody makes new heroes only to sell it |
-| Looks for honor | Nobody can buy honor |
-| Saddles, and the steeds that you get for them | You must catch the thief yourself |
-| The riding crop from the trainer | It is a reward for your work |
+| <!-- icon menu_arena -->Looks for honor | Nobody can buy honor |
+| <!-- icon item/Saddle -->Saddles, and the steeds that you get for them | You must catch the thief yourself |
+| <!-- icon item/RidingCrop -->The riding crop from the trainer | It is a reward for your work |
 
 If you join a piece with a bound one, the result is bound too. An upgrade alone does not bind a piece.
 

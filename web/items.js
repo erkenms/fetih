@@ -15,8 +15,11 @@
     const spot = part.closest?.("[data-item], .guide :is(a, li, td, h3)");
     if (!spot) return;
     if (spot.dataset.item) return +spot.dataset.item;
-    const picture = spot.querySelector(":scope > img, :scope > a > img");
-    return +picture?.getAttribute("src").match(/^\/item\/(\d+)\.png$/)?.[1] || undefined;
+    const own = spot.querySelector(":scope > img, :scope > a > img");
+    // A link may stand beside its picture, or have none and only lead to an item.
+    const picture = own ?? spot.closest("td, h3")?.querySelector(":scope > img");
+    const id = picture?.getAttribute("src").match(/^\/item\/(\d+)\.png$/)?.[1];
+    return +(id ?? spot.hash?.match(/^#i(\d+)$/)?.[1]) || undefined;
   }
 
   function ask(id) {

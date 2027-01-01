@@ -12,11 +12,11 @@ A new hero starts at the south gate of Twin City, in front of the Captain. Each 
 
 | Who | Your task | Levels | You learn |
 |---|---|---:|---|
-| Captain | Kill 30 pheasants | 3.5 | Where to hunt, and how the jar works |
-| Blacksmith | Talk | 0.5 | Where to buy weapons |
-| Pharmacist | Kill 40 turtledoves | 3 | Potions |
-| Warehouseman | Kill 45 robins | 2.5 | The warehouse |
-| The master of your class | Talk | 0.5 | Where to get your next rank |
+| <!-- icon menu_quest -->Captain | Kill 30 pheasants | 3.5 | Where to hunt, and how the jar works |
+| <!-- icon kind/blade -->Blacksmith | Talk | 0.5 | Where to buy weapons |
+| <!-- icon kind/potion -->Pharmacist | Kill 40 turtledoves | 3 | Potions |
+| <!-- icon save -->Warehouseman | Kill 45 robins | 2.5 | The warehouse |
+| <!-- icon tab_status_on -->The master of your class | Talk | 0.5 | Where to get your next rank |
 
 The chat and the Quest window tell you who waits for you. The window also takes you there.
 
@@ -98,17 +98,17 @@ The master of your class gives you the next rank. Each rank gives 3 points for t
 |---|---|
 | 15 | Nothing |
 | 40 | Nothing |
-| 70 | An emerald |
-| 100 | A meteor |
-| 110 | A moon box |
+| 70 | <!-- icon item/Emerald -->An emerald |
+| 100 | <!-- icon item/Meteor -->A meteor |
+| 110 | <!-- icon item/MoonBox -->A moon box |
 
 ## The tree
 
 | | |
 |---|---|
-| Points | 12 at level 1. Then one for each level, and two at every fourth level. 3 with each rank. This makes 200 at level 140 |
+| <!-- icon round_plus -->Points | 12 at level 1. Then one for each level, and two at every fourth level. 3 with each rank. This makes 200 at level 140 |
 | Nodes | 694. A plain node gives a little, and a gold node gives more. A red node gives much but also takes something, such as +15% attack and -18% HP |
-| Skills | Each level of a skill costs one point. All six keys of a class, at their last levels, cost 30 to 37 points |
+| <!-- icon tab_tree_on -->Skills | Each level of a skill costs one point. All six keys of a class, at their last levels, cost 30 to 37 points |
 | Where you start | Each class starts at its own place on a ring and has its skills on its own branch. The middle is open to all. An outer ring connects the classes |
 | Use points | Left click to plan a point, and right click to take a planned point back. **Confirm** keeps your points. Undo removes the planned points, and so does closing the window |
 | Start again | Only the WisdomSage in the market can do this, for a Dragon Ball. You get all your points back at once |
@@ -131,13 +131,13 @@ From level 70 on, each level gives 1,000 study points, 70,000 in total. Give the
 
 | Subclass | At level 9, the last level | Study points |
 |---|---|---:|
-| Martial Artist | 15% chance that a blow does 1.5 times the damage | 30,800 |
-| Warlock | 15% chance that a spell does 2 times the damage | 30,800 |
-| Chi Master | The enemy has 15% less chance for the two above | 60,800 |
-| Sage | Spells ignore 15% of magic defense | 40,800 |
-| Apothecary | 72% less poison | 16,300 |
-| Performer | +50 attack, and dances | 40,800 |
-| Wrangler | +240 life, a faster steed | 40,800 |
+| <!-- icon subclass_martial_artist -->Martial Artist | 15% chance that a blow does 1.5 times the damage | 30,800 |
+| <!-- icon subclass_warlock -->Warlock | 15% chance that a spell does 2 times the damage | 30,800 |
+| <!-- icon subclass_chi_master -->Chi Master | The enemy has 15% less chance for the two above | 60,800 |
+| <!-- icon subclass_sage -->Sage | Spells ignore 15% of magic defense | 40,800 |
+| <!-- icon subclass_apothecary -->Apothecary | 72% less poison | 16,300 |
+| <!-- icon subclass_performer -->Performer | +50 attack, and dances | 40,800 |
+| <!-- icon subclass_wrangler -->Wrangler | +240 life, a faster steed | 40,800 |
 
 ## Want
 

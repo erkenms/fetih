@@ -12,11 +12,11 @@ Yeni bir karakter İkiz Şehir'in güney kapısında, Kaptanın önünde başlar
 
 | Kim | Ne ister | Verdiği seviye | Karaktere ne gösterir |
 |---|---|---:|---|
-| Kaptan | 30 sülün | 3,5 | Nerede avlanılacağını ve küpü |
-| Demirci | Bir selam | 0,5 | Silahların yerini |
-| Eczacı | 40 üveyik | 3 | İksirleri |
-| Depocu | 45 kızılgerdan | 2,5 | Depoyu |
-| Sınıfın ustası | Bir selam | 0,5 | Rütbelerin kapısını |
+| <!-- icon menu_quest -->Kaptan | 30 sülün | 3,5 | Nerede avlanılacağını ve küpü |
+| <!-- icon kind/blade -->Demirci | Bir selam | 0,5 | Silahların yerini |
+| <!-- icon kind/potion -->Eczacı | 40 üveyik | 3 | İksirleri |
+| <!-- icon save -->Depocu | 45 kızılgerdan | 2,5 | Depoyu |
+| <!-- icon tab_status_on -->Sınıfın ustası | Bir selam | 0,5 | Rütbelerin kapısını |
 
 Kimin beklediğini sohbet ve Görev penceresi söyler, pencere oraya götürür.
 
@@ -98,17 +98,17 @@ Karakteri sınıfının ustası terfi ettirir. Her rütbe 3 puan verir.
 |---|---|
 | 15 | Hiçbir şey |
 | 40 | Hiçbir şey |
-| 70 | Bir zümrüt |
-| 100 | Bir meteor |
-| 110 | Bir ay kutusu |
+| 70 | <!-- icon item/Emerald -->Bir zümrüt |
+| 100 | <!-- icon item/Meteor -->Bir meteor |
+| 110 | <!-- icon item/MoonBox -->Bir ay kutusu |
 
 ## Ağaç
 
 | | |
 |---|---|
-| Puanlar | 1. seviyede 12; her seviyede bir, her dördüncüde iki; her rütbede 3. 140. seviyede 200 |
+| <!-- icon round_plus -->Puanlar | 1. seviyede 12; her seviyede bir, her dördüncüde iki; her rütbede 3. 140. seviyede 200 |
 | Düğümler | 694. Sadesi az, altını fazla, kırmızısı bir bedel karşılığı çok verir: örneğin -%18 cana karşı +%15 saldırı |
-| Yetenekler | Her seviyesi bir puan. Bir sınıfın altı tuşu son seviyelerinde 30-37 puan tutar |
+| <!-- icon tab_tree_on -->Yetenekler | Her seviyesi bir puan. Bir sınıfın altı tuşu son seviyelerinde 30-37 puan tutar |
 | Yerler | Her sınıf bir halka üstünde kendi yerinde başlar, yetenekleri kendi dalındadır. Orta herkese açıktır; dış halka sınıfların arkasından, birinden diğerine uzanır |
 | Alma | Tıklama bir puanı planlar, sağ tık planlananı geri alır. **Onayla** kalıcı kılar; Geri Al ya da pencereyi kapatmak siler |
 | Yeniden seçme | Yalnızca Market'teki BilgeDede'de, bir EjderTopu karşılığında. Tüm puanlar bir anda geri gelir |
@@ -131,13 +131,13 @@ Puan varken boş bir tuş "+" gösterir. Ona tıklamak, o tuşun yeteneklerini a
 
 | Alt sınıf | Son seviyesi olan 9'da | Öğrenim puanı |
 |---|---|---:|
-| Savaş Ustası | Bir darbenin 1,5 kat vurması için %15 ihtimal | 30.800 |
-| Büyücü | Bir büyünün 2 kat vurması için %15 ihtimal | 30.800 |
-| Ki Ustası | Düşmanın bu ihtimallerinden %15 düşer | 60.800 |
-| Bilge | Büyüler büyü savunmasının %15'ini aşar | 40.800 |
-| Şifacı | %72 daha az zehir | 16.300 |
-| Gösterici | +50 saldırı ve danslar | 40.800 |
-| Terbiyeci | +240 can, daha hızlı bir binek | 40.800 |
+| <!-- icon subclass_martial_artist -->Savaş Ustası | Bir darbenin 1,5 kat vurması için %15 ihtimal | 30.800 |
+| <!-- icon subclass_warlock -->Büyücü | Bir büyünün 2 kat vurması için %15 ihtimal | 30.800 |
+| <!-- icon subclass_chi_master -->Ki Ustası | Düşmanın bu ihtimallerinden %15 düşer | 60.800 |
+| <!-- icon subclass_sage -->Bilge | Büyüler büyü savunmasının %15'ini aşar | 40.800 |
+| <!-- icon subclass_apothecary -->Şifacı | %72 daha az zehir | 16.300 |
+| <!-- icon subclass_performer -->Gösterici | +50 saldırı ve danslar | 40.800 |
+| <!-- icon subclass_wrangler -->Terbiyeci | +240 can, daha hızlı bir binek | 40.800 |
 
 ## Hedef
 

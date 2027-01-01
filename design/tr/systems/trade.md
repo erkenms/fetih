@@ -4,19 +4,19 @@
 
 | Nereden gelir | Bak |
 |---|---|
-| Haydutların, soyguncuların ve önderlerinin keseleri | `loot.md` |
+| <!-- icon silver -->Haydutların, soyguncuların ve önderlerinin keseleri | `loot.md` |
 | Herhangi bir mağazaya satılan hayvan parçaları | `loot.md` |
-| Mağazaya satılan ekipman | `shops.md` |
+| <!-- icon tab_equipment_on -->Mağazaya satılan ekipman | `shops.md` |
 | Diğer oyuncular | aşağıda |
 
 | Nereye gider | Ne kadar |
 |---|---|
-| Ekipman, iksir, binek, görünüm | `shops.md` |
-| Market | Her tezgâh satışının %5'i |
-| Depo | Her ek sekme için 25.000 |
-| Genel yayın | 2.500, en üst sıra için 7.500; dakikada bir |
-| Asalet | 5.000'den başlayan bağışlar (`friends.md`) |
-| Seni öldüren | Üstündekinin %10-30'u (`pk.md`) |
+| <!-- icon tab_equipment_on -->Ekipman, iksir, binek, görünüm | `shops.md` |
+| <!-- icon booth_sign -->Market | Her tezgâh satışının %5'i |
+| <!-- icon save -->Depo | Her ek sekme için 25.000 |
+| <!-- icon broadcast_scroll -->Genel yayın | 2.500, en üst sıra için 7.500; dakikada bir |
+| <!-- icon nob_infante32 -->Asalet | 5.000'den başlayan bağışlar (`friends.md`) |
+| <!-- icon menu_pk -->Seni öldüren | Üstündekinin %10-30'u (`pk.md`) |
 
 ## Ne takas edilebilir
 
@@ -32,10 +32,10 @@ Yani bitmiş bir silahın bir fiyatı vardır ve başka sınıfın +1 zırhını
 
 | Yol | Nasıl işler |
 |---|---|
-| Takas penceresi | Yüz yüze. Açıldıktan sonra süre yok |
-| Tezgâh | Market'te, çantadan ya da depodan en çok 96 kare, kendi seslenişinle. Bayrağının başında durursun; pencere gizlenebilir |
-| Yer | Bıraktığını herkes alır |
-| Depo | 8 sekme, bir hesabın tüm karakterleri paylaşır |
+| <!-- icon menu_trade -->Takas penceresi | Yüz yüze. Açıldıktan sonra süre yok |
+| <!-- icon booth_sign -->Tezgâh | Market'te, çantadan ya da depodan en çok 96 kare, kendi seslenişinle. Bayrağının başında durursun; pencere gizlenebilir |
+| <!-- icon menu_items -->Yer | Bıraktığını herkes alır |
+| <!-- icon save -->Depo | 8 sekme, bir hesabın tüm karakterleri paylaşır |
 
 Bir eşyanın boyutu değişirse sonraki giriş önce kayıtlı yerini, sonra çantadaki ilk boş yeri, sonra yeri olan ilk depo sekmesini dener. Hiçbiri almazsa giriş durur ve kayıtlı eşyalara dokunulmaz.
 

@@ -141,18 +141,17 @@ impl Files {
         Some(small)
     }
 
-    /// The picture that `name` is the address of: a face's, an item's or a skill's, by its number.
+    /// The picture that `name` is the address of: a face's, an item's or a skill's, by its
+    /// number, or an icon's of the windows.
     pub fn picture(&self, name: &str) -> Option<Reply> {
         let (kind, id) = name.strip_suffix(".png")?.split_once('/')?;
-        let id: u32 = id.parse().ok()?;
         let path = match kind {
-            "portrait" => format!("data/playerface/{id}.dds"),
-            "item" => {
-                let icons = rules::gear::icons(id);
-                icons.iter().find_map(|i| self.items.first(i))?.to_owned()
-            }
-            "skill" => self.skill(id)?.to_owned(),
-            _ => return None,
+            "icon" => match id.starts_with("nob_") {
+                _ if id.contains(['/', '.', '\\']) => return None,
+                true => format!("data/interface/style01/nobility/{id}.dds"),
+                false => format!("art/{id}.png"),
+            },
+            _ => self.pictured(kind, id.parse().ok()?)?,
         };
         let img = self.pack.picture(&path)?;
         let mut img = image::RgbaImage::from_raw(img.width, img.height, img.pixels)?;
@@ -167,6 +166,19 @@ impl Files {
                 .with_header(header("Content-Type", "image/png"))
                 .with_header(header("Cache-Control", "public, max-age=3600")),
         )
+    }
+
+    /// The path of the picture of face, item or skill `id`.
+    fn pictured(&self, kind: &str, id: u32) -> Option<String> {
+        Some(match kind {
+            "portrait" => format!("data/playerface/{id}.dds"),
+            "item" => {
+                let icons = rules::gear::icons(id);
+                icons.iter().find_map(|i| self.items.first(i))?.to_owned()
+            }
+            "skill" => self.skill(id)?.to_owned(),
+            _ => return None,
+        })
     }
 
     /// The path of a skill's picture, as the client chooses it.

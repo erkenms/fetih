@@ -510,7 +510,7 @@ impl Site {
 
     /// The stylesheet, script, text or art at `path`, if it is one.
     fn file(&self, req: &Request, path: &str) -> Result<Option<Reply>> {
-        if ["/portrait/", "/item/", "/skill/"]
+        if ["/portrait/", "/item/", "/skill/", "/icon/"]
             .iter()
             .any(|p| path.starts_with(p))
         {

@@ -6,16 +6,16 @@ Her birinin burada kendi sayfası var. Hepsinin bedeni aynıdır (`../systems/he
 
 | Sınıf | Menzil | Soru | Neyle oynar | Durum |
 |---|---|---|---|---|
-| [Truvan](trojan.md) | Yakın | Ne kadar kalmaya cesaretin var? | Kendi canı | Yapıldı |
-| [Savaşçı](warrior.md) | Yakın | Nerede duruyorsun, ne zaman direniyorsun? | Düşmanın darbesi | Yapıldı |
-| [Okçu](archer.md), yay | Uzak | Ne kadar uzaktasın? | Mesafe | Yapıldı |
-| [Okçu](archer.md), bıçak | Orta | Bıçakların nerede yatıyor? | Aradaki yol | Yapıldı |
-| [Ninja](ninja.md) | Yakın | Kimi vuracaksın ve nasıl çıkacaksın? | Dönüş yolu | Yapıldı |
-| [Rahip](monk.md) | Yakın | Onları nereye koyuyorsun? | Düşmanların bedenleri | Yapıldı |
-| [Korsan](pirate.md) | İkisi de | Ne hazırladın? | Yere kurduğu şey | Yapıldı |
-| [Taoist](taoist.md), ateş | Uzak | Onu beslemeyi ne zaman bırakıyorsun? | Zaman | Yapıldı |
-| [Taoist](taoist.md), su | Uzak | Su nerede duruyor? | Zemin | Yapıldı |
-| [Truvan](trojan.md), hançer | Yakın | Kimin sırtını görüyorsun? | Yerdeki hançerleri | Yapıldı |
+| <!-- icon kind/blade -->[Truvan](trojan.md) | Yakın | Ne kadar kalmaya cesaretin var? | Kendi canı | Yapıldı |
+| <!-- icon kind/glaive -->[Savaşçı](warrior.md) | Yakın | Nerede duruyorsun, ne zaman direniyorsun? | Düşmanın darbesi | Yapıldı |
+| <!-- icon kind/bow -->[Okçu](archer.md), yay | Uzak | Ne kadar uzaktasın? | Mesafe | Yapıldı |
+| <!-- icon kind/throwing_knife -->[Okçu](archer.md), bıçak | Orta | Bıçakların nerede yatıyor? | Aradaki yol | Yapıldı |
+| <!-- icon kind/katana -->[Ninja](ninja.md) | Yakın | Kimi vuracaksın ve nasıl çıkacaksın? | Dönüş yolu | Yapıldı |
+| <!-- icon kind/prayer_beads -->[Rahip](monk.md) | Yakın | Onları nereye koyuyorsun? | Düşmanların bedenleri | Yapıldı |
+| <!-- icon kind/pistol -->[Korsan](pirate.md) | İkisi de | Ne hazırladın? | Yere kurduğu şey | Yapıldı |
+| <!-- icon skill/fire_meteor -->[Taoist](taoist.md), ateş | Uzak | Onu beslemeyi ne zaman bırakıyorsun? | Zaman | Yapıldı |
+| <!-- icon skill/healing_rain -->[Taoist](taoist.md), su | Uzak | Su nerede duruyor? | Zemin | Yapıldı |
+| <!-- icon kind/dagger -->[Truvan](trojan.md), hançer | Yakın | Kimin sırtını görüyorsun? | Yerdeki hançerleri | Yapıldı |
 
 ## Her birinin ekipmanı 1. seviyede ne verir
 
@@ -25,12 +25,12 @@ Her birinin burada kendi sayfası var. Hepsinin bedeni aynıdır (`../systems/he
 |---|---|---|---:|---:|---:|---:|---:|
 | Truvan | Pala | 40'tan itibaren iki tane | 27 | | 2 | 12 / 6 | 6 / 1 |
 | Savaşçı | Kazıklı kılıç | Çift elli | 40 | | 3 | 12 / 5 | 7 / 1 |
-| Okçu | Yay | Çift elli | 28 | | uzak | 8 / 6 | 4 / 1 |
+| Okçu | <!-- icon kind/bow -->Yay | Çift elli | 28 | | uzak | 8 / 6 | 4 / 1 |
 | Okçu | Fırlatma bıçağı | Tek | 22 | | uzak | 8 / 6 | 4 / 1 |
-| Ninja | Katana | İki tane | 21 | | 2 | 10 / 5 | 5 / 1 |
-| Rahip | Tespih | 40'tan itibaren iki tane | 26 | | 1 | 11 / 6 | 7 / 1 |
-| Korsan | Flöre | Tek, yanında tabanca (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
-| Taoist | Meç | Tek | 14 | 32 | 2 | 6 / 7, 6 büyü saldırısı | 4 / 2, 8 büyü saldırısı |
+| Ninja | <!-- icon kind/katana -->Katana | İki tane | 21 | | 2 | 10 / 5 | 5 / 1 |
+| Rahip | <!-- icon kind/prayer_beads -->Tespih | 40'tan itibaren iki tane | 26 | | 1 | 11 / 6 | 7 / 1 |
+| Korsan | <!-- icon kind/rapier -->Flöre | Tek, yanında tabanca (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
+| Taoist | <!-- icon kind/backsword -->Meç | Tek | 14 | 32 | 2 | 6 / 7, 6 büyü saldırısı | 4 / 2, 8 büyü saldırısı |
 
 ## Her birinin sade ekipmanla değerleri
 

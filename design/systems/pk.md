@@ -15,7 +15,12 @@
 | Each 6 minutes online | -1 |
 | The same in jail | -3 |
 
-**Four modes** decide who you can hit: everybody, monsters only, everybody except your team, or only blue, red and black names.
+| Mode | Who you can hit |
+|---|---|
+| <!-- icon menu_pk -->PK | Everybody. City guards too, but only while you hold Ctrl or when they already chase you |
+| <!-- icon menu_pk_team -->Non-team | Everybody except your team |
+| <!-- icon menu_capture -->Capture | Monsters, and blue, red and black names |
+| <!-- icon menu_peace -->Peace | Only monsters |
 
 ## What you lose when you die
 

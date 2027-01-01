@@ -11,51 +11,59 @@ use crate::lists::{Lists, Page};
 
 const SOURCE: &str = "https://github.com/erkenms/fetih/blob/main/design/";
 
-/// The pages of `design/` in the order of the guide, under the website's word for each part.
-const PARTS: [(&str, &[&str]); 5] = [
-    ("guide_game", &["game", "systems/hero", "systems/growth"]),
+/// The pages of `design/` in the order of the guide, each with its icon, under the website's
+/// word for each part.
+const PARTS: [(&str, &[(&str, &str)]); 5] = [
+    (
+        "guide_game",
+        &[
+            ("game", "history"),
+            ("systems/hero", "tab_status_on"),
+            ("systems/growth", "round_up"),
+        ],
+    ),
     (
         "guide_classes",
         &[
-            "classes/README",
-            "classes/trojan",
-            "classes/warrior",
-            "classes/archer",
-            "classes/ninja",
-            "classes/monk",
-            "classes/pirate",
-            "classes/taoist",
+            ("classes/README", "tab_subclass_on"),
+            ("classes/trojan", "kind/blade"),
+            ("classes/warrior", "kind/glaive"),
+            ("classes/archer", "kind/bow"),
+            ("classes/ninja", "kind/katana"),
+            ("classes/monk", "kind/prayer_beads"),
+            ("classes/pirate", "kind/pistol"),
+            ("classes/taoist", "kind/backsword"),
         ],
     ),
     (
         "guide_fighting",
         &[
-            "systems/fighting",
-            "systems/monsters",
-            "systems/pk",
-            "systems/arena",
-            "systems/limits",
-            "systems/controller",
+            ("systems/fighting", "menu_peace"),
+            ("systems/monsters", "blacklist"),
+            ("systems/pk", "menu_pk"),
+            ("systems/arena", "menu_arena"),
+            ("systems/limits", "view"),
+            ("systems/controller", "run"),
         ],
     ),
     (
         "guide_goods",
         &[
-            "systems/gear",
-            "systems/loot",
-            "systems/shops",
-            "systems/trade",
+            ("systems/gear", "tab_equipment_on"),
+            ("systems/loot", "menu_items"),
+            ("systems/shops", "silver"),
+            ("systems/trade", "menu_trade"),
         ],
     ),
     (
         "guide_world",
         &[
-            "systems/camps",
-            "systems/tower",
-            "systems/steeds",
-            "systems/friends",
-            "systems/sides",
-            "systems/sounds",
+            ("systems/camps", "menu_quest"),
+            ("systems/tower", "node_orb_01"),
+            ("systems/steeds", "icon_skill7001"),
+            ("systems/friends", "menu_social"),
+            ("systems/sides", "menu_team"),
+            ("systems/sounds", "login_sound_3"),
         ],
     ),
 ];
@@ -90,14 +98,10 @@ impl Guide {
         };
         let data = data::of(lang);
         let lists = Lists::new(data, words);
-        let mut names: Names = lists
-            .item_names()
-            .into_iter()
-            .map(|(name, place)| (name.to_owned(), place))
-            .collect();
+        let mut names: Names = lists.item_names();
         let mut texts = HashMap::new();
         let mut titles = HashMap::new();
-        for file in PARTS.iter().flat_map(|(_, files)| files.iter().copied()) {
+        for (file, _) in PARTS.iter().flat_map(|(_, files)| files.iter().copied()) {
             let path = root.join(format!("{file}.md"));
             let name = || path.display().to_string();
             let text = std::fs::read_to_string(&path).with_context(name)?;
@@ -121,7 +125,7 @@ impl Guide {
         }
         let mut pages = Vec::new();
         for (part, files) in PARTS {
-            for file in files {
+            for (file, icon) in files {
                 let drawing = Drawing {
                     file,
                     titles: &titles,
@@ -132,7 +136,7 @@ impl Guide {
                     part,
                     slug: slug(file).to_owned(),
                     title: titles[slug(file)].clone(),
-                    picture: None,
+                    picture: lists.icon(icon),
                     blocks: drawing.draw(&texts[slug(file)])?,
                 });
             }
@@ -261,6 +265,13 @@ impl Drawing<'_> {
                     blocks.push(list.with_context(|| format!("{}: no list {name}", self.file))?);
                     continue;
                 }
+                Event::InlineHtml(mark) if let Some(mark) = list(mark) => {
+                    let icon = mark.strip_prefix("icon ").and_then(|i| self.lists.icon(i));
+                    let icon = icon.with_context(|| format!("{}: no {mark}", self.file))?;
+                    let icon =
+                        format!("<img class=\"icon\" src=\"{icon}\" alt=\"\" loading=\"lazy\">");
+                    event = Event::InlineHtml(icon.into());
+                }
                 // Wide tables scroll by themselves.
                 Event::Start(Tag::Table(_)) => {
                     events.push(Event::Html("<div class=\"wide\">".into()))
@@ -319,7 +330,9 @@ impl Drawing<'_> {
         let mut out = Vec::new();
         for name in names {
             // The game writes its names in one word.
-            let (picture, link) = self.names.get(&name.replace(' ', ""))?;
+            let word = name.replace(' ', "");
+            let place = self.names.get(&word);
+            let (picture, link) = place.or_else(|| self.names.get(&word.to_lowercase()))?;
             out.push(format!(
                 "<a class=\"named\" href=\"{link}\"><img src=\"{picture}\" alt=\"\" \
                  loading=\"lazy\">{name}</a>"
@@ -362,7 +375,7 @@ mod tests {
         for lang in ["", "tr/"] {
             let design = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../design");
             let mut shown = Vec::new();
-            for file in PARTS.iter().flat_map(|(_, files)| files.iter()) {
+            for (file, _) in PARTS.iter().flat_map(|(_, files)| files.iter()) {
                 let text =
                     std::fs::read_to_string(design.join(format!("{lang}{file}.md"))).unwrap();
                 let lists: Vec<_> = text.lines().filter_map(list).collect();

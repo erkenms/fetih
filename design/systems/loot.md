@@ -17,7 +17,7 @@ Silver does not come from each kill. If it did, you would soon stop seeing these
 
 | Level | 1 | 40 | 102 |
 |---|---:|---:|---:|
-| Silver | 51 | 90 | 152 |
+| <!-- icon silver -->Silver | 51 | 90 | 152 |
 
 ## Materials and gear
 
@@ -32,8 +32,8 @@ The numbers say how many kills you need, on average, for one of these:
 | Unique piece | never | 400 | 80 | 40% |
 | Elite piece | never | 1,800 | 360 | 15% |
 | Super piece | never | 20,000 | 4,000 | 2% |
-| Plus stone | never | never | never | 5 |
-| Super Tortoise Gem | never | never | never | 20 |
+| <!-- icon item/+1Stone -->Plus stone | never | never | never | 5 |
+| <!-- icon item/SuperTortoiseGem -->Super Tortoise Gem | never | never | never | 20 |
 
 - A king or a boss always drops one piece of gear. The percentages show its grade.
 - The gear can be for any class and any slot. Its level is from 14 below the monster to 2 above it. If you cannot use it, another player wants it.
@@ -45,8 +45,8 @@ The numbers say how many kills you need, on average, for one of these:
 
 | A jar of 300 souls gives | |
 |---|---|
-| Meteors | About 2 |
-| Dragon Balls | One every fifth day |
+| <!-- icon item/Meteor -->Meteors | About 2 |
+| <!-- icon item/DragonBall -->Dragon Balls | One every fifth day |
 | Bandits also: pieces with +1 | About 7 |
 | Bandits also: refined pieces | 4 |
 

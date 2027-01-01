@@ -23,11 +23,11 @@ Her 5 seviyede yeni bir silah, diğer parçalarda yaklaşık her 10 seviyede bir
 
 | Parça | Pay |
 |---|---:|
-| Çift elli silah, yay | %14 |
+| <!-- icon kind/glaive -->Çift elli silah, yay | %14 |
 | Meç | %12 |
-| Zırh | %10 |
-| Tek elli silah, kalkan | %7 |
-| Başlık, takı, bot | %5,5 |
+| <!-- icon kind/warrior_armor -->Zırh | %10 |
+| <!-- icon kind/blade -->Tek elli silah, kalkan | %7 |
+| <!-- icon kind/necklace -->Başlık, takı, bot | %5,5 |
 
 | Seviye | Beş seviyenin getirdiği | Tek elli silah | Çift elli silah | Zırh | Başlık, yüzük, bot |
 |---:|---:|---:|---:|---:|---:|
@@ -52,12 +52,12 @@ Bütün bir canı dolduran iksir, o seviyede yaklaşık bir öldürmenin getirdi
 
 | Kim | Ne satar | Kaça |
 |---|---|---|
-| Her şehrin Eczacısı | İksirler, şehir parşömenleri | 5-170, parşömen 100 |
-| Market'in Eczacısı | En iyi üç iksir, iki havai fişek | |
+| <!-- icon kind/potion -->Her şehrin Eczacısı | İksirler, şehir parşömenleri | 5-170, parşömen 100 |
+| <!-- icon kind/potion -->Market'in Eczacısı | En iyi üç iksir, iki havai fişek | |
 | Her şehrin Satıcısı | Yedi saç boyası | 200 |
-| Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
-| Ahır, eğitimci | Binekler | 5.000 |
-| BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
+| <!-- icon card_flowers -->Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
+| <!-- icon icon_skill7001 -->Ahır, eğitimci | Binekler | 5.000 |
+| <!-- icon tab_tree_on -->BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
 
 - Giysiler ve silah görünümleri gümüşle alınmaz. Gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
 - Fare bir görünümün ya da boyanın üstündeyken onu kendi karakterinde görürsün.

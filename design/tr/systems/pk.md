@@ -15,7 +15,12 @@
 | Çevrimiçi her 6 dakikada | -1 |
 | Aynısı kodeste | -3 |
 
-**Dört mod**, darbelerinin kime değeceğini söyler: herkes; yalnızca canavarlar; takımın dışındaki herkes; yalnızca mavi, kırmızı ve siyah isimler.
+| Mod | Kime vurabilirsin |
+|---|---|
+| <!-- icon menu_pk -->OÖ | Herkese. Şehir muhafızlarına da, ama yalnızca Ctrl basılıyken ya da seni zaten kovalıyorlarsa |
+| <!-- icon menu_pk_team -->Takım dışı | Takımın dışındaki herkese |
+| <!-- icon menu_capture -->Yakala | Canavarlara, mavi, kırmızı ve siyah isimlere |
+| <!-- icon menu_peace -->Barış | Yalnızca canavarlara |
 
 ## Ölen ne kaybeder
 
