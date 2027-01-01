@@ -2410,14 +2410,15 @@ fn room(device: &wgpu::Device, to: &mut wgpu::Buffer, size: usize) {
 struct Belt(Arc<Mutex<Vec<wgpu::Buffer>>>);
 
 impl Belt {
-    /// A buffer of at least `size` bytes to write into.
-    fn take(&self, device: &wgpu::Device, size: usize) -> wgpu::Buffer {
+    /// A buffer of at least `size` bytes to write into. Small ones, as a new one costs as much
+    /// time as it is large.
+    fn take(&self, device: &wgpu::Device, size: u64) -> wgpu::Buffer {
         let mut free = self.0.lock().unwrap();
-        free.retain(|b| b.size() >= size as u64);
-        free.pop().unwrap_or_else(|| {
+        let fits = free.iter().position(|b| b.size() >= size);
+        fits.map(|i| free.swap_remove(i)).unwrap_or_else(|| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,
-                size: size.next_power_of_two() as u64,
+                size: size.max(2 << 20),
                 usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
                 mapped_at_creation: true,
             })
@@ -2432,6 +2433,61 @@ impl Belt {
                 free.lock().unwrap().push(back);
             }
         });
+    }
+}
+
+/// Writes pieces one after the other into a buffer, through those of a [`Belt`].
+struct Writer<'a> {
+    belt: &'a Belt,
+    device: &'a wgpu::Device,
+    commands: &'a mut wgpu::CommandEncoder,
+    lent: &'a mut Vec<wgpu::Buffer>,
+    /// What is written into now, and how much of it is, and is on its way.
+    now: Option<(wgpu::Buffer, wgpu::BufferViewMut, usize, usize)>,
+}
+
+impl Writer<'_> {
+    /// Writes a piece of `size` bytes, or of none, for `to` from its byte `at` on.
+    fn piece(
+        &mut self,
+        to: &wgpu::Buffer,
+        at: &mut usize,
+        size: usize,
+        write: impl FnOnce(wgpu::WriteOnly<[u8]>),
+    ) {
+        if (self.now.as_ref())
+            .is_none_or(|(buffer, _, used, _)| used + size > buffer.size() as usize)
+        {
+            self.end(to, *at);
+            let buffer = self.belt.take(self.device, size as u64);
+            let view = buffer.get_mapped_range_mut(..);
+            self.now = Some((buffer, view, 0, 0));
+        }
+        let (_, view, used, _) = self.now.as_mut().unwrap();
+        write(view.slice(*used..*used + size));
+        *used += size;
+        *at += size;
+    }
+
+    /// Sends off what was written since, which ends at byte `at` of `to`.
+    fn send(&mut self, to: &wgpu::Buffer, at: usize) {
+        if let Some((buffer, _, used, sent)) = &mut self.now
+            && used > sent
+        {
+            let size = (*used - *sent) as u64;
+            self.commands
+                .copy_buffer_to_buffer(buffer, *sent as u64, to, at as u64 - size, size);
+            *sent = *used;
+        }
+    }
+
+    fn end(&mut self, to: &wgpu::Buffer, at: usize) {
+        self.send(to, at);
+        if let Some((buffer, view, ..)) = self.now.take() {
+            drop(view);
+            buffer.unmap();
+            self.lent.push(buffer);
+        }
     }
 }
 
@@ -3318,7 +3374,13 @@ impl Gfx {
             self.places_scratch.push(Place::STILL);
             self.places_scratch.extend_from_slice(&frame.places);
             let places = std::mem::take(&mut self.places_scratch);
-            lent.extend(self.upload_layer(&mut commands, n, frame, bytemuck::cast_slice(&places)));
+            self.upload_layer(
+                &mut commands,
+                &mut lent,
+                n,
+                frame,
+                bytemuck::cast_slice(&places),
+            );
             self.places_scratch = places;
             let cam = camera_uniform(camera.origin, camera.scale);
             let to = &self.layers[n].eye.camera;
@@ -3616,15 +3678,16 @@ impl Gfx {
         }
     }
 
-    /// Puts frame `n`'s vertices, indices and places where the GPU reads them, through the buffer
-    /// it gives back, if any.
+    /// Puts frame `n`'s vertices, indices and places where the GPU reads them, through buffers
+    /// it adds to `lent`.
     fn upload_layer(
         &mut self,
         commands: &mut wgpu::CommandEncoder,
+        lent: &mut Vec<wgpu::Buffer>,
         n: usize,
         frame: &Frame,
         places: &[u8],
-    ) -> Option<wgpu::Buffer> {
+    ) {
         let (device, queue) = (&self.device, &self.queue);
         let layout = &self.layouts.camera;
         if n == self.layers.len() {
@@ -3644,30 +3707,33 @@ impl Gfx {
         let own = frame.vertices.len() as u32;
         let size = (frame.vertices.len() + frame.figure_room[0] as usize) * size_of::<Vertex>();
         let indices = (frame.indices.len() + frame.figure_room[1] as usize) * size_of::<u32>();
-        if indices == 0 {
-            return None;
-        }
         room(device, &mut layer.vertices, size);
         room(device, &mut layer.indices, indices);
-        let lent = self.belt.take(device, size + indices);
-        {
-            let mut mapped = lent.get_mapped_range_mut(..(size + indices) as u64);
-            let (mut vertices, mut rest) = mapped.slice(..).split_at(size);
-            let first = (&frame.vertices[..], &frame.indices[..], 0);
-            let figures = frame.figures.iter();
-            let figures = figures.map(|(m, at)| (&m.vertices[..], &m.indices[..], own + at));
-            for (v, i, base) in std::iter::once(first).chain(figures) {
-                let mut to = vertices.split_off(..size_of_val(v)).unwrap();
-                to.copy_from_slice(bytemuck::cast_slice(v));
-                let to = rest.split_off(..size_of_val(i)).unwrap();
+        let mut writer = Writer {
+            belt: &self.belt,
+            device,
+            commands,
+            lent,
+            now: None,
+        };
+        let figures = || frame.figures.iter();
+        let mut at = 0;
+        for v in std::iter::once(&frame.vertices).chain(figures().map(|(m, _)| &m.vertices)) {
+            let v = bytemuck::cast_slice(v);
+            writer.piece(&layer.vertices, &mut at, v.len(), |mut to| {
+                to.copy_from_slice(v)
+            });
+        }
+        writer.send(&layer.vertices, at);
+        at = 0;
+        let figures = figures().map(|(m, at)| (&m.indices, own + at));
+        for (i, base) in std::iter::once((&frame.indices, 0)).chain(figures) {
+            writer.piece(&layer.indices, &mut at, size_of_val(&i[..]), |to| {
                 let (to, _) = to.into_chunks();
                 to.write_iter(i.iter().map(|i| (i + base).to_ne_bytes()));
-            }
+            });
         }
-        lent.unmap();
-        commands.copy_buffer_to_buffer(&lent, 0, &layer.vertices, 0, size as u64);
-        commands.copy_buffer_to_buffer(&lent, size as u64, &layer.indices, 0, indices as u64);
-        Some(lent)
+        writer.end(&layer.indices, at);
     }
 
     fn new_prepared(&self, targets: &Targets, step: u32) -> Prepared {
