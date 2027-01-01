@@ -7751,7 +7751,8 @@ impl Ui {
                         let count = self.bagged(id);
                         let color = if count > 0 { MSG_BODY } else { NONE_LEFT };
                         let left = data::text("tip_left").replace("%s", &data::number(count));
-                        self.item_tip(pen, Some(hero), item, [id, 1, 0].into(), Some((left, color)));
+                        let left = Some((left, color));
+                        self.item_tip(pen, Some(hero), item, [id, 1, 0].into(), left);
                     }
                     return;
                 }
