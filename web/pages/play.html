@@ -10,8 +10,16 @@
 </head>
 <body class="play" data-version="{{ version }}" data-socket="{{ socket }}"{% if email %} data-email="{{ email }}" data-session="{{ session }}"{% endif %}>
   <canvas></canvas>
-  <p role="status">{{ t.play_loading }}<br><a href="/download">{{ t.download_client }}</a></p>
-  <p role="alert" hidden>{{ t.play_failed }} <a href="/download">{{ t.download_client }}</a></p>
+  <main>
+    <img src="/art/logo.png" alt="Fetih Online">
+    <div class="loading">
+      <label for="loaded">{{ t.play_loading }}</label>
+      <output for="loaded" aria-live="off"></output>
+      <progress id="loaded" max="{{ game_size }}" value="0"></progress>
+      <a href="/download">{{ t.download_client }}</a>
+    </div>
+    <p role="alert" hidden>{{ t.play_failed }}<br><a href="/download">{{ t.download_client }}</a></p>
+  </main>
   <script type="module" src="/play.js?{{ version }}"></script>
 </body>
 </html>

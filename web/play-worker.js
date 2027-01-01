@@ -185,7 +185,7 @@ async function start({ canvas, kept, web, socket, ports }) {
       for (const [path, file] of map) hold(path, file);
       play.helped(id, numbers ?? new Float32Array(), bytes ?? new Uint8Array());
     });
-  play = await program("play");
+  play = await program("play", bytes => tell("loaded", bytes));
   for (const [file, text] of kept) play.restore(file, text);
   game = await play.open(canvas, web, socket);
   onmessage = ({ data: [what, how] }) => game && guard(() => events[what](how));

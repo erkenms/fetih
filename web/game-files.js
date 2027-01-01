@@ -63,10 +63,15 @@ export async function fetchTextures(paths) {
   await fetchAll(plain.map(name => "file/" + name));
 }
 
-// The program `name`, started.
-export async function program(name) {
+// The program `name`, started; `came` hears how many of its bytes are here.
+export async function program(name, came) {
   const made = await import(files + name + ".js");
-  await made.default({ module_or_path: files + name + "_bg.wasm.bin" });
+  const code = await fetch(files + name + "_bg.wasm.bin");
+  let bytes = 0;
+  if (came) code.clone().body
+    .pipeTo(new WritableStream({ write: part => came(bytes += part.length) }))
+    .catch(() => {});
+  await made.default({ module_or_path: code });
   return made;
 }
 

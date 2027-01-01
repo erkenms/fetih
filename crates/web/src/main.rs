@@ -1039,7 +1039,7 @@ impl Site {
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),
-            version => self.files.version, style => format!("{:016x}", style.finish()), socket => self.socket,
+            version => self.files.version, game_size => self.files.game_size, style => format!("{:016x}", style.finish()), socket => self.socket,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,

@@ -34,6 +34,8 @@ pub struct Files {
     packed: Mutex<HashMap<String, Vec<u8>>>,
     /// Changes with any of the files, and with the scripts that read them.
     pub version: String,
+    /// Bytes of the program that runs the whole game.
+    pub game_size: u64,
 }
 
 impl Files {
@@ -78,6 +80,7 @@ impl Files {
             sheet: sheet.to_owned(),
             packed: Mutex::default(),
             version: format!("{:016x}", all.finish()),
+            game_size: std::fs::metadata(&program(sheet)[3]).map_or(0, |m| m.len()),
         }
     }
 
