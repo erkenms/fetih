@@ -157,6 +157,8 @@ impl Rank {
     }
 }
 
+/// Ninjamagic-05A.wav, which Q and its super form begin with, is quietest here, between its swords.
+pub const TWOFOLD_HUSH_MS: f64 = 560.0;
 /// Shadow Step's way back.
 pub const STEP_BACK_SOUND: &str = "sound/ninjamagic-03ain.wav";
 

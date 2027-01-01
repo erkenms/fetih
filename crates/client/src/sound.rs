@@ -554,11 +554,11 @@ impl Sound {
         self.effect(vfs, path, Self::gain(path), share, 1., ms as u64);
     }
 
-    /// Cuts short what plays or waits to play of `path`, the hero's own or a `remote` one's.
-    pub fn hush(&mut self, path: &str, remote: bool, now: f64) {
+    /// Cuts short at `at` what plays or waits to play of `path`, the hero's own or a `remote` one's.
+    pub fn hush(&mut self, path: &str, remote: bool, at: f64) {
         for (playing, far, hushed, _) in &mut self.playing {
             if *far == remote && playing.eq_ignore_ascii_case(path) {
-                hushed.get_or_insert(now);
+                hushed.get_or_insert(at);
             }
         }
         if let Some(queued) = self.queued_effects.get_mut(&path.to_ascii_lowercase()) {
@@ -567,9 +567,9 @@ impl Sound {
     }
 
     /// The same for what `action` sounded.
-    pub fn hush_action(&mut self, body: u32, stance: u32, action: u32, now: f64) {
+    pub fn hush_action(&mut self, body: u32, stance: u32, action: u32, at: f64) {
         if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
-            self.hush(&path, false, now);
+            self.hush(&path, false, at);
         }
     }
 
@@ -600,7 +600,7 @@ impl Sound {
         self.playing.retain(|(_, _, hushed, player)| {
             let left = hushed.map_or(1.0, |since| 1.0 - (now - since) / HUSH_MS);
             if hushed.is_some() {
-                player.set_volume(gain * left.max(0.0) as f32);
+                player.set_volume(gain * left.clamp(0.0, 1.0) as f32);
             }
             left > 0.0
         });

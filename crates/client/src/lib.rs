@@ -2418,7 +2418,8 @@ impl Game {
         true
     }
 
-    /// What the hero or a `peer` still has in hand goes no further.
+    /// What the hero or a `peer` still has in hand goes no further. Only what has struck is heard
+    /// to its end.
     fn let_fall(&mut self, peer: Option<u32>, now: f64) {
         let magics = &self.ui.magics;
         self.casts.retain(|cast| {
@@ -2426,14 +2427,32 @@ impl Game {
             if cast.replay != peer || !skill::in_hand(magic) {
                 return true;
             }
-            let rank = &magic.ranks[cast.level];
-            (self.sound).hush(&rank.art.caster_sound, peer.is_some(), now);
-            if cast.id == skill::SUPER_TWOFOLD && now < cast.start + skill::SUPER_TWOFOLD_CLASH_MS {
-                (self.sound).hush(&rank.art.sound, peer.is_some(), now);
+            let art = &magic.ranks[cast.level].art;
+            let age = now - cast.start;
+            let (cuts, rings) = match cast.id {
+                skill::TWOFOLD => ([1.0, 2.0].map(|n| n * skill::TWOFOLD_BEAT_MS), true),
+                skill::SUPER_TWOFOLD => (
+                    skill::SUPER_TWOFOLD_CUTS,
+                    age >= skill::SUPER_TWOFOLD_CLASH_MS,
+                ),
+                _ if cast.struck.is_empty() => ([f64::INFINITY; 2], false),
+                _ => return false,
+            };
+            if !rings {
+                (self.sound).hush(&art.sound, peer.is_some(), now);
             }
+            if age >= cuts[1] {
+                return false;
+            }
+            let at = if age < cuts[0] {
+                now
+            } else {
+                now.max(cast.start + skill::TWOFOLD_HUSH_MS)
+            };
+            (self.sound).hush(&art.caster_sound, peer.is_some(), at);
             if peer.is_none() {
                 let (body, stance) = (self.hero.body, self.model.stance());
-                (self.sound).hush_action(body, stance, rank.art.action, now);
+                (self.sound).hush_action(body, stance, art.action, at);
             }
             false
         });
