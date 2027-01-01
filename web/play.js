@@ -195,9 +195,10 @@ const size = () => [
 const mac = navigator.platform.startsWith("Mac");
 let held = 0;
 const down = new Set();
+// AltGr, which types, says that it is Ctrl and Alt. Firefox calls a Mac's Option so too.
+const typingKey = event => !mac && event.getModifierState("AltGraph");
 function modifiers(event) {
-  // AltGr, which types, says that it is Ctrl and Alt.
-  const typing = event.getModifierState("AltGraph");
+  const typing = typingKey(event);
   const now = event.shiftKey | (event.ctrlKey && !typing) << 1 | (event.altKey && !typing) << 2
     | event.metaKey << 3;
   if (now !== held) say("modifiers", held = now);
@@ -205,15 +206,22 @@ function modifiers(event) {
 
 function text(event) {
   if (event.key === "Dead" || [...event.key].length !== 1) return;
-  const typing = event.getModifierState("AltGraph");
   // On a Mac, Option writes the letters' other signs.
   const held = event.ctrlKey || event.metaKey || event.altKey && !mac;
-  return held && !typing ? undefined : event.key;
+  return held && !typingKey(event) ? undefined : event.key;
 }
 
 function begin() {
   const resize = () => say("resize", size());
   addEventListener("resize", resize);
+  // On to a screen of other pixels, the page may keep its size.
+  const denser = () => {
+    matchMedia(`(resolution: ${scale()}dppx)`).addEventListener("change", () => {
+      resize();
+      denser();
+    }, { once: true });
+  };
+  denser();
   document.addEventListener("fullscreenchange", resize);
   const focus = () => {
     document.title = "Fetih Online";
@@ -269,8 +277,12 @@ function begin() {
   });
   addEventListener("keyup", event => {
     modifiers(event);
-    down.delete(event.code);
-    say("key", [event.code, undefined, false, false]);
+    // A Mac doesn't say that a key is let go while Cmd is held.
+    const gone = mac && event.key === "Meta" ? [...down] : [event.code];
+    for (const code of gone) {
+      down.delete(code);
+      say("key", [code, undefined, false, false]);
+    }
   });
   addEventListener("paste", event => {
     event.preventDefault();

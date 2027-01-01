@@ -10050,6 +10050,7 @@ impl Launcher {
         } else if let Some(mut app) = self.front_event(event) {
             if let Some(s) = &app.state {
                 s.pane.point(None);
+                app.game.ui.prefs.fullscreen = s.pane.full();
                 app.game.gm.set_adapter(&s.adapter);
             }
             self.playing = Some(Box::new(app));
