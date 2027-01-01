@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2027-01-01: Everyone sees a Snare thrown
 
-All near see the trap fly out of the archer's hand, land and open. A second later it fades from the enemies' sight. Before, they never saw it until it shut.
+All near see the trap fly out of the archer's hand, land and open. They see its circle too. A second later both fade from the enemies' sight. Before, they never saw it until it shut.
 
 From the owner: League of Legends and other MOBAs do it so. Filmed as an enemy.
 

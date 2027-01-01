@@ -160,6 +160,8 @@ pub struct Standing {
     pub keg: Option<u32>,
     /// How much of its time is left, where the hero knows.
     pub left: f32,
+    /// From 0, hidden, to 1.
+    pub seen: f32,
 }
 
 const LINE_TEX: &str = "reach line";
@@ -781,7 +783,7 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
         };
         pen.figure((middle, it.at), &ring, ink, |c| {
             let turn = (c - middle).to_angle().rem_euclid(TAU) / TAU;
-            if turn <= it.left { 1.0 } else { 0.25 }
+            it.seen * if turn <= it.left { 1.0 } else { 0.25 }
         });
     }
     pen.put(f);

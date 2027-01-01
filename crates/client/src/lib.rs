@@ -8021,6 +8021,7 @@ impl Game {
                     ward: false,
                     keg: None,
                     left: 1.0,
+                    seen: 1.0,
                 });
             }
             let magic = self.ui.magics.get(&placed.skill)?;
@@ -8030,20 +8031,23 @@ impl Game {
             let (radius, secs) = match placed.skill {
                 skill::SHIELD_WALL => (None, rank.step_secs),
                 skill::FIRE_WALL => (Some(rules::geo::edge(0)), rank.times),
-                skill::SNARE if own || self.ui.teammate(placed.by) => {
-                    (Some(skill::SNARE_REACH), rank.times)
-                }
+                skill::SNARE => (Some(skill::SNARE_REACH), rank.times),
                 skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
                     (Some(rules::geo::edge(rank.range)), rank.times)
                 }
                 _ => return None,
             };
             let gone = (now - placed.since) / (f64::from(secs.max(1)) * 1000.0);
+            let ours = own || self.ui.teammate(placed.by);
             Some(reach::Standing {
                 at: placed.at,
+                seen: match placed.skill {
+                    skill::SNARE => placed.seen(ours, now),
+                    _ => 1.0,
+                },
                 radius,
                 toward: placed.toward,
-                ours: own || self.ui.teammate(placed.by),
+                ours,
                 ward: false,
                 keg: (placed.skill == skill::POWDER_KEG).then_some(placed.by),
                 left: if own || placed.skill == skill::POWDER_KEG {
@@ -8063,6 +8067,7 @@ impl Game {
                 ward: true,
                 keg: None,
                 left: 1.0,
+                seen: 1.0,
             })
         });
         shown.chain(wards).collect()
