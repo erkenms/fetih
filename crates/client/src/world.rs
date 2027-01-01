@@ -249,6 +249,8 @@ pub struct World {
     ground: Vec<i16>,
     /// `geo::landings`, once someone flies here.
     landings: OnceLock<Vec<Option<u32>>>,
+    /// Where one can walk, once asked for.
+    ways: OnceLock<Ways>,
     pub tile_px: f32,
     pub tile_origin: Vec2,
     pub tiles_w: i32,
@@ -512,7 +514,6 @@ impl World {
             .collect();
 
         let surface: Vec<u16> = dmap.cells.iter().map(|c| c.surface).collect();
-        let water = water_coverage(&id.get().art, width as usize, &dmap.cells);
         let sprite_grid = SpatialGrid::build(sprites.iter().map(|s| s.pos));
         let mut world = Self {
             id,
@@ -521,10 +522,11 @@ impl World {
             blocked: dmap.cells.iter().map(|c| c.access != 0).collect(),
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             surface,
-            wet: wet_bits(&water),
-            water,
+            wet: Vec::new(),
+            water: Vec::new(),
             ground,
             landings: OnceLock::new(),
+            ways: OnceLock::new(),
             tile_px,
             tile_origin,
             tiles_w,
@@ -539,6 +541,16 @@ impl World {
             effect_grid: SpatialGrid::default(),
         };
         world.set_portals(portals);
+        let water = || water_coverage(&id.get().art, width as usize, &dmap.cells);
+        // So that the first way doesn't wait for it.
+        let ways = || Ways::new(&world);
+        #[cfg(not(target_arch = "wasm32"))]
+        let (water, ways) = rayon::join(water, ways);
+        #[cfg(target_arch = "wasm32")]
+        let (water, ways) = (water(), ways());
+        world.wet = wet_bits(&water);
+        world.water = water;
+        world.ways = ways.into();
         Ok(world)
     }
 
@@ -691,10 +703,20 @@ impl World {
             .then(|| (c.y * self.width + c.x) as usize)
     }
 
+    /// Whether cell `to` can be walked on, and is not too much higher or lower than `from`.
+    fn level(&self, from: usize, to: usize) -> bool {
+        let climb = i32::from(self.altitude[to]) - i32::from(self.altitude[from]);
+        !self.blocked[to] && climb.abs() <= rules::geo::STEP
+    }
+
     pub fn set_blocked(&mut self, cell: net::Cell, blocked: bool) {
         if let Some(i) = self.at(IVec2::from_array(cell)) {
             self.blocked[i] = blocked;
             self.landings.take();
+            if let Some(mut ways) = self.ways.take() {
+                ways.renew(self, IVec2::from_array(cell));
+                self.ways = ways.into();
+            }
         }
     }
 
@@ -899,6 +921,10 @@ impl World {
             let altitude = |c| self.altitude(c);
             rules::geo::landings(self.width, self.height, |c| self.what(c), altitude)
         })
+    }
+
+    fn ways(&self) -> &Ways {
+        self.ways.get_or_init(|| Ways::new(self))
     }
 
     /// The height of the ground one flying over `c` would land on, `None` where it can't fly.
@@ -1443,18 +1469,6 @@ impl World {
         budget: usize,
         held: impl IntoIterator<Item = (IVec2, i32)>,
     ) -> Vec<IVec2> {
-        const DIRS: [IVec2; 8] = [
-            IVec2::new(1, 0),
-            IVec2::new(-1, 0),
-            IVec2::new(0, 1),
-            IVec2::new(0, -1),
-            IVec2::new(1, 1),
-            IVec2::new(-1, -1),
-            IVec2::new(1, -1),
-            IVec2::new(-1, 1),
-        ];
-        // Cardinal pairs for each diagonal in `DIRS[4..8]`.
-        const CORNERS: [(usize, usize); 4] = [(0, 2), (1, 3), (0, 3), (1, 2)];
         let Some(start) = self.at(from) else {
             return Vec::new();
         };
@@ -1471,19 +1485,29 @@ impl World {
         if h(from) == 0 {
             return Vec::new();
         }
-        let landings = fly.then(|| self.landings());
-        let step_ok = |from_h: Option<i32>, at: usize| -> bool {
-            if let Some(landings) = landings {
-                let Some(on) = landings[at] else {
-                    return false;
-                };
-                let to_h = i32::from(self.altitude[on as usize]);
-                from_h.is_none_or(|fh| (to_h - fh).abs() <= rules::geo::FLIGHT)
-            } else {
-                !self.blocked[at]
-                    && (i32::from(self.altitude[at]) - from_h.unwrap_or(0)).abs()
-                        <= rules::geo::STEP
+        // The least `h` of the cells it may get to.
+        let floor = if fly || self.blocked[start] {
+            0
+        } else {
+            self.ways().least(self, start, goals, range, &h)
+        };
+        if floor >= h(from) {
+            return Vec::new();
+        }
+        let steps = |at: usize, c: IVec2| {
+            if !fly {
+                return self.ways().steps[at];
             }
+            let landings = self.landings();
+            let height = |on: u32| i32::from(self.altitude[on as usize]);
+            let from_h = landings[at].map(height);
+            allowed(|d| {
+                (self.at(c + d))
+                    .and_then(|at| landings[at])
+                    .is_some_and(|on| {
+                        from_h.is_none_or(|h| (height(on) - h).abs() <= rules::geo::FLIGHT)
+                    })
+            })
         };
         let mut scratch = SCRATCH.take();
         let Scratch { cells, used, open } = &mut scratch;
@@ -1507,11 +1531,11 @@ impl World {
         cells[start].cost = 1;
         let index = |c: IVec2| (c.y * self.width + c.x) as usize;
         open.clear();
-        open.push(Reverse((h(from), 0, from.x, from.y)));
+        open.push(h(from), 0, from);
         let mut best = (h(from), from);
         let mut expanded = 0;
-        while let Some(Reverse((f, g, x, y))) = open.pop() {
-            let c = IVec2::new(x, y);
+        let offsets = DIRS.map(|d| d.y as isize * self.width as isize + d.x as isize);
+        while let Some((f, g, c)) = open.pop() {
             let ci = index(c);
             if cells[ci].cost <= g {
                 continue;
@@ -1521,47 +1545,42 @@ impl World {
                 break;
             }
             expanded += 1;
-            if expanded > budget {
+            // The way to where it is nearest is the shortest by now.
+            if expanded > budget || best == (floor, c) {
                 break;
             }
-            let from_h = if let Some(landings) = landings {
-                landings[ci].map(|on| i32::from(self.altitude[on as usize]))
-            } else {
-                Some(i32::from(self.altitude[ci]))
-            };
-            let mut cardinal = [false; 4];
-            for (i, d) in DIRS.iter().enumerate() {
-                let nb = c + *d;
-                let Some(at) = self.at(nb).filter(|&at| cells[at].toll != i32::MAX) else {
-                    continue;
-                };
-                let ok = if i < 4 {
-                    let ok = step_ok(from_h, at);
-                    cardinal[i] = ok;
-                    ok
-                } else {
-                    let (a, b) = CORNERS[i - 4];
-                    cardinal[a] && cardinal[b] && step_ok(from_h, at)
-                };
-                if !ok {
+            let mut ways = steps(ci, c);
+            for (i, past) in PAST.iter().enumerate() {
+                let held = || cells[ci.wrapping_add_signed(offsets[i])].toll == i32::MAX;
+                if ways & 1 << i != 0 && held() {
+                    ways &= !past;
+                }
+            }
+            while ways != 0 {
+                let i = ways.trailing_zeros() as usize;
+                ways &= ways - 1;
+                let at = ci.wrapping_add_signed(offsets[i]);
+                let cell = &mut cells[at];
+                if cell.toll == i32::MAX {
                     continue;
                 }
-                let ng = g + if i < 4 { 10 } else { 14 } + cells[at].toll;
-                if (1..=ng + 1).contains(&cells[at].cost) {
+                let ng = g + if i < 4 { 10 } else { 14 } + cell.toll;
+                if (1..=ng + 1).contains(&cell.cost) {
                     continue;
                 }
+                let nb = c + DIRS[i];
                 let nh = h(nb);
                 if ng + nh > max_cost {
                     continue;
                 }
-                if cells[at].cost == 0 && cells[at].toll == 0 {
+                if cell.cost == 0 && cell.toll == 0 {
                     used.push(at);
                 }
-                (cells[at].cost, cells[at].came) = (ng + 1, i as u8);
+                (cell.cost, cell.came) = (ng + 1, i as u8);
                 if nh < best.0 {
                     best = (nh, nb);
                 }
-                open.push(Reverse((ng + nh, ng, nb.x, nb.y)));
+                open.push(ng + nh, ng, nb);
             }
         }
         let mut c = best.1;
@@ -1573,6 +1592,177 @@ impl World {
         path.reverse();
         SCRATCH.set(scratch);
         path
+    }
+}
+
+const DIRS: [IVec2; 8] = [
+    IVec2::new(1, 0),
+    IVec2::new(-1, 0),
+    IVec2::new(0, 1),
+    IVec2::new(0, -1),
+    IVec2::new(1, 1),
+    IVec2::new(-1, -1),
+    IVec2::new(1, -1),
+    IVec2::new(-1, 1),
+];
+
+/// The straight steps beside each diagonal in `DIRS[4..8]`, both of which it needs.
+const CORNERS: [(usize, usize); 4] = [(0, 2), (1, 3), (0, 3), (1, 2)];
+
+/// Each straight step with the diagonals that need it, a bit for each of `DIRS`.
+const PAST: [u8; 4] = [0b0101_0001, 0b1010_0010, 0b1001_0100, 0b0110_1000];
+
+/// The steps of `DIRS` that `ok` lets go, a bit each.
+fn allowed(ok: impl Fn(IVec2) -> bool) -> u8 {
+    let straight: [bool; 4] = std::array::from_fn(|i| ok(DIRS[i]));
+    let straight_bits = (0..4).fold(0, |bits, i| bits | u8::from(straight[i]) << i);
+    (4..8).fold(straight_bits, |bits, i| {
+        let (a, b) = CORNERS[i - 4];
+        bits | u8::from(straight[a] && straight[b] && ok(DIRS[i])) << i
+    })
+}
+
+/// The steps one can walk from `c`.
+fn steps(world: &World, c: IVec2) -> u8 {
+    let at = (c.y * world.width + c.x) as usize;
+    allowed(|d| world.at(c + d).is_some_and(|to| world.level(at, to)))
+}
+
+/// Where one can walk.
+struct Ways {
+    /// The steps out of each cell.
+    steps: Vec<u8>,
+    /// Another cell of the same area, or the cell itself for one of each: no step leads out of
+    /// an area, though not all of it may be reached.
+    area: Vec<u32>,
+}
+
+impl Ways {
+    fn new(world: &World) -> Self {
+        let (width, count) = (world.width as usize, world.blocked.len());
+        let mut out = vec![0; count];
+        let mut rows: Vec<_> = (0..).zip(out.chunks_mut(width)).collect();
+        crate::in_threads(&mut rows, |(y, row)| {
+            for (x, out) in (0..).zip(row.iter_mut()) {
+                *out = steps(world, IVec2::new(x, *y));
+            }
+        });
+        let mut ways = Self {
+            steps: out,
+            area: (0..count as u32).collect(),
+        };
+        for y in 0..world.height {
+            for x in 0..world.width {
+                // The rest are joined from the other side.
+                ways.join(world, IVec2::new(x, y), [1, 3, 5, 6]);
+            }
+        }
+        for i in 0..count {
+            ways.area[i] = ways.area[ways.area[i] as usize];
+        }
+        ways
+    }
+
+    /// Makes `c` one area with the cells at `dirs` that it can be gone to from, or from it.
+    fn join(&mut self, world: &World, c: IVec2, dirs: impl IntoIterator<Item = usize>) {
+        let at = (c.y * world.width + c.x) as usize;
+        if world.blocked[at] {
+            return;
+        }
+        for i in dirs {
+            if let Some(to) = world.at(c + DIRS[i])
+                && self.area[to] != self.area[at]
+                && world.level(at, to)
+            {
+                let (from, to) = (self.root(at), self.root(to));
+                self.area[from.max(to)] = from.min(to) as u32;
+                self.area[at] = from.min(to) as u32;
+            }
+        }
+    }
+
+    /// Looks again round `cell`, which was opened or blocked.
+    fn renew(&mut self, world: &World, cell: IVec2) {
+        for y in -1..=1 {
+            for x in -1..=1 {
+                let c = cell + IVec2::new(x, y);
+                if let Some(at) = world.at(c) {
+                    self.steps[at] = steps(world, c);
+                }
+            }
+        }
+        self.join(world, cell, 0..8);
+    }
+
+    fn root(&self, mut at: usize) -> usize {
+        while self.area[at] as usize != at {
+            at = self.area[at] as usize;
+        }
+        at
+    }
+
+    /// The least `h` in the area of `start`, looked for in squares round each goal.
+    fn least(
+        &self,
+        world: &World,
+        start: usize,
+        goals: &[IVec2],
+        range: i32,
+        h: impl Fn(IVec2) -> i32,
+    ) -> i32 {
+        let home = self.root(start);
+        let mut least = i32::MAX;
+        for &goal in goals {
+            for r in 0..world.width.max(world.height) {
+                if 10 * (r - range) >= least {
+                    break;
+                }
+                let side = (-r..=r).flat_map(|i| [(i, -r), (i, r), (-r, i), (r, i)]);
+                for (x, y) in side {
+                    let c = goal + IVec2::new(x, y);
+                    if (world.at(c)).is_some_and(|at| !world.blocked[at] && self.root(at) == home) {
+                        least = least.min(h(c));
+                    }
+                }
+            }
+        }
+        least
+    }
+}
+
+/// The cells to look at next: those with the least whole cost first, then the least so far.
+#[derive(Default)]
+struct Open {
+    /// By whole cost, the cost so far with the cell after it.
+    cells: Vec<BinaryHeap<Reverse<u64>>>,
+    least: usize,
+}
+
+impl Open {
+    fn clear(&mut self) {
+        self.cells.iter_mut().for_each(BinaryHeap::clear);
+        self.least = self.cells.len();
+    }
+
+    fn push(&mut self, whole: i32, cost: i32, c: IVec2) {
+        let whole = whole as usize;
+        if whole >= self.cells.len() {
+            self.cells.resize_with(whole + 1, BinaryHeap::new);
+        }
+        self.least = self.least.min(whole);
+        let cell = (c.x as u64) << 16 | c.y as u64;
+        self.cells[whole].push(Reverse((cost as u64) << 32 | cell));
+    }
+
+    fn pop(&mut self) -> Option<(i32, i32, IVec2)> {
+        while let Some(cells) = self.cells.get_mut(self.least) {
+            if let Some(Reverse(next)) = cells.pop() {
+                let c = IVec2::new((next >> 16 & 0xFFFF) as i32, (next & 0xFFFF) as i32);
+                return Some((self.least as i32, (next >> 32) as i32, c));
+            }
+            self.least += 1;
+        }
+        None
     }
 }
 
@@ -1593,7 +1783,7 @@ struct Scratch {
     cells: Vec<Seen>,
     /// Those not as they start.
     used: Vec<usize>,
-    open: BinaryHeap<Reverse<(i32, i32, i32, i32)>>,
+    open: Open,
 }
 
 thread_local! {
@@ -2068,6 +2258,7 @@ pub(crate) mod tests {
             altitude: vec![0; cells],
             ground: vec![0; cells],
             landings: OnceLock::new(),
+            ways: OnceLock::new(),
             tile_px: 0.0,
             tile_origin: Vec2::ZERO,
             tiles_w: 0,
