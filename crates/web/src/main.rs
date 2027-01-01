@@ -593,8 +593,11 @@ impl Site {
             }
             Ok(bytes) => {
                 let reply = Response::from_data(bytes).with_header(header("Content-Type", mime));
-                // Safari wants it of what a worker imports too.
-                if name.starts_with("play") || name == "game-files.js" {
+                if name == "game-files.js" {
+                    // Safari wants it of what a worker imports too. Its address has no version, and
+                    // Cloudflare would keep the one before a deployment.
+                    isolated(reply).with_header(header("Cache-Control", "no-cache"))
+                } else if name.starts_with("play") {
                     isolated(reply)
                 } else {
                     reply
