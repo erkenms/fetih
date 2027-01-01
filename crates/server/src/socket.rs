@@ -1,7 +1,5 @@
-//! A browser's connection: a WebSocket, which carries what another client's socket does. The
-//! tunnel or a proxy on this machine has taken HTTPS off it, so only this machine is heard.
+//! A browser's connection: a WebSocket, which carries what another client's socket does.
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::IpAddr;
 
 use anyhow::{Context, Result, ensure};
 
@@ -9,14 +7,11 @@ use anyhow::{Context, Result, ensure};
 const HEAD: u64 = 16 << 10;
 /// The key of every WebSocket (RFC 6455).
 const KEY: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-/// How many frames in a row may bring nothing. `web/play-socket.js` sends one each 45 s, so a player
-/// who does nothing else leaves after half an hour.
-const EMPTY: u32 = 40;
 
-/// Opens the WebSocket that a browser asks `r` for, and tells whose address Cloudflare names.
-pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Option<IpAddr>)> {
+/// Opens the WebSocket that a browser asks `r` for.
+pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Writer<W>)> {
     let mut r = BufReader::new(r);
-    let (mut key, mut ip, mut line) = (None, None, String::new());
+    let (mut key, mut line) = (None, String::new());
     let mut head = (&mut r).take(HEAD);
     loop {
         line.clear();
@@ -27,10 +22,8 @@ pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Option<Ip
         let Some((name, value)) = line.split_once(':') else {
             continue;
         };
-        match name.to_ascii_lowercase().as_str() {
-            "sec-websocket-key" => key = Some(value.trim().to_owned()),
-            "cf-connecting-ip" => ip = value.trim().parse().ok(),
-            _ => {}
+        if name.eq_ignore_ascii_case("sec-websocket-key") {
+            key = Some(value.trim().to_owned());
         }
     }
     let key = key.context("no WebSocket asked for")?;
@@ -46,9 +39,8 @@ pub fn accept<R: Read, W: Write>(r: R, mut w: W) -> Result<(Reader<R>, Option<Ip
         left: 0,
         mask: [0; 4],
         at: 0,
-        empty: 0,
     };
-    Ok((reader, ip))
+    Ok((reader, Writer(w)))
 }
 
 fn base64(bytes: &[u8]) -> String {
@@ -70,8 +62,6 @@ pub struct Reader<R> {
     left: u64,
     mask: [u8; 4],
     at: usize,
-    /// How many frames brought nothing since the last that did.
-    empty: u32,
 }
 
 impl<R: Read> Reader<R> {
@@ -101,18 +91,10 @@ impl<R: Read> Reader<R> {
             }
             (self.mask, self.at) = (self.take()?, 0);
             match kind {
-                0 | 2 => {}
+                0 | 2 if self.left > 0 => {}
                 8 => return Ok(false),
-                // A ping or its answer, which no browser sends of itself.
-                9 | 10 if self.left < 126 => {
-                    io::copy(&mut (&mut self.inner).take(self.left), &mut io::sink())?;
-                    self.left = 0;
-                }
+                // No browser sends a ping of itself, nor we an empty message.
                 _ => return Err(bad()),
-            }
-            self.empty = if self.left == 0 { self.empty + 1 } else { 0 };
-            if self.empty > EMPTY {
-                return Err(io::ErrorKind::TimedOut.into());
             }
         }
         Ok(true)
@@ -169,16 +151,10 @@ mod tests {
     #[test]
     fn a_browser_is_answered_and_its_frames_are_read_and_written() {
         // The key and its answer are the example of RFC 6455.
-        let mut said = b"GET / HTTP/1.1\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\
-            CF-Connecting-IP: 192.0.2.7\r\n\r\n"
-            .to_vec();
+        let mut said =
+            b"GET / HTTP/1.1\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n".to_vec();
         let mask = [1, 2, 3, 4];
-        for (kind, body) in [
-            (2, vec![7; 5]),
-            (9, vec![1]),
-            (2, vec![9; 300]),
-            (8, vec![]),
-        ] {
+        for (kind, body) in [(2, vec![7; 5]), (2, vec![9; 300]), (8, vec![])] {
             said.push(0x80 | kind);
             match body.len() {
                 n @ ..126 => said.push(0x80 | n as u8),
@@ -191,8 +167,7 @@ mod tests {
             said.extend(body.iter().zip(mask.iter().cycle()).map(|(b, m)| b ^ m));
         }
         let mut answer = Vec::new();
-        let (mut r, ip) = accept(&said[..], &mut answer).unwrap();
-        assert_eq!(ip, Some("192.0.2.7".parse().unwrap()));
+        let (mut r, _) = accept(&said[..], &mut answer).unwrap();
         assert!(String::from_utf8_lossy(&answer).contains("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));
         let mut heard = Vec::new();
         r.read_to_end(&mut heard).unwrap();

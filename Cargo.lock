@@ -3174,6 +3174,7 @@ dependencies = [
  "ring",
  "rules",
  "rusqlite",
+ "rustls",
  "store",
  "toml_edit",
  "tq",

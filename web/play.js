@@ -311,13 +311,11 @@ else {
     console.warn(error);
   }
   if (!kept.some(([file]) => file === "language")) kept.push(["language", document.documentElement.lang]);
-  const server = new URL(socket, location);
-  server.protocol = server.protocol.replace("http", "ws");
   [canvas.width, canvas.height] = size();
   const lent = canvas.transferControlToOffscreen();
   const ports = [sockets.port1, ...helpers];
   worker.postMessage(
-    { files, canvas: lent, kept, web: location.origin, socket: server.href, ports },
+    { files, canvas: lent, kept, web: location.origin, socket, ports },
     [lent, ...ports],
   );
 }
