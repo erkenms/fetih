@@ -54,21 +54,31 @@ too_many_links = "We have already sent you several links. Check your spam folder
 email_confirmed = "Your email address is confirmed."
 mail_confirm_subject = "Confirm your email address"
 mail_confirm = """
-Welcome to Fetih Online!
+Greetings, traveller.
 
-Open this link to confirm your email address. If you ever forget your password, we can then send you a new one here:
+The gates of Twin City stand open to you. One thing remains: show us that this address is yours.
 
 %s
 
-If you did not sign up, you can ignore this email.
+Should you ever lose your password, we will send the way back here.
+
+If it was not you who knocked at our gate, pay this letter no mind.
+
+Fetih Online
+https://fetihoyun.com
 """
 mail_reset_subject = "Set a new password"
 mail_reset = """
-Open this link within an hour to set a new password for your Fetih Online account:
+Greetings, traveller.
+
+Someone asked for a new password to your account. If it was you, open this link within the hour:
 
 %s
 
-If you did not ask for this, ignore this email. Your password stays the same.
+If it was not you, let it be. Your old password still holds.
+
+Fetih Online
+https://fetihoyun.com
 """
 change_password = "Change Password"
 current_password = "Current password"
