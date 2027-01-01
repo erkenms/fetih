@@ -392,6 +392,8 @@ struct Shown {
     login_error: &'static str,
     notice: &'static str,
     typed: String,
+    /// The visitor's login, which the game's page signs in with.
+    session: String,
 }
 
 impl Shown {
@@ -520,7 +522,11 @@ impl Site {
             Method::Get | Method::Head => {
                 let choice = selection(req);
                 let lang = choice.unwrap_or_else(|| preference(req));
-                let mut reply = self.render(c, req.url(), lang, account, Shown::default())?;
+                let shown = Shown {
+                    session: account.as_ref().map_or("", |_| token).into(),
+                    ..Shown::default()
+                };
+                let mut reply = self.render(c, req.url(), lang, account, shown)?;
                 if choice.is_some() {
                     reply.add_header(cookie(req, "lang", lang.code(), Some(365 * 86400)));
                 }
@@ -858,6 +864,7 @@ impl Site {
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
+            session => shown.session,
             email => account.map(|a| a.1)
         })?;
         let reply = Response::from_string(html)

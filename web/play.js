@@ -1,6 +1,6 @@
 // The game's page: it lends the game a canvas, tells it what the player does, and has the
 // speakers, the pointer's pictures and the files the game keeps. The game runs in a worker.
-const { version, socket } = document.body.dataset;
+const { version, socket, email, session } = document.body.dataset;
 const canvas = document.querySelector("canvas");
 const files = `${location.origin}/game/${version}/`;
 const KEPT = "fetih/";
@@ -303,6 +303,7 @@ else {
     return port1;
   });
   let kept = [];
+  const keeps = (file, text) => kept = [...kept.filter(([name]) => name !== file), [file, text]];
   try {
     kept = Object.entries(localStorage)
       .filter(([name]) => name.startsWith(KEPT))
@@ -310,7 +311,9 @@ else {
   } catch (error) {
     console.warn(error);
   }
-  if (!kept.some(([file]) => file === "language")) kept.push(["language", document.documentElement.lang]);
+  if (!kept.some(([file]) => file === "language")) keeps("language", document.documentElement.lang);
+  // Who is signed in to the website is in the game too, and signs out of both.
+  if (session) keeps("account", `${email}\n${session}\n`);
   [canvas.width, canvas.height] = size();
   const lent = canvas.transferControlToOffscreen();
   const ports = [sockets.port1, ...helpers];
