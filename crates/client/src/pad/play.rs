@@ -178,10 +178,6 @@ impl Game {
                 (0.15 + 2.0 * lost).min(0.8)
             };
         }
-        if self.attack_target().is_none() {
-            // Who may not be struck any more is not struck by itself once they may be again.
-            self.foe = None;
-        }
         self.pad_windows(now);
         let typing = self.ui.chat_focused();
         if typing != self.pad.keyboard.is_some() {
