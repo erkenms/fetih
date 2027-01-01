@@ -2,7 +2,7 @@
 
 Ne bıraktıkları `loot.md`, ne kazandırdıkları `hero.md`, dünyada nasıl durdukları `camps.md` sayfasında.
 
-Bir kamp, bir oyuncuyla dövüşmek gibi hissettirmeli: onu okursun, hareket edersin, yeteneklerini ne zaman kullanacağını seçersin.
+Bir kampla dövüşmek, bir oyuncuyla dövüşmek gibi olmalı: onu izlersin, hareket edersin, yeteneklerini ne zaman kullanacağını seçersin.
 
 ## Kim kimdir
 
@@ -48,7 +48,7 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 
 | | |
 |---|---|
-| Savurma | 1,5 saniyede bir. Darbe 0,28 saniye sonra iner: yalnızca sıyrılma işe yarar |
+| Vuruş | 1,5 saniyede bir. Darbe 0,28 saniye sonra iner: yalnızca sıyrılma işe yarar |
 | Adım | 0,5 saniyede bir kare. Adımdan sonra vurmadan önce 0,2 saniye bekler |
 | Yakında kimse yokken | 2,5-7 saniyede bir adım, yuvasından en çok 5 kare |
 | Önünü görür (iki yana 90°) | Görüşünün tamamı: çoğunda 15-22 kare |
@@ -61,7 +61,7 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 | Ulağın çağrısı | Her şimşekte, 12 kare içindeki en yakın boş canavar |
 | Kralın gelişi | Altıncı yaver öldükten 2,5 saniye sonra. 5 dakika dövüşmezse gider |
 
-Her canavarın bir huyu vardır. Görüşü, erimi ve huyu, tüm canavarlar listesindeki kartındadır.
+Her canavarın bir huyu vardır. Görüşü, menzili ve huyu, tüm canavarlar listesindeki kartındadır.
 
 | Huy | Önce seni izler | Sonra şu uzaklıkta saldırır | Dövüşü ya da zıplamayı duyar |
 |---|---:|---:|---|
@@ -134,7 +134,7 @@ Kenarı kor gibi, kararmış zemin. Kaynağından bir dalga yayılır ve darbe i
 - Kampın seviyesinde olup yalnızca saldırı tuşunu basılı tutan bir karakter, 17. seviyeden itibaren **ölür**.
 - Kaçınan ve yeteneklerini kullanan aynı karakter, iksirsiz, canının üçte biri ya da fazlasıyla kazanır.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - İşaretler 2026-12-30 düzenlemesinden önce ayarlandı. O zamandan beri yalnızca düz avlar, betiklerle oynandı.
 - Yeri yakan dördü (iki peri, FareKral, TayfKral) en zorlarıydı: betikler 64'te 41 kazandı.

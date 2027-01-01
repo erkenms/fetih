@@ -47,7 +47,7 @@ Bağışlanan gümüş bir unvan ve rozet verir, güç vermez.
 
 İnsanlar günün işinden sonra kalır: döşenecek, yükseltilecek ve gösterilecek evler; bineğe zırh; herkesi bir araya getiren akşamlar. Görünümler ve hikâyeler, asla güç değil.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Yalnızca iyileştiren bir su taoisti de vurmalı, yoksa dövüşüyor sayılmaz.
 - Dünyada henüz hiçbir şey takım gerektirmiyor.

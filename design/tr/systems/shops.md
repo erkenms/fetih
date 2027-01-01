@@ -1,4 +1,4 @@
-# Mağazalar
+# Dükkânlar
 
 Ekipmanın ne yaptığı `gear.md` sayfasında; gümüşün nereden gelip nereye gittiği `trade.md` sayfasında.
 
@@ -40,7 +40,7 @@ Her 5 seviyede yeni bir silah, diğer parçalarda yaklaşık her 10 seviyede bir
 
 Her parçayı çıktıkça alan, tüm gümüşünün dörtte biri (taoist) ile beşte ikisini (okçu, kalkanlı savaşçı) ekipmana harcar.
 
-**Mağaza geri alır**: fiyatın üçte birine, 10. seviyeden itibaren ekipmanı yirmide birine. Silah bir seçimdir, ödünç değil.
+**Dükkân geri alır**: fiyatın üçte birine, 10. seviyeden itibaren ekipmanı yirmide birine. Silah bir seçimdir, ödünç değil.
 
 ## İksirler
 
@@ -68,7 +68,7 @@ Bütün bir canı dolduran iksir, o seviyede yaklaşık bir öldürmenin getirdi
 - Avlanıp başka bir şey yapmayan, kendine uyanı her zaman giyebilir. Hediyeye ya da bineğe harcayan arada bir parça atlar.
 - Bir öldürmenin getirdiği değişince fiyatlar aynı paylarla yeniden hesaplanır.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Bir silah görünümü yalnızca kendi türünden silahın üstünde görünür.
-- Hiçbir mağazada her gün yeni bir şey yok.
+- Hiçbir dükkânda her gün yeni bir şey yok.

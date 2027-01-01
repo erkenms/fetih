@@ -144,7 +144,7 @@ Puan varken boş bir tuş "+" gösterir. Ona tıklamak, o tuşun yeteneklerini a
 - Her seviye bir armağandır: en azından ağaç için bir puan.
 - Ağaçtaki bir seçim üstünde düşünülecek bir seçimdir ve asla çıkmaz sokak değildir.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - 15 ile 40. seviye arasında puan getiren 5.700 öldürme vardır ama yeni başka bir şey yoktur.
 - 70.000 öğrenim puanı bir iki alt sınıfı doldurur. Son seviyede henüz daha fazlasını veren bir şey yok.

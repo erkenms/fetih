@@ -52,6 +52,6 @@ Kaybedilen, düştüğü yerde kalır: 20 saniye yalnızca öldürene, sonra her
 
 Dolu bir keseyle uzun bir yol kalbi hızlandırır, yoldaki bir depo rahatlatır. Ama ölen, haftalar süren bir şeyi asla kaybetmez: ekipman kalır ve bir ölüm en çok bir günün, en kötü isimde üç günün gümüşüne mal olur.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Paylar ve sınırlar ölçülmedi, seçildi. Güçlüler zayıflardan geçinirse önce %10 düşürülür.

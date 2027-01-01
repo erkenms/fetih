@@ -52,7 +52,7 @@ Başkalarının canavarlara vurduğu darbeler, kritik değilse sayı göstermez:
 
 ## Bir düello ne kadar sürer
 
-Dengi karşısında kıpırdamadan duran (mağaza ekipmanı, iyi dağıtılmış puanlar, ultisiz) şu sürede düşer:
+Dengi karşısında kıpırdamadan duran (dükkân ekipmanı, iyi dağıtılmış puanlar, ultisiz) şu sürede düşer:
 
 | Kime karşı | Saniye |
 |---|---:|
@@ -74,7 +74,7 @@ Betiklerle ölçüldü ve eskidir: 2026-12-30 düzenlemesinden önce, oyuncular 
 - **Cevap verecek zaman**, herkesin gördüğü sayılardan gelir: can, savunma, bekleme süreleri. Bir darbenin yapacağına gizli bir sınır yok.
 - **Oynandığı kadar iyi görünür ve duyulur.** Bilinen yetenekler adını, görüntüsünü ve hissini korur.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Son değişikliklerden önce, 40, 70 ve 120. seviyelerde betiklerin kazandığı düelloların payı. Bir betik, mesafesini bir insan gibi korumaz.
 

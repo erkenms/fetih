@@ -47,7 +47,7 @@ Hepsi birlikte en çok dörtte bir daha fazla hasar ve can. Daha fazlası gereki
 | İnsanlar kendilerini yeterli, özgür ve başkalarına yakın hissettikleri yerde kalır | Ryan, Rigby, Przybylski 2006 | Şans gümüşün ne zaman geleceğini belirler, karakterin ilerleyip ilerlemeyeceğini asla |
 | Hedef yaklaştıkça çaba artar | Kivetz, Urminsky, Zheng 2006 | Seviyeler ve ocak sonraki adımı gösterir, ikisi de kesindir |
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Birçok düşmana vuran yetenekler tabloda yok. Tek bir ultinin altındaki on yeni karakter bir anda düşebilir.
 - Henüz hiçbir insan bu sayılarla oynamadı.

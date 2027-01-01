@@ -5,8 +5,8 @@
 | Nereden gelir | Bak |
 |---|---|
 | <!-- icon silver -->Haydutların, soyguncuların ve önderlerinin keseleri | `loot.md` |
-| Herhangi bir mağazaya satılan hayvan parçaları | `loot.md` |
-| <!-- icon tab_equipment_on -->Mağazaya satılan ekipman | `shops.md` |
+| Herhangi bir dükkâna satılan hayvan parçaları | `loot.md` |
+| <!-- icon tab_equipment_on -->Dükkâna satılan ekipman | `shops.md` |
 | Diğer oyuncular | aşağıda |
 
 | Nereye gider | Ne kadar |
@@ -49,7 +49,7 @@ T'ye bas ya da Takas'a tıkla, sonra başka bir oyuncuya tıkla. Takas isteği 3
 
 Ticaret serbest kalır. Neyin satılabileceğini asla değil, bir karakterin ne kadar alabileceğini sınırlarız (`../game.md`, "Botlar").
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - Henüz kimse gerçekten ticaret yapmadı.
 - Yükseltilmiş ekipman serbest olduğundan gümüş satan biri bitmiş bir karakterin ekipmanını da satabilir. Bunu tutan şey farkın küçük olmasıdır: süper ve +12, bir parçayı sadesinin 1,6 katı yapar.

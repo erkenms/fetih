@@ -1,6 +1,6 @@
 # Ne yapıyoruz
 
-İnsanların hâlâ sevdiği, 2004 yapımı bir Çin fantezi MMORPG'sini yeniliyoruz. Büyük stüdyolara karşı yeni bir oyun yapmıyoruz; yüzlercesinin arasında bir özel sunucu daha da değiliz. Oyunu bugün daha iyi oynanır kılacak birkaç şeyi değiştiriyor, eski bir oyuncuya "evet, işte bu" dedirten her şeyi koruyoruz.
+İnsanların hâlâ sevdiği, 2004 yapımı bir Çin fantezi MMORPG'sini yeniliyoruz. Büyük stüdyolarla yarışan yeni bir oyun değil bu, yüzlercesinin yanına bir özel sunucu daha da değil. Oyunu bugün daha iyi yapacak birkaç şeyi değiştiriyor, eski bir oyuncuya "evet, işte bu" dedirten her şeyi koruyoruz.
 
 Bunların hangisinin sabit olduğu (yalnızca amaç) ve nasıl değiştiği `README.md` sayfasında yazar.
 
@@ -10,7 +10,7 @@ Oyuncularımızın çoğu bu oyunu gençliğinden tanır. Zıplamak için, bir y
 
 Bu yüzden oyun her gün, yıllarca, o 40 dakikaya değmeli.
 
-Bugün hangi sunucuda oynuyor olurlarsa olsunlar, hepsini istiyoruz. Onları ancak bu oyunun oynanacağı en iyi yer olarak kazanırız: yarın gelmeye değdiği için kalırlar, ayrılmak canlarını yaktığı için değil.
+Bugün hangi sunucuda oynuyor olurlarsa olsunlar, hepsini istiyoruz. Bunun tek yolu, bu oyunun oynanacağı en iyi yer olmak. Oyuncu yarın da oynamak istediği için kalmalı, ayrılmak zor olduğu için değil.
 
 ## Ne değişebilir
 
@@ -21,7 +21,7 @@ Mesele ne kadar değiştirdiğimiz değil, neyi değiştirdiğimiz. Soru şu: *e
 | Aynı resmin daha keskini | Yeni bir çizim tarzı |
 | Akıcı hareket, adil vuruşlar, nişan alınan yetenekler | Bildiği bir yeteneğin başka bir yeteneğe dönüşmesi |
 | Karşılık veren canavarlar | Kimsenin tanımadığı canavarlar |
-| Bitmeyen kasılmanın ve botların olmaması | Avın olmaması |
+| Bitmeyen kasmanın ve botların olmaması | Avın olmaması |
 | Daha kolay okunan bir pencere | Web sayfasına ya da telefon oyununa benzeyen bir pencere |
 | Daha iyi kampları olan bir harita | Şekli değişmiş bir şehir ya da Market |
 
@@ -49,11 +49,11 @@ Oyuncu, dünya buna değdiği için geri gelir. Oyun yarın neyin beklediğini a
 
 Günün avı: tek bir canavar türünün ruhları için bir küp. Sayılar `systems/hero.md` sayfasında, "Seviyeler" başlığında.
 
-- Günün küpünü dolduran günü bitirmiştir ve bunu bilir. Avlanmayı seven, azıcık bir getiri için avlanmayı sürdürür.
+- Küp dolunca günün işi biter ve bunu bilirsin. İstersen avlanmayı sürdürürsün ama getirisi azdır.
 - Yalnızca ruhu bir küpe giren canavar bir şey bırakır; bosslar ve terfinin istediği eşyalar hariç.
 - Mana küresinin üstündeki sayaç ruhları sayar. Fare üstüne gelince kimin ruhları olduğunu ve küpün kaç tane aldığını söyler.
 
-| 300'lük küp, mağaza ekipmanlı bir betikle | |
+| 300'lük küp, dükkân ekipmanlı bir betikle | |
 |---|---|
 | Dakikada öldürme | 17-41 |
 | Dövüş | 8-17 dakika |
@@ -101,5 +101,5 @@ Bugün durduğumuz yer. Yanlış olabilir:
 ## Açık sorular
 
 - Az oyuncu varken iki arkadaş arasındaki arena galibiyetleri nasıl dürüst kalır?
-- Bir ev sahibine, harcanan gümüşün ötesinde ne yaptırır?
+- Bir ev, gümüş harcamaktan başka ne işe yarar?
 - Hangi ortak etkinlikler, hangi saatlerde herkesi bir araya getirir?

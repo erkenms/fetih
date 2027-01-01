@@ -20,7 +20,7 @@ Yan binek ana binek için harcanır; ana binek onun puanlarını ve oyuncu ister
 | Sonraki için gereken | 20 | 20 | 80 | 240 | 720 | 2.160 | 6.480 | 19.440 | 58.320 | 2.700 | 5.500 | 9.000 |
 | Yan olarak verdiği | 0 | 10 | 40 | 120 | 360 | 1.080 | 3.240 | 9.720 | 29.160 | | | |
 
-Mağazanın bineği (5.000 gümüş) +0'dır: yalnızca rengini verir. Bir artıya ulaşma süresi:
+Dükkândaki binek (5.000 gümüş) +0'dır: yalnızca rengini verir. Bir artıya ulaşma süresi:
 
 | | +3 | +5 | +6 | +7 | +8 | +9 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -44,7 +44,7 @@ Haydutlar ve atlar için tek bir ip: sınıf, seviye ve silah hiç önemli deği
 
 | | |
 |---|---|
-| Erim | 10 kare. Koşanın önüne at |
+| Menzil | 10 kare. Koşanın önüne at |
 | Doğru an | Üç adım attıktan sonra durup arkasına bakar |
 | Sıçrayıp kaçar | 5 kareden yakına gelenden |
 | Yakalanınca | Fırlar. Yorulana kadar 11 kare içinde kal: haydut 4,5 saniye, at 2,8 |
@@ -65,7 +65,7 @@ Her karakterde baştan beri vardır.
 | Seviye | 30'dan itibaren |
 | Kim verir | İkiz Şehir'in BinekEğitimcisi, kırbacın yoksa |
 | Karşılığı | Rüzgâr Ovası'na kaçan beş at |
-| <!-- icon item/RidingCrop -->Ne alırsın | Normal, bağlı bir kırbaç. Hiçbir mağaza satmaz |
+| <!-- icon item/RidingCrop -->Ne alırsın | Normal, bağlı bir kırbaç. Hiçbir dükkân satmaz |
 | <!-- icon item/DragonBall -->Daha iyi kalite | EjderToplarıyla (`gear.md`) |
 
 ## Hedef
@@ -80,7 +80,7 @@ Her karakterde baştan beri vardır.
 | Kilin Mağarası | Eyeri birbirine atan üç kişi | Aynı |
 
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
 - 2,4 yıl sonra gelen +9 bir hayal mi, hakaret mi? Sayılar orijinalindir.
 - Henüz hiçbir insan ipi oynamadı.
