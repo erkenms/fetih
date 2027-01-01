@@ -173,8 +173,9 @@ fn main() -> Result<()> {
         log::close();
         return Ok(());
     }
+    let opened = Db::open(&db)?;
     log::open(&db, "server");
-    let mut world = World::new(Vfs::pack(&pack)?, Db::open(&db)?)?;
+    let mut world = World::new(Vfs::pack(&pack)?, opened)?;
     if data.join("npcs.toml").is_file() {
         world = world.with_data_dir(data)?;
     }

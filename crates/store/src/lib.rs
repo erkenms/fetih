@@ -558,9 +558,11 @@ pub fn link(c: &Connection, key: &str, reset: bool) -> Result<Option<i64>> {
 }
 
 pub fn confirm(c: &Connection, key: &str) -> Result<Option<i64>> {
-    let account = link(c, key, false)?;
+    let Some(account) = link(c, key, false)? else {
+        return Ok(None);
+    };
     c.execute("UPDATE account SET remind_at = 0 WHERE id = ?", [account])?;
-    Ok(account)
+    Ok(Some(account))
 }
 
 /// Gives the account of a reset link to who reads its e-mail: a new password, a confirmed

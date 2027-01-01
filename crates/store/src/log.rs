@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Display;
+use std::io::ErrorKind;
 use std::net::IpAddr;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -422,7 +423,8 @@ fn ask(what: fn(Sender<()>) -> Told) {
     let _ = wait.recv_timeout(end.saturating_duration_since(Instant::now()));
 }
 
-/// Starts to log for this process, which is `source`, beside the game's database `db`; a panic is
+/// Starts to log for this process, which is `source`, beside the game's database `db`, which is
+/// there already; a panic is
 /// logged too. Until then, and if the file can't be opened, nothing is written.
 pub fn open(db: &Path, source: &'static str) {
     let path = db.with_file_name("log.db");
@@ -456,14 +458,16 @@ pub fn open(db: &Path, source: &'static str) {
 /// Makes a new log the game database's owner's: root may be first, with `--role`. SQLite gives the
 /// files beside it the same owner.
 fn own(path: &Path, db: &Path) -> Result<()> {
-    if !path.exists() {
-        std::fs::File::create(path)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::{MetadataExt, chown};
-            let owner = std::fs::metadata(db)?;
-            chown(path, Some(owner.uid()), Some(owner.gid()))?;
-        }
+    // The server and the website may start together.
+    match std::fs::File::create_new(path) {
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => return Ok(()),
+        made => drop(made?),
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, chown};
+        let owner = std::fs::metadata(db)?;
+        chown(path, Some(owner.uid()), Some(owner.gid()))?;
     }
     Ok(())
 }

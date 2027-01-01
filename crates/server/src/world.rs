@@ -4494,7 +4494,8 @@ impl World {
                 };
                 let chat = p.logs(log::info("chat"));
                 let chat = match channel {
-                    net::WHISPER_CHAT => self.playing(&to, conn).map(|_| chat.other(&to)),
+                    net::WHISPER_CHAT => (self.playing(&to, conn))
+                        .map(|other| chat.other(&self.players[&other].hero.name)),
                     net::TEAM_CHAT => p.team.map(|_| chat),
                     net::TALK_CHAT | net::GHOST_CHAT | net::WORLD_CHAT => Some(chat),
                     _ => None,
