@@ -140,7 +140,45 @@ impl Page {
                 return (Vec2::ZERO, Vec2::ZERO);
             };
             let pen = &mut Pen::new(&mut page.gfx, f, DPI);
-            page.ui.item_tip(pen, &page.hero, item, stack, None)
+            page.ui.item_tip(pen, Some(&page.hero), item, stack, None)
+        })
+    }
+
+    /// Loads a texture that `gfx` asked for.
+    pub fn load(&self, path: String) {
+        self.gfx.load(&self.vfs, path);
+    }
+}
+
+/// The game's windows of items, for the guide.
+pub struct Wares {
+    vfs: Arc<Vfs>,
+    pub gfx: Gfx,
+    ui: Ui,
+}
+
+impl Wares {
+    pub fn new(vfs: Arc<Vfs>, gfx: Gfx) -> Result<Self> {
+        let mut ui = Ui::new(&vfs)?;
+        ui.screen = Vec2::new(1024., 768.);
+        ui.scale = DPI;
+        ui.mouse = Vec2::ZERO;
+        Ok(Self { vfs, gfx, ui })
+    }
+
+    /// What the game tells anyone of item `id`.
+    pub fn draw(&mut self, id: u32) -> Result<Picture> {
+        let item = data::get().item(id).context("no such item")?;
+        self.gfx.receive();
+        let mut frame = Frame::default();
+        frame.snap = DPI;
+        let pen = &mut Pen::new(&mut self.gfx, &mut frame, DPI);
+        let (origin, size) = self.ui.item_tip(pen, None, item, [id, 1, 0].into(), None);
+        let size = (size * DPI).as_uvec2();
+        Ok(Picture {
+            frame,
+            camera: Camera { origin, scale: DPI },
+            size: (size.x, size.y),
         })
     }
 

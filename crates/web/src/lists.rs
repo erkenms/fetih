@@ -1,7 +1,9 @@
 //! The guide's lists, made of the game's own data: what is in `data/` is on the page.
 use std::collections::{BTreeMap, HashMap};
 
-use data::{Ailment, Area, Blow, Data, Gift, Item, Job, Map, MapId, Monster, NodeKind, Skill};
+use data::{
+    Ailment, Area, Blow, Data, Gift, Item, Job, Map, MapId, Monster, NodeKind, Skill, Temper,
+};
 use minijinja::{Value, context};
 
 use crate::Words;
@@ -13,8 +15,7 @@ pub const KINDS: [(&str, &[&[&str]]); 3] = [
         &[
             &["blade"],
             &["sword"],
-            &["katana"],
-            &["ninja_weapon"],
+            &["ninja_weapon", "katana"],
             &["backsword"],
             &["dagger"],
             &["axe"],
@@ -42,11 +43,12 @@ pub const KINDS: [(&str, &[&[&str]]); 3] = [
     (
         "guide_armor",
         &[
+            &["coat"],
             &["trojan_armor", "trojan_coronet"],
-            &["warrior_armor", "warrior_helmet"],
+            &["warrior_armor", "warrior_helmet", "headband"],
             &["archer_coat", "archer_hat", "plume"],
             &["ninja_vest", "ninja_hood", "ninja_veil"],
-            &["monk_frock", "monk_headband", "headband"],
+            &["monk_frock", "monk_headband"],
             &["pirate_armor", "pirate_headgear", "pirate_hood"],
             &["taoist_robe", "taoist_cap"],
             &["earring"],
@@ -68,7 +70,6 @@ pub const KINDS: [(&str, &[&[&str]]); 3] = [
             &["quest", "leisure"],
             &["steed", "crop"],
             &["garment"],
-            &["coat", "clothes", "cap"],
             &["one_handed_accessory"],
             &["two_handed_accessory"],
             &["bow_accessory"],
@@ -170,7 +171,7 @@ impl<'a> Lists<'a> {
             false => self.normal(i) == i.id,
         };
         let mut items: Vec<_> = (self.data.all_items())
-            .filter(|i| i.kind_key == kind)
+            .filter(|i| shelf(i) == kind)
             .filter(plain)
             .collect();
         items.sort_by_key(|i| (i.level, i.mp > 0, i.price, i.id));
@@ -189,6 +190,9 @@ impl<'a> Lists<'a> {
     }
 
     pub fn kind_name(&self, kind: &str) -> String {
+        if kind == "coat" {
+            return self.word("guide_starting").to_owned();
+        }
         data::text(&format!("kind_{kind}")).to_owned()
     }
 
@@ -312,7 +316,7 @@ impl<'a> Lists<'a> {
             .filter(|(_, stat)| items.iter().any(|i| stat(i)[1] > 0.0))
             .collect();
         let plain = |i: &&Item| i.description.is_empty() && !self.left.contains_key(&i.id);
-        if stats.is_empty() && items.iter().all(plain) {
+        if kind == "garment" || stats.is_empty() && items.iter().all(plain) {
             let cell = |i: &&Item| context! {id => format!("i{}", i.id), ..self.goods(i)};
             return gallery(items.iter().map(cell).collect());
         }
@@ -322,12 +326,11 @@ impl<'a> Lists<'a> {
         let about = stats.is_empty() || kind == "potion";
         let said = about && any(|i| !i.description.is_empty());
         let fine = |i: &Item| self.data.item(i.id + 6).filter(|f| self.normal(f) == i.id);
-        let graded = items.iter().any(|i| fine(i).is_some());
 
-        let mut head = vec![Value::from(self.word("guide_item"))];
-        let mut add = |shown: bool, name: &str| {
+        let mut head = vec![self.word("guide_item")];
+        let mut add = |shown: bool, name: &'a str| {
             if shown {
-                head.push(name.into());
+                head.push(name);
             }
         };
         add(levels, self.word("level"));
@@ -358,8 +361,10 @@ impl<'a> Lists<'a> {
                         [a, b] if a == b => data::tenths(a),
                         [a, b] => format!("{}-{}", data::tenths(a), data::tenths(b)),
                     };
-                    let under = fine(i).map(shown);
-                    cells.push(context! {number => true, text => shown(i), under});
+                    let best = fine(i)
+                        .map(|f| context! {id => f.id, text => shown(f)})
+                        .filter(|_| !shown(i).is_empty());
+                    cells.push(context! {number => true, text => shown(i), best});
                 }
                 if venom {
                     let bites = rules::edge::venom(i.id).map(data::number);
@@ -373,8 +378,7 @@ impl<'a> Lists<'a> {
                 context! {id => format!("i{}", i.id), cells}
             })
             .collect();
-        let note = graded.then(|| self.word("guide_graded"));
-        context! {kind => "table", head, rows, note}
+        table(&head, rows)
     }
 
     fn price(&self, item: &Item) -> String {
@@ -411,7 +415,7 @@ impl<'a> Lists<'a> {
         let level = (item.level > 0).then(|| format!("{} {}", self.word("level"), item.level));
         let price = Some(self.price(item)).filter(|p| !p.is_empty());
         let under: Vec<_> = level.into_iter().chain(price).collect();
-        let page = page_of(&item.kind_key);
+        let page = page_of(shelf(item));
         context! {
             picture => format!("/item/{}.png", item.id),
             text => bare(item),
@@ -680,7 +684,7 @@ impl<'a> Lists<'a> {
             .iter()
             .filter_map(|drop| {
                 let item = self.data.item(drop.item)?;
-                let page = page_of(&item.kind_key);
+                let page = page_of(shelf(item));
                 Some(context! {
                     picture => format!("/item/{}.png", item.id),
                     text => match drop.numerator == drop.denominator {
@@ -692,7 +696,25 @@ impl<'a> Lists<'a> {
                 })
             })
             .collect();
-        let marks: Vec<_> = m.blows.iter().map(|b| self.blow(b)).collect();
+        let blows = (!m.blows.is_empty()).then(|| {
+            let head = [
+                "guide_mark",
+                "guide_harm",
+                "guide_warning",
+                "guide_every",
+                "guide_times",
+                "guide_does",
+            ];
+            let rows = m.blows.iter().map(|b| self.blow(b)).collect();
+            table(&head.map(|w| self.word(w)), rows)
+        });
+        let temper = match m.temper {
+            _ if m.guard || m.thief || m.passive => "",
+            Temper::Fierce => self.word("guide_fierce"),
+            Temper::Steady => self.word("guide_steady"),
+            Temper::Wary => self.word("guide_wary"),
+            Temper::Meek => self.word("guide_meek"),
+        };
         let some = |n: u32| match n {
             0 => String::new(),
             n => data::number(n),
@@ -710,6 +732,9 @@ impl<'a> Lists<'a> {
             (self.word("guide_life"), data::number(m.life)),
             (data::text("stat_attack"), attack),
             (data::text("stat_defense"), some(m.defense)),
+            (self.word("guide_temper"), temper.to_owned()),
+            (self.word("guide_sight"), some(m.sight as u32)),
+            (self.word("guide_reach"), some(m.reach as u32)),
             (self.word("guide_exp"), some(m.exp)),
             (self.word("guide_many"), some(count)),
             (self.word("guide_returns"), back),
@@ -720,13 +745,13 @@ impl<'a> Lists<'a> {
             name => m.name,
             under => (!is.is_empty()).then(|| self.word(is)),
             facts => facts.map(|(name, value)| context! {name, value}),
-            lines => marks,
+            blows,
             pictures => leaves,
         }
     }
 
     /// A marked blow: its ground, how long it shows, how often it comes, its harm, and the rest.
-    fn blow(&self, blow: &Blow) -> String {
+    fn blow(&self, blow: &Blow) -> Value {
         let fill = |word: &str, numbers: &[String]| {
             let line = self.word(word).to_owned();
             numbers
@@ -741,16 +766,6 @@ impl<'a> Lists<'a> {
             Area::Fan { reach, half } => fill("guide_fan", &[n(reach as f32), n(half * 2.0)]),
         };
         let secs = |ms: u32| n(ms as f32 / 1000.0);
-        let mut line = format!(
-            "{area}: {}",
-            fill(
-                "guide_blow",
-                &[data::percent(blow.harm), secs(blow.warn), secs(blow.every)],
-            )
-        );
-        if blow.times > 1 {
-            line += &format!(", x{}", blow.times);
-        }
         let does = blow.does.map(|does| match does {
             Ailment::Stun(secs) => fill("guide_stuns", &[data::number(secs)]),
             Ailment::Slow(secs) => fill("guide_slows", &[data::number(secs)]),
@@ -761,7 +776,15 @@ impl<'a> Lists<'a> {
                 &[data::percent(share), data::number(times)],
             ),
         });
-        line + &does.map_or(String::new(), |does| format!(", {does}"))
+        let cells = vec![
+            text(&area),
+            number(data::percent(blow.harm)),
+            number(secs(blow.warn)),
+            number(secs(blow.every)),
+            number(data::number(blow.times)),
+            text(&does.unwrap_or_default()),
+        ];
+        context! {cells}
     }
 
     fn people(&self) -> Vec<Value> {
@@ -857,6 +880,17 @@ fn goods(job: Option<&Job>) -> &[u32] {
 /// An item's name; a steed's without its lineage.
 fn bare(item: &Item) -> &str {
     item.name.strip_suffix(" (+0)").unwrap_or(&item.name)
+}
+
+/// The kind an item is shown with. The data's word is not enough: some that are only looks have it
+/// from the armor they are named like, and a class has starting clothes of its own.
+pub fn shelf(item: &Item) -> &str {
+    match item.kind_key.as_str() {
+        "clothes" | "cap" => "garment",
+        "coat" if item.level == 0 => "garment",
+        "coat" if item.profession > 0 => "pirate_armor",
+        kind => kind,
+    }
 }
 
 /// The kind that names the page of `kind`.

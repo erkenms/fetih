@@ -45,7 +45,8 @@ impl Files {
             Vfs::default()
         });
         let mut all = DefaultHasher::new();
-        let scripts = ["profile.js", "figures.js", "sheet-worker.js"].map(|name| web.join(name));
+        let scripts =
+            ["profile.js", "figures.js", "items.js", "sheet-worker.js"].map(|name| web.join(name));
         for file in program(sheet).iter().chain(&scripts) {
             std::fs::read(file).unwrap_or_default().hash(&mut all);
         }

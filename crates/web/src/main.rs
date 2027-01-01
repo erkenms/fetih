@@ -548,6 +548,7 @@ impl Site {
             "site.css"
                 | "profile.js"
                 | "figures.js"
+                | "items.js"
                 | "sheet-worker.js"
                 | "robots.txt"
                 | "sitemap.txt"

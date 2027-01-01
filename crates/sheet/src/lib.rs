@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use client::Gfx;
-use client::profile::{Figures, Page, Picture, Tip};
+use client::profile::{Figures, Page, Picture, Tip, Wares};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, OffscreenCanvas};
@@ -69,6 +69,13 @@ pub struct Cast {
     figures: Figures,
 }
 
+/// The game's windows of the guide's items.
+#[wasm_bindgen]
+pub struct Shelf {
+    screen: Screen,
+    wares: Wares,
+}
+
 fn js<T>(result: Result<T>) -> Result<T, JsError> {
     result.map_err(|e| JsError::new(&format!("{e:#}")))
 }
@@ -99,6 +106,18 @@ pub async fn cast(canvas: OffscreenCanvas) -> Result<Cast, JsError> {
         Ok(Cast { screen, figures })
     };
     js(cast.await)
+}
+
+#[wasm_bindgen]
+pub async fn shelf(canvas: OffscreenCanvas, lang: String) -> Result<Shelf, JsError> {
+    tell_panics();
+    data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
+    let shelf = async {
+        let (screen, vfs, gfx) = Screen::new(canvas).await?;
+        let wares = Wares::new(vfs, gfx)?;
+        Ok(Shelf { screen, wares })
+    };
+    js(shelf.await)
 }
 
 fn tell_panics() {
@@ -302,5 +321,26 @@ impl Cast {
 
     pub fn load(&self, path: String) {
         self.figures.load(path);
+    }
+}
+
+#[wasm_bindgen]
+impl Shelf {
+    /// The window of item `id`, once all it shows is loaded.
+    pub fn draw(&mut self, id: u32) -> Result<Option<ImageBitmap>, JsError> {
+        let picture = js(self.wares.draw(id))?;
+        if self.wares.gfx.loading() > 0 {
+            return Ok(None);
+        }
+        js(self.screen.show(&mut self.wares.gfx, &picture).map(Some))
+    }
+
+    /// The textures it waits for, asked for as `copy/PATH`.
+    pub fn asked(&self) -> Vec<String> {
+        self.wares.gfx.asked()
+    }
+
+    pub fn load(&self, path: String) {
+        self.wares.load(path);
     }
 }

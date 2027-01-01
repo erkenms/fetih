@@ -5,13 +5,12 @@
 <td{% if c.number %} class="number"{% endif %}>
   {%- if c.picture %}<img src="{{ c.picture }}" alt="" loading="lazy">{% endif -%}
   {%- if c.link %}<a href="{{ c.link }}">{{ c.text }}</a>{% elif c.strong %}<b>{{ c.text }}</b>{% elif c.small %}<small>{{ c.text }}</small>{% else %}{{ c.text or "" }}{% endif -%}
-  {%- if c.under %}<small>{{ c.under }}</small>{% endif -%}
+  {%- if c.best %}<br><span class="super" data-item="{{ c.best.id }}">{{ c.best.text }}</span>{% endif -%}
   {%- for line in c.lines or [] %}<small>{{ line }}</small>{% endfor -%}
 </td>
 {%- endmacro %}
 
 {% macro table(list) -%}
-{% if list.note %}<p class="note">{{ list.note }}</p>{% endif %}
 <div class="wide listed"><table>
   <thead><tr>{% set first = list.rows[0].cells %}{% for name in list.head %}<th{% if first[loop.index0].number %} class="number"{% endif %}>{{ name }}</th>{% endfor %}</tr></thead>
   <tbody>
@@ -23,8 +22,7 @@
 {%- endmacro %}
 
 {% block aside %}
-{% call box(t.guide, "rules") %}
-<div class="contents">
+<section class="box contents"><div class="panel">
   {% for part in guide_parts %}
   <details{% if guide and guide.part == part.name %} open{% endif %}>
     <summary>{{ t[part.name] }}</summary>
@@ -42,8 +40,7 @@
     </ul>
   </details>
   {% endfor %}
-</div>
-{% endcall %}
+</div></section>
 {% endblock %}
 
 {% block content %}
@@ -70,8 +67,9 @@
         {% if c.face %}<img class="face" src="{{ c.face }}" alt="" loading="lazy">{% endif %}
         <b>{% if c.link %}<a href="{{ c.link }}">{{ c.name }}</a>{% else %}{{ c.name }}{% endif %}</b>{% if c.under %} <small class="is">{{ c.under }}</small>{% endif %}
         {% if c.facts %}<dl>{% for f in c.facts %}<div><dt>{{ f.name }}</dt><dd>{{ f.value or "–" }}</dd></div>{% endfor %}</dl>{% endif %}
-        {% for line in c.lines if line %}<small>{{ line }}</small>{% endfor %}
-        {% for p in c.pictures or [] %}<a class="drop" href="{{ p.link }}" title="{{ p.title }}"><img src="{{ p.picture }}" alt="{{ p.title }}" loading="lazy">{{ p.text }}</a>{% endfor %}
+        {% for line in c.lines or [] if line %}<small>{{ line }}</small>{% endfor %}
+        {% if c.blows %}{{ table(c.blows) }}{% endif %}
+        {% for p in c.pictures or [] %}<a class="drop" href="{{ p.link }}"><img src="{{ p.picture }}" alt="{{ p.title }}" loading="lazy">{{ p.text }}</a>{% endfor %}
       </div>
     </section>
     {% endfor %}
@@ -91,6 +89,7 @@
   {% endfor %}
 </article>
 {% if guide.blocks|selectattr("kind", "equalto", "creatures")|list %}<script defer src="/figures.js?{{ version }}" data-version="{{ version }}"></script>{% endif %}
+<script defer src="/items.js?{{ version }}" data-version="{{ version }}"></script>
 <div class="pager">
   {% if guide.previous %}<a href="/guide/{{ guide.previous.slug }}">‹ {{ guide.previous.title }}</a>{% endif %}
   {% if guide.next %}<a href="/guide/{{ guide.next.slug }}">{{ guide.next.title }} ›</a>{% endif %}

@@ -7751,7 +7751,7 @@ impl Ui {
                         let count = self.bagged(id);
                         let color = if count > 0 { MSG_BODY } else { NONE_LEFT };
                         let left = data::text("tip_left").replace("%s", &data::number(count));
-                        self.item_tip(pen, hero, item, [id, 1, 0].into(), Some((left, color)));
+                        self.item_tip(pen, Some(hero), item, [id, 1, 0].into(), Some((left, color)));
                     }
                     return;
                 }
@@ -7899,7 +7899,7 @@ impl Ui {
             (stack, sell)
         };
         if let Some(item) = rules::forge::strong(stack) {
-            self.item_tip(pen, hero, item, stack, price_line);
+            self.item_tip(pen, Some(hero), item, stack, price_line);
         }
     }
 
@@ -7925,17 +7925,18 @@ impl Ui {
             .then(|| (now, hero.stats(inv.worn_items())))
     }
 
+    /// What `hero` is told of an item, or anyone.
     fn item_tip(
         &self,
         pen: &mut Pen,
-        hero: &Hero,
+        hero: Option<&Hero>,
         item: &Item,
         stack: Stack,
         price_line: Option<(String, [f32; 4])>,
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
-        let worn = self.worn_with(hero, item, stack);
+        let worn = hero.and_then(|hero| self.worn_with(hero, item, stack));
         type Stat = fn(&Item) -> f32;
         type Total = fn(&rules::hero::Stats) -> u32;
         let gain = |total: Total| {
@@ -7955,19 +7956,20 @@ impl Ui {
         }
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
-            let color = meets(hero.profession.meets(item.profession));
+            let color = meets(hero.is_none_or(|h| h.profession.meets(item.profession)));
             lines.push((says("tip_class", name), color, 0));
         }
         if item.level > 0 {
             let line = says("tip_level", &item.level.to_string());
-            lines.push((line, meets(hero.level >= item.level), 0));
+            let color = meets(hero.is_none_or(|h| h.level >= item.level));
+            lines.push((line, color, 0));
         }
         if let Some(sex) = item.sex {
             let key = match sex {
                 data::Sex::Female => "sex_female",
                 data::Sex::Male => "sex_male",
             };
-            let color = meets(rules::gear::cut_for(item.id, hero.body));
+            let color = meets(hero.is_none_or(|h| rules::gear::cut_for(item.id, h.body)));
             lines.push((says("tip_sex", data::text(key)), color, 0));
         }
         if item.max_attack > 0.0 {

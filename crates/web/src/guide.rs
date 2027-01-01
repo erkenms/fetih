@@ -383,7 +383,11 @@ mod tests {
                 .flat_map(|(_, pages)| pages.iter().copied().flatten())
         };
         for item in data.all_items() {
-            assert!(kinds().any(|k| *k == item.kind_key), "no {}", item.kind_key);
+            assert!(
+                kinds().any(|k| *k == lists::shelf(item)),
+                "no {}",
+                item.kind_key
+            );
         }
     }
 }

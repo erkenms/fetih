@@ -80,6 +80,21 @@ async function stage() {
   postMessage({ done: true });
 }
 
+// Draws the game's window of each item it is told.
+async function shop(lang) {
+  const { shelf } = await load(always);
+  const wares = await shelf(new OffscreenCanvas(2, 2), lang);
+  onmessage = async ({ data: id }) => {
+    try {
+      const picture = await whole(wares, () => wares.draw(id));
+      postMessage({ id, picture }, [picture]);
+    } catch (error) {
+      console.error(id, error);
+    }
+  };
+  postMessage({ ready: true });
+}
+
 async function start(hero, lang) {
   const { open } = await load(always);
   const sheet = await open(new OffscreenCanvas(2, 2), hero, lang);
@@ -98,7 +113,7 @@ async function start(hero, lang) {
 
 onmessage = ({ data }) => {
   files = data.files;
-  (data.hero ? start(data.hero, data.lang) : stage()).catch(error => {
+  (data.hero ? start(data.hero, data.lang) : data.items ? shop(data.lang) : stage()).catch(error => {
     console.error(error);
     postMessage({ failed: true });
   });

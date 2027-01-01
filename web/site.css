@@ -304,7 +304,13 @@ th:last-child, td:last-child { text-align: right; }
 .guide h3 img { height: 32px; margin-right: 6px; vertical-align: middle; }
 .guide small { display: block; color: color-mix(in srgb, var(--leather) 75%, transparent); font-size: 10px; }
 .guide td small:first-child { margin-top: 0; }
-.guide .note { margin: 8px 0 0; font-size: 10px; }
+.super {
+  padding: 0 4px;
+  color: #ebe57f;
+  background: #18120ae6;
+  border-radius: 2px;
+}
+.tip { position: fixed; z-index: 2; height: auto; pointer-events: none; max-width: calc(100vw - 24px); }
 .guide :is(tr, .skill, .creature):target { background: #dfbd5f66; }
 .listed th { vertical-align: bottom; }
 .listed th.number { text-align: right; }
@@ -338,6 +344,8 @@ th:last-child, td:last-child { text-align: right; }
 .creature dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); margin: 4px 0; }
 .creature dt { font-size: 10px; color: #6f5c40; }
 .creature dd { margin: 0; }
+.creature .wide { margin: 4px 0 0; }
+.creature :is(th, td) { padding: 1px 4px; font-size: 10px; }
 .creature .drop { display: inline-block; margin: 4px 14px 0 0; }
 .skill { display: flex; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #866d4944; }
 .skill > img { flex: none; width: 50px; height: 50px; }
@@ -359,7 +367,9 @@ kbd {
   border-radius: 2px;
 }
 @media (width >= 1008px) {
-  .read aside { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 1px; }
+  .read aside { position: sticky; top: 8px; max-height: calc(100vh - 16px); grid-template-rows: auto minmax(0, 1fr); padding: 1px; }
+  .contents, .contents > .panel { display: grid; max-height: 100%; min-height: 0; box-sizing: border-box; }
+  .contents > .panel { display: block; overflow-y: auto; }
 }
 .contents details { padding: 3px 0; border-bottom: 1px solid #866d4944; }
 .contents summary { color: var(--crimson); font: bold 12px Georgia, serif; }
