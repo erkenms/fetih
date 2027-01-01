@@ -13,6 +13,7 @@ data = { path = "../data" }
 rules = { path = "../rules" }
 glam.workspace = true
 net = { path = "../net" }
+ring = "0.17"
 toml_edit = "0.25"
 tq = { path = "../tq" }
 postcard = { version = "1", features = ["use-std"] }

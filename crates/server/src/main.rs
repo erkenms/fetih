@@ -5,6 +5,7 @@ mod db;
 mod names;
 mod npc;
 mod outbox;
+mod socket;
 mod world;
 
 use std::collections::BTreeMap;
@@ -163,12 +164,20 @@ fn main() -> Result<()> {
             let Ok(ip) = stream.peer_addr().map(|a| a.ip()) else {
                 continue;
             };
-            let Some(waiting) = admit(ip) else { continue };
+            // Whose a browser's is, the proxy on this machine says.
+            let admitted = if ip.is_loopback() {
+                None
+            } else {
+                let Some(waiting) = admit(ip) else { continue };
+                Some((waiting, AddressSlot(ip)))
+            };
             let (tx, db) = (tx.clone(), db.clone());
-            let slot = AddressSlot(ip);
             if let Err(e) = thread::Builder::new().spawn(move || {
-                let _slot = slot;
-                if let Err(e) = serve(conn, stream, waiting, &db, &tx) {
+                let served = match admitted {
+                    Some((waiting, _slot)) => serve(conn, stream, None, waiting, &db, &tx),
+                    None => serve_near(conn, stream, ip, &db, &tx),
+                };
+                if let Err(e) = served {
                     eprintln!("connection {conn}: {e:#}");
                 }
             }) {
@@ -233,34 +242,114 @@ fn roster(db: &Db, account: i64, world: &Sender<Event>) -> Result<(Vec<Option<ne
     Ok((rx.recv()?, slots))
 }
 
+/// What a connection is heard and spoken to through: our encryption, or a browser's WebSocket.
+enum Ear {
+    Game(net::link::Reader<Heard>),
+    Browser(socket::Reader<Heard>),
+}
+
+impl Ear {
+    fn heard(&mut self) -> &mut Heard {
+        match self {
+            Self::Game(r) => r.get_mut(),
+            Self::Browser(r) => r.get_mut(),
+        }
+    }
+}
+
+impl Read for Ear {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Self::Game(r) => r.read(buf),
+            Self::Browser(r) => r.read(buf),
+        }
+    }
+}
+
+enum Mouth {
+    Game(net::link::Writer<TcpStream>),
+    Browser(socket::Writer<TcpStream>),
+}
+
+impl Write for Mouth {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Self::Game(w) => w.write(buf),
+            Self::Browser(w) => w.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Self::Game(w) => w.flush(),
+            Self::Browser(w) => w.flush(),
+        }
+    }
+}
+
+/// Serves a connection from this machine: a game, or a browser brought by the proxy, which
+/// speaks first as HTTP does.
+fn serve_near(
+    conn: u32,
+    stream: TcpStream,
+    mut ip: IpAddr,
+    db: &Path,
+    world: &Sender<Event>,
+) -> Result<()> {
+    stream.set_read_timeout(Some(LOGIN_WAIT))?;
+    let mut first = [0];
+    let browser = stream.peek(&mut first)? == 1 && first == *b"G";
+    let mut ear = None;
+    if browser {
+        let heard = Heard {
+            stream: stream.try_clone()?,
+            end: Some(Instant::now() + LOGIN_WAIT),
+        };
+        let (reader, named) = socket::accept(heard, &stream)?;
+        ip = named.unwrap_or(ip);
+        ear = Some(reader);
+    }
+    let Some(waiting) = admit(ip) else {
+        return Ok(());
+    };
+    let _slot = AddressSlot(ip);
+    serve(conn, stream, ear, waiting, db, world)
+}
+
 /// Logs the connection in, then hands what it says to the world until it closes.
 fn serve(
     conn: u32,
     stream: TcpStream,
+    browser: Option<socket::Reader<Heard>>,
     waiting: Waiting,
     db: &Path,
     world: &Sender<Event>,
 ) -> Result<()> {
     stream.set_nodelay(true)?;
-    let raw_reader = Heard {
-        stream: stream.try_clone()?,
-        end: Some(Instant::now() + LOGIN_WAIT),
-    };
     stream.set_write_timeout(Some(PLAY_WAIT))?;
     let raw_writer = stream.try_clone()?;
     let mut waiting = Some(waiting);
-    let mut db_conn = None;
-    let Some((mut reader, mut writer, ticket_id)) =
-        net::link::accept(raw_reader, raw_writer, |id| {
+    let (db, mut reader, mut writer, ticket_id) = if let Some(reader) = browser {
+        let writer = Mouth::Browser(socket::Writer(raw_writer));
+        (Db(store::connect(db)?), Ear::Browser(reader), writer, None)
+    } else {
+        let raw_reader = Heard {
+            stream: stream.try_clone()?,
+            end: Some(Instant::now() + LOGIN_WAIT),
+        };
+        let mut db_conn = None;
+        let Some((reader, writer, ticket_id)) = net::link::accept(raw_reader, raw_writer, |id| {
             let db = Db(store::connect(db).map_err(io::Error::other)?);
             let key = store::ticket_key(&db.0, id).map_err(io::Error::other)?;
             db_conn = Some(db);
             Ok(key)
         })?
-    else {
-        return Ok(());
+        else {
+            return Ok(());
+        };
+        let (reader, writer) = (Ear::Game(reader), Mouth::Game(writer));
+        (db_conn.unwrap(), reader, writer, Some(ticket_id))
     };
-    let db = db_conn.unwrap();
     let Up::Login { ticket, build } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
@@ -269,7 +358,7 @@ fn serve(
         return Ok(());
     }
     ensure!(
-        net::link::ticket_id(&ticket) == ticket_id,
+        ticket_id.is_none_or(|id| net::link::ticket_id(&ticket) == id),
         "login ticket differs from handshake"
     );
     let Some(account) = store::redeem(&db.0, &ticket)? else {
@@ -282,7 +371,7 @@ fn serve(
     }
     // Choosing or making a hero takes as long as the player likes; it holds no login slot.
     waiting.take();
-    reader.get_mut().end = None;
+    reader.heard().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
     let (heroes, slots) = roster(&db, account, world)?;
     net::send(&mut writer, &Down::Roster { heroes, slots })?;
@@ -345,10 +434,11 @@ fn serve(
     };
     drop(db);
     let started = stream.set_read_timeout(Some(PLAY_WAIT)).and_then(|()| {
+        let stream = stream.try_clone()?;
         thread::Builder::new().spawn(move || {
             let mut frames = Vec::new();
             while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
-            let _ = writer.into_inner().shutdown(Shutdown::Both);
+            let _ = stream.shutdown(Shutdown::Both);
         })
     });
     if let Err(e) = started {
@@ -424,7 +514,7 @@ mod tests {
         let db = db.to_owned();
         thread::spawn(move || {
             let waiting = admit(peer.ip()).unwrap();
-            let _ = serve(7, stream, waiting, &db, &tx);
+            let _ = serve(7, stream, None, waiting, &db, &tx);
             leave(&OPEN, peer.ip());
         });
         (client, rx)
