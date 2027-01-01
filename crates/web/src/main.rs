@@ -60,9 +60,30 @@ struct Site {
     tries: Mutex<HashMap<(Limit, IpAddr, u32), (Instant, f64)>>,
     /// Everybody by level and by tower, as last read.
     ranked: Mutex<[Option<(Instant, Arc<Vec<characters::Ranked>>)>; 2]>,
+    /// The codes for games that wait for a login in the browser.
+    codes: Mutex<HashMap<String, Code>>,
     hashing: Mutex<()>,
     queued: AtomicUsize,
     sending: AtomicUsize,
+}
+
+/// A login in the browser for the installed game, which fetches it with this.
+struct Code {
+    account: i64,
+    /// What the game showed of its secret.
+    shown: String,
+    until: Instant,
+}
+
+const CODE_LIFE: Duration = Duration::from_secs(60);
+
+/// Where on the visitor's machine their game waits, and what it shows of its secret.
+fn waiting_game(query: &str) -> Option<(u16, String)> {
+    let query = form_urlencoded::parse(query.as_bytes()).collect::<HashMap<_, _>>();
+    let port = query.get("port")?.parse().ok().filter(|p| *p >= 1024)?;
+    let shown = query.get("game")?;
+    let whole = shown.len() == 64 && shown.bytes().all(|b| b.is_ascii_hexdigit());
+    whole.then(|| (port, shown.to_string()))
 }
 
 /// A thread's turn to hash passwords, held until dropped.
@@ -87,6 +108,7 @@ fn main() -> Result<()> {
         files: files::Files::default(),
         tries: Mutex::default(),
         ranked: Mutex::default(),
+        codes: Mutex::default(),
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
         sending: AtomicUsize::new(0),
@@ -635,10 +657,9 @@ impl Site {
         let game = ticket || path == "/forget";
         let host = field(req, "Host");
         let origin = field(req, "Origin");
-        if !game
-            && (host.is_empty()
-                || !(origin == format!("http://{host}") || origin == format!("https://{host}")))
-        {
+        let ours = !host.is_empty()
+            && (origin == format!("http://{host}") || origin == format!("https://{host}"));
+        if !game && !ours {
             return Ok(text(403, ""));
         }
         let form = form_urlencoded::parse(body.as_bytes()).collect::<HashMap<_, _>>();
@@ -656,15 +677,43 @@ impl Site {
             store::end_session(c, remembered)?;
             return Ok(text(200, ""));
         }
+        // The game in a browser has the website's login, and says if it outlives the browser.
+        let shared = |reply: Reply, session: &str| match get("save") {
+            save @ ("on" | "off") if ours => {
+                let age = (save == "on").then_some(store::REMEMBERED_LIFE);
+                reply.with_header(cookie(req, "session", session, age))
+            }
+            _ => reply,
+        };
         if ticket && !remembered.is_empty() {
             return Ok(match store::session(c, remembered)? {
                 Some((_, _, Role::Banned)) => text(403, "banned"),
-                Some((id, _, _)) => text(200, &store::new_ticket(c, id)?),
+                Some((id, _, _)) => shared(text(200, &store::new_ticket(c, id)?), remembered),
                 None => text(403, "session_ended"),
             });
         }
+        if ticket && !get("code").is_empty() {
+            let code = self.codes.lock().unwrap().remove(get("code"));
+            let Some(code) = code.filter(|code| {
+                code.until > Instant::now() && code.shown == net::link::shown(get("secret"))
+            }) else {
+                return Ok(text(403, "session_ended"));
+            };
+            let session = store::new_session(c, code.account, store::REMEMBERED_LIFE)?;
+            return Ok(match store::session(c, &session)? {
+                Some((_, _, Role::Banned)) | None => text(403, "banned"),
+                Some((id, email, _)) => {
+                    let ticket = store::new_ticket(c, id)?;
+                    text(200, &format!("{ticket}\n{session}\n{email}"))
+                }
+            });
+        }
+        let next = (get("next").strip_prefix("/game-login?"))
+            .and_then(waiting_game)
+            .map(|(port, shown)| format!("/game-login?port={port}&game={shown}"));
         // The page each form is on, shown again with its error.
         let page = match path {
+            "/login" if let Some(next) = &next => next,
             "/login" | "/ticket" => "/",
             "/register" | "/password" => path,
             _ => return Ok(text(404, "")),
@@ -697,14 +746,14 @@ impl Site {
             "/login" | "/ticket" => match self.authenticate(c, ip, email, password)? {
                 // With the login to remember on the next line.
                 Ok(id) if ticket => {
-                    let mut reply = store::new_ticket(c, id)?;
-                    if get("remember") == "on" {
-                        reply += "\n";
-                        reply += &store::new_session(c, id, store::REMEMBERED_LIFE)?;
+                    let ticket = store::new_ticket(c, id)?;
+                    if get("remember") != "on" {
+                        return Ok(text(200, &ticket));
                     }
-                    return Ok(text(200, &reply));
+                    let session = store::new_session(c, id, store::REMEMBERED_LIFE)?;
+                    return Ok(shared(text(200, &format!("{ticket}\n{session}")), &session));
                 }
-                Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
+                Ok(id) => return self.logged_in(req, c, id, get("remember") == "on", page),
                 Err(why @ "too_many_tries") if ticket => return Ok(text(429, why)),
                 Err(why) if ticket => return Ok(text(403, why)),
                 Err(why) => fail(why),
@@ -726,7 +775,7 @@ impl Site {
                 {
                     Shown::error("email_taken", email)
                 } else {
-                    return self.logged_in(req, c, c.last_insert_rowid(), false);
+                    return self.logged_in(req, c, c.last_insert_rowid(), false, "/");
                 }
             }
             _ => {
@@ -764,6 +813,7 @@ impl Site {
         c: &Connection,
         account: i64,
         remember: bool,
+        to: &str,
     ) -> Result<Reply> {
         let life = if remember {
             store::REMEMBERED_LIFE
@@ -772,7 +822,7 @@ impl Site {
         };
         let token = store::new_session(c, account, life)?;
         let age = remember.then_some(life);
-        Ok(redirect("/").with_header(cookie(req, "session", &token, age)))
+        Ok(redirect(to).with_header(cookie(req, "session", &token, age)))
     }
 
     /// Everybody in the rankings, read again only after a minute.
@@ -803,12 +853,16 @@ impl Site {
         let character = path.strip_prefix("/character/");
         let mut hero = None;
         let mut guide = None;
+        let game = (path == "/game-login")
+            .then(|| waiting_game(query))
+            .flatten();
         let page = match path {
             "/" => "home",
             "/register" if account.is_some() => return Ok(redirect("/")),
             "/register" => "account",
             "/password" if account.is_some() => "account",
             "/password" => return Ok(redirect("/")),
+            "/game-login" if game.is_none() => return Ok(redirect("/")),
             _ if let Some(name) = character => {
                 hero = characters::profile(c, data::of(lang), name)?;
                 if hero.is_some() { "character" } else { "" }
@@ -853,6 +907,26 @@ impl Site {
         // Apart from the version, which would have players download the game's files again.
         let mut style = DefaultHasher::new();
         std::fs::read(self.root.join("site.css"))?.hash(&mut style);
+        let code = game
+            .as_ref()
+            .zip(account.as_ref())
+            .map(|((port, shown), account)| {
+                let (code, account) = (store::random_token(), account.0);
+                let now = Instant::now();
+                let mut codes = self.codes.lock().unwrap();
+                codes.retain(|_, c| c.until > now && c.account != account);
+                let (shown, until) = (shown.clone(), now + CODE_LIFE);
+                codes.insert(
+                    code.clone(),
+                    Code {
+                        account,
+                        shown,
+                        until,
+                    },
+                );
+                format!("http://127.0.0.1:{port}/?code={code}")
+            });
+        let game = game.map(|(port, shown)| format!("port={port}&game={shown}"));
         let html = env.get_template("page.html")?.render(context! {
             path, status, board, hero, online, guide,
             guide_parts => self.guide[lang as usize].parts,
@@ -865,6 +939,7 @@ impl Site {
             notice => shown.notice,
             typed => shown.typed,
             session => shown.session,
+            game, code,
             email => account.map(|a| a.1)
         })?;
         let reply = Response::from_string(html)
@@ -940,6 +1015,7 @@ mod tests {
                     files: files::Files::default(),
                     tries: Mutex::default(),
                     ranked: Mutex::default(),
+                    codes: Mutex::default(),
                     hashing: Mutex::default(),
                     queued: AtomicUsize::new(0),
                     sending: AtomicUsize::new(0),

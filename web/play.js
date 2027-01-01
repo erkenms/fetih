@@ -121,6 +121,8 @@ const asked = {
     sounds.delete(id);
   },
   keep({ file, text }) {
+    // The login is the website's own cookie.
+    if (file === "account") text = text?.split("\n")[0];
     try {
       if (text === undefined) localStorage.removeItem(KEPT + file);
       else localStorage.setItem(KEPT + file, text);
@@ -312,8 +314,9 @@ else {
     console.warn(error);
   }
   if (!kept.some(([file]) => file === "language")) keeps("language", document.documentElement.lang);
-  // Who is signed in to the website is in the game too, and signs out of both.
-  if (session) keeps("account", `${email}\n${session}\n`);
+  // The game has the website's login and no other.
+  const last = kept.find(([file]) => file === "account")?.[1].split("\n")[0];
+  keeps("account", `${email ?? last ?? ""}\n${session ?? ""}\n`);
   [canvas.width, canvas.height] = size();
   const lent = canvas.transferControlToOffscreen();
   const ports = [sockets.port1, ...helpers];

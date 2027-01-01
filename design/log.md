@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: One login for the website and the game
+
+The website and the game in a browser share one login: in or out of one is in or out of the other. The installed game has "Log In with Browser" beside its other links: the website opens, where a password manager works, and the game goes on to the heroes.
+
+From the owner. The browser gives the game on the same computer a code that works once, and only for the game that asked. Tried in Chromium and Safari's engine on a Mac, not on Windows.
+
 ## 2027-01-01: The game plays in a web browser
 
 The download page has "In your browser": the whole game at `/play`, with nothing to install, the same heroes and the same world. It needs a browser with WebGPU. Exit goes back to the website.

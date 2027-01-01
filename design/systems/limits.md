@@ -75,6 +75,7 @@ These limits are for one internet address. One IPv6 network (/64) counts as one 
 | New accounts | 10 at once, and then one more every 6 minutes. A try with an e-mail that already has an account counts too |
 | Account forms, correct or not | 60 at once, and then one each second |
 | Connections to the game | 256. Only 16 of them can be without a login |
+| A login in the browser for the installed game | The game must fetch it in 60 seconds |
 
 ## Tower, arena, thieves
 

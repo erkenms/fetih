@@ -91,6 +91,7 @@ enum Hit {
     Language(data::Lang),
     Register,
     Forgot,
+    Browser,
 }
 
 pub struct Panel {
@@ -109,7 +110,7 @@ pub struct Panel {
     mouse: Vec2,
     /// The screen's left and right edges there, and how wide the corners' words are, as drawn.
     edges: [f32; 2],
-    links: [f32; 2],
+    links: [f32; 3],
     langs: [f32; data::Lang::ALL.len()],
     /// The music's level before the horn silenced it.
     loud: u8,
@@ -130,7 +131,7 @@ impl Panel {
             note: note.into(),
             mouse: Vec2::splat(-1.0),
             edges: [0.0, 1024.0],
-            links: [80.0; 2],
+            links: [80.0; 3],
             langs: [50.0; data::Lang::ALL.len()],
             loud: 100,
             press: None,
@@ -177,7 +178,7 @@ impl Panel {
         let mut places = vec![(Hit::Save, SAVE), (Hit::Clear, CLEAR)];
         if !self.signed_in {
             let left = self.edges[0] + EDGE;
-            let [register, forgot] = self.links.map(|word| RADIO_ROOM + word);
+            let [register, forgot, browser] = self.links.map(|word| RADIO_ROOM + word);
             places.extend([
                 (Hit::Email, EMAIL),
                 (Hit::Password, PASSWORD),
@@ -185,6 +186,11 @@ impl Panel {
                 (Hit::Register, [left, y, register, h]),
                 (Hit::Forgot, [left + register + GAP, y, forgot, h]),
             ]);
+            // In a browser the website's login is the game's already.
+            if cfg!(not(target_arch = "wasm32")) {
+                let left = left + register + forgot + 2.0 * GAP;
+                places.push((Hit::Browser, [left, y, browser, h]));
+            }
         }
         let mut right = self.edges[1] - EDGE;
         for (lang, word) in data::Lang::ALL.into_iter().zip(self.langs).rev() {
@@ -236,6 +242,11 @@ impl Panel {
     fn hit(&self, p: Vec2) -> Option<Hit> {
         let mut places = self.places().into_iter();
         places.find(|(_, r)| inside(p, *r)).map(|(h, _)| h)
+    }
+
+    /// Whether the login is to be kept.
+    pub fn remembers(&self) -> bool {
+        self.remember
     }
 
     pub fn email(&self) -> &str {
@@ -293,6 +304,7 @@ impl Panel {
             }
             Hit::Register => return Some(Outcome::Register),
             Hit::Forgot => return Some(Outcome::Forgot),
+            Hit::Browser => return Some(Outcome::Browser),
             Hit::Language(lang) => return Some(Outcome::Language(lang)),
             Hit::Sign => return self.submit(),
             Hit::Clear => {
@@ -360,7 +372,8 @@ impl Panel {
     ) {
         let wide = |word: &str| font.width(word, TEXT * low.scale) / low.scale;
         self.edges = span.map(|x| low.back(Vec2::new(x, 0.0)).x);
-        self.links = ["login_register", "login_forgot"].map(|word| wide(data::text(word)));
+        self.links =
+            ["login_register", "login_forgot", "login_browser"].map(|word| wide(data::text(word)));
         self.langs = data::Lang::ALL.map(|lang| wide(lang.name()));
         if alpha <= 0.0 {
             return;
@@ -440,6 +453,7 @@ impl Panel {
             let (word, mark) = match hit {
                 Hit::Register => (data::text("login_register"), DOT),
                 Hit::Forgot => (data::text("login_forgot"), DOT),
+                Hit::Browser => (data::text("login_browser"), DOT),
                 Hit::Language(lang) if lang == data::lang() => (lang.name(), RADIO_ON),
                 Hit::Language(lang) => (lang.name(), RADIO_OFF),
                 Hit::Sign => {

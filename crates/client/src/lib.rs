@@ -7306,8 +7306,9 @@ impl Game {
                     (self.ui).role_face(gfx, ui_frame, name, looks, top, under, left, tag_px, dpi);
             }
             if let Some(mark) = flowers {
-                self.ui
-                    .flower_mark(gfx, ui_frame, name, mark, top, under, left, tag_px, dpi, now);
+                self.ui.flower_mark(
+                    gfx, ui_frame, name, mark, top, under, left, tag_px, dpi, now,
+                );
             }
             role_name(gfx, ui_frame, name, colors, top);
         };
@@ -9258,6 +9259,10 @@ struct Front {
     /// A try for the lost server, and when the next one is due.
     again: Option<Task<Result<online::Lobby>>>,
     retry: Option<Instant>,
+    /// A login in the browser, for as long as it is wanted.
+    browser: Option<(Arc<()>, Task<Result<online::Signed>>)>,
+    /// It has just come: the game's window is wanted again.
+    called: bool,
     args: Args,
     /// The website's login for this sign-in: kept in `saved` while "Save Account" is on, else
     /// ended when the screens are done.
@@ -9294,6 +9299,8 @@ impl Front {
             entering: None,
             again: None,
             retry: None,
+            browser: None,
+            called: false,
             args: args.clone(),
             session: None,
             saved,
@@ -9304,7 +9311,8 @@ impl Front {
         };
         front.show_music();
         if by_password {
-            let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, true)?;
+            let (ticket, session) =
+                online::ticket(&args.web, &args.email, &args.password, true, false)?;
             front.session = session;
             front.saved = Saved {
                 email: args.email.clone(),
@@ -9414,8 +9422,35 @@ impl Front {
         Ok(())
     }
 
+    /// What came of a new login: into the lobby, or why not.
+    fn signed(
+        &mut self,
+        signed: Result<(String, Option<String>)>,
+        email: String,
+        remember: bool,
+        now: f64,
+    ) {
+        let signed = signed.and_then(|(ticket, session)| {
+            self.session = session;
+            self.sign_in(&ticket, &email, remember, now)
+        });
+        match signed {
+            Ok(()) => {
+                self.saved = Saved {
+                    email,
+                    session: self.session.clone().filter(|_| remember),
+                };
+                self.keep();
+            }
+            Err(e) => {
+                self.forget();
+                self.select().panel.refused(&e.to_string());
+            }
+        }
+    }
+
     fn enter_lobby(&mut self, lobby: online::Lobby, email: &str, remember: bool, now: f64) {
-        (self.again, self.retry) = (None, None);
+        (self.again, self.retry, self.browser) = (None, None, None);
         let (heroes, slots) = (lobby.heroes.clone(), lobby.slots);
         self.select().sign_in(email, remember, heroes, slots, now);
         self.lobby = Some(lobby);
@@ -9435,6 +9470,10 @@ impl Front {
     }
 
     fn forget_unsaved(&mut self) {
+        // In a browser it is the website's too, and the browser knows how long it lasts.
+        if cfg!(target_arch = "wasm32") {
+            return;
+        }
         if !self.keep || self.session != self.saved.session {
             self.forget();
         }
@@ -9468,6 +9507,17 @@ impl Front {
             self.decide(decided, now)?;
         }
         self.reconnected(now);
+        let came = self.browser.as_mut().and_then(|(_, task)| task.done());
+        if let Some(came) = came {
+            (self.browser, self.called) = (None, true);
+            match came {
+                Ok((ticket, session, email)) => {
+                    let remember = self.select().panel.remembers();
+                    self.signed(Ok((ticket, Some(session))), email, remember, now);
+                }
+                Err(e) => self.select().panel.refused(&e.to_string()),
+            }
+        }
         self.entered(now)
     }
 
@@ -9556,27 +9606,23 @@ impl Front {
                 remember,
             }) => {
                 // Always a login to keep, so "Save Account" can still be turned on.
-                let signed = online::ticket(&self.args.web, &email, &password, true).and_then(
-                    |(ticket, session)| {
-                        self.session = session;
-                        self.sign_in(&ticket, &email, remember, now)
-                    },
-                );
-                match signed {
-                    Ok(()) => {
-                        self.saved = Saved {
-                            email,
-                            session: self.session.clone().filter(|_| remember),
-                        };
-                        self.keep();
-                    }
-                    Err(e) => {
-                        self.forget();
-                        self.select().panel.refused(&e.to_string());
-                    }
-                }
+                let signed = online::ticket(&self.args.web, &email, &password, true, remember);
+                self.signed(signed, email, remember, now);
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            Select(Browser) => {
+                let (wanted, web) = (Arc::new(()), self.args.web.clone());
+                let weak = Arc::downgrade(&wanted);
+                let task = Task::new(move || online::by_browser(&web, &weak));
+                self.browser = Some((wanted, task));
+            }
+            #[cfg(target_arch = "wasm32")]
+            Select(Browser) => {}
             Select(Remember(on)) => {
+                #[cfg(target_arch = "wasm32")]
+                if let Some(session) = &self.session {
+                    let _ = online::save(&self.args.web, session, on);
+                }
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
@@ -9909,6 +9955,10 @@ impl Launcher {
             return Some(app);
         }
         let s = self.state.as_mut()?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if std::mem::take(&mut self.front.called) {
+            s.pane.to_front();
+        }
         let out = s.canvas()?;
         s.gfx.receive();
         let size = (s.config.width, s.config.height);
@@ -10166,7 +10216,7 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
             index += 1;
         }
         // The server and the loading take real time.
-        if front.again.is_some() || front.entering.is_some() {
+        if front.again.is_some() || front.entering.is_some() || front.browser.is_some() {
             std::thread::sleep(std::time::Duration::from_secs_f64(dt / 1000.0));
         }
         now += dt;

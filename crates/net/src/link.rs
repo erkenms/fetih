@@ -72,6 +72,18 @@ mod native {
         hash_with(b"fetih-ticket-key\0", ticket)
     }
 
+    /// What a game that asks for a login in the browser keeps for itself.
+    pub fn new_secret() -> Result<String, Unspecified> {
+        let secret: [u8; 32] = ring::rand::generate(&SystemRandom::new())?.expose();
+        Ok(secret.iter().map(|b| format!("{b:02x}")).collect())
+    }
+
+    /// What it shows of it: the login is for who knows the rest.
+    pub fn shown(secret: &str) -> String {
+        let shown = hash_with(b"fetih-game-login\0", secret);
+        shown.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
     struct KeyLen(usize);
 
     impl KeyType for KeyLen {
@@ -571,6 +583,6 @@ mod wasm {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use native::{Reader, Writer, accept, connect, ticket_id, ticket_key};
+pub use native::{Reader, Writer, accept, connect, new_secret, shown, ticket_id, ticket_key};
 #[cfg(target_arch = "wasm32")]
 pub use wasm::{Reader, Writer, connect};

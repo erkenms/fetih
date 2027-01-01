@@ -75,6 +75,7 @@ Tek bir adres için; bir IPv6 ağı (/64) tek adrestir, bir /48 beş katını al
 | Yeni hesap | Bir kerede 10, sonra 6 dakikada bir tane daha. Zaten alınmış bir e-posta da hakkından yer |
 | Hesap formları, doğru ya da yanlış | Bir kerede 60, sonra saniyede bir |
 | Oyuna bağlantılar | 256; bunların 16'sı henüz giriş yapmamış olabilir |
+| Kurulu oyun için tarayıcıdan giriş | Oyun bunu 60 saniye içinde almalı |
 
 ## Kule, arena, haydutlar
 

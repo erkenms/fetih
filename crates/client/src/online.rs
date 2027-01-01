@@ -444,6 +444,7 @@ pub fn ticket(
     email: &str,
     password: &str,
     remember: bool,
+    save: bool,
 ) -> Result<(String, Option<String>)> {
     let remember = if remember { "on" } else { "" };
     let reply = post(
@@ -453,6 +454,7 @@ pub fn ticket(
             ("email", email),
             ("password", password),
             ("remember", remember),
+            ("save", if save { "on" } else { "off" }),
         ],
     )?;
     let (ticket, session) = match reply.split_once('\n') {
@@ -465,6 +467,60 @@ pub fn ticket(
 /// A ticket for the game server by a remembered login.
 pub fn ticket_by(web: &str, session: &str) -> Result<String> {
     post(web, "ticket", &[("session", session)])
+}
+
+/// Whether the browser that the game is in keeps this login once it closes.
+#[cfg(target_arch = "wasm32")]
+pub fn save(web: &str, session: &str, save: bool) -> Result<()> {
+    let save = if save { "on" } else { "off" };
+    post(web, "ticket", &[("session", session), ("save", save)]).map(drop)
+}
+
+/// A login made on the website: a ticket, the login to keep and the account's e-mail.
+pub type Signed = (String, String, String);
+
+/// Opens the website for a login, and waits on this machine for what comes of it, while
+/// `wanted` is.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn by_browser(web: &str, wanted: &std::sync::Weak<()>) -> Result<Signed> {
+    use anyhow::Context;
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+    listener.set_nonblocking(true)?;
+    let secret = net::link::new_secret().map_err(|_| anyhow::anyhow!("no secret"))?;
+    crate::browse(&format!(
+        "{web}/game-login?port={}&game={}&lang={}",
+        listener.local_addr()?.port(),
+        net::link::shown(&secret),
+        data::lang().code()
+    ));
+    while wanted.strong_count() > 0 {
+        let Ok((mut stream, _)) = listener.accept() else {
+            std::thread::sleep(Duration::from_millis(100));
+            continue;
+        };
+        stream.set_nonblocking(false)?;
+        stream.set_read_timeout(Some(Duration::from_secs(1)))?;
+        let mut line = String::new();
+        let _ = BufReader::new((&stream).take(1024)).read_line(&mut line);
+        // The browser stays on the website's page.
+        let _ = stream.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+        let Some((code, _)) = (line.strip_prefix("GET /?code=")).and_then(|l| l.split_once(' '))
+        else {
+            continue;
+        };
+        match post(web, "ticket", &[("code", code), ("secret", &secret)]) {
+            Ok(reply) => {
+                let mut lines = reply.lines().map(str::to_string);
+                let mut line = || lines.next().context("a short answer");
+                return Ok((line()?, line()?, line()?));
+            }
+            // Not a code for this game.
+            Err(e) if e.to_string() == "session_ended" => {}
+            Err(e) => return Err(e),
+        }
+    }
+    bail!("not wanted any more")
 }
 
 /// Ends a remembered login.

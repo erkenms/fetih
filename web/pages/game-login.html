@@ -1,0 +1,8 @@
+{% extends "index.html" %}
+{% set title = t.game_login %}
+
+{% block content %}
+{% call box(title, "key") %}
+<p>{{ t.game_opened if code else t.game_waits }}</p>
+{% endcall %}
+{% endblock %}

@@ -170,6 +170,8 @@ pub enum Outcome {
     Register,
     /// Its page for a lost password.
     Forgot,
+    /// Its page that signs the game in.
+    Browser,
     Enter(String, bool),
     Create,
     /// The heroes on two platforms traded places.

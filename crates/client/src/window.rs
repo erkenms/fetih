@@ -148,6 +148,10 @@ mod place {
             self.window.set_cursor_visible(shown);
         }
 
+        pub fn to_front(&self) {
+            self.window.focus_window();
+        }
+
         pub fn call(&self, call: UserAttentionType) {
             self.window.request_user_attention(Some(call));
         }
