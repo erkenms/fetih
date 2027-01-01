@@ -2,6 +2,8 @@ use super::*;
 use net::{BANK_SIDE as SIDE, Bank, BankAction, BankSlot};
 
 const QUILL: &str = "data/ItemMinIcon/711383.dds";
+const QUILL_SIZE: f32 = 12.0;
+const QUILL_PAD: f32 = 19.0;
 
 pub(super) struct BankUi {
     pub data: Bank,
@@ -103,7 +105,7 @@ impl Ui {
             let width = if i == b.tab && editing {
                 138.
             } else {
-                self.pill.width(&t.name).max(30.) + if i == b.tab { 25. } else { 0. }
+                self.pill.width(&t.name).max(30.) + if i == b.tab { QUILL_PAD } else { 0. }
             };
             tabs.push((place(width), width));
         }
@@ -135,26 +137,44 @@ impl Ui {
             if !active {
                 continue;
             }
-            let icon = at + pos + Vec2::new(width - 29., 1.);
             if editing {
+                let icon = at + pos + Vec2::new(width - 29., 1.);
                 let c = self.controls.get_mut("bank-name").unwrap();
                 c.pos = pos + Vec2::new(4., 2.);
                 self.pic_of(pen, "auctionlstcheck", 0, icon + 3.);
+                self.hot.push((
+                    "bank-rename".into(),
+                    icon - Vec2::new(2., 1.),
+                    Vec2::new(28., kit::PILL_H),
+                    true,
+                ));
             } else {
-                let x = ((width - 25. - self.title.width(label, 13.)) / 2.).round();
+                let x = ((width - QUILL_PAD - self.title.width(label, 13.)) / 2.).round();
                 pen.text(&self.title, label, at + pos + Vec2::new(x, 5.), 13., WHITE);
+                let hit_at = at + pos + Vec2::new(width - 23., 0.);
+                let hit_size = Vec2::new(23., kit::PILL_H);
                 if pen.gfx.texture_size(QUILL).is_some() {
-                    pen.f
-                        .quad(QUILL, icon, Vec2::splat(20.), [1., 0., 0., 1.], WHITE);
+                    let quill = at + pos + Vec2::new(width - QUILL_SIZE - 8., 6.);
+                    let size = Vec2::splat(QUILL_SIZE);
+                    let uv = [1., 0., 0., 1.];
+                    let mark = pen.f.mark();
+                    pen.f.quad(QUILL, quill, size, uv, WHITE);
+                    let edge = (0..8)
+                        .map(|k| {
+                            let turn = k as f32 * std::f32::consts::FRAC_PI_4;
+                            (Vec2::from_angle(turn) * 0.95, 0.72)
+                        })
+                        .chain(std::iter::once((Vec2::new(0.5, 0.8), 0.3)));
+                    pen.f.stamp(mark, edge);
+                    let tint = if self.over(hit_at, hit_size) {
+                        kit::CREAM
+                    } else {
+                        WHITE
+                    };
+                    pen.f.quad(QUILL, quill, size, uv, tint);
                 }
+                self.hot.push(("bank-edit".into(), hit_at, hit_size, true));
             }
-            let key = if editing { "bank-rename" } else { "bank-edit" };
-            self.hot.push((
-                key.into(),
-                icon - Vec2::new(2., 1.),
-                Vec2::new(28., 24.),
-                true,
-            ));
         }
         if let Some(pos) = plus {
             let on = b.buying || self.held("bank-buy");
