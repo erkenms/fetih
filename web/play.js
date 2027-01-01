@@ -36,10 +36,11 @@ const isMusic = path => path.endsWith(".mp3");
 
 async function bytesOf(path) {
   for (let tries = 0; ; tries++) {
-    const answer = await fetch(`${files}file/${encodeURI(path)}.bin`);
-    if (answer.ok) return answer.arrayBuffer();
-    // The website sends only so many big files at once.
-    if (![429, 503].includes(answer.status) || tries === 20) throw new Error(`no ${path}`);
+    const answer = await fetch(`${files}file/${encodeURI(path)}.bin`).catch(() => undefined);
+    if (answer?.ok) return answer.arrayBuffer();
+    // The website sends only so many big files at once, and is away while it is published.
+    const busy = !answer || answer.status === 429 || answer.status >= 500;
+    if (!busy || tries === 20) throw new Error(`no ${path}`);
     await new Promise(done => setTimeout(done, 500));
   }
 }

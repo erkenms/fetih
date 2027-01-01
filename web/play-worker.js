@@ -38,6 +38,7 @@ globalThis.post = (url, form) => {
   const request = new XMLHttpRequest();
   try {
     request.open("POST", url, false);
+    request.timeout = 15000;
     request.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
     request.send(form);
   } catch {
@@ -196,7 +197,15 @@ async function start({ canvas, kept, web, socket, ports }) {
 }
 
 async function serve(port) {
-  play = await program("play");
+  // Three workers ask for it together, and one of them may be cut short.
+  for (let tries = 1; !play; tries++) {
+    try {
+      play = await program("play");
+    } catch (error) {
+      if (tries === 5) throw error;
+      await new Promise(done => setTimeout(done, 1000));
+    }
+  }
   // What it reads of a map goes with the answer: the hero is often on the way there.
   const read = globalThis.ask, map = new Map();
   globalThis.ask = path => {

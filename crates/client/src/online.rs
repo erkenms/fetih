@@ -551,7 +551,8 @@ fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     let agent = ureq::AgentBuilder::new().https_only(!on_this_machine(web));
     match agent.build().post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
-        Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
+        // While it is published, Cloudflare answers for it.
+        Err(ureq::Error::Status(..502, reply)) => bail!("{}", reply.into_string()?),
         Err(e) => {
             eprintln!("reaching {web}: {e}");
             bail!("cant_connect")
@@ -1425,6 +1426,7 @@ impl Game {
             if map != self.world.id {
                 if let Err(e) = self.change_map(map, Some(geo::cell(at)), now) {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
+                    self.back = Some("lost_server");
                 } else {
                     self.hero.blink(&self.world, at, now);
                 }

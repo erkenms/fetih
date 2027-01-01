@@ -212,7 +212,8 @@ pub fn post_form(url: &str, form: &[(&str, &str)]) -> Result<String, Option<Stri
     let words = answer.get(1).and_then(JsValue::as_string);
     match status {
         200.0 => Ok(words.unwrap_or_default()),
-        0.0 => Err(None),
+        // While it is published, Cloudflare answers for it.
+        0.0 | 502.0.. => Err(None),
         _ => Err(Some(words.unwrap_or_default())),
     }
 }

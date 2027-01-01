@@ -8,37 +8,39 @@ export function filesAt(address) {
 }
 
 const address = path => files + encodeURI(path) + ".bin";
-// The website sends only so many big files at once.
-const busy = status => status === 503 || status === 429;
+// The website sends only so many big files at once, and is away while it is published.
+const busy = status => status === 429 || status >= 500;
 // A map's picture is of a thousand files, each a thread of the website's.
 const TOGETHER = 32;
 const rest = ms => new Promise(done => setTimeout(done, ms));
 
-export async function fetchAll(paths, priority = "auto") {
+export async function fetchAll(paths, priority = "auto", most = 20) {
   const left = paths.filter(path => !held.has(path));
   await Promise.all(Array.from({ length: Math.min(left.length, TOGETHER) }, async () => {
-    while (left.length) await fetchOne(left.shift(), priority);
+    while (left.length) await fetchOne(left.shift(), priority, most);
   }));
 }
 
-async function fetchOne(path, priority) {
-  for (let tries = 0; tries < 20; tries++) {
+async function fetchOne(path, priority, most) {
+  for (let tries = 1; tries <= most; tries++) {
     const answer = await fetch(address(path), { priority }).catch(() => undefined);
     if (answer?.ok) {
       const bytes = await answer.arrayBuffer().catch(() => undefined);
       if (bytes) return held.set(path, new Uint8Array(bytes));
     } else if (answer?.status === 404) return held.set(path, undefined);
     else if (answer && !busy(answer.status)) return;
-    await rest(500);
+    await rest(Math.min(500 * tries, 5000));
   }
 }
 
 globalThis.ask = path => {
   if (held.has(path)) return held.get(path);
-  for (let tries = 0; tries < 20; tries++) {
+  const end = performance.now() + 30000;
+  while (performance.now() < end) {
     const request = new XMLHttpRequest();
     try {
       request.open("GET", address(path), false);
+      request.timeout = 30000;
       request.responseType = "arraybuffer";
       request.send();
     } catch {}
@@ -55,12 +57,13 @@ export function letGo() {
   for (const [path, bytes] of held) if (bytes && !near.has(path)) held.delete(path);
 }
 
-// Fetches the textures the program asked for, then has each loaded.
+// Fetches the textures the program asked for, however long it takes: the game would stop for
+// one that isn't here, and do without it from then on.
 export async function fetchTextures(paths) {
   const names = paths.map(path => path.toLowerCase().replaceAll("\\", "/"));
-  await fetchAll(names.map(name => "copy/" + name));
+  await fetchAll(names.map(name => "copy/" + name), "auto", Infinity);
   const plain = names.filter(name => !held.get("copy/" + name));
-  await fetchAll(plain.map(name => "file/" + name));
+  await fetchAll(plain.map(name => "file/" + name), "auto", Infinity);
 }
 
 // The program `name`, started; `came` hears how many of its bytes are here.
