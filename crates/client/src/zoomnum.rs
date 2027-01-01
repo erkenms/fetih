@@ -20,11 +20,11 @@ const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
-/// Poison comes again and again, so it doesn't pop: a little smaller than a blow, it fades in on
-/// the body, this far under where the others hang, and rises a little.
-const POISON_SCALE: f32 = 0.27;
-const POISON_UNDER: f32 = 48.0;
-const POISON_RISE: f32 = 26.0;
+/// Poison comes again and again, so it doesn't pop: smaller than a blow, it fades in on the
+/// body, rises a little and is gone before the next bite, a second later.
+const POISON_SCALE: f32 = 0.21;
+const POISON_MS: f64 = 1000.0;
+const POISON_RISE: f32 = 20.0;
 const SPREAD: u32 = 30;
 /// The same for a critical strike (flag 4): white, grows 1.0 → 1.5 in 500 ms and stays so for
 /// 100 more, rising all the while; its digits are half that size, its words 40 px before them.
@@ -102,14 +102,35 @@ pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, color: [f32; 3], n
     }
 }
 
-/// What poison takes: one number in the body's middle, which each bite writes anew.
-pub fn poison(numbers: &mut Vec<ZoomNum>, value: u32, color: [f32; 3], now: f64) {
-    let last = numbers.iter().rfind(|n| n.is_poison());
-    let at_once = last.filter(|n| now - n.start < POP_MS);
-    let value = value + at_once.map_or(0, |n| n.value);
-    let start = at_once.map_or(now, |n| n.start);
+/// What poison takes: one number about the middle of a body from `bottom` to `top` over its feet,
+/// each bite's clear of the one a second before.
+pub fn poison(
+    numbers: &mut Vec<ZoomNum>,
+    value: u32,
+    color: [f32; 3],
+    (bottom, top): (f32, f32),
+    rng: &mut crate::Rng,
+    now: f64,
+) {
+    let last = numbers.iter_mut().rfind(|n| n.is_poison());
+    if let Some(n) = last.filter(|n| now - n.start < POP_MS) {
+        n.value += value;
+        return;
+    }
+    let last = numbers.iter().rfind(|n| n.is_poison()).map(|n| n.dx);
     numbers.retain(|n| !n.is_poison());
-    numbers.push(ZoomNum::new(value, start, 0.0, color));
+    let wide = ((top - bottom) * 0.16).clamp(8.0, 32.0);
+    let mut share = || rng.below(1001) as f32 / 1000.0;
+    let dx = match last {
+        Some(last) => (last + wide * (1.5 + share())).rem_euclid(2.0 * wide) - wide,
+        None => wide * (2.0 * share() - 1.0),
+    };
+    let up = wide * (share() - 0.5);
+    let middle = (bottom + top - POISON_RISE) / 2.0;
+    numbers.push(ZoomNum {
+        raised: Some(middle + up - ABOVE_FEET),
+        ..ZoomNum::new(value, now, dx, color)
+    });
 }
 
 /// Where a number stands among the others: its middle and half its width, its foot, how far
@@ -313,15 +334,16 @@ impl ZoomNum {
             };
             gfx.upload(Venom::KEY, &venom.bake());
         }
-        let age = (e / (POP_MS + RISE_MS)).min(1.0) as f32;
+        let age = (e / POISON_MS).min(1.0) as f32;
         let mut buf = [0u8; 10];
         let text = fmt_u32(self.value, &mut buf);
         let half = CHAR_PX * POISON_SCALE * (text.len() - 1) as f32 / 2.0;
-        let down = POISON_UNDER - POISON_RISE * age;
-        let at = anchor + Vec2::new(-half, down);
+        let up = self.raised.unwrap_or(0.0) + POISON_RISE * age;
+        let at = anchor + Vec2::new(self.dx - half, -up);
         let alpha = (e / POP_MS).min(1.0) as f32 * (1.0 - age * age * age);
         let on_hero = self.color == HERO_POISONED;
-        Venom::string(f, text, at.trunc(), alpha, (age, on_hero));
+        let drift = (e / (POP_MS + RISE_MS)) as f32;
+        Venom::string(f, text, at.trunc(), alpha, (drift, on_hero));
     }
 
     fn draw_critical(
@@ -503,11 +525,11 @@ impl Venom {
         }
     }
 
-    /// Lays `text` out as `string` does, at `age` from 0 to 1.
-    fn string(f: &mut Frame, text: &str, at: Vec2, alpha: f32, (age, on_hero): (f32, bool)) {
+    /// Lays `text` out as `string` does, its veins at `drift` from 0 to 1.
+    fn string(f: &mut Frame, text: &str, at: Vec2, alpha: f32, (drift, on_hero): (f32, bool)) {
         let size = Vec2::splat(CHAR_PX * POISON_SCALE);
         let (across, down) = (Self::WIDTH / Self::SIDE, Self::FRAMES);
-        let frame = (age * down as f32) as usize;
+        let frame = (drift * down as f32) as usize;
         let v = frame.min(down - 1) as f32 / down as f32;
         for (i, c) in text.bytes().enumerate() {
             let corner = at + Vec2::X * (i as f32 * size.x) - size / 2.0;

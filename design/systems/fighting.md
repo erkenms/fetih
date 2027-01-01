@@ -27,7 +27,7 @@ Everyone near sees a critical strike on whom it hit, as in the original: a flash
 | --- | --- |
 | A blow on another | White, whoever struck |
 | A blow on you | Red |
-| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a crimson one when it is on you. It stands on the body and not over the head, a little smaller than a blow, without a jump; each bite takes the place of the one before |
+| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a crimson one when it is on you. It stands about the middle of the body, however small or high in the air, each bite in a slightly different spot; smaller than a blow, without a jump, and gone before the next bite |
 | Life given | Light green |
 | What a shield took | Blue |
 

@@ -42,7 +42,7 @@ const STAND_MS: f32 = 66.0;
 const FRAME_MS: f32 = 33.0;
 const CORPSE_MS: f64 = 3000.0;
 /// A hero's body bottom and top over its feet, as `height` measures them.
-const HERO_BODY: (f32, f32) = (-7.5, 122.0);
+pub const HERO_BODY: (f32, f32) = (-7.5, 122.0);
 /// How high `poisonstate`'s particles center over a hero's feet.
 const WORN_AT: f32 = 90.0;
 /// When Whirlwind Kick's four blows land across the 792 ms airborne window (rise + peak spin).
@@ -494,6 +494,11 @@ impl Monster {
 
     pub fn height(&self) -> f32 {
         self.height
+    }
+
+    /// Its body's bottom and top over its feet.
+    pub fn body(&self) -> (f32, f32) {
+        (self.bottom, self.height)
     }
 
     /// Natural hover height above the monster's feet (0 for ground monsters, >0 for flyers).

@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: Poison's numbers move about the body
+
+Each bite's number stands in a slightly different spot, smaller than before, and is gone before the next. It sits about the middle of the monster's own body, so a pheasant's is low and a flying snake's is up where it flies.
+
+From the owner: it came from the exact same place every time, was too big for passive damage, and hung in the air over little monsters and under flying ones.
+
 ## 2027-01-01: A Snare breaks down when its time is over
 
 Its jaws strain, the springs give way, and it falls to pieces that fade. Before, it was simply gone. The same shows when a third trap takes the place of the oldest, or its archer dies.

@@ -998,7 +998,8 @@ impl Game {
         if let Some(p) = self.online.peer_mut(id) {
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
                 if harm == Harm::Poison {
-                    zoomnum::poison(&mut p.numbers, damage, zoomnum::POISON, now);
+                    let (color, body) = (zoomnum::POISON, crate::monster::HERO_BODY);
+                    zoomnum::poison(&mut p.numbers, damage, color, body, &mut self.rng, now);
                 } else if critical {
                     p.numbers.push(ZoomNum::critical(damage, now));
                 } else {
@@ -2534,8 +2535,9 @@ impl Game {
                 if harm == Harm::Poison {
                     self.monsters[i].hp = hp;
                     if mine {
-                        let numbers = &mut self.monsters[i].numbers;
-                        zoomnum::poison(numbers, dealt, zoomnum::POISON, now);
+                        let m = &mut self.monsters[i];
+                        let (color, body) = (zoomnum::POISON, m.body());
+                        zoomnum::poison(&mut m.numbers, dealt, color, body, &mut self.rng, now);
                     }
                     return;
                 }

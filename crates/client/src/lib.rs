@@ -1677,7 +1677,9 @@ impl Game {
         let numbers = &mut self.hero_numbers;
         if let Some(dx) = zoomnum::absorb(numbers, absorbed, damage, dx, now) {
             if harm == net::Harm::Poison {
-                zoomnum::poison(numbers, damage, zoomnum::HERO_POISONED, now);
+                let body = monster::HERO_BODY;
+                let color = zoomnum::HERO_POISONED;
+                zoomnum::poison(numbers, damage, color, body, &mut self.rng, now);
             } else if critical {
                 numbers.push(ZoomNum::critical(damage, now));
             } else {
