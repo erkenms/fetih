@@ -26,7 +26,7 @@ Birden ortaya çıkar, bir yara açar ve yok olur.
 
 **Ayrıntılar**
 
-- **GölgeAdımı**: Fareye doğru atılırsın. 0,75 saniye sonrasından 8 saniye dolana kadar yeniden kullanırsan, ne kadar uzakta olursa olsun ve ne yapıyor olursan ol, hemen gölgene dönersin; yalnızca sersemlemiş ya da silahsız bırakılmışken dönemezsin. YıldızGirdabı seninle dönmeye devam eder; dönüş yolu, geçtiğin bir portaldan da geçer. Henüz inmemiş bir darbe ya da Q boşa gider. ZehirliSis de, elinden çıkmadan önceki ilk 0,3 saniyede dönersen boşa gider.
+- **GölgeAdımı**: Fareye doğru atılırsın. 0,75 saniye sonrasından 8 saniye dolana kadar yeniden kullanırsan, ne kadar uzakta olursa olsun ve ne yapıyor olursan ol, hemen gölgene dönersin; yalnızca sersemlemiş ya da silahsız bırakılmışken dönemezsin. YıldızGirdabı seninle dönmeye devam eder; dönüş yolu, geçtiğin bir portaldan da geçer. Henüz inmemiş bir düz vuruş, Q ya da CanKancası boşa gider. ZehirliSis ve ZehirYıldızı ise hiç boşa gitmez: önce onu atarsın, sonra yeniden hareket edebildiğin anda dönersin. Bu, ZehirliSis'ten 0,8, ZehirYıldızı'ndan 0,3 saniye sonradır.
 - **ZehirYıldızı**: 10 adıma kadar ulaşır.
 - **OkçuKabusu**: 15 adıma kadar ulaşır.
 - **ÖlümcülDönüş**: Çark vurduğun yöne gider, orada yarım saniye döner ve her düşmana bir kez vurur. Seni bir düşmanın yanına ışınlayan darbeler sayılmaz.

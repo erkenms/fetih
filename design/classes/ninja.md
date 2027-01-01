@@ -26,7 +26,7 @@ These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1
 
 **Details**
 
-- **ShadowStep**: You dash toward the mouse. After 0.75 seconds, and until 8 seconds are over, you can cast it again to go back to your shadow at once. The distance does not matter, and you can do it during any action. You cannot do it while you are stunned or disarmed. ShurikenVortex continues while you go back. The way back also works through a portal. If a blow or a Q did not land yet, you lose it. You also lose ToxicFog if you go back in the first 0.3 seconds, before you throw it.
+- **ShadowStep**: You dash toward the mouse. After 0.75 seconds, and until 8 seconds are over, you can cast it again to go back to your shadow at once. The distance does not matter, and you can do it during any action. You cannot do it while you are stunned or disarmed. ShurikenVortex continues while you go back. The way back also works through a portal. If a normal attack, a Q or MortalDrag did not land yet, you lose it. You never lose ToxicFog or PoisonStar: you throw it first, and then you go back as soon as you can move again. This is 0.8 seconds after you cast ToxicFog, and 0.3 seconds after PoisonStar.
 - **PoisonStar**: The range is 10 paces.
 - **ArcherBane**: The range is 15 paces.
 - **FatalSpin**: The wheel flies in the direction of your blow, turns there for half a second and hits each enemy once. Blows that move you to an enemy do not count.

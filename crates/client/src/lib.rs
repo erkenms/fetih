@@ -872,6 +872,8 @@ struct Game {
     daggers: daggers::Models,
     next_swing: f64,
     next_cast: f64,
+    /// Asked back to its shadow while its W held it: it goes as soon as it could run.
+    steps_back: bool,
     /// Where its Pounce lands, as the client foresaw.
     /// Where its leaps the server has not told of yet land.
     pounced: Vec<Vec2>,
@@ -1258,6 +1260,7 @@ impl Game {
             placed: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
+            steps_back: false,
             pounced: Vec::new(),
             stabs: Vec::new(),
             spell_stays: false,
@@ -2207,8 +2210,9 @@ impl Game {
     }
 
     fn aim_spell(&mut self, id: u32, p: Vec2, now: f64) -> bool {
-        if id == skill::SHADOW_STEP && self.step_back(now) {
-            return true;
+        if id == skill::SHADOW_STEP && self.status.shadow(now).is_some() {
+            self.leave_far_spell(now);
+            return self.step_back(now);
         }
         if self.hero.dead()
             || self.hero.vortex(now)
@@ -2379,9 +2383,27 @@ impl Game {
         if soon || self.status.held(now) || self.hero.dead() {
             return true;
         }
+        // What is thrown with W goes first, as before a run.
+        let throws = |id: u32| self.ui.magics[&id].key == Some(1);
+        let held = self.casts.iter().any(|cast| {
+            let magic = &self.ui.magics[&cast.id];
+            let rank = magic.ranks[cast.level].numbers;
+            let root = skill::root_ms(cast.id, magic.sort, magic.represent, rank);
+            cast.replay.is_none() && throws(cast.id) && now < cast.start + root
+        });
+        if held || self.spell.is_some_and(|(id, _)| throws(id)) {
+            self.steps_back = true;
+            return true;
+        }
         self.leave_be();
         self.spell = None;
         self.landing_action = None;
+        if !self.strikes.is_empty()
+            && let Some(action) = self.hero.striking()
+        {
+            let stance = self.model.stance();
+            (self.sound).hush_action(self.hero.body, stance, action, now);
+        }
         self.strikes.clear();
         self.let_fall(None, now);
         self.status.drop_shadow();
@@ -2401,8 +2423,19 @@ impl Game {
         let magics = &self.ui.magics;
         self.casts.retain(|cast| {
             let magic = &magics[&cast.id];
+            if cast.replay != peer || !skill::in_hand(magic) {
+                return true;
+            }
             let rank = &magic.ranks[cast.level];
-            cast.replay != peer || now >= cast.start + skill::in_hand_ms(magic, rank.numbers)
+            (self.sound).hush(&rank.art.caster_sound, peer.is_some(), now);
+            if cast.id == skill::SUPER_TWOFOLD && now < cast.start + skill::SUPER_TWOFOLD_CLASH_MS {
+                (self.sound).hush(&rank.art.sound, peer.is_some(), now);
+            }
+            if peer.is_none() {
+                let (body, stance) = (self.hero.body, self.model.stance());
+                (self.sound).hush_action(body, stance, rank.art.action, now);
+            }
+            false
         });
     }
 
@@ -4381,6 +4414,9 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
+        if std::mem::take(&mut self.steps_back) {
+            self.step_back(now);
+        }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         let look = (self.ui.tried_look(self.hero.body)).filter(|_| !self.hero.dead());

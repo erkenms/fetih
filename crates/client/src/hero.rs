@@ -1022,6 +1022,14 @@ impl Hero {
         }
     }
 
+    /// The motion of the blow or cast it is in.
+    pub fn striking(&self) -> Option<u32> {
+        match self.act {
+            Act::Attack { action, .. } => Some(action),
+            _ => None,
+        }
+    }
+
     /// Whether it has somewhere to go.
     fn ordered(&self) -> bool {
         self.goal.is_some()

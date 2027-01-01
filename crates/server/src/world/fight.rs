@@ -199,8 +199,8 @@ pub(super) struct Spell {
     held: bool,
     /// The dagger in flight: the place it is worn in, and how it looks.
     dagger: Option<(Gear, u32)>,
-    /// When it has left its caster's hands.
-    leaves: f64,
+    /// Whether it strikes only while its caster is there.
+    in_hand: bool,
 }
 
 /// What `spell` threw from where it left, `toward` so many radians.
@@ -236,7 +236,7 @@ impl Spell {
             met: Vec::new(),
             held: false,
             dagger: None,
-            leaves: 0.0,
+            in_hand: false,
         }
     }
 
@@ -3305,7 +3305,7 @@ impl World {
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         self.refresh_look(id);
         let mut spell = Spell::new(id, skill_id, level, aim, from);
-        spell.leaves = now + in_hand_ms(s, rank);
+        spell.in_hand = in_hand(s);
 
         if let Some((end, _)) = way {
             spell.dest = Some(end);
@@ -3520,7 +3520,7 @@ impl World {
                 Pending::Throw(t) => &t.spell,
                 _ => return true,
             };
-            spell.by != id || now >= spell.leaves
+            spell.by != id || !spell.in_hand
         });
         if gone {
             self.send_to(id, map, geo::cell(shadow).to_array());

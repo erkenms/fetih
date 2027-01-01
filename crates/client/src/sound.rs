@@ -13,6 +13,8 @@ const TITLE_TRACK: &str = "sound/music.mp3";
 /// Integrated loudness (EBU R 128) of music at full slider, 8 dB under the effects ceiling.
 const MUSIC_LOUD: f32 = -23.0;
 const FADE_S: f64 = 5.0;
+/// How long a sound cut short takes to fall silent, so that it does not click.
+const HUSH_MS: f64 = 60.0;
 /// In LUFS over a sound's loudest 400 ms, as `loudness` has it: no effect is louder.
 const LOUDEST: f32 = -15.0;
 /// A sandstorm at its height, near the 90 of 255 that `CSandSys` plays it at on average.
@@ -149,7 +151,8 @@ pub struct Sound {
     away: bool,
     music_gain: f32,
     effects_gain: f32,
-    playing: Vec<Player>,
+    /// The effects heard: the file, whether another hero's, and since when it is hushed.
+    playing: Vec<(String, bool, Option<f64>, Player)>,
     /// The wind blowing, and its file.
     wind: Option<(&'static str, Player)>,
     region: Option<usize>,
@@ -264,7 +267,7 @@ impl Sound {
         let on = f32::from(u8::from(prefs.background || !self.away));
         self.music_gain = on * f32::from(prefs.music) / 100.;
         self.effects_gain = on * f32::from(prefs.effects) / 100.;
-        for player in &self.playing {
+        for (.., player) in &self.playing {
             player.set_volume(self.effects_gain);
         }
         if self.effects_gain == 0.0
@@ -440,8 +443,9 @@ impl Sound {
                 .speed(speed)
                 .amplify(gain)
                 .delay(std::time::Duration::from_millis(delay_ms));
-            self.playing.retain(|p| !p.empty());
-            self.playing.extend(self.player(source, self.effects_gain));
+            self.playing.retain(|(.., player)| !player.empty());
+            let player = self.player(source, self.effects_gain);
+            (self.playing).extend(player.map(|p| (path.to_owned(), share < 1.0, None, p)));
         }
     }
 
@@ -550,6 +554,25 @@ impl Sound {
         self.effect(vfs, path, Self::gain(path), share, 1., ms as u64);
     }
 
+    /// Cuts short what plays or waits to play of `path`, the hero's own or a `remote` one's.
+    pub fn hush(&mut self, path: &str, remote: bool, now: f64) {
+        for (playing, far, hushed, _) in &mut self.playing {
+            if *far == remote && playing.eq_ignore_ascii_case(path) {
+                hushed.get_or_insert(now);
+            }
+        }
+        if let Some(queued) = self.queued_effects.get_mut(&path.to_ascii_lowercase()) {
+            queued.retain(|q| (q.share < 1.0) != remote);
+        }
+    }
+
+    /// The same for what `action` sounded.
+    pub fn hush_action(&mut self, body: u32, stance: u32, action: u32, now: f64) {
+        if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
+            self.hush(&path, false, now);
+        }
+    }
+
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
         if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
@@ -573,6 +596,14 @@ impl Sound {
             return;
         }
         self.drain_loaded();
+        let gain = self.effects_gain;
+        self.playing.retain(|(_, _, hushed, player)| {
+            let left = hushed.map_or(1.0, |since| 1.0 - (now - since) / HUSH_MS);
+            if hushed.is_some() {
+                player.set_volume(gain * left.max(0.0) as f32);
+            }
+            left > 0.0
+        });
         if self.regions.is_empty() {
             return;
         }
