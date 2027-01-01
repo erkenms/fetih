@@ -4,13 +4,14 @@
 //! grains; its dust is in the world's finish (`gfx::FINISH`).
 
 use std::f32::consts::TAU;
+use std::sync::LazyLock;
 
 use data::{Air, Glade, Sandstorm};
 use glam::{DVec2, IVec2, Quat, Vec2, Vec3};
 use tq::tex::Rgba;
 
 use crate::chasm::{self, Slabs};
-use crate::gfx::{Camera, Daylight, Frame, Gfx, Soft, Vertex};
+use crate::gfx::{Camera, Daylight, Frame, Gfx, Levels, Soft, Vertex};
 use crate::world::World;
 
 const MIST: &str = "air mist";
@@ -976,37 +977,36 @@ pub fn hash(i: u32, k: u32) -> f32 {
     x as f32 / u32::MAX as f32
 }
 
+/// The air's pictures, painted once.
+pub static PAINTED: LazyLock<[(&str, Levels); 3]> = LazyLock::new(|| {
+    let mote = paint(32, 32, |u, v| {
+        let r = Vec2::new(u - 0.5, v - 0.5).length() * 2.0;
+        let glow = 0.34 * (1.0 - smooth(0.0, 1.0, r)).powi(2);
+        [1.0, 1.0, 1.0, (-(r * 3.6).powi(2)).exp() + glow]
+    });
+    // A small light out of focus.
+    let bokeh = paint(64, 64, |u, v| {
+        let r = Vec2::new(u - 0.5, v - 0.5).length() * 2.0;
+        [1.0, 1.0, 1.0, 1.0 - smooth(0.25, 1.0, r)]
+    });
+    let mist = paint(256, 128, |u, v| {
+        let p = Vec2::new(u, v);
+        let q = p * Vec2::new(4.0, 2.6);
+        let warp = Vec2::new(puffs(q + 7.3), puffs(q + 31.7)) - 0.5;
+        let r = ((p - 0.5) * 2.0).length();
+        let wisps = smooth(0.28, 0.78, puffs(q + warp * 1.6));
+        [1.0, 1.0, 1.0, wisps * (1.0 - smooth(0.25, 1.0, r))]
+    });
+    [(MOTE, mote), (BOKEH, bokeh), (MIST, mist)].map(|(name, p)| (name, Levels::rgba(&p)))
+});
+
 fn make(gfx: &mut Gfx) {
     if gfx.has(MOTE) {
         return;
     }
-    gfx.upload(
-        MOTE,
-        &paint(32, 32, |u, v| {
-            let r = Vec2::new(u - 0.5, v - 0.5).length() * 2.0;
-            let glow = 0.34 * (1.0 - smooth(0.0, 1.0, r)).powi(2);
-            [1.0, 1.0, 1.0, (-(r * 3.6).powi(2)).exp() + glow]
-        }),
-    );
-    // A small light out of focus.
-    gfx.upload(
-        BOKEH,
-        &paint(64, 64, |u, v| {
-            let r = Vec2::new(u - 0.5, v - 0.5).length() * 2.0;
-            [1.0, 1.0, 1.0, 1.0 - smooth(0.25, 1.0, r)]
-        }),
-    );
-    gfx.upload(
-        MIST,
-        &paint(256, 128, |u, v| {
-            let p = Vec2::new(u, v);
-            let q = p * Vec2::new(4.0, 2.6);
-            let warp = Vec2::new(puffs(q + 7.3), puffs(q + 31.7)) - 0.5;
-            let r = ((p - 0.5) * 2.0).length();
-            let wisps = smooth(0.28, 0.78, puffs(q + warp * 1.6));
-            [1.0, 1.0, 1.0, wisps * (1.0 - smooth(0.25, 1.0, r))]
-        }),
-    );
+    for (name, levels) in &*PAINTED {
+        gfx.upload_levels(name, levels);
+    }
 }
 
 /// Smooth noise in five octaves, around 0.5.

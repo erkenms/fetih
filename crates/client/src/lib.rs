@@ -914,6 +914,9 @@ struct Game {
     hunted: u32,
     kills: KillCount,
     minimap: Option<Baking>,
+    /// The map that the nearest exit leads to.
+    #[cfg(not(target_arch = "wasm32"))]
+    ahead: Option<(net::MapId, Task<Result<World>>)>,
     frame: Frame,
     /// Names, bars and bubbles over the scene, at full size.
     ui_frame: Frame,
@@ -1337,6 +1340,8 @@ impl Game {
             hunted: 0,
             kills: KillCount::new(),
             minimap,
+            #[cfg(not(target_arch = "wasm32"))]
+            ahead: None,
             frame: Frame::default(),
             ui_frame: Frame::default(),
             hud_frame: Frame::default(),
@@ -1366,6 +1371,8 @@ impl Game {
             marked: None,
             foe: None,
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        std::thread::spawn(|| std::sync::LazyLock::force(&air::PAINTED));
         // The hero's first moves, so its first steps don't wait on the disk.
         for action in hero::FIRST_MOVES {
             game.model.frames(&game.vfs, &game.db, action);
@@ -4467,6 +4474,14 @@ impl Game {
     }
 
     fn change_map(&mut self, map_id: net::MapId, cell: Option<IVec2>, now: f64) -> Result<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let ahead = (self.ahead.take()).filter(|(map, _)| *map == map_id);
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut world = match ahead.and_then(|(_, world)| world.wait()) {
+            Some(world) => world?,
+            None => World::load(&self.vfs, map_id)?,
+        };
+        #[cfg(target_arch = "wasm32")]
         let mut world = World::load(&self.vfs, map_id)?;
         if let Some(cells) = self.online.cells.get(&map_id) {
             for (&cell, &blocked) in cells {
@@ -4512,7 +4527,31 @@ impl Game {
         Ok(())
     }
 
+    /// Loads the map beyond an exit as the hero nears it, beside the game: that takes longer than
+    /// a few frames.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn look_ahead(&mut self) {
+        /// A few seconds' run.
+        const NEAR: i32 = 30;
+        if self.curtain.as_ref().is_some_and(|c| !c.open()) {
+            return;
+        }
+        let far = |p: &&world::Portal| (p.cell - self.hero.cell).abs().max_element();
+        let elsewhere = |p: &&world::Portal| p.dest_map != self.world.id;
+        let exits = self.world.portals.iter().filter(elsewhere);
+        let Some(exit) = exits.min_by_key(far).filter(|p| far(p) <= NEAR) else {
+            return;
+        };
+        let map = exit.dest_map;
+        if self.ahead.as_ref().is_none_or(|(known, _)| *known != map) {
+            let vfs = self.vfs.clone();
+            self.ahead = Some((map, Task::new(move || World::load_ahead(&vfs, map))));
+        }
+    }
+
     fn update(&mut self, now: f64) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.look_ahead();
         self.ui.arena.now = now;
         self.ui.fit_row(&self.hero.skills);
         self.ease_zoom(now);
@@ -5438,13 +5477,8 @@ impl Game {
             }
         }
         let far = editing && self.gm.editor.far();
+        gfx.set_water(self.world.id, || self.world.take_water());
         let w = &self.world;
-        gfx.set_water(
-            w.id,
-            (w.width as u32, w.height as u32),
-            w.id.get().sandstorm.is_some(),
-            || w.water_mask(),
-        );
         let view_max = camera.origin + pixels / camera.scale;
         gfx.water_in_view = !far && w.has_water_in(camera.origin, view_max);
         self.hovered = (!far).then(|| self.pointed(camera)).flatten();

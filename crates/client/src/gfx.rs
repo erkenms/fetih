@@ -1797,6 +1797,26 @@ struct WaterMask {
     wet: WetBlocks,
 }
 
+/// A map's water: coverage and distance to shore, and where a sandstorm carries sand over it.
+pub struct Water {
+    rgba: Vec<u8>,
+    wet: WetBlocks,
+    carried: (Vec<u8>, (u32, u32)),
+}
+
+impl Water {
+    /// From `World::water_mask`.
+    pub fn new(size: (u32, u32), mask: &[u8], sandstorm: bool) -> Self {
+        let (rgba, wet) = enrich_water_mask(size, mask);
+        let carried = if sandstorm {
+            build_carried_map(size, &rgba, &wet)
+        } else {
+            (vec![255], (1, 1))
+        };
+        Self { rgba, wet, carried }
+    }
+}
+
 /// Which blocks of a map's cells hold water, to skip dry screen regions in water passes.
 struct WetBlocks {
     /// The map's, in cells.
@@ -2889,24 +2909,14 @@ impl Gfx {
         self.look = look;
     }
 
-    /// Puts up the map's water: coverage and distance to shore. `mask` is only
-    /// called for a map not already up.
-    pub fn set_water(
-        &mut self,
-        map: net::MapId,
-        size: (u32, u32),
-        sandstorm: bool,
-        mask: impl FnOnce() -> Vec<u8>,
-    ) {
+    /// Puts up the map's water. `water` is only called for a map not already up.
+    pub fn set_water(&mut self, map: net::MapId, water: impl FnOnce() -> Water) {
         if self.water_mask.as_ref().is_some_and(|w| w.map == map) {
             return;
         }
-        let (rgba, wet) = enrich_water_mask(size, &mask());
-        let (carried, carried_size) = if sandstorm {
-            build_carried_map(size, &rgba, &wet)
-        } else {
-            (vec![255], (1, 1))
-        };
+        let Water { rgba, wet, carried } = water();
+        let (carried, carried_size) = carried;
+        let size = wet.size;
         let picture =
             |size, format, data: &[u8]| picture(&self.device, &self.queue, size, (format, 1), data);
         let mask = picture(size, wgpu::TextureFormat::Rgba8Unorm, &rgba);
@@ -3965,24 +3975,26 @@ fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, WetBlocks) {
             let idx = y * w + x;
             let r = raw[idx * 2];
             let g = raw[idx * 2 + 1];
-            if r != 0 {
-                // Dilate block occupancy by 1 cell so non-overlapping block quads cover
-                // the entire bilinear mask filter footprint with zero interior overdraw.
-                let bx0 = x.saturating_sub(1) / WATER_BLOCK as usize;
-                let bx1 = (x + 1).min(w - 1) / WATER_BLOCK as usize;
-                let by0 = y.saturating_sub(1) / WATER_BLOCK as usize;
-                let by1 = (y + 1).min(h - 1) / WATER_BLOCK as usize;
-                for by in by0..=by1 {
-                    for bx in bx0..=bx1 {
-                        wet[by * across as usize + bx] = true;
-                    }
+            // Land's shore distance is 0 too.
+            if r == 0 {
+                continue;
+            }
+            // Dilate block occupancy by 1 cell so non-overlapping block quads cover
+            // the entire bilinear mask filter footprint with zero interior overdraw.
+            let bx0 = x.saturating_sub(1) / WATER_BLOCK as usize;
+            let bx1 = (x + 1).min(w - 1) / WATER_BLOCK as usize;
+            let by0 = y.saturating_sub(1) / WATER_BLOCK as usize;
+            let by1 = (y + 1).min(h - 1) / WATER_BLOCK as usize;
+            for by in by0..=by1 {
+                for bx in bx0..=bx1 {
+                    wet[by * across as usize + bx] = true;
                 }
             }
             let mut near_north_bank = 0u8;
             // Production samples `mask` with a repeating sampler, while `g` is a non-wrapping
             // shore distance. Always check boundary cells using wrapped coordinates.
             let near_edge = x <= 3 || y <= 3 || x + 1 >= w || y + 1 >= h;
-            if r != 0 && (g <= 96 || near_edge) {
+            if g <= 96 || near_edge {
                 'bank: for dy in -3i32..=1 {
                     for dx in -3i32..=1 {
                         if (dx - dy).abs() > 2 {
