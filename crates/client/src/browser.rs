@@ -357,6 +357,7 @@ impl Player {
             })
             .await
             .context("no GPU")?;
+        tell("gpu", &adapter.get_info().name);
         let (device, queue) = adapter
             .request_device(&crate::gfx::wanted(&adapter))
             .await

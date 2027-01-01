@@ -1084,6 +1084,9 @@ arena_lost = "Kaybettin!"
 arena_again = "Yine katıl"
 arena_exit = "Çık"
 
+game_stopped = "Oyun durdu."
+game_no_gpu = "Oyun ekran kartını kullanamadı. Lütfen sürücüsünü güncelle."
+
 # Başlatıcı.
 launcher_ready = "Oyun güncel."
 launcher_checking = "Güncellemeler denetleniyor..."

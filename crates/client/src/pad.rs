@@ -166,7 +166,7 @@ impl Pads {
         let driver = match driver {
             Ok(driver) | Err(gilrs::Error::NotImplemented(driver)) => Some(driver),
             Err(e) => {
-                eprintln!("controllers: {e}");
+                crate::fault::tell("pad_failed", e);
                 None
             }
         };

@@ -1083,6 +1083,9 @@ arena_lost = "You lose!"
 arena_again = "Sign up again"
 arena_exit = "Exit"
 
+game_stopped = "The game has stopped."
+game_no_gpu = "The game couldn't use your graphics card. Please update its driver."
+
 # The launcher.
 launcher_ready = "The game is up to date."
 launcher_checking = "Checking for updates..."

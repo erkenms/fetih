@@ -9,6 +9,7 @@ mod create;
 mod daggers;
 mod editor;
 mod effect;
+mod fault;
 mod gfx;
 mod gm;
 mod hero;
@@ -685,7 +686,8 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     let view = find_cmd("20");
     let art = |path: &str| {
         let art = CursorArt::load(vfs, path);
-        art.map_err(|err| eprintln!("{path}: {err:#}")).ok()
+        art.map_err(|e| fault::tell("art_missing", format!("{path}: {e:#}")))
+            .ok()
     };
     // As `Pointer` lists them.
     [
@@ -2173,13 +2175,13 @@ impl Game {
         let (body, hair) = (self.hero.body, self.hero.hair);
         let look = self.hero_look();
         if let Err(err) = self.hero.update_model(&mut self.model, &look, &self.db) {
-            eprintln!("hero appearance: {err:#}");
+            fault::tell("art_missing", format!("hero: {err:#}"));
         }
         let alternate = rules::hero::look(&self.ui.inv.alternate(), body, hair);
         if self.alt_model.look_key() != alternate {
             match Model::load(&self.vfs, &self.db, &alternate) {
                 Ok(loaded) => self.alt_model = loaded,
-                Err(err) => eprintln!("hero appearance: {err:#}"),
+                Err(err) => fault::tell("art_missing", format!("hero: {err:#}")),
             }
         }
     }
@@ -4753,7 +4755,7 @@ impl Game {
             } else {
                 match self.change_map(portal.dest_map, Some(portal.dest_cell), now) {
                     Ok(()) => self.send_portal(),
-                    Err(e) => eprintln!("portal to map {} failed: {e}", portal.dest_map),
+                    Err(e) => fault::tell("map_failed", format!("{}: {e:#}", portal.dest_map)),
                 }
             }
         }
@@ -9141,33 +9143,37 @@ fn sheet_figure(
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
 }
 
-/// Keeps why the game broke down in `crash.txt`, for a player to send: it may have no console.
-fn note_crash(why: &str) {
-    if let Some(dir) = support_dir() {
-        let (os, arch, build) = (std::env::consts::OS, std::env::consts::ARCH, net::build());
-        let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(
-            dir.join("crash.txt"),
-            format!("{os} {arch}, build {build}\n{why}\n"),
-        );
-    }
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run() -> Result<()> {
     let args = args()?;
     if args.shot.is_some() || args.frames.is_some() {
+        if online::on_this_machine(&args.web) {
+            fault::begin(&args.web);
+        }
         return play(args);
     }
     #[cfg(target_os = "macos")]
     launch_macos_bundle()?;
+    let since = Instant::now();
+    fault::begin(&args.web);
     let told = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         told(info);
         let trace = std::backtrace::Backtrace::force_capture();
-        note_crash(&format!("{info}\n{trace}"));
+        fault::note_crash(&format!("{info}\n{trace}"));
     }));
-    play(args).inspect_err(|e| note_crash(&format!("{e:?}")))
+    let ended = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play(args)));
+    let no_gpu = match ended {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(e)) => {
+            let why = format!("{e:?}");
+            eprintln!("{why}");
+            fault::note_crash(&why);
+            why.contains("no GPU")
+        }
+        Err(_) => false,
+    };
+    fault::end(since, no_gpu)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -9225,7 +9231,7 @@ fn play(mut args: Args) -> Result<()> {
     let cursors = cursor_art(&vfs);
     let mut launcher = Launcher::new(vfs, front, cursors, playing);
     event_loop.run_app(&mut launcher)?;
-    Ok(())
+    launcher.broke.map_or(Ok(()), Err)
 }
 
 /// The account the client remembers: its e-mail, and a login that stands in for its password.
@@ -9255,7 +9261,7 @@ impl Saved {
         let session = self.session.as_deref().unwrap_or("");
         let text = format!("{}\n{session}\n", self.email);
         if let Err(e) = data::files::write_secret(&file, &text) {
-            eprintln!("keeping the account in {}: {e}", file.display());
+            fault::tell("cant_save", format!("account: {e}"));
         }
     }
 }
@@ -9702,7 +9708,7 @@ impl Front {
                 if let Some(lobby) = &mut self.lobby
                     && let Err(e) = lobby.swap(a, b)
                 {
-                    eprintln!("moving a hero: {e:#}");
+                    fault::tell("lost_server", format!("moving a hero: {e:#}"));
                 }
             }
             Select(Leave(name, leaves)) => {
@@ -9762,7 +9768,7 @@ impl Front {
 
     /// The connection dropped: signs in again, or signs out.
     fn dropped(&mut self, e: &anyhow::Error, now: f64) {
-        eprintln!("{e:#}");
+        fault::tell("lost_server", format!("{e:#}"));
         self.forget_unsaved();
         self.sign_out("cant_connect");
         self.resume(now);
@@ -9830,7 +9836,7 @@ fn browse(url: &str) {
         std::process::Command::new("xdg-open")
     };
     if let Err(e) = open.arg(url).spawn() {
-        eprintln!("opening {url}: {e}");
+        fault::tell("cant_browse", e);
     }
 }
 
@@ -9867,6 +9873,9 @@ struct Launcher {
     mouse: Vec2,
     mods: ModifiersState,
     quit: bool,
+    /// Why it ends, if not because the player wants it.
+    #[cfg(not(target_arch = "wasm32"))]
+    broke: Option<anyhow::Error>,
 }
 
 impl Launcher {
@@ -9889,6 +9898,8 @@ impl Launcher {
             mouse: Vec2::ZERO,
             mods: ModifiersState::empty(),
             quit: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            broke: None,
         }
     }
 
@@ -9933,7 +9944,7 @@ impl Launcher {
         if self.state.as_mut().is_some_and(|s| s.pads.rest())
             && let Err(e) = self.pad(now)
         {
-            eprintln!("{e:#}");
+            fault::tell("pad_failed", format!("{e:#}"));
         }
     }
 
@@ -9989,12 +10000,15 @@ impl Launcher {
         }
     }
 
-    /// Ends the game; a page says that it did.
+    /// Ends the game, and the player is told that it did.
+    #[cfg(target_arch = "wasm32")]
     fn fail(&mut self, e: anyhow::Error) {
-        if cfg!(target_arch = "wasm32") {
-            panic!("{e:#}");
-        }
-        eprintln!("{e:#}");
+        panic!("{e:#}");
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fail(&mut self, e: anyhow::Error) {
+        self.broke = Some(e);
         self.quit = true;
     }
 
@@ -10128,10 +10142,19 @@ impl ApplicationHandler for Launcher {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if let Some(app) = &mut self.playing {
             if app.state.is_none() {
-                app.show_on(open_window(el, self.vfs.clone(), &self.cursors));
+                match open_window(el, self.vfs.clone(), &self.cursors) {
+                    Ok(state) => app.show_on(state),
+                    Err(e) => self.fail(e),
+                }
             }
         } else if self.state.is_none() {
-            self.show_on(open_window(el, self.vfs.clone(), &self.cursors));
+            match open_window(el, self.vfs.clone(), &self.cursors) {
+                Ok(state) => self.show_on(state),
+                Err(e) => self.fail(e),
+            }
+        }
+        if self.quit {
+            el.exit();
         }
     }
 
@@ -10906,7 +10929,7 @@ fn open_window(
     el: &ActiveEventLoop,
     vfs: Arc<Vfs>,
     cursor_art: &[Option<CursorArt>; POINTERS],
-) -> WindowState {
+) -> Result<WindowState> {
     let attributes = Window::default_attributes()
         .with_title(data::APP_NAME)
         .with_inner_size(winit::dpi::LogicalSize::new(1280, 800))
@@ -10944,18 +10967,19 @@ fn open_window(
     };
     let window = Arc::new(el.create_window(attributes).expect("window"));
     let instance = wgpu::Instance::default();
-    let surface = instance.create_surface(window.clone()).expect("surface");
+    let surface = instance.create_surface(window.clone()).context("no GPU")?;
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: Some(&surface),
         force_fallback_adapter: false,
     }))
-    .expect("adapter");
-    let (device, queue) = gfx::device(&adapter).expect("device");
+    .context("no GPU")?;
+    let _ = fault::GPU.set(adapter.get_info().name);
+    let (device, queue) = gfx::device(&adapter).context("no GPU")?;
     let size = window.inner_size();
     let pane = Pane::new(el, window, cursor_art);
     let made = (surface, adapter, device, queue);
-    WindowState::new(pane, made, (size.width, size.height), vfs).expect("canvas")
+    WindowState::new(pane, made, (size.width, size.height), vfs)
 }
 
 struct WindowState {

@@ -197,7 +197,7 @@ impl Npc {
         let mut pos = world.cell_to_world(cell);
         let ground = world.stacked(cell) as f32;
         let Ok(mut model) = Model::npc(&db.vfs, db, look) else {
-            eprintln!("failed to load NPC {id} ({name}) look {look}");
+            crate::fault::tell("art_missing", format!("NPC {name}, look {look}"));
             return None;
         };
         model.frames(&db.vfs, db, 100);
@@ -539,7 +539,7 @@ fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
 
 /// A website under development, the only one that may be asked without TLS.
 #[cfg(not(target_arch = "wasm32"))]
-fn on_this_machine(web: &str) -> bool {
+pub fn on_this_machine(web: &str) -> bool {
     let host = web.strip_prefix("http://").unwrap_or_default();
     let host = host.split('/').next().unwrap();
     let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
@@ -547,7 +547,7 @@ fn on_this_machine(web: &str) -> bool {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
+pub fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     let agent = ureq::AgentBuilder::new().https_only(!on_this_machine(web));
     match agent.build().post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
@@ -584,7 +584,7 @@ impl Online {
             format!("{addr}:{}", net::PORT)
         };
         let raw = TcpStream::connect(&addr).map_err(|e| {
-            eprintln!("connecting to {addr}: {e}");
+            crate::fault::tell("cant_connect", format!("{addr}: {e}"));
             anyhow::anyhow!("cant_connect")
         })?;
         raw.set_nodelay(true)?;
@@ -594,7 +594,7 @@ impl Online {
                 Ok(pair) => pair,
                 Err(net::link::ConnectError::Refused) => bail!("ticket_expired"),
                 Err(e) => {
-                    eprintln!("handshaking with {addr}: {e}");
+                    crate::fault::tell("cant_connect", format!("handshake with {addr}: {e}"));
                     bail!("cant_connect");
                 }
             };
@@ -956,7 +956,9 @@ impl Game {
             return;
         }
         if closed || silent {
-            eprintln!("lost the server");
+            let heard = self.online.heard.elapsed().as_secs();
+            let why = if closed { "closed" } else { "silent" };
+            crate::fault::tell("lost_server", format!("{why}, last heard {heard} s ago"));
             self.back = Some("lost_server");
             return;
         }
@@ -1427,7 +1429,7 @@ impl Game {
             let at = Vec2::from_array(at);
             if map != self.world.id {
                 if let Err(e) = self.change_map(map, Some(geo::cell(at)), now) {
-                    eprintln!("the server put the hero on map {map}, which failed: {e:#}");
+                    crate::fault::tell("map_failed", format!("{map}: {e:#}"));
                     self.back = Some("lost_server");
                 } else {
                     self.hero.blink(&self.world, at, now);
@@ -2573,7 +2575,7 @@ impl Game {
                         o.monsters.insert(id, self.monsters.len());
                         self.monsters.push(m);
                     }
-                    Err(e) => eprintln!("{}: {e:#}", kind.name),
+                    Err(e) => crate::fault::tell("art_missing", format!("{}: {e:#}", kind.name)),
                 }
             }
             Down::MonsterSay { id, key, pick } => {

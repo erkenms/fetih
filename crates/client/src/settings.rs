@@ -377,7 +377,7 @@ impl Preferences {
             .map_err(std::io::Error::other)
             .and_then(|text| data::files::write(&dir.join("settings.toml"), &text));
         if let Err(e) = result {
-            eprintln!("saving settings: {e}")
+            crate::fault::tell("cant_save", format!("settings: {e}"));
         }
     }
 

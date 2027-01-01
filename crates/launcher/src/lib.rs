@@ -43,6 +43,11 @@ pub const URL: &str = match option_env!("FETIH_UPDATE_URL") {
     Some(url) => url,
     None => "https://download.fetihoyun.com",
 };
+/// The website, which logs what fails here.
+pub const WEB: &str = match option_env!("FETIH_WEB_URL") {
+    Some(url) => url,
+    None => "https://fetihoyun.com",
+};
 pub const KEYS: &str = match option_env!("FETIH_UPDATE_KEYS") {
     Some(keys) => keys,
     None => include_str!("../update.pub"),

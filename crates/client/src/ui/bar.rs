@@ -138,7 +138,8 @@ impl Bar {
 
 pub(super) fn write(file: &Path, text: String) {
     if let Err(e) = data::files::write(file, &text) {
-        eprintln!("keeping {}: {e}", file.display());
+        let name = file.file_name().unwrap_or_default().display();
+        crate::fault::tell("cant_save", format!("{name}: {e}"));
     }
 }
 

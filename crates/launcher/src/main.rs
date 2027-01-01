@@ -225,10 +225,18 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
             }
             Action::Play => {
                 stage(Stage::Starting);
-                if starts(home) {
-                    let _ = home.proven();
-                    let _ = window.send_event(Told::Quit);
-                    return;
+                match starts(home) {
+                    Started::Plays => {
+                        let _ = home.proven();
+                        let _ = window.send_event(Told::Quit);
+                        return;
+                    }
+                    // Other files wouldn't help.
+                    Started::NoGpu => {
+                        stage(Stage::Ready("game_no_gpu"));
+                        continue;
+                    }
+                    Started::Broke => {}
                 }
                 progress.begin(0);
                 stage(Stage::Repairing);
@@ -244,7 +252,12 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
             Ok(said) => stage(Stage::Ready(said)),
             Err(Problem::Stopped) => return,
             Err(problem) => {
-                eprintln!("{problem:?}");
+                if !matches!(
+                    problem,
+                    Problem::Running | Problem::Busy | Problem::DiskFull(_)
+                ) {
+                    tell("launcher_failed", format!("{job:?}: {problem:?}"));
+                }
                 stage(Stage::Failed(problem, installation(home)));
             }
         }
@@ -268,22 +281,55 @@ fn browse(url: &'static str) {
     });
 }
 
-/// Starts the game, and says whether it kept running or was closed in order.
-fn starts(home: &Home) -> bool {
+/// Tells the website what went wrong, for its log.
+fn tell(what: &'static str, why: String) {
+    eprintln!("{what}: {why}");
+    std::thread::spawn(move || {
+        let home = std::env::home_dir().map_or(String::new(), |dir| dir.display().to_string());
+        // The player's folder has their name.
+        let why = match home.len() {
+            0 | 1 => why,
+            _ => why.replace(&home, "~"),
+        };
+        let system = format!("{} {}", std::env::consts::OS, std::env::consts::ARCH);
+        let form = [
+            ("from", "launcher"),
+            ("what", what),
+            ("why", &why),
+            ("system", &system),
+        ];
+        let _ = ureq::post(&format!("{}/fault", launcher::WEB)).send_form(&form);
+    });
+}
+
+enum Started {
+    /// It kept running, or was closed in order.
+    Plays,
+    NoGpu,
+    Broke,
+}
+
+fn starts(home: &Home) -> Started {
     let mut game = match home.play() {
         Ok(game) => game,
         Err(e) => {
-            eprintln!("start: {e:?}");
-            return false;
+            tell("game_didnt_start", format!("{e:?}"));
+            return Started::Broke;
         }
     };
     match ended(&mut game, STARTS) {
-        Ok(None) => true,
+        Ok(None) => Started::Plays,
+        Ok(Some(status)) if status.success() => Started::Plays,
+        // It told why itself.
+        Ok(Some(status)) if status.code() == Some(data::NO_GPU) => Started::NoGpu,
         Ok(Some(status)) => {
-            eprintln!("the game stopped: {status}");
-            status.success()
+            tell("game_didnt_start", status.to_string());
+            Started::Broke
         }
-        Err(_) => false,
+        Err(e) => {
+            tell("game_didnt_start", e.to_string());
+            Started::Broke
+        }
     }
 }
 
