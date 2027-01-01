@@ -167,17 +167,25 @@ impl DMap {
     pub fn load(file_bytes: &[u8]) -> Result<Self> {
         if file_bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
             let mut dmap = None;
-            let (size, none) = (file_bytes.len() as u64, sevenz_rust::Password::empty());
-            sevenz_rust::SevenZReader::new(Cursor::new(file_bytes), size, none)
-                .and_then(|mut archive| {
-                    archive.for_each_entries(|entry, reader| {
-                        if dmap.is_none() && entry.name().to_ascii_lowercase().ends_with(".dmap") {
-                            let mut buf = Vec::new();
-                            reader.read_to_end(&mut buf)?;
-                            dmap = Some(buf);
+            let size = file_bytes.len() as u64;
+            let mut file = Cursor::new(file_bytes);
+            let mut archive =
+                sevenz_rust::Archive::read(&mut file, size, &[]).context("read map .7z")?;
+            // Its own check goes a byte at a time, longer than all the rest; ours is the same sum.
+            archive.folders.iter_mut().for_each(|f| f.has_crc = false);
+            archive.files.iter_mut().for_each(|f| f.has_crc = false);
+            let none = sevenz_rust::Password::empty();
+            sevenz_rust::SevenZReader::from_archive(archive, file, none)
+                .for_each_entries(|entry, reader| {
+                    if dmap.is_none() && entry.name().to_ascii_lowercase().ends_with(".dmap") {
+                        let mut buf = Vec::with_capacity(entry.size() as usize);
+                        reader.read_to_end(&mut buf)?;
+                        if ![0, u64::from(crc32fast::hash(&buf))].contains(&entry.crc) {
+                            return Err(sevenz_rust::Error::ChecksumVerificationFailed);
                         }
-                        Ok(true)
-                    })
+                        dmap = Some(buf);
+                    }
+                    Ok(true)
                 })
                 .context("unpack map .7z")?;
             return Self::parse(&dmap.context("no .dmap in the .7z")?);
