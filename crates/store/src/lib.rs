@@ -6,13 +6,13 @@ use argon2::Argon2;
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use net::Role;
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 34;
+const SCHEMA: i64 = 35;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -78,6 +78,14 @@ const STEPS: &[&str] = &[
     "ALTER TABLE hero ADD COLUMN shows_role INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE broadcast ADD COLUMN role INTEGER NOT NULL DEFAULT 1;
      ALTER TABLE account ADD COLUMN muted_until INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE account ADD COLUMN remind_at INTEGER NOT NULL DEFAULT 1;
+     CREATE TABLE link (
+        digest TEXT PRIMARY KEY,
+        account INTEGER NOT NULL REFERENCES account(id),
+        email TEXT NOT NULL,
+        reset INTEGER NOT NULL,
+        made INTEGER NOT NULL
+     );",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -161,7 +169,18 @@ CREATE TABLE account (
     saddles_left INTEGER NOT NULL DEFAULT 0,
     saddles_day INTEGER NOT NULL DEFAULT 0,
     -- In Unix milliseconds.
-    muted_until INTEGER NOT NULL DEFAULT 0
+    muted_until INTEGER NOT NULL DEFAULT 0,
+    -- When the game next asks to confirm the e-mail address, in Unix seconds; 0 once confirmed.
+    remind_at INTEGER NOT NULL DEFAULT 1
+);
+-- Links sent by e-mail, kept by their keys' SHA-256. They work while the account has `email`.
+CREATE TABLE link (
+    digest TEXT PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account(id),
+    email TEXT NOT NULL,
+    -- Whether it sets a new password, or only confirms the address.
+    reset INTEGER NOT NULL,
+    made INTEGER NOT NULL
 );
 -- Website logins and game tickets, kept by their tokens' SHA-256.
 CREATE TABLE session (
@@ -306,6 +325,16 @@ pub const REMEMBERED_LIFE: i64 = 90 * 24 * 60 * 60;
 
 /// How long the game client has to use a ticket from the website, in seconds.
 const TICKET_LIFE: i64 = 60;
+
+/// How long the links sent by e-mail work, in seconds.
+const CONFIRM_LIFE: i64 = 7 * 24 * 60 * 60;
+const RESET_LIFE: i64 = 60 * 60;
+
+/// How many links an account is sent in an hour.
+const LINKS: i64 = 5;
+
+/// Seconds between two times the game asks to confirm an address, the first after signing up.
+const REMIND_EVERY: i64 = 24 * 60 * 60;
 
 /// What a hero holds of the passive tree, as kept: node key:rank, comma separated.
 pub fn tree(list: &str) -> net::Tree {
@@ -456,6 +485,94 @@ pub fn authenticate(
         return Ok(Err("banned"));
     }
     Ok(Ok(id))
+}
+
+/// Makes an account; none if `email` has one.
+pub fn register(c: &Connection, email: &str, password: &str) -> Result<Option<i64>> {
+    Ok(c.query_row(
+        "INSERT INTO account (email, password, remind_at) VALUES (?, ?, unixepoch() + ?)
+         ON CONFLICT (email) DO NOTHING RETURNING id",
+        params![email, hash_password(password)?, REMIND_EVERY],
+        |r| r.get(0),
+    )
+    .optional()?)
+}
+
+pub fn confirmed(c: &Connection, account: i64) -> Result<bool> {
+    let sql = "SELECT remind_at = 0 FROM account WHERE id = ?";
+    Ok(c.query_row(sql, [account], |r| r.get(0))?)
+}
+
+/// Whether to ask `account` now to confirm its address: at most once in [`REMIND_EVERY`].
+pub fn remind(c: &Connection, account: i64) -> Result<bool> {
+    Ok(c.execute(
+        "UPDATE account SET remind_at = unixepoch() + ?
+         WHERE id = ? AND remind_at BETWEEN 1 AND unixepoch()",
+        params![REMIND_EVERY, account],
+    )? > 0)
+}
+
+/// Gives an account that hasn't confirmed its address another; false if that one is taken.
+pub fn change_email(c: &Connection, account: i64, email: &str) -> Result<bool> {
+    Ok(c.execute(
+        "UPDATE OR IGNORE account SET email = ? WHERE id = ? AND remind_at > 0",
+        params![email, account],
+    )? > 0)
+}
+
+/// The key of a new link for `email`, to set a new password or only to confirm the address.
+/// None if it has no account, a banned one, or was sent [`LINKS`] in the last hour.
+pub fn new_link(c: &Connection, email: &str, reset: bool) -> Result<Option<String>> {
+    let key = random_token();
+    c.execute(
+        "DELETE FROM link WHERE made <= unixepoch() - ?",
+        [CONFIRM_LIFE],
+    )?;
+    let made = c.execute(
+        "INSERT INTO link SELECT ?1, id, email, ?2, unixepoch() FROM account
+         WHERE email = ?3 AND role != ?4 AND ?5 >
+            (SELECT count(*) FROM link WHERE account = account.id AND made > unixepoch() - 3600)",
+        params![digest(&key), reset, email, Role::Banned.number(), LINKS],
+    )?;
+    Ok((made > 0).then_some(key))
+}
+
+/// The account whose link has `key`, if it still works.
+pub fn link(c: &Connection, key: &str, reset: bool) -> Result<Option<i64>> {
+    let life = if reset { RESET_LIFE } else { CONFIRM_LIFE };
+    Ok(c.query_row(
+        "SELECT a.id FROM link l JOIN account a ON a.id = l.account AND a.email = l.email
+         WHERE l.digest = ? AND l.reset = ? AND l.made > unixepoch() - ?",
+        params![digest(key), reset, life],
+        |r| r.get(0),
+    )
+    .optional()?)
+}
+
+pub fn confirm(c: &Connection, key: &str) -> Result<bool> {
+    let Some(account) = link(c, key, false)? else {
+        return Ok(false);
+    };
+    c.execute("UPDATE account SET remind_at = 0 WHERE id = ?", [account])?;
+    Ok(true)
+}
+
+/// Gives the account of a reset link to who reads its e-mail: a new password, a confirmed
+/// address, and no login or link from before.
+pub fn reset_password(c: &Connection, key: &str, password: &str) -> Result<Option<i64>> {
+    let hash = hash_password(password)?;
+    let t = Transaction::new_unchecked(c, TransactionBehavior::Immediate)?;
+    let Some(account) = link(&t, key, true)? else {
+        return Ok(None);
+    };
+    t.execute(
+        "UPDATE account SET password = ?, remind_at = 0 WHERE id = ?",
+        params![hash, account],
+    )?;
+    t.execute("DELETE FROM link WHERE account = ?", [account])?;
+    end_other_sessions(&t, account, "")?;
+    t.commit()?;
+    Ok(Some(account))
 }
 
 /// Sets the role of the account `email`; false if there's none.

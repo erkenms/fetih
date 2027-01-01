@@ -210,6 +210,7 @@ tower_nobody = "Nobody has come back yet."
 tower_place = "%s. %s: floor %s"
 tower_floor = "Floor %s"
 
+confirm_email = "Your email address is not confirmed. Without it, you cannot get back into your account if you forget your password. Confirm it on fetihoyun.com."
 tree_returned = "The Skill Tree has changed, and you have points to spend again. Choose anew."
 # The Quest window: what waits today; what a rank gives, and the way to its master.
 quest_points = "%s skill points"

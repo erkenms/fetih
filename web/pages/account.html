@@ -3,7 +3,7 @@
 
 {% block content %}
 {% call box(title, "quill" if path == "/register" else "change") %}
-{% if error %}<p role="alert">{{ t[error] }}</p>{% endif %}
+{% if error %}<p role="alert">{{ t[error] }}{% if error == "email_taken" %} <a href="/forgot-password">{{ t.take_back }}</a>{% endif %}</p>{% endif %}
 {% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
 <form class="account" method="post" action="{{ path }}" novalidate>
   {% if path == "/register" %}

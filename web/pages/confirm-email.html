@@ -1,0 +1,15 @@
+{% extends "index.html" %}
+{% set title = t.confirm_email %}
+
+{% block content %}
+{% call box(title, "quill") %}
+{% if error %}<p role="alert">{{ t[error] }}{% if error == "email_taken" %} <a href="/forgot-password">{{ t.take_back }}</a>{% endif %}</p>{% endif %}
+{% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
+{% if unconfirmed and not notice %}
+<form class="account" method="post" action="{{ path }}" novalidate>
+  <label>{{ t.email }}<input type="email" name="email" autocomplete="email" maxlength="254" value="{{ typed or email }}" required></label>
+  <button>{{ t.send_link }}</button>
+</form>
+{% endif %}
+{% endcall %}
+{% endblock %}

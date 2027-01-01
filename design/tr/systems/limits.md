@@ -76,6 +76,9 @@ Tek bir adres için; bir IPv6 ağı (/64) tek adrestir, bir /48 beş katını al
 | Hesap formları, doğru ya da yanlış | Bir kerede 60, sonra saniyede bir |
 | Oyuna bağlantılar | 256; bunların 16'sı henüz giriş yapmamış olabilir |
 | Kurulu oyun için tarayıcıdan giriş | Oyun bunu 60 saniye içinde almalı |
+| Doğrulanmamış e-posta | Oynamana engel olmaz. Oyuna girerken 24 saatte en çok bir kez hatırlatılır, ilk 24 saatte hiç. Doğrulanana kadar adres değiştirilebilir |
+| E-postayla yeni parola | Adresin postasını okuyan, hesabı başkası açmış olsa da alır; eski girişlerin hepsi biter |
+| E-postayla bağlantı | Bir hesaba saatte 5. Yeni parola için olan 1 saat, doğrulama için olan 7 gün geçerlidir |
 
 ## Kule, arena, haydutlar
 

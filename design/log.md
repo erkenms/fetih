@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: A lost password comes back by e-mail
+
+"Forgot password?" sends a link that sets a new password. A new player plays at once: the link that confirms the address waits in the mail, and from the second day the game asks for it, at most once a day. A mistyped address can be changed until it is confirmed.
+
+From the owner: nobody waits to play, and nobody is locked out of their own address. So who reads an address's mail can always take its account, even one that a stranger made with it, and there are no deadlines. Tried with mails printed, not yet sent by Resend.
+
 ## 2027-01-01: One login for the website and the game
 
 The website and the game in a browser share one login: in or out of one is in or out of the other. The installed game has "Log In with Browser" beside its other links: the website opens, where a password manager works, and the game goes on to the heroes.

@@ -1727,6 +1727,11 @@ impl World {
         if returned {
             player.notice("tree_returned");
         }
+        match store::remind(&self.db.0, account) {
+            Ok(true) => player.notice("confirm_email"),
+            Ok(false) => {}
+            Err(e) => eprintln!("reminding {name} of the e-mail address: {e:#}"),
+        }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         if bank_changed {

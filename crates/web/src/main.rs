@@ -2,6 +2,7 @@ mod characters;
 mod files;
 mod guide;
 mod lists;
+mod mail;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Read;
@@ -55,6 +56,10 @@ struct Site {
     db: PathBuf,
     /// Where the game in a browser finds the server: a WebSocket's address.
     socket: String,
+    /// The website's own address, for links in mails.
+    url: String,
+    /// Of Resend, which sends the mails.
+    mail_key: String,
     files: files::Files,
     /// What each network has left of each limit, by how many times the limit it may do.
     tries: Mutex<HashMap<(Limit, IpAddr, u32), (Instant, f64)>>,
@@ -105,6 +110,8 @@ fn main() -> Result<()> {
         guide: Default::default(),
         db: store::DEFAULT_DB.into(),
         socket: format!("ws://127.0.0.1:{}", net::PORT),
+        url: "http://127.0.0.1:8080".into(),
+        mail_key: std::env::var("RESEND_KEY").unwrap_or_default(),
         files: files::Files::default(),
         tries: Mutex::default(),
         ranked: Mutex::default(),
@@ -125,9 +132,10 @@ fn main() -> Result<()> {
             "--root" => site.root = value.into(),
             "--sheet" => sheet = value.into(),
             "--socket" => site.socket = value,
+            "--url" => site.url = value,
             "--bind" => addr = value,
             _ => bail!(
-                "unknown flag {flag}\nflags: --db FILE --root DIR --sheet DIR --socket URL --bind ADDR:PORT"
+                "unknown flag {flag}\nflags: --db FILE --root DIR --sheet DIR --socket URL --url URL --bind ADDR:PORT"
             ),
         }
     }
@@ -416,6 +424,8 @@ struct Shown {
     typed: String,
     /// The visitor's login, which the game's page signs in with.
     session: String,
+    /// Of the link that lets the visitor set a new password.
+    key: String,
 }
 
 impl Shown {
@@ -429,6 +439,23 @@ impl Shown {
 }
 
 impl Site {
+    /// Mails a link to the page `path` of `email`'s account; false if it gets none now.
+    fn send_link(&self, c: &Connection, lang: Lang, email: &str, path: &str) -> Result<bool> {
+        let reset = path == "/reset-password";
+        let Some(key) = store::new_link(c, email, reset)? else {
+            return Ok(false);
+        };
+        let words = &self.words[lang as usize];
+        let (subject, body) = if reset {
+            (&words["mail_reset_subject"], &words["mail_reset"])
+        } else {
+            (&words["mail_confirm_subject"], &words["mail_confirm"])
+        };
+        let link = format!("{}{path}?lang={}&key={key}", self.url, lang.code());
+        mail::send(&self.mail_key, email, subject, body.replace("%s", &link));
+        Ok(true)
+    }
+
     /// Counts one more against `limit` for `ip`; false, and nothing counted, if none is left.
     fn take(&self, limit: Limit, ip: Option<IpAddr>) -> bool {
         let Some(ip) = ip else { return true };
@@ -544,10 +571,25 @@ impl Site {
             Method::Get | Method::Head => {
                 let choice = selection(req);
                 let lang = choice.unwrap_or_else(|| preference(req));
-                let shown = Shown {
+                let mut shown = Shown {
                     session: account.as_ref().map_or("", |_| token).into(),
                     ..Shown::default()
                 };
+                let (_, query) = req.url().split_once('?').unwrap_or_default();
+                if let Some((_, key)) =
+                    form_urlencoded::parse(query.as_bytes()).find(|(name, _)| name == "key")
+                {
+                    match path.as_str() {
+                        "/confirm-email" if store::confirm(c, &key)? => {
+                            shown.notice = "email_confirmed";
+                        }
+                        "/reset-password" if store::link(c, &key, true)?.is_some() => {
+                            shown.key = key.into();
+                        }
+                        "/confirm-email" | "/reset-password" => shown.error = "old_link",
+                        _ => {}
+                    }
+                }
                 let mut reply = self.render(c, req.url(), lang, account, shown)?;
                 if choice.is_some() {
                     reply.add_header(cookie(req, "lang", lang.code(), Some(365 * 86400)));
@@ -649,7 +691,7 @@ impl Site {
         c: &Connection,
         path: &str,
         token: &str,
-        account: Option<(i64, String, Role)>,
+        mut account: Option<(i64, String, Role)>,
     ) -> Result<Reply> {
         // The game client asks for its tickets and ends its remembered login without a cookie,
         // so with no origin either.
@@ -715,13 +757,17 @@ impl Site {
         let page = match path {
             "/login" if let Some(next) = &next => next,
             "/login" | "/ticket" => "/",
-            "/register" | "/password" => path,
+            "/register" | "/password" | "/forgot-password" | "/reset-password"
+            | "/confirm-email" => path,
             _ => return Ok(text(404, "")),
         };
         let fail = |key| {
             let mut shown = Shown::error(key, email);
             if path == "/login" {
                 shown.login_error = std::mem::take(&mut shown.error);
+            }
+            if path == "/reset-password" {
+                shown.key = get("key").into();
             }
             shown
         };
@@ -767,15 +813,57 @@ impl Site {
                     Shown::error("passwords_differ", email)
                 } else if !self.take(NEW_ACCOUNTS, ip) {
                     Shown::error("too_many_accounts", email)
-                } else if c.execute(
-                    "INSERT INTO account (email, password) VALUES (?, ?)
-                     ON CONFLICT (email) DO NOTHING",
-                    params![email, store::hash_password(password)?],
-                )? == 0
-                {
+                } else if let Some(id) = store::register(c, email, password)? {
+                    self.send_link(c, preference(req), email, "/confirm-email")?;
+                    return self.logged_in(req, c, id, false, "/");
+                } else {
+                    Shown::error("email_taken", email)
+                }
+            }
+            "/forgot-password" => {
+                if valid_email(email) {
+                    // Whether there is such an account only its mail tells.
+                    self.send_link(c, preference(req), email, "/reset-password")?;
+                    Shown {
+                        notice: "reset_sent",
+                        ..Shown::default()
+                    }
+                } else {
+                    Shown::error("bad_email", email)
+                }
+            }
+            "/reset-password" => {
+                if password.chars().count() < 8 {
+                    fail("short_password")
+                } else if password != get("confirm") {
+                    fail("passwords_differ")
+                } else if let Some(id) = store::reset_password(c, get("key"), password)? {
+                    return self.logged_in(req, c, id, false, "/");
+                } else {
+                    Shown::error("old_link", "")
+                }
+            }
+            "/confirm-email" => {
+                let Some((id, ..)) = account else {
+                    return Ok(redirect("/"));
+                };
+                if store::confirmed(c, id)? {
+                    return Ok(redirect("/"));
+                }
+                if !valid_email(email) {
+                    Shown::error("bad_email", email)
+                } else if !store::change_email(c, id, email)? {
                     Shown::error("email_taken", email)
                 } else {
-                    return self.logged_in(req, c, c.last_insert_rowid(), false, "/");
+                    account = store::session(c, token)?;
+                    if self.send_link(c, preference(req), email, path)? {
+                        Shown {
+                            notice: "link_sent",
+                            ..Shown::default()
+                        }
+                    } else {
+                        Shown::error("too_many_links", email)
+                    }
                 }
             }
             _ => {
@@ -853,6 +941,11 @@ impl Site {
         let character = path.strip_prefix("/character/");
         let mut hero = None;
         let mut guide = None;
+        let unconfirmed = match &account {
+            Some((id, ..)) => !store::confirmed(c, *id)?,
+            None => false,
+        };
+        let told = !shown.error.is_empty() || !shown.notice.is_empty();
         let game = (path == "/game-login")
             .then(|| waiting_game(query))
             .flatten();
@@ -862,6 +955,10 @@ impl Site {
             "/register" => "account",
             "/password" if account.is_some() => "account",
             "/password" => return Ok(redirect("/")),
+            "/confirm-email" if !unconfirmed && !told => return Ok(redirect("/")),
+            "/reset-password" if shown.key.is_empty() && !told => {
+                return Ok(redirect("/forgot-password"));
+            }
             "/game-login" if game.is_none() => return Ok(redirect("/")),
             _ if let Some(name) = character => {
                 hero = characters::profile(c, data::of(lang), name)?;
@@ -939,6 +1036,8 @@ impl Site {
             notice => shown.notice,
             typed => shown.typed,
             session => shown.session,
+            key => shown.key,
+            unconfirmed,
             game, code,
             email => account.map(|a| a.1)
         })?;
@@ -1012,6 +1111,8 @@ mod tests {
                         .unwrap(),
                     db,
                     socket: String::new(),
+                    url: String::new(),
+                    mail_key: String::new(),
                     files: files::Files::default(),
                     tries: Mutex::default(),
                     ranked: Mutex::default(),
@@ -1321,7 +1422,7 @@ mod tests {
         assert!(changed.body.contains("Kayıt Ol"));
         let saved = format!("{browser}Cookie: session=x; lang=tr\r\n");
         let forgot = web.ask("GET", "/forgot-password?lang=xx", &saved, "");
-        assert!(forgot.body.contains(&words(Lang::Tr)["reset"]));
+        assert!(forgot.body.contains(&words(Lang::Tr)["send_link"]));
         assert!(!forgot.head.contains("Set-Cookie"));
         let headers = "Origin: https://fetih.test\r\nCookie: lang=en\r\n";
         let invalid = web.ask("POST", "/register", headers, "email=bad");

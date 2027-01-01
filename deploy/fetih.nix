@@ -5,6 +5,7 @@
 #   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket
 #                acme.env: CLOUDFLARE_DNS_API_TOKEN, which may edit the domain's DNS, for the
 #                certificate of the game server's address
+#                mail.env: RESEND_KEY, which may send mails from fetihoyun.com
 #                tunnel.env: TUNNEL_TOKEN, of the Cloudflare Tunnel to http://localhost:8080
 {
   pkgs,
@@ -145,7 +146,8 @@ in
 
   systemd.services.fetih-web = lib.recursiveUpdate service {
     description = "Fetih Online website";
-    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --socket wss://${host}:5816";
+    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --socket wss://${host}:5816 --url https://fetihoyun.com";
+    serviceConfig.EnvironmentFile = "-${state}/secrets/mail.env";
     serviceConfig.MemoryMax = "300M";
     # It ends itself when out of files, as many visitors can make it.
     serviceConfig.LimitNOFILE = 65536;

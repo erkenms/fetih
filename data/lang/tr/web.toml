@@ -43,7 +43,33 @@ game_login = "Oyuna Giriş"
 game_opened = "Giriş yaptın. Oyuna dönebilirsin."
 game_waits = "Oynamak için hesabına giriş yap."
 forgot = "Parolamı unuttum"
-reset = "Parolanı yenilemek için Discord üzerinden destek ekibine ulaş."
+send_link = "Bağlantı Gönder"
+reset_sent = "Bu adresle açılmış bir hesap varsa bir bağlantı gönderdik. Gereksiz posta klasörüne düşmüş olabilir."
+set_password = "Yeni Parola Belirle"
+old_link = "Bu bağlantı artık geçerli değil."
+new_link = "Yeni bağlantı al"
+confirm_email = "E-postanı Doğrula"
+link_sent = "Sana bir bağlantı gönderdik. Gereksiz posta klasörüne düşmüş olabilir."
+too_many_links = "Sana zaten birkaç bağlantı gönderdik. Gereksiz posta klasörüne bak ya da bir saat sonra yeniden dene."
+email_confirmed = "E-posta adresin doğrulandı."
+mail_confirm_subject = "E-posta adresini doğrula"
+mail_confirm = """
+Fetih Online’a hoş geldin!
+
+E-posta adresini doğrulamak için bu bağlantıyı aç. Böylece parolanı unutursan buradan yenileyebilirsin:
+
+%s
+
+Kaydolan sen değilsen bu e-postayı dikkate alma.
+"""
+mail_reset_subject = "Yeni parola belirle"
+mail_reset = """
+Fetih Online hesabına yeni bir parola belirlemek için bir saat içinde bu bağlantıyı aç:
+
+%s
+
+Bunu sen istemediysen bu e-postayı dikkate alma. Parolan aynı kalır.
+"""
 change_password = "Parola Değiştir"
 current_password = "Mevcut parola"
 new_password = "Yeni parola"
@@ -58,6 +84,7 @@ password_rule = "En az 8 karakter"
 short_password = "Parola en az 8 karakter olmalı."
 passwords_differ = "Parolalar eşleşmiyor."
 email_taken = "Bu e-posta adresiyle kayıtlı bir hesap zaten var."
+take_back = "Bu adres benim: yeni parola belirle"
 wrong_current_password = "Mevcut parola yanlış."
 password_changed = "Parolan değiştirildi."
 
@@ -192,5 +219,5 @@ account_data = "Hesap e-posta adresi, parola doğrulama bilgisi ve kayıt tarihi
 login_data = "Girişlerde kullanılan IP adresi ve giriş zaman damgası"
 game_data = "Karakter ve oyun içi işlemler, oyun güvenliği için etkinlik sayımları ve sohbet kayıtları"
 data_use = "Bu bilgiler hesap yönetimi, servisi çalıştırma, kötüye kullanımı önleme ve destek taleplerini yanıtlama amaçlarıyla kullanılır."
-providers = "Site ve sunucuların çalışması için gerekli hizmet sağlayıcılar verileri teknik olarak işleyebilir. Kayıt sırasında doğrulama açıksa, doğrulama hizmeti IP adresini ve doğrulama bilgisini alır."
+providers = "Site ve sunucuların çalışması için gerekli hizmet sağlayıcılar verileri teknik olarak işleyebilir. E-postalarımızı Resend iletir; e-posta adresini ve e-postanın metnini alır."
 privacy_contact = "KVKK kapsamındaki bilgi alma, düzeltme veya silme taleplerinizi bu adrese iletebilirsiniz."

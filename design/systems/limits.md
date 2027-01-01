@@ -76,6 +76,9 @@ These limits are for one internet address. One IPv6 network (/64) counts as one 
 | Account forms, correct or not | 60 at once, and then one each second |
 | Connections to the game | 256. Only 16 of them can be without a login |
 | A login in the browser for the installed game | The game must fetch it in 60 seconds |
+| An e-mail address that is not confirmed | You can play without limits. When you enter the game, it asks you at most once every 24 hours, and not in the first 24 hours. You can change the address until you confirm it |
+| A new password by e-mail | The person who reads the mail of an address always gets its account, also if another person made it. All old logins end |
+| Links by e-mail | 5 in an hour for one account. A link for a new password works for 1 hour, and a link to confirm the address for 7 days |
 
 ## Tower, arena, thieves
 

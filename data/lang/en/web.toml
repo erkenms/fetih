@@ -43,7 +43,33 @@ game_login = "Log In to the Game"
 game_opened = "You are logged in. Go back to the game."
 game_waits = "Log in to your account to play."
 forgot = "Forgot password?"
-reset = "To reset your password, contact our support team on Discord."
+send_link = "Send Link"
+reset_sent = "If this address has an account, we have sent it a link. It may be in your spam folder."
+set_password = "Set New Password"
+old_link = "This link no longer works."
+new_link = "Get a new link"
+confirm_email = "Confirm Your Email"
+link_sent = "We have sent you a link. It may be in your spam folder."
+too_many_links = "We have already sent you several links. Check your spam folder, or try again in an hour."
+email_confirmed = "Your email address is confirmed."
+mail_confirm_subject = "Confirm your email address"
+mail_confirm = """
+Welcome to Fetih Online!
+
+Open this link to confirm your email address. If you ever forget your password, we can then send you a new one here:
+
+%s
+
+If you did not sign up, you can ignore this email.
+"""
+mail_reset_subject = "Set a new password"
+mail_reset = """
+Open this link within an hour to set a new password for your Fetih Online account:
+
+%s
+
+If you did not ask for this, ignore this email. Your password stays the same.
+"""
 change_password = "Change Password"
 current_password = "Current password"
 new_password = "New password"
@@ -58,6 +84,7 @@ password_rule = "At least 8 characters"
 short_password = "Your password must be at least 8 characters long."
 passwords_differ = "The passwords don’t match."
 email_taken = "An account with this email address already exists."
+take_back = "It’s my address: set a new password"
 wrong_current_password = "Your current password is incorrect."
 password_changed = "Your password has been changed."
 
@@ -192,5 +219,5 @@ account_data = "Account email address, password verification data and registrati
 login_data = "IP addresses and timestamps for sign-ins"
 game_data = "Character data and in-game transactions, plus activity counts and chat logs for game security"
 data_use = "We use this information to manage accounts, run the service, prevent abuse and respond to support requests."
-providers = "Service providers may process this data as needed to run the website and servers. When registration verification is enabled, the verification provider receives your IP address and verification data."
+providers = "Service providers may process this data as needed to run the website and servers. Resend delivers our emails, and receives your email address and the text of the email."
 privacy_contact = "To request access to, correction of or deletion of your data under Türkiye’s Personal Data Protection Law (KVKK), email"

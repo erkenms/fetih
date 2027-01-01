@@ -211,6 +211,7 @@ tower_nobody = "Daha geri dönen olmadı."
 tower_place = "%s. %s: %s. kat"
 tower_floor = "%s. kat"
 
+confirm_email = "E-posta adresin doğrulanmadı. Doğrulamazsan, parolanı unuttuğunda hesabına dönemezsin. fetihoyun.com’dan doğrulayabilirsin."
 tree_returned = "Yetenek Ağacı değişti, yeniden dağıtacak puanların var. Seçimini tekrar yap."
 # The Quest window: what waits today; what a rank gives, and the way to its master.
 quest_points = "%s yetenek puanı"

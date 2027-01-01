@@ -28,7 +28,7 @@
   <meta property="og:site_name" content="Fetih Online">
   <meta property="og:title" content="{{ name }}">
   <meta property="og:image" content="https://fetihoyun.com/{% if hero %}portrait/{{ hero.face }}.png{% else %}art/hero.jpg{% endif %}">
-  {% if status != 200 or character or game or (board and board.filters) %}
+  {% if status != 200 or character or game or key or (board and board.filters) %}
   <meta name="robots" content="noindex">
   {% else %}
   {% set url = "https://fetihoyun.com" ~ path %}
@@ -52,7 +52,7 @@
     <span class="languages">
       {% for code, name in languages %}
       {% if not loop.first %}|{% endif %}
-      <a lang="{{ code }}" hreflang="{{ code }}" href="{{ path if login_error }}?lang={{ code }}{% if game %}&amp;{{ game }}{% endif %}{% if board and board.filters %}&amp;{{ board.filters }}{% endif %}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</a>
+      <a lang="{{ code }}" hreflang="{{ code }}" href="{{ path if login_error }}?lang={{ code }}{% if game %}&amp;{{ game }}{% endif %}{% if key %}&amp;key={{ key }}{% endif %}{% if board and board.filters %}&amp;{{ board.filters }}{% endif %}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</a>
       {% endfor %}
     </span>
   </div>
@@ -71,6 +71,7 @@
       {% if email %}
       <form method="post" action="/logout">
         <b class="email" title="{{ email }}">{{ email }}</b>
+        {% if unconfirmed %}<a href="/confirm-email">{{ t.confirm_email }}</a>{% endif %}
         <div class="login-actions">
           <a href="/password">{{ t.change_password }}</a>
           <button>{{ t.sign_out }}</button>
