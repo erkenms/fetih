@@ -2,47 +2,47 @@
 
 ## Names
 
-| Name | How one gets it | Striking it | Killing it |
+| Name | How you get it | If you attack this player | If you kill this player |
 |---|---|---|---|
-| White | | Makes you blue | 10 PK points, a pirate 5 |
-| Blue | 30 seconds after striking a white name | No crime | No points |
-| Red | 30 points | No crime | No points |
-| Black | 100 points | No crime | No points; it goes to jail |
+| White | | Your name becomes blue | You get 10 PK points, a pirate 5 |
+| Blue | For 30 seconds after you attack a player with a white name | Nothing happens | No points |
+| Red | 30 PK points | Nothing happens | No points |
+| Black | 100 PK points | Nothing happens | No points. The black name goes to jail |
 
-Killing a city guard gives 5 points. A point fades every 6 minutes online; in jail 3 points do.
+If you kill a city guard, you get 5 points. One point goes away every 6 minutes while you are online. In jail, it is 3 points.
 
-**Four modes** say whom your blows hit: everybody; monsters only; all but your team; only blue, red and black names.
+**Four modes** decide who you can hit: everybody, monsters only, everybody except your team, or only blue, red and black names.
 
-## What the dead lose
+## What you lose when you die
 
-Only to another hero, in the open world, from level 40. A monster, a guard, the arena, a room or the jail takes nothing.
+You lose something only when another player kills you in the open world, from level 40 on. You lose nothing to a monster or a guard, or in the arena, in a room or in jail.
 
-| Name of the dead | Of the silver it carries | But at most | At level 40 | At 140 | From its bag |
+| Your name | Part of the silver that you carry | But at most | At level 40 | At 140 | From your bag |
 |---|---:|---|---:|---:|---|
-| White | 10% | What a full jar of its level pays | 10,800 | 22,800 | Nothing |
-| Blue | 20% | Two | 21,600 | 45,600 | Nothing |
-| Red | 20% | Two | 21,600 | 45,600 | One thing, never gear |
-| Black | 30% | Three | 32,400 | 68,400 | One thing, never gear |
+| White | 10% | The silver of one full daily jar at your level | 10,800 | 22,800 | Nothing |
+| Blue | 20% | Two jars | 21,600 | 45,600 | Nothing |
+| Red | 20% | Two jars | 21,600 | 45,600 | One item, never gear |
+| Black | 30% | Three jars | 32,400 | 68,400 | One item, never gear |
 
-| Always safe | |
+| You never lose | |
 |---|---|
-| What it wears, and looks | Upgraded or not |
+| The gear that you wear, and looks | Upgraded or not |
 | Bound things | `gear.md`, "What is bound" |
 | The warehouse | |
 
-It lies where the hero fell: 20 seconds for the killer alone, then for anyone. Who lost something loses nothing more for 10 minutes.
+The silver and the item fall to the ground where you died. For 20 seconds, only the killer can take them. Then everybody can. After a loss, you lose nothing more for 10 minutes.
 
 ## Guards and safe places
 
-- Guards hunt only blue names. Who got away and is no longer blue may pass, red or black.
-- They speak only over one they struck down.
-- Twin City and some other places are peaceful: nobody can be hurt there. Arena and jail count no points.
-- **Pulling the plug saves nobody:** a hero stays in the world while its name is blue, and 10 seconds after a blow with another hero or a guard.
+- Guards attack only blue names. If you escaped and your name is not blue any more, you can pass, also with a red or black name.
+- A guard speaks only after it kills a player.
+- Twin City and some other places are peaceful: nobody can hurt you there. In the arena and in jail, there are no PK points.
+- **You cannot save yourself by closing the game.** Your hero stays in the world while your name is blue, and for 10 seconds after a fight with another player or a guard.
 
 ## Want
 
-A long road with a full purse makes the heart beat, and a warehouse on the way is a relief. But who dies never loses what took weeks: gear stays, and a death costs a day's silver at most, or three for the worst name.
+A long road with much silver in your bag should be exciting, and you should be happy to see a warehouse. But you never lose the work of weeks. Your gear stays. One death costs at most the silver of one day, or of three days with a black name.
 
 ## Weak
 
-- The shares and limits were chosen, not measured. If the strong live from the weak, lower the 10% first.
+- We chose these percentages and limits. We did not measure them. If strong players live from weak ones, make the 10% smaller first.

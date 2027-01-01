@@ -1,25 +1,25 @@
 # What monsters leave
 
-One rule: **everybody leaves what it could carry.** No dove leaves a sword. All of it comes only from monsters whose soul goes into a jar, and from bosses (`../game.md`, "The captain's jar").
+There is one rule: **each monster drops what it could carry.** A dove does not drop a sword. Only monsters whose soul goes into your jar drop things, and bosses (`../game.md`, "The captain's jar").
 
 ## Silver
 
-No kill pays silver by itself: a small sum with every kill is soon not seen at all.
+Silver does not come from each kill. If it did, you would soon stop seeing these small numbers.
 
-| Who | Leaves | How often | Worth |
+| Who | Drops | How often | Worth |
 |---|---|---|---|
 | Bandits, robbers | A purse | 1 in 4 | 2-6 kills |
 | Their kings and bosses | A purse | Always | 5-15 kills |
-| Beasts, spirits | A thing of its own: an egg, a feather, a fang, ore | 1 in 10 | 10 kills, from any shop |
-| Their kings and bosses | That thing | Always | 10 kills |
+| Animals, spirits | Something of their own: an egg, a feather, a tooth, ore | 1 in 10 | 10 kills, in any shop |
+| Their kings and bosses | The same thing | Always | 10 kills |
 
-**A kill is worth 50 + its level in silver** on the average: 51 at level 1, 90 at 40, 152 at 102.
+**On average, a kill gives 50 + its level in silver**: 51 at level 1, 90 at level 40, 152 at level 102.
 
 ## Materials and gear
 
-One in so many kills:
+The numbers say how many kills you need, on average, for one of these:
 
-| | Common beast | Common bandit, robber | Messenger, aide, elite of any kind | King, boss |
+| | Normal animal | Normal bandit, robber | Messenger, aide, elite of any kind | King, boss |
 |---|---:|---:|---:|---:|
 | Meteor | 150 | 150 | 40 | 4 |
 | Dragon Ball | 1,500 | 1,500 | 300 | 8 |
@@ -31,13 +31,13 @@ One in so many kills:
 | Plus stone | never | never | never | 5 |
 | Super Tortoise Gem | never | never | never | 20 |
 
-- A king or a boss always leaves one piece, of the grade its percents say.
-- Of the stones 80% are +1, 17% are +2 and 3% are +3.
-- A piece is for any class and slot, from 14 levels below the monster to 2 above. What one can't wear another wants.
-- What a promotion asks for, the emerald and the moon box, falls without a jar too.
+- A king or a boss always drops one piece of gear. The percentages show its grade.
+- 80% of the stones are +1, 17% are +2 and 3% are +3.
+- The gear can be for any class and any slot. Its level is from 14 below the monster to 2 above it. If you cannot use it, another player wants it.
+- The emerald and the moon box for a promotion also drop without a jar.
 
-What a jar of 300 brings: 2 meteors, a Dragon Ball every fifth day; of bandits also 7 pieces +1 and 4 refined ones.
+A jar of 300 souls gives about 2 meteors, and a Dragon Ball every fifth day. Bandits also drop about 7 pieces with +1 and 4 refined pieces.
 
 ## Weak
 
-- These rates come from counting kills. Nobody has hunted for a week with them.
+- These numbers are only calculated. Nobody hunted with them for a week yet.

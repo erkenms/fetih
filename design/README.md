@@ -65,6 +65,7 @@ The owner reads the pages in place of the code. So:
 
 - **Numbers in a table,** a formula on its own line with an example. Never numbers in a paragraph.
 - **Rules in a list or table,** one to a line. A paragraph has three sentences at most.
+- **Simple English,** as Simplified Technical English has it: short sentences, common words, one meaning for each word. The player is "you", a monster is "it", a class is "the trojan". Never "he" or "she": a player chooses the gender.
 - **Each number in one page only;** others point to it.
 - **Lists come from `data/`.** The website draws them with pictures in place of these lines, by the keys of `data/`; it also has a page for each kind of item, all monsters, shops, NPCs and passives:
 

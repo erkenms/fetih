@@ -1,12 +1,12 @@
 # Pirate
 
-Rapier and pistol: one skill makes the next one ready.
+You use a rapier and a pistol. One skill makes the next one ready.
 
-His plain blows are the rapier's within its reach, and he steps up to an enemy one pace beyond it. Farther off he shoots, up to 9 paces. The pistol stays down while the rapier strikes.
+Your normal attacks use the rapier when the enemy is near. If the enemy is one pace too far, you step to it. If it is farther, you shoot, up to 9 paces. You do not shoot while you strike with the rapier.
 
 ## Base values
 
-At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1) / 100. To compare all classes at levels 15, 40 and 140, see [README.md](README.md).
 
 | | |
 |---|---|
@@ -14,16 +14,16 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Attack | 27 (rapier), 22 (pistol) |
 | Armor: defense / magic defense | 12 / 6 |
 | Hat: defense / magic defense | 7 / 1 |
-| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+| Life, mana, own attack | 600, 40, 40-44 (see `../systems/hero.md`) |
 
 ## What makes it special
 
-- **The chain.** EagleEye is ready again after a dash or a keg. Who prepares well shoots three or four times without waiting, then must prepare again.
-- **Six rounds.** The sixth is always critical, and its bullet glows. No other plain shot ever is; skills keep their own chance.
-- **Loading.** Empty, he loads for 2.5 seconds: he may run, ride and sit, but not shoot. In the air, and while he strikes or casts, he does not get on with it: he goes on where he was on the ground, and one second after the blow or skill ends. So who stays at the rapier stays empty, and must step out of the fight to load. The wheel never turns without its round going in: one begun as he is interrupted still ends. One sees it as he stands, runs, sits and rides: he bends over the pistol, hangs the rapier at his hip, takes powder and ball from the belt, rams them down, and draws again. It is heard once, as it is ready.
-- **Resting.** After eight seconds without a blow or a skill he loads a half empty pistol the same way. Each round that is in stays in if he is disturbed.
-- Beside his life is his pistol's cylinder, as large as the steed's button and of the same old bronze as the ring round his life. The round at its top goes next: each shot empties a chamber and turns the wheel by one, and loading turns it back, round by round. They are brass cartridges; the sixth has a red face.
-- Killing an innocent gives a pirate only half the PK points.
+- **The chain.** A dash or a keg makes EagleEye ready again. If you prepare well, you shoot three or four times without a wait. Then you must prepare again.
+- **Six bullets.** The sixth bullet is always critical, and it glows. Other normal shots are never critical. Skills have their own critical chance.
+- **Loading.** When the pistol is empty, loading takes 2.5 seconds. You can run, ride and sit during this time, but you cannot shoot. Loading stops while you are in the air and while you strike or cast. It continues when you are on the ground again, one second after the blow or skill. So if you only use the rapier, the pistol stays empty: move out of the fight to load it. You do not lose a bullet that is already on its way into the pistol. Everybody can see you load, and there is one sound when the pistol is ready.
+- **Loading at rest.** After eight seconds without a blow or a skill, you also load a pistol that is not full. If something stops you, the bullets that are already in stay in.
+- **The cylinder.** Next to your life orb you see the cylinder of the pistol. The bullet at the top goes next. Each shot empties one place and turns the cylinder. The sixth bullet has a red face.
+- If you kill an innocent player, you get only half of the PK points.
 
 ## Skills
 
@@ -31,29 +31,29 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **Details**
 
-- **PowderKeg**: A new keg never removes an earlier one. A keg broken by enemies does not explode. It cannot dodge and does not share its owner's invulnerability. It sets off the next keg a quarter second later, and a chain strikes each enemy once.
-- **Windstorm**: He cannot leave before the third strike.
+- **PowderKeg**: A new keg does not remove an old one. If enemies break a keg, it does not explode. A keg cannot dodge, and it can be hurt even when you cannot. An explosion starts the next keg after a quarter of a second. Many kegs together hit each enemy only once.
+- **Windstorm**: You cannot move away before the third strike.
 
-**By themselves**
+**Passive skills**
 
 <!-- skills windstorm -->
 
 ## Want
 
-**What did you prepare?** The pirate lays the fight out first and then sets it off.
+**What did you prepare?** First you prepare the fight. Then you start it.
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
 | EagleEye | GaleBomb | BladeTempest | With a rapier CannonBarrage | With a pistol Blackbeard'sRage | PowderKeg |
 
-- The road through a fight: keg, bomb, shot. GaleBomb gathers three enemies at the keg, and EagleEye at the keg strikes them all.
-- **Two weapons, two distances.** Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel (and works with a rapier alone). Farther away, or at a keg while holding a pistol, it is the pistol.
-- The answer to him: strike before he is ready, or leave the keg's side.
+- **A good order**: keg, bomb, shot. GaleBomb throws three enemies to the keg. Then EagleEye at the keg hits them all.
+- **Two weapons, two distances.** Against an enemy within 2 paces, Q is a strike with the rapier. The damage and the chain are the same, but it looks and sounds like a sword. It also works without a pistol. Against a farther enemy or a keg, Q is a pistol shot.
+- **How to fight a pirate**: attack before the pirate is ready, or move away from the keg.
 
 ## Weak
 
-The keg is the best idea here: something set down first and used later. The best class to play well and the hardest to read. Measure what a perfect chain does against other classes.
+The keg is the best idea in this class: you put something down first and use it later. This class is very good when you play it well, but it is the most difficult to understand. We must measure what a perfect chain does against the other classes.
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells.
+A range such as 150-210% goes from the first level of a skill to its last. One pace is one cell.

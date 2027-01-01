@@ -1,26 +1,26 @@
 # Sounds and arrivals
 
-What a player hears, and what a scroll shows on landing in a city.
+This page tells what you hear, and what you see when a scroll takes you to a city.
 
 ## Now
 
-**One ceiling.** The game measures each sound when it is first needed: its loudest 0.4 seconds, as the ear weighs them. No effect plays louder than -15 LUFS, the loudness of Volcano and Tornado, which were set by ear. Quieter sounds stay as they are. The old recordings differ by up to 25 decibels, and 10 sound about twice as loud.
+**One limit for loudness.** The game measures each sound when it needs it for the first time: the loudest 0.4 seconds, as the ear hears them. No effect is louder than -15 LUFS. This is the loudness of Volcano and Tornado, and we chose it by ear. Quieter sounds stay as they are. The old recordings are up to 25 decibels different, and 10 decibels sound about twice as loud.
 
-What others cast is heard at a quarter of that. A new sound needs no number of its own, unless it should be quieter than the ceiling.
+You hear the skills of other players at a quarter of this. A new sound does not need its own number, unless it must be quieter than the limit.
 
-**What sounds.** Every skill of the original has the sound that the original gives it, and no other. Agents can't hear: never add a sound or change one by a guess.
+**Which sounds.** Every skill of the original has its original sound, and no other. An AI agent cannot hear: it must never add or change a sound by guessing.
 
-| When | What is heard | From |
+| When | What you hear | From |
 |---|---|---|
-| A skill is cast, and where it lands | Its own two sounds, some have only one | `MagicEffect.ini` |
-| A weapon is swung | Its own, up to 3% higher or lower each time | `ActionSound.ini` |
-| A pistol is shot | `PreciseShot`, as it goes off | `ActionSound.ini`, 674.403 |
-| A pistol is loaded | `SpeedRldin`, once, as it is ready | `MagicEffect.ini`, the pirate's Adrenaline Rush |
-| A blow lands | Nothing more | |
-| A monster dies | Its cry, once for all that die together | `ActionSound.ini` |
-| A skill of our own | Sounds of the original that fit it, chosen in `skill.rs`, `dress` | |
+| You cast a skill, and it lands | The two sounds of the skill. Some have only one | `MagicEffect.ini` |
+| You swing a weapon | Its own sound, each time up to 3% higher or lower | `ActionSound.ini` |
+| You shoot a pistol | `PreciseShot` | `ActionSound.ini`, 674.403 |
+| A pistol is ready after loading | `SpeedRldin`, once | `MagicEffect.ini`, Adrenaline Rush of the pirate |
+| A blow lands | No extra sound | |
+| A monster dies | Its cry. If many die together, only one cry | `ActionSound.ini` |
+| You cast a skill that is not in the original | Sounds of the original that fit, chosen in `skill.rs`, `dress` | |
 
-**Music.** Every map has a piece, each leveled across its whole length to -23 LUFS at a full slider, 8 decibels under the effects. Walking across a map does not start it anew.
+**Music.** Every map has its music. Each piece has the same loudness, -23 LUFS at a full slider, 8 decibels below the effects. The music does not start again when you walk across a map.
 
 | Piece | Where |
 |---|---|
@@ -36,22 +36,22 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 | `Desert` | Desert City, Mystic Castle, Kylin Cave |
 | `BigMap` | Bird Island, jail |
 
-**Arrivals.** A city scroll shows a flight; portals and guides do not. Each has one loud voice, within 2 decibels of the ceiling. The winds are recorded with a soft beginning, so they come in just before their loudest part. The hero can move all the while. When the last of it has passed, the city's name comes up, also after a flight within one map.
+**Arrivals.** When you use a city scroll, you see a flight. Portals and conductors do not show one. Each flight has one loud sound, within 2 decibels of the limit. The wind recordings start softly, so the game starts them just before their loudest part. You can move during all of this. At the end, you see the name of the city, also after a flight inside one map.
 
-| City | What passes | Voice | Ground lies open after |
+| City | What you see | What you hear | You see the ground after |
 |---|---|---|---|
-| Twin City | A dragon's side | Its roar | 1.1 s |
+| Twin City | The side of a dragon | Its roar | 1.1 s |
 | Desert City | Sand | The sand | 1.0 s |
 | Phoenix Castle | Leaves in the sun | Wind | 1.1 s |
 | Bird Island | Cloud and feathers | Birds | 1.2 s |
-| Ape City | The ground breaks over a void | Its rumble | 1.3 s, and the cracks close by 1.8 |
+| Ape City | The ground breaks open | The breaking ground | 1.3 s. The cracks close at 1.8 s |
 
 ## Want
 
-- One evening has perhaps ten scrolls in it. An arrival is a breath between two places, never a wait.
-- Loud is for what is rare or matters: a rank, a king, one's own ultimate. Today it is only for what was recorded loud.
+- You may use ten scrolls in one evening. An arrival is a short moment between two places. You should never wait for it.
+- Loud sounds are for things that are rare or important: a new rank, a king, your own ultimate. Today, only the sounds with loud recordings are loud.
 
 ## Weak
 
-- An ultimate is no louder than a main strike, for some classes even quieter.
-- Nobody has listened to the whole of it yet; the numbers are measured, not heard.
+- An ultimate is not louder than a main attack. For some classes, it is even quieter.
+- Nobody listened to all of it yet. We measured the numbers, but we did not check them by ear.

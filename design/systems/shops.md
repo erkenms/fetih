@@ -1,10 +1,10 @@
 # Shops
 
-What gear does is in `gear.md`; where silver comes from and goes is in `trade.md`.
+To see what gear does, read `gear.md`. To see where silver comes from and where it goes, read `trade.md`.
 
-## Who sells gear, for which levels
+## Where to buy gear for your level
 
-Plain gear, for every class. Two cities always have what a hero needs next.
+Shops sell plain gear for every class. There are always two cities with the gear that you need next.
 
 | City | Weapons | Armor and jewelry |
 |---|---|---|
@@ -15,13 +15,13 @@ Plain gear, for every class. Two cities always have what a hero needs next.
 | Bird Island | 85-115 | 85-116 |
 | Desert City: WeaponMaster, ArmorMaster, Jeweler | 105-121 | 102-120 |
 
-A new weapon comes every 5 levels, every other piece about every 10.
+There is a new weapon every 5 levels. For other gear, there is a new piece about every 10 levels.
 
 ## What gear costs
 
-From level 10 on, a share of the silver that five levels of hunting bring just before it:
+From level 10 on, a price is a part of the silver that you earn in the five levels before it:
 
-| Piece | Share |
+| Piece | Part |
 |---|---:|
 | Two-handed weapon, bow | 14% |
 | Backsword | 12% |
@@ -29,7 +29,7 @@ From level 10 on, a share of the silver that five levels of hunting bring just b
 | One-handed weapon, shield | 7% |
 | Hat, jewelry, boots | 5.5% |
 
-| Level | Five levels bring | One-handed weapon | Two-handed weapon | Armor | Hat, ring, boots |
+| Level | Silver from five levels | One-handed weapon | Two-handed weapon | Armor | Hat, ring, boots |
 |---:|---:|---:|---:|---:|---:|
 | 15 | 35,000 | 2,500 | 4,900 | 3,500 | 1,900 |
 | 30 | 88,000 | 6,200 | 12,300 | 8,800 | 4,800 |
@@ -38,19 +38,19 @@ From level 10 on, a share of the silver that five levels of hunting bring just b
 | 100 | 243,000 | 17,000 | 34,000 | 24,000 | 13,400 |
 | 120 | 276,000 | 19,000 | 39,000 | 28,000 | 15,200 |
 
-Who buys every piece as it comes spends a quarter (taoist) to two fifths (archer, warrior with a shield) of all silver on gear.
+If you buy every new piece, you spend a quarter (taoist) to two fifths (archer, or warrior with a shield) of all your silver on gear.
 
-**A shop buys back** at a third of the price, gear from level 10 on at a twentieth: a weapon is a choice, not a loan.
+**If you sell to a shop**, you get a third of the price. For gear from level 10 on, you get only a twentieth. So think before you buy a weapon.
 
 ## Potions
 
-A potion that heals a whole life costs about what one kill of that level pays.
+A potion that heals all of your HP costs about as much silver as one kill at that level gives.
 
 <!-- kind potion -->
 
 ## Everything else
 
-| Who | Sells | For |
+| Who | Sells | Price |
 |---|---|---|
 | Pharmacist of each city | Potions, scrolls to the cities | 5-170, scrolls 100 |
 | Pharmacist of the market | The three best potions, two fireworks | |
@@ -59,16 +59,16 @@ A potion that heals a whole life costs about what one kill of that level pays.
 | Stable, trainer | Steeds | 5,000 |
 | WisdomSage, in the market | All skill points back | A Dragon Ball |
 
-- Garments and weapon looks are for no silver. They are to be the one thing sold for real money, and nothing else ever is: no power, no speed, no luck.
-- With the mouse on a look or a dye, you see your own hero in it.
+- You cannot buy garments and weapon looks with silver. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
+- Put the mouse on a look or a dye to see your own hero with it.
 
 ## Want
 
-- **A new weapon is an event.** A hero looks forward to it, and sometimes has to choose: the weapon now, or the armor?
-- Who hunts and does nothing else can always wear what fits. Who spends on presents or steeds skips a piece now and then.
-- When what a kill pays changes, work the prices out again by the same shares.
+- **A new weapon is something special.** You look forward to it. Sometimes you must choose: the weapon now, or the armor?
+- If you only hunt, you can always buy gear for your level. If you spend silver on gifts or steeds, you must skip a piece sometimes.
+- If we change the silver for a kill, we must calculate the prices again with the same parts.
 
 ## Weak
 
-- A weapon look is seen only over its own kind of weapon.
-- No shop has something new each day.
+- You see a weapon look only on the same kind of weapon.
+- No shop has something new every day.

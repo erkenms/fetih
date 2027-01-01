@@ -1,23 +1,23 @@
 # The arena
 
-From level 40, alone or as a team. A hero signs up from anywhere and hunts on until called.
+The arena opens at level 40. You can fight alone or with a team. You can sign up from any place, and you can hunt until the arena calls you.
 
 ## A match
 
 | | |
 |---|---|
 | Time to accept | 30 seconds |
-| Length | 3 minutes, teams 5; then who did more damage wins |
+| Length | 3 minutes, teams 5. After that, the side with more damage wins |
 | Points at the start | 1,500 |
-| A win, a loss | 16 points between equals, up to 32 for an upset |
-| Search | Within 100 points, 10 wider each second |
+| A win or a loss | 16 points between equal players, up to 32 if the weaker one wins |
+| Who you meet | A player within 100 points. Each second, the limit grows by 10 |
 | PK points | None |
 
 ## Honor
 
-The first 5 wins of a day earn it, at once.
+The first 5 wins of each day give honor, at once.
 
-> **1,000 at 1,500 points, 2 more for each point above**, from 500 to 3,000. A team's win half as much again, for 5 wins of its own.
+> **1,000 honor at 1,500 points, and 2 more for each point above that.** The least is 500 and the most is 3,000. A team win gives half as much again, and teams have 5 wins of their own.
 
 | The ArenaGuard gives | For | At 5,000 honor a day |
 |---|---:|---:|
@@ -26,23 +26,23 @@ The first 5 wins of a day earn it, at once.
 | Winner-take-all | 200,000 | 40 days |
 | All 13 looks | | About 6 months |
 
-They are bound and give no power.
+These looks are bound and give no power.
 
-## Kept honest
+## Rules against cheating
 
 | If | Then |
 |---|---|
-| You beat the same account a third time in a day | No points, no honor, for either |
-| Most of a team beat most of another twice already | The same |
-| Two can't count against each other | They wait near 20 seconds longer, so others come first |
-| You don't answer, or give up | You lose |
-| You struck another hero in the last 10 seconds | You are not called. If called already: sign up again; the second time in a day you lose |
-| Another struck you | You go to the end of the queue; the second time in a day you are out for 10 minutes |
-| One is dead or in jail | The match is off, no points |
+| You beat the same account for the third time in a day | Nobody gets points or honor |
+| Most of your team already beat most of the other team twice | The same |
+| A match between two players would not count | They wait about 20 seconds longer, so that other players come first |
+| You do not answer, or you give up | You lose |
+| You attacked another player in the last 10 seconds | The arena does not call you. If it already called you, you must sign up again. The second time in a day, you lose |
+| Another player attacked you | You go to the end of the queue. The second time in a day, you cannot sign up for 10 minutes |
+| A player is dead or in jail | There is no match and no points |
 
 ## Weak
 
-- Three spare accounts still give five easy wins a day. It buys looks, no power.
-- After six months a player has all that honor buys. The dearest should come later, or change with a season.
-- A server that starts again forgets who beat whom that day.
-- When nobody waits, who fights? Perhaps the shadow of a hero that is not there.
+- With three extra accounts, a player can still get five easy wins a day. But honor buys only looks, no power.
+- After six months, a player has everything that honor can buy. The most expensive look should come later, or change with a season.
+- When the server starts again, it forgets who beat whom on that day.
+- When nobody is in the queue, there is no fight. Maybe you could fight the shadow of a hero who is not online.

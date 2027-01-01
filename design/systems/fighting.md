@@ -1,58 +1,58 @@
 # Fighting
 
-What a hero does. For monsters see `monsters.md`; for each class's skills, `../classes/README.md`.
+This page is about your hero. For monsters, see `monsters.md`. For the skills of each class, see `../classes/README.md`.
 
 ## Keys
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
-| Main strike | Helps | Dash or pull | Ultimate | One more | One more |
+| Main attack | Help | Dash or pull | Ultimate | One more | One more |
 
-T is free. Every skill has a cooldown; there is no stamina.
+T has no skill. Every skill has a cooldown. There is no stamina.
 
-## A blow, step by step
+## How damage is calculated, step by step
 
 | | Step | Weapons, most skills | Spells |
 |---:|---|---|---|
-| 1 | Strength | Between least and most attack, times the skill's percent | Magic attack, times the skill's percent |
+| 1 | Strength | A number between your least and most attack, times the percent of the skill | Magic attack, times the percent of the skill |
 | 2 | Critical | 1.5 times | 2 times |
 | 3 | Lucky Time | 5% chance to double | |
 | 4 | Defense | x 100 / (100 + defense) | x 100 / (100 + magic defense) |
 | 5 | Block | Half | |
-| 6 | Blessing | Less its percent | Less its percent |
+| 6 | Blessing | Minus its percent | Minus its percent |
 
-Everyone near sees a critical strike on whom it hit, as in the original: a flash, "Critical Strike" in red and a large white number. It has no sound of its own.
+When a blow is critical, all players near see it on the target, as in the original: a flash, "Critical Strike" in red and a big white number. It has no sound of its own.
 
 | Number | Colour |
 | --- | --- |
-| A blow on another | White, whoever struck |
+| A blow on another player or a monster | White for every attacker |
 | A blow on you | Red |
-| Poison, on anyone | Green, ToxicFog's veins drifting slowly through the digits; a dark rim, or a crimson one when it is on you. It stands about the middle of the body, however small or high in the air, each bite in a slightly different spot; smaller than a blow, without a jump, and gone before the next bite |
-| Life given | Light green |
-| What a shield took | Blue |
+| Poison, on anyone | Green, with the moving lines of ToxicFog in it. The edge is dark, or red when it is on you. It shows at the middle of the body, each time in a slightly different place. It is smaller than a blow, it does not jump, and it goes away before the next one |
+| Healing | Light green |
+| Damage that a shield took | Blue |
 
-The blows of others on monsters show no number, unless critical: a full camp would hide your own.
+You do not see the numbers of other players on monsters, unless the blow is critical. In a full camp, they would hide your own numbers.
 
 | Defense | 0 | 25 | 50 | 100 | 200 | 300 |
 |---|---:|---:|---:|---:|---:|---:|
-| Comes through | 100% | 80% | 67% | 50% | 33% | 25% |
+| Damage that you take | 100% | 80% | 67% | 50% | 33% | 25% |
 
-*Example:* a blow of 200 on 50 defense: 133. On a hero with 10% blessing: 133 x 0.9 = 120.
+*Example:* a blow of 200 against 50 defense does 133 damage. If the target also has 10% blessing: 133 x 0.9 = 120.
 
 ## Limits
 
 | Rule | Number |
 |---|---|
-| Plain blow | One a second |
-| Jump | Up to 16 cells, 0.7-1.6 seconds by its length. Higher where a wall or house stands in the way, in the same time |
-| Dodge | Against monsters and heroes at most 60%. Only plain blows miss: skills, spells, marked blows and guards always hit. Boots give up to 15% |
-| Potion | Heals over 5 seconds, one every 20 |
-| Between heroes | The same as against monsters: no blow, hold, heal or potion counts less |
-| Death | Rise after 23 seconds, 5 seconds unhurt. It costs nothing, but by another hero (`pk.md`) |
+| Normal attack | One each second |
+| Jump | Up to 16 cells, in 0.7-1.6 seconds. A longer jump takes more time. You jump higher over a wall or a house, in the same time |
+| Dodge | At most 60%, against monsters and players. You can only dodge normal attacks. Skills, spells, marked blows and guards always hit. Boots give up to 15% |
+| Potion | Heals during 5 seconds. You can use one every 20 seconds |
+| Player against player | The same as against monsters. Damage, stuns, healing and potions are not weaker |
+| Death | You stand up again after 23 seconds, and nothing can hurt you for 5 seconds. You lose nothing, unless another player killed you (`pk.md`) |
 
 ## How long a duel lasts
 
-Who stands still before an equal (shop gear, points spent well, no ultimates) falls after:
+If you stand still in front of an equal player (shop gear, good skill points, no ultimates), you die after:
 
 | Against | Seconds |
 |---|---:|
@@ -61,22 +61,22 @@ Who stands still before an equal (shop gear, points spent well, no ultimates) fa
 | Warrior | 12-15 |
 | Water taoist | 21-29 |
 
-By scripts, and old: before the rework of 2026-12-30, and while blows between heroes still counted less. Duels are shorter now.
+These numbers are old. Scripts measured them before the changes of 2026-12-30, when damage between players was still lower. Duels are shorter now.
 
 ## Want
 
-- **A skill is a decision, not a number.** It asks something of the player (when, where, on whom, after what), and the enemy has an answer.
-- **Skills speak to each other.** Good play is more than pressing what is ready.
-- **One question to each class,** found by playing. If it needs explaining, the design is wrong.
-- **Alone too.** What a class does for friends is also worth its key alone in a camp.
-- **A dash on E** for all, from level 40 at the latest.
-- **Two skills on one key** are a choice before the fight. No design may need both in one.
-- **Time to answer**, from the numbers all can see: life, defense, cooldowns. No hidden limit on what a blow does.
-- **It looks and sounds as good as it plays.** The known skills keep names, pictures and feeling.
+- **A skill is a decision, not a number.** You must think about when, where, on which enemy and after which skill you use it. And the enemy can do something against it.
+- **Skills work together.** To play well, you must do more than press each skill when it is ready.
+- **Each class has one main question,** and you find it by playing. If we must explain it, the design is wrong.
+- **Also good alone.** A skill that helps friends must also be useful when you are alone in a camp.
+- **Every class has a dash on E**, at level 40 or earlier.
+- **Two skills on one key** are a choice before the fight. No plan may need both in one fight.
+- **Time to answer** comes from numbers that everybody can see: HP, defense and cooldowns. There is no hidden limit for damage.
+- **It looks and sounds as good as it plays.** The known skills keep their names, pictures and feeling.
 
 ## Weak
 
-- Share of duels won by scripts at levels 40, 70 and 120, before the last changes. A script does not keep its distance as a person would.
+- The table shows how many duels the scripts won at levels 40, 70 and 120, before the last changes. A script does not keep its distance as well as a person.
 
 | Assassin | Warrior | Pirate | Trojan | Monk | Ninja | Archer | Fire | Water |
 |---|---|---|---|---|---|---|---|---|

@@ -1,48 +1,48 @@
 # Controller
 
-How the game is played with a controller. Mouse and keyboard stay as they were; whichever is touched last counts, in the middle of a fight too.
+You can play the game with a controller. The mouse and the keyboard still work as before. The game uses the one that you touched last, also in the middle of a fight.
 
 ## Now
 
-**In the world.** Names are those of an Xbox controller; the pictures on the bars follow the one in the hand: Xbox, PlayStation or Nintendo.
+**In the world.** The table has the names of the Xbox buttons. The bars on the screen show the buttons of your own controller: Xbox, PlayStation or Nintendo.
 
 | Button | Does |
 |---|---|
-| Left stick | The hero runs that way |
-| Right stick | Points: at whom to deal with, where a skill or a jump goes |
-| A | Attacks, talks, takes; held, goes on to the next enemy |
-| B | Jumps |
+| Left stick | You run in that direction |
+| Right stick | You point: at a target, or at the place for a skill or a jump |
+| A | Attack, talk, take. Hold it to continue with the next enemy |
+| B | Jump |
 | X, Y, RB, RT, LB, LT | The six skills |
-| Cross left, right, up, down | The first four slots of the item bar |
-| Left stick pressed | Charges, on a steed |
-| Right stick pressed | Mounts |
+| D-pad left, right, up, down | The first four slots of the item bar |
+| Press the left stick | Charge, on a steed |
+| Press the right stick | Mount the steed |
 | Start | The menu |
-| View, tapped | Goes to the open window, or to the buttons on the screen, and back |
-| View, held | The whole map: the right stick points, A travels |
+| View, short press | Go to the open window or to the buttons on the screen, and back |
+| View, long press | The full map. Point with the right stick and travel with A |
 
-All but Start and View can be changed under Settings, Controller. Pick up nearest, Sit and the last two slots have no button until they get one there.
+You can change all buttons except Start and View, under Settings, Controller. "Pick up nearest", "Sit" and the last two slots have no button until you give them one there.
 
-**Whom A means.** With the right stick at rest, the game chooses: the enemy at hand, first the one the hero looks at; without one, who or what stands nearest. The name shows who it is, as under the mouse. The right stick chooses another, who stays chosen until the hero leaves them behind. **Another hero is only ever chosen by the right stick**, outside an arena match. A held attack never goes over to them, and after a trade, an invitation or a look at them they have to be chosen anew before a press strikes. A skill without a target goes the way the hero looks, and in free PK it hits whoever stands there.
+**The target of A.** If you do not touch the right stick, the game chooses the target: an enemy near you, and first the one that you look at. If there is no enemy, it chooses the nearest player, NPC or thing. You see the name of the target, as with the mouse. With the right stick, you choose another target, and it stays until you leave it behind. **Only the right stick can choose another player**, except in an arena match. If you hold A, the attack never moves to a player. After a trade, an invitation or a look at a player, you must choose that player again before you can attack. A skill without a target goes where you look. In free PK mode, it hits every player who stands there.
 
-**In windows.** The pointer goes from place to place with the cross or the left stick, and freely with the right one.
+**In windows.** The D-pad or the left stick moves the pointer from button to button. The right stick moves it freely.
 
 | Button | Does |
 |---|---|
-| A | Presses; an item is used, worn, sold, offered or put in the bank, whatever the open window is for |
-| X | Lifts an item, and puts it down |
-| Y | The right click; with an item lifted, drops it |
-| LB, RB | The window to the left or right, then the screen's buttons |
+| A | Press. With an item: use it, wear it, sell it, offer it or store it. It depends on the open window |
+| X | Take an item, and put it down |
+| Y | Right click. If you hold an item, you drop it |
+| LB, RB | Go to the window on the left or right, and then to the buttons on the screen |
 | LT, RT | The mouse wheel |
 | B | Back |
 
-A question begins at the answer that changes nothing. So does who is talked to, when there is one thing to say yes to or an answer was given already: a second press never pays. What another player asks for never takes the pointer: View goes there.
+When the game asks a question, the pointer starts on the answer that changes nothing. An NPC conversation does the same if there is only one thing to accept, or if you already gave an answer. So you never pay by pressing A twice. When another player asks you something, the pointer does not move. Press View to go there.
 
-**Typing.** A field that is chosen brings up a keyboard on the screen: X deletes, Y is the space, LT the capitals, RT the signs, LB and RB move in the text, Start is done, B closes it.
+**Typing.** When you choose a text field, a keyboard opens on the screen. X deletes, Y is the space, LT is for capital letters, RT is for signs, LB and RB move in the text, Start finishes, and B closes the keyboard.
 
-**Shaking.** Lost life shakes the controller, more the more is lost. Not on a Mac, where the library cannot.
+**Vibration.** The controller vibrates when you lose HP. If you lose more, it vibrates more. This does not work on a Mac, because the library cannot do it.
 
 ## Weak
 
-- Nobody has held a real controller to it: scripts pressed the buttons. How far a stick must lean, and how hard it shakes, are guesses.
-- The game master's tools and the world editor want a mouse, and so does attacking a city guard.
-- A window has as many stops as buttons: the skill tree takes many steps to cross. The right stick is quicker there.
+- No person tested this with a real controller yet. Scripts pressed the buttons. We only guessed how far you must move a stick and how strong the vibration is.
+- You need a mouse for the game master tools, for the world editor and to attack a city guard.
+- In a window, the pointer stops at every button. So it takes many steps to cross the skill tree. The right stick is faster there.

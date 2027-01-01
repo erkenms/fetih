@@ -3,95 +3,95 @@
 
 [death_blow]
 name = "DeathBlow"
-about = "Leap up to {distance} paces onto an enemy for {share}% damage, up to twice that the less HP it has left. If it dies, DeathBlow is ready again."
+about = "Jump to an enemy up to {distance} paces away for {share}% damage. The less HP the enemy has, the higher the damage, up to double. If the enemy dies, DeathBlow is ready again."
 
 [skipping_blade]
 name = "SkippingBlade"
-about = "With a dagger in hand: throw it at an enemy up to {distance} paces away for {share}% damage. It skips to {times} more enemies near it and falls behind the last. It lies there for {secs} seconds, then is back in your hand."
+about = "With a dagger in your hand: throw it at an enemy up to {distance} paces away for {share}% damage. It jumps to {times} more enemies and falls behind the last one. It stays on the ground for {secs} seconds and then comes back to your hand."
 
 [swallow_return]
 name = "SwallowReturn"
-about = "With a dagger in hand: toss it up, to fall where you stand, and run {bonus}% faster, less and less for a second. It lies there for {times} seconds, then is back in your hand. Coming to a dagger of yours on the ground takes it back in hand: you turn once and cut all around you for {close}% damage."
+about = "With a dagger in your hand: throw it up. It falls where you stand, and you run {bonus}% faster for a short time. It stays on the ground for {times} seconds and then comes back to your hand. When you reach a dagger of yours on the ground, you pick it up, turn once and hit all enemies around you for {close}% damage."
 
 [pounce]
 name = "Pounce"
-about = "With a dagger: spring up to {distance} paces to an enemy's back and strike at once, or to any spot near a dagger of yours on the ground. You catch the daggers you fly over. Taking up a dagger makes Pounce ready again."
+about = "With a dagger: jump up to {distance} paces, behind an enemy to strike at once, or to any place near your dagger on the ground. You catch the daggers on your way. When you pick up a dagger, Pounce is ready again."
 
 [buried_blade]
 name = "BuriedBlade"
-about = "With a dagger: dash as a shadow up to {distance} paces to an enemy's back and leave a magic dagger in it for {share}% damage. For {secs} seconds the enemy steadily bleeds for {share}% damage a second and heals 50% less."
+about = "With a dagger: dash up to {distance} paces behind an enemy and leave a magic dagger in its back for {share}% damage. For {secs} seconds, the enemy takes {share}% damage each second and heals 50% less."
 
 [hercules]
 name = "Hercules"
-about = "Spin and strike all enemies within {range} paces for {share}% damage."
+about = "Spin and hit all enemies within {range} paces for {share}% damage."
 
 [fast_blade]
 name = "FastBlade"
-about = "With a blade: strike all enemies in a line of {range} paces for {share}% damage."
+about = "With a blade: hit all enemies in a line of {range} paces for {share}% damage."
 
 [scent_sword]
 name = "ScentSword"
-about = "With a sword: strike all enemies in a line of {range} paces for {share}% damage."
+about = "With a sword: hit all enemies in a line of {range} paces for {share}% damage."
 
 [super_cyclone]
 name = "SuperCyclone"
-about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage. FatalCross, TwilightDance and MortalStrike come with it and grow with it."
+about = "For {secs} seconds, your weapons become Cross Sabers. You move and attack faster, and your blows do {share}% damage. You can use FatalCross, TwilightDance and MortalStrike during this time. They get stronger with the level of this skill."
 
 [fatal_cross]
 name = "FatalCross"
-about = "While SuperCyclone lasts: throw a Cross Saber that flies out and comes back to you. It strikes each enemy it touches for {share}% damage, both ways."
+about = "During SuperCyclone: throw a Cross Saber. It flies out and comes back to you. It does {share}% damage to each enemy on its way out and on its way back."
 
 [mortal_strike]
 name = "MortalStrike"
-about = "Passive. While SuperCyclone lasts, your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
+about = "Passive. During SuperCyclone, your blows have a {percent}% chance to hit all enemies in front of you for {share}% damage."
 
 [twilight_dance]
 name = "TwilightDance"
-about = "While SuperCyclone lasts: send {times} waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you."
+about = "During SuperCyclone: send {times} waves of blades out of the ground in front of you. Each wave is stronger than the last one. They throw each enemy into the air once. They do not hit enemies directly in front of you."
 
 [dragon_whirl]
 name = "DragonWhirl"
-about = "Lunge up to {distance} paces through your enemies, then spin. The lunge and each turn strike for {share}% damage; the turns reach all enemies within {range} paces of you, wherever you walk."
+about = "Dash up to {distance} paces through your enemies, and then spin. The dash and each turn do {share}% damage. The turns hit all enemies within {range} paces, and you can walk while you spin."
 
 [breath_focus]
 name = "BreathFocus"
-about = "Passive. A skill that misses has a {percent}% chance to give back half its mana."
+about = "Passive. When a skill misses, you have a {percent}% chance to get half of its mana back."
 
 [superman]
 name = "Superman"
-about = "Your blows deal {share}% damage for {secs} seconds. Each enemy you kill gives you a second more, up to twice as long."
+about = "Your blows do {share}% damage for {secs} seconds. Each kill adds one second, up to double the time."
 
 [dash]
 name = "Dash"
-about = "With a shield: strike an enemy beside you for {share}% damage and knock it 2 paces back. After a timed ShieldBlock, stuns it too."
+about = "With a shield: hit an enemy next to you for {share}% damage and push it back 2 paces. After a well-timed ShieldBlock, Dash also stuns."
 
 [flying_moon]
 name = "FlyingMoon"
-about = "Strike an enemy up to {distance} paces away for {share}% damage."
+about = "Hit an enemy up to {distance} paces away for {share}% damage."
 
 [challenge]
 name = "Challenge"
-about = "Call all monsters within {distance} paces, or one enemy hero. For {secs} seconds they deal {share}% less damage to everybody."
+about = "Make all monsters within {distance} paces, or one enemy player, attack you. For {secs} seconds, they do {share}% less damage to everybody."
 
 [shield_block]
 name = "ShieldBlock"
-about = "With a shield: stop any blow in the first half second; against a marked blow or a hero's skill, Dash is ready again and stuns. Then block {power}% more blows for {secs} seconds."
+about = "With a shield: in the first half second, you stop any blow. If you stop a marked blow or the skill of a player, Dash is ready again and stuns. After that, you block {power}% more blows for {secs} seconds."
 
 [charging_vortex]
 name = "ChargingVortex"
-about = "Charge up to {distance} paces and strike all enemies within {range} paces for {share}% damage."
+about = "Charge up to {distance} paces and hit all enemies within {range} paces for {share}% damage."
 
 [viper_fang]
 name = "ViperFang"
-about = "With a spear: strike all enemies in a line of {range} paces for {share}% damage."
+about = "With a spear: hit all enemies in a line of {range} paces for {share}% damage."
 
 [perseverance]
 name = "Perseverance"
-about = "Passive. You can hold a shield together with a two-handed weapon."
+about = "Passive. You can hold a shield and a two-handed weapon together."
 
 [earth_splitter]
 name = "EarthSplitter"
-about = "Crack the ground in a line of {range} paces and strike all enemies on it for {share}% damage. A second later it breaks open: {close}% damage to all who stand on it, thrown into the air."
+about = "Break the ground in a line of {range} paces and hit all enemies on it for {share}% damage. One second later, the line explodes: all enemies on it take {close}% damage and fly into the air."
 
 [scatter]
 name = "ScatterFire"
@@ -99,268 +99,268 @@ about = "With a bow: shoot all enemies in front of you for {share}% damage."
 
 [rapid_fire]
 name = "RapidFire"
-about = "With a bow: shoot an enemy several times for {share}% damage in all."
+about = "With a bow: shoot several arrows at one enemy for {share}% damage in total."
 
 [arrow_rain]
 name = "ArrowRain"
-about = "With a bow: arrows rain on all enemies within {range} paces for {share}% damage."
+about = "With a bow: arrows fall on all enemies within {range} paces for {share}% damage."
 
 [mortal_wound]
 name = "MortalWound"
-about = "With a knife: throw several knives at an enemy for {monsters}% damage to a monster and {share}% to a player."
+about = "With a knife: throw several knives at one enemy. Damage: {monsters}% to a monster, {share}% to a player."
 
 [blistering_wave]
 name = "BlisteringWave"
-about = "With a knife: throw a fan of burning knives that strike each enemy they touch for {monsters}% damage to monsters and {share}% to players."
+about = "With a knife: throw burning knives in a wide fan. Damage to each enemy that they hit: {monsters}% to a monster, {share}% to a player."
 
 [dagger_storm]
 name = "DaggerStorm"
-about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {monsters}% damage to monsters and {share}% to players each time, leaving two knives in its middle."
+about = "With a knife: daggers fall on a place for 4 seconds and hit all enemies within {range} paces several times. Damage each time: {monsters}% to a monster, {share}% to a player. Two knives stay on the ground in the middle."
 
 [kinetic_spark]
 name = "KineticSpark"
-about = "Passive. With a knife: your blows have a {percent}% chance to leap to {times} more enemies, 20% weaker each time."
+about = "Passive. With a knife: your blows have a {percent}% chance to jump to {times} more enemies. Each jump is 20% weaker."
 
 [blade_flurry]
 name = "BladeFlurry"
-about = "With a knife: for {secs} seconds you move faster and blades fly out in all directions, for {monsters}% damage to monsters and {share}% to players."
+about = "With a knife: for {secs} seconds, you move faster and throw knives in all directions. Damage: {monsters}% to a monster, {share}% to a player."
 
 [fly]
 name = "Fly"
-about = "With a bow: fly for {secs} seconds without jumping. Plain blows can't reach you; arrows, knives, spells and marked blows can."
+about = "With a bow: fly for {secs} seconds. You cannot jump while you fly. Normal attacks cannot reach you, but arrows, knives, spells and marked blows can."
 
 [star_arrow]
 name = "StarArrow"
-about = "With a bow: shoot an enemy for {share}% damage and knock it back; on foot, you also spring back."
+about = "With a bow: shoot an enemy for {share}% damage and push it back. If you are on foot, you also jump back."
 
 [twofold_blades]
 name = "TwofoldBlades"
-about = "With two katanas: strike an enemy twice for {share}% damage. Becomes SuperTwofoldBlade while FatalStrike lasts."
+about = "With two katanas: hit an enemy twice for {share}% damage. During FatalStrike, this skill becomes SuperTwofoldBlade."
 
 [toxic_fog]
 name = "ToxicFog"
-about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times."
+about = "Poison all enemies within {range} paces of a place. They lose {share}% of their HP each second, {times} times."
 
 [shuriken_vortex]
 name = "ShurikenVortex"
-about = "Spin and throw shurikens all around you {times} times. They strike each enemy they touch for {share}% damage. Each turn, your blades strike those beside you for {close}% damage. Meanwhile, blows barely hurt you."
+about = "Spin and throw shurikens all around you {times} times. They do {share}% damage to each enemy that they hit. Each turn, your blades also do {close}% damage to enemies next to you. During this time, blows do almost no damage to you."
 
 [fatal_strike]
 name = "FatalStrike"
-about = "For {secs} seconds your weapons become epic and your blows flash you to enemies up to {distance} paces away for {share}% damage, once every 5 seconds for each enemy."
+about = "For {secs} seconds, your weapons become epic. Your blows move you to enemies up to {distance} paces away for {share}% damage. This works once every 5 seconds on each enemy."
 
 [gaping_wounds]
 name = "GapingWounds"
-about = "Passive. After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes {share}% of its HP, or at most three blows' worth from a king or in the tower."
+about = "Passive. After you go through an enemy with ShadowStep, use TwofoldBlades or BloodyScythe on it within 2 seconds. The enemy also loses {share}% of its HP. A king or a tower enemy loses at most the damage of three blows."
 
 [bloody_scythe]
 name = "BloodyScythe"
-about = "With a scythe: whirl it round you. It strikes each enemy its blade touches, up to {distance} paces away, for {share}% damage."
+about = "With a scythe: swing it around you. It does {share}% damage to each enemy that it hits, up to {distance} paces away."
 
 [mortal_drag]
 name = "MortalDrag"
-about = "With a scythe: throw it up to {distance} paces. It hooks the first enemy it touches for {share}% damage and swings it behind you."
+about = "With a scythe: throw it up to {distance} paces. It hooks the first enemy that it hits, does {share}% damage and pulls the enemy behind you."
 
 [super_dragon_whirl]
 name = "SuperDragonWhirl"
-about = "While SuperCyclone lasts: lunge up to {distance} paces through your enemies, then spin. The lunge and each turn strike for {share}% damage; the turns reach all enemies within {range} paces of you, wherever you walk."
+about = "During SuperCyclone: dash up to {distance} paces through your enemies, and then spin. The dash and each turn do {share}% damage. The turns hit all enemies within {range} paces, and you can walk while you spin."
 
 [super_twofold_blade]
 name = "SuperTwofoldBlade"
-about = "While FatalStrike lasts: strike an enemy within 3 paces twice for {close}% damage, or one farther away once for {share}%."
+about = "During FatalStrike: hit an enemy within 3 paces twice for {close}% damage, or an enemy farther away once for {share}% damage."
 
 [fatal_spin]
 name = "FatalSpin"
-about = "Passive. While FatalStrike lasts, every third plain blow sends a wheel of blades up to {distance} paces ahead. It strikes each enemy it touches for {share}% damage."
+about = "Passive. During FatalStrike, every third normal attack sends a wheel of blades up to {distance} paces forward. It does {share}% damage to each enemy that it hits."
 
 [triple_attack]
 name = "TripleAttack"
-about = "Passive. With prayer beads: every third plain blow strikes 3 times in a row."
+about = "Passive. With prayer beads: every third normal attack hits 3 times."
 
 [oblivion]
 name = "Oblivion"
-about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage. When it ends, or you cast it again, all enemies within {range} paces take 100% damage, and {close}% more for each time you struck an enemy, up to {times} times."
+about = "For {secs} seconds, you move and attack faster, and your blows do {share}% damage. At the end, or when you cast it again, all enemies within {range} paces take 100% damage. Each blow that you landed adds {close}%, up to {times} blows."
 
 [whirlwind_kick]
 name = "WhirlwindKick"
-about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
+about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow is stronger on an enemy that you just threw: a third more on a monster, four fifths more on a player."
 
 [serenity]
 name = "Serenity"
-about = "Clears poison, stun and all other ailments from you and your team within {range} paces, and holds them off for {secs} seconds. Enemies within {distance} paces of you take {share}% damage and are thrown back."
+about = "Removes poison, stun and all other bad effects from you and your team within {range} paces, and stops new ones for {secs} seconds. Enemies within {distance} paces take {share}% damage and fly back."
 
 [radiant_palm]
 name = "RadiantPalm"
-about = "With prayer beads: strike all enemies in a line of {distance} paces for {share}% damage."
+about = "With prayer beads: hit all enemies in a line of {distance} paces for {share}% damage."
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to you for {share}% damage and stun it for {secs} seconds. If it hits other enemies on the way, all of them are hurt. Your next blow is stronger on an enemy that you just threw: a third more on a monster, four fifths more on a player."
 
 [windstorm]
 name = "Windstorm"
-about = "Passive. With a rapier: every third plain blow strikes 3 times in a row."
+about = "Passive. With a rapier: every third normal attack hits 3 times."
 
 [blade_tempest]
 name = "BladeTempest"
-about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again."
+about = "With a rapier: dash up to {distance} paces and hit all enemies in your way for {share}% damage. EagleEye is ready again."
 
 [cannon_barrage]
 name = "CannonBarrage"
-about = "With a rapier: cannons strike all enemies within {range} paces of a spot for {share}% damage."
+about = "With a rapier: cannons hit all enemies within {range} paces of a place for {share}% damage."
 
 [gale_bomb]
 name = "GaleBomb"
-about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and throw them {close} paces back, or to your PowderKeg if it stands within 10 paces of them."
+about = "Hit 3 enemies within {range} paces of a place for {share}% damage and throw them back {close} paces. If your PowderKeg is within 10 paces of them, they fly to the keg."
 
 [eagle_eye]
 name = "EagleEye"
-about = "With a rapier or pistol: thrust an enemy within 2 paces with your rapier, or shoot from afar with your pistol, for {share}% damage."
+about = "With a rapier or a pistol: hit an enemy within 2 paces with your rapier, or shoot a farther enemy with your pistol, for {share}% damage."
 
 [blackbeards_rage]
 name = "Blackbeard'sRage"
-about = "With a pistol: a shot leaps between up to {times} enemies, for {share}% damage each."
+about = "With a pistol: one shot jumps between up to {times} enemies and does {share}% damage to each."
 
 [thunder]
 name = "Thunder"
-about = "Strike an enemy up to {distance} paces away. M-Attack: {power}%. Nearly three times as strong against monsters, and one that dies by it gives you back 10% of your MP."
+about = "Hit an enemy up to {distance} paces away. M-Attack: {power}%. It is almost three times as strong against monsters. If it kills a monster, you get 10% of your MP back."
 
 [cure]
 name = "Cure"
-about = "Restores HP to you or another character within {distance} paces, {power}% of your M-Attack."
+about = "Heals you or another player within {distance} paces. HP: {power}% of your M-Attack."
 
 [invisibility]
 name = "Invisibility"
-about = "Enemies can't see or strike you for {secs} seconds. Attacking or casting ends it."
+about = "Enemies cannot see you or hit you for {secs} seconds. It ends when you attack or cast a skill."
 
 [pray]
 name = "Pray"
-about = "Revives a fallen character within {distance} paces. On you or one who still stands, it waits {secs} seconds: the blow that would kill leaves a quarter of the life."
+about = "Brings a dead player within {distance} paces back to life. If you cast it on yourself or on a living player, it protects for {secs} seconds: a blow that would kill leaves a quarter of the HP."
 
 [volcano]
 name = "Volcano"
-about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Hit all enemies within {range} paces and leave a flame on each. M-Attack: {power}%. Half of the damage comes at once. The flame then does a tenth of the damage each second for 6 seconds. If the enemy dies, the flame jumps to the next one."
 
 [fire_meteor]
 name = "FireMeteor"
-about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: {power}%. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
+about = "A meteor hits an enemy up to {distance} paces away. M-Attack: {power}%. It uses up your flames on the enemy. The more time the flames had left, the higher the damage."
 
 [tornado]
 name = "Tornado"
-about = "Send a tornado {distance} paces out: it strikes all enemies in its way and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Send a tornado {distance} paces forward. It hits all enemies in its way and leaves a flame on each. M-Attack: {power}%. Half of the damage comes at once. The flame then does a tenth of the damage each second for 6 seconds. If the enemy dies, the flame jumps to the next one."
 
 [heaven_blade]
 name = "HeavenBlade"
-about = "A sword of light strikes an enemy up to {distance} paces away. M-Attack: {power}%. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
+about = "A sword of light hits an enemy up to {distance} paces away. M-Attack: {power}%. It uses up your flames on the enemy. The more time the flames had left, the higher the damage."
 
 [pervade]
 name = "Pervade"
-about = "Strike all enemies within {range} paces of a spot. M-Attack: {power}%, and {monsters}% of that against monsters."
+about = "Hit all enemies within {range} paces of a place. M-Attack: {power}%. Monsters take {monsters}% of this."
 
 [azure_shield]
 name = "AzureShield"
-about = "For {secs} seconds a shield on you or another character takes damage, {power}% of your M-Attack. It also clears poison, stun and all other ailments, and can be cast while stunned."
+about = "For {secs} seconds, a shield on you or another player takes damage, up to {power}% of your M-Attack. It also removes poison, stun and all other bad effects. You can cast it while you are stunned."
 
 [bless]
 name = "Bless"
-about = "Pray to gather Lucky Time, up to 2 hours; characters beside you gather it too. While it lasts, you have a 5% chance to double a blow, and a 5% chance to escape one."
+about = "Pray to collect Lucky Time, up to 2 hours. Players next to you collect it too. During Lucky Time, you have a 5% chance to double a blow and a 5% chance to avoid one."
 
 [riding]
 name = "Riding"
-about = "Mounts your steed, or takes you off it."
+about = "Get on your steed or get off it."
 
 [spook]
 name = "Spook"
-about = "Causes the target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cooldown: {cool} seconds."
+about = "Throw a player off a steed if its Lineage is lower than the Lineage of yours. You must be on your steed. Cooldown: {cool} seconds."
 
 [warcry]
 name = "WarCry"
-about = "Causes targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cooldown: {cool} seconds."
+about = "Throw all players near you off their steeds if the Lineage of those steeds is lower than the Lineage of yours. You must be on your steed. Cooldown: {cool} seconds."
 
 [healing_rain]
 name = "HealingRain"
-about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power}% of your M-Attack in HP each second. Thunder on an enemy in the water leaps to all others in it."
+about = "Rain falls up to {distance} paces away, {range} paces to each side, and its water stays for {times} seconds. In the water, you and your team get {power}% of your M-Attack as HP each second. If you use Thunder on an enemy in the water, it jumps to all other enemies in it."
 
 [lightning]
 name = "Lightning"
-about = "Passive. Lightning leaps to another enemy."
+about = "Passive. Lightning jumps to another enemy."
 
 [soul_burst]
 name = "SoulBurst"
-about = "Passive. A slain enemy bursts."
+about = "Passive. An enemy that you kill explodes."
 
 [echo]
 name = "DoubleStrike"
-about = "Passive. A blow lands again."
+about = "Passive. A blow hits again."
 
 [last_breath]
 name = "LastBreath"
-about = "Passive. A killing blow leaves you alive."
+about = "Passive. A blow that would kill you leaves you alive."
 
 [blood_debt]
 name = "BloodDebt"
-about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP, and recover {close}% of it for each enemy struck, up to {share}%."
+about = "For {secs} seconds, the skill counts the HP that you lose. Then you hit all enemies within {distance} paces for 100% damage plus {share}% of this HP. For each enemy that you hit, you get {close}% of it back, up to {share}%."
 
 [roar]
 name = "Roar"
-about = "You and your team within {range} paces deal {bonus}% more damage for {secs} seconds."
+about = "You and your team within {range} paces do {bonus}% more damage for {secs} seconds."
 
 [shield_wall]
 name = "ShieldWall"
-about = "With a shield: raises a wall of shields for {secs} seconds. It stops the arrows, spells and hooks that enemies send through it from its front."
+about = "With a shield: make a wall of shields for {secs} seconds. It stops arrows, spells and hooks that enemies send from its front."
 
 [snare]
 name = "Snare"
-about = "With a bow: sets a trap that enemies do not see, for {times} seconds. It holds the first to step on it for {secs} seconds and deals {share}% damage. You can have 2."
+about = "With a bow: put a trap on the ground for {times} seconds. Enemies cannot see it. It holds the first enemy that steps on it for {secs} seconds and does {share}% damage. You can have 2 traps."
 
 [tumble]
 name = "Tumble"
-about = "With a throwing knife: roll up to {distance} paces, then throw a knife at each of the {times} nearest enemies within {range} paces for {share}% damage."
+about = "With a throwing knife: roll up to {distance} paces. Then throw a knife at each of the {times} nearest enemies within {range} paces for {share}% damage."
 
 [recall]
 name = "Recall"
-about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage, one already cut for a third of that."
+about = "With a throwing knife: your last {times} knives stay on the ground for {secs} seconds. Call them back: each knife does {share}% damage to the enemies on its way. If a knife already hit an enemy, the next ones do a third of the damage to it."
 
 [path_of_shadow]
 name = "PathOfShadow"
-about = "A knife in your hand makes you an assassin."
+about = "When you hold a knife, you are an assassin."
 
 [poison_star]
 name = "PoisonStar"
-about = "An enemy player can't use potions for {secs} seconds."
+about = "An enemy player cannot use potions for {secs} seconds."
 
 [archer_bane]
 name = "ArcherBane"
-about = "Takes {share}% of the target's current HP and brings it down if it flies. From a monster, at most {monsters}% damage."
+about = "The target loses {share}% of its current HP. If it flies, it falls down. A monster takes at most {monsters}% damage."
 
 [shadow_step]
 name = "ShadowStep"
-about = "Dash up to {distance} paces, strike all enemies in your way for {share}% damage, and leave your shadow behind. Cast it again within {secs} seconds to step back to your shadow."
+about = "Dash up to {distance} paces and hit all enemies in your way for {share}% damage. Your shadow stays where you started. Cast it again within {secs} seconds to go back to your shadow."
 
 [soul_shackle]
 name = "SoulShackle"
-about = "An enemy you kill can't move or revive for {secs} seconds."
+about = "A player that you kill cannot move or come back to life for {secs} seconds."
 
 [flying_kick]
 name = "FlyingKick"
-about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack."
+about = "Jump to a target up to {distance} paces away. An enemy takes {share}% damage and flies back. If it hits other enemies or a wall, all of them are hurt, and the others fall down for a second. Your next blow is stronger on an enemy that you just threw: a third more on a monster, four fifths more on a player. On a friend: a shield for {secs} seconds that takes {close}% of your attack."
 
 [powder_keg]
 name = "PowderKeg"
-about = "Place a powder keg. Enemies can break one with three normal hits. Each explodes after {times} seconds or sooner if shot. The blast deals {share}% damage to all enemies within {range} paces, knocks them back and sets off nearby kegs. EagleEye is ready again."
+about = "Put a powder keg on the ground. It explodes after {times} seconds, or at once if you shoot it. The explosion does {share}% damage to all enemies within {range} paces, pushes them back and starts other kegs that are near. Enemies can break a keg with three normal attacks. EagleEye is ready again."
 
 [fire_wall]
 name = "FireWall"
-about = "Raise a wall of fire up to {distance} paces away, {range} paces to each side, for {times} seconds. Each second it strikes all enemies in it and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Make a wall of fire up to {distance} paces away, {range} paces to each side, for {times} seconds. Each second, it hits all enemies in it and leaves a flame on each. M-Attack: {power}%. Half of the damage comes at once. The flame then does a tenth of the damage each second for 6 seconds. If the enemy dies, the flame jumps to the next one."
 
 [flame_step]
 name = "FlameStep"
-about = "Vanish and appear up to {distance} paces away. Where you stood burns for {times} seconds, strikes all enemies within {range} paces each second and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Disappear and appear again up to {distance} paces away. The place where you stood burns for {times} seconds. Each second, it hits all enemies within {range} paces and leaves a flame on each. M-Attack: {power}%. Half of the damage comes at once. The flame then does a tenth of the damage each second for 6 seconds. If the enemy dies, the flame jumps to the next one."
 
 [tide]
 name = "Tide"
-about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: {power}%. You and the teammates it meets recover {close}% of your M-Attack in HP. Its water stays on the ground for {times} seconds and carries Thunder."
+about = "Ride a wave up to {distance} paces. It hits all enemies in its way and takes them with you. M-Attack: {power}%. You and the teammates in its way get {close}% of your M-Attack as HP. The water stays on the ground for {times} seconds and carries Thunder."
 
 [sweep]
 name = "Sweep"
-about = "Every fourth blow strikes all around."
+about = "Every fourth blow hits all enemies around you."

@@ -1,25 +1,25 @@
 # The classes side by side
 
-Each has its own page here. All have the same body (`../systems/hero.md`); gear and skills make the difference.
+Each class has its own page here. The body is the same for all (`../systems/hero.md`). The gear and the skills make the difference.
 
-## What each asks its player
+## The main question of each class
 
-| Class | Range | The question | What it plays with | State |
+| Class | Range | The question for the player | You use | State |
 |---|---|---|---|---|
-| [Trojan](trojan.md) | Close | How long do you dare to stay? | His own life | Built |
-| [Warrior](warrior.md) | Close | Where do you stand, and when do you hold? | The enemy's blow | Built |
+| [Trojan](trojan.md) | Close | How long can you stay in the fight? | Your own HP | Built |
+| [Warrior](warrior.md) | Close | Where do you stand, and when do you block? | The blow of the enemy | Built |
 | [Archer](archer.md), bow | Far | How far away are you? | Distance | Built |
-| [Archer](archer.md), knives | Middle | Where do your knives lie? | The way between | Built |
-| [Ninja](ninja.md) | Close | Whom, and how do you get out? | The way back | Built |
-| [Monk](monk.md) | Close | Where do you put them? | The enemies' bodies | Built |
-| [Pirate](pirate.md) | Both | What did you prepare? | What he set down | Built |
-| [Taoist](taoist.md), fire | Far | When do you stop feeding it? | Time | Built |
-| [Taoist](taoist.md), water | Far | Where does the water lie? | The ground | Built |
-| [Trojan](trojan.md), daggers | Close | Whose back do you see? | His daggers on the ground | Built |
+| [Archer](archer.md), knives | Middle | Where are your knives? | The line between you and the knives | Built |
+| [Ninja](ninja.md) | Close | Which enemy do you attack, and how do you get out? | The way back | Built |
+| [Monk](monk.md) | Close | Where do you put your enemies? | The enemies themselves | Built |
+| [Pirate](pirate.md) | Both | What did you prepare? | The kegs that you put down | Built |
+| [Taoist](taoist.md), fire | Far | When do you stop adding flames? | Time | Built |
+| [Taoist](taoist.md), water | Far | Where do you put the water? | The ground | Built |
+| [Trojan](trojan.md), daggers | Close | Whose back can you see? | Your daggers on the ground | Built |
 
-## What the gear of each gives at level 1
+## The gear of each class at level 1
 
-Multiply by 1 + (level - 1) / 100. Grades and pluses come on top (`../systems/gear.md`).
+For a higher level, multiply by 1 + (level - 1) / 100. Grades and pluses add more (`../systems/gear.md`).
 
 | Class | Usual weapon | Hands | Attack | Magic attack | Reach | Armor: defense / magic | Hat: defense / magic |
 |---|---|---|---:|---:|---:|---:|---:|
@@ -32,9 +32,9 @@ Multiply by 1 + (level - 1) / 100. Grades and pluses come on top (`../systems/ge
 | Pirate | Rapier | One, and a pistol (22) | 27 | | 3 | 12 / 6 | 7 / 1 |
 | Taoist | Backsword | One | 14 | 32 | 2 | 6 / 7, 6 magic attack | 4 / 2, 8 magic attack |
 
-## What each has in plain gear
+## The full numbers in plain gear
 
-With the usual weapon above, the best plain gear of the level, and nothing from tree, blessing or steed. Trojan, monk and ninja hold two weapons, and both count whole. The pirate has the rapier alone, the warrior no shield.
+These numbers are with the usual weapon from the table above and the best plain gear for the level. The tree, blessings and steeds are not included. The trojan, the monk and the ninja hold two weapons, and both count in full. The pirate has only the rapier, and the warrior has no shield.
 
 **Level 15**
 
@@ -75,7 +75,7 @@ With the usual weapon above, the best plain gear of the level, and nothing from 
 | Pirate | 130-169 | | 1,295 | 735 | 53 | 18 |
 | Taoist | 102-115 | 118 | 1,295 | 5,880 | 26 | 24 |
 
-What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).
+Example: 50 defense takes away a third of the damage (`../systems/fighting.md`).
 
 ## The six keys
 
@@ -89,8 +89,8 @@ What 50 defense means: a third of a blow is gone (`../systems/fighting.md`).
 | Ninja | TwofoldBlades / BloodyScythe | ToxicFog / PoisonStar | ShadowStep | FatalStrike | ArcherBane / MortalDrag | ShurikenVortex |
 | Monk | RadiantPalm | Serenity | FlyingKick | Oblivion | CripplingPalm | WhirlwindKick |
 | Pirate | EagleEye | GaleBomb | BladeTempest | CannonBarrage | Blackbeard'sRage | PowderKeg |
-| Taoist, young | Thunder | Pervade | Invisibility | | | |
+| Taoist, below level 40 | Thunder | Pervade | Invisibility | | | |
 | Taoist, fire | Thunder | Tornado | FlameStep | HeavenBlade / Volcano | FireWall | FireMeteor |
 | Taoist, water | Thunder | HealingRain | Tide | Pray | Cure | AzureShield |
 
-Classes need not be equal: one may lose duels and still be the one a team pays to bring. Each must grow evenly from 1 to 140, and have something others want.
+The classes do not have to be equal. One class can lose duels and still be the one that every team wants. But each class must grow evenly from level 1 to 140, and each must have something that the others want.

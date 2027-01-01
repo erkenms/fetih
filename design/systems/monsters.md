@@ -1,24 +1,24 @@
 # Monsters
 
-What they leave is in `loot.md`, what they pay in `hero.md`, how they stand in the world in `camps.md`.
+For what monsters drop, see `loot.md`. For the experience that they give, see `hero.md`. For where they stand, see `camps.md`.
 
-A camp should feel like a fight with a player: you read it, you move, you choose when to use your skills.
+A camp should feel like a fight against a player. You watch it, you move, and you choose when to use your skills.
 
-## Who is who
+## Kinds of monsters
 
-| | Does | Life, times a plain one's | Alone |
+| | What it does | HP, compared with a normal one | If you are alone |
 |---|---|---:|---|
-| Plain | Presses and surrounds | 1 | Easy |
-| Messenger | Stands back. Every 3 seconds a circle of 2 cells under you, shown 900 ms; each bolt sends one more monster | 1.45 | Reach it first |
-| Aide | Leads, with one marked blow every 6-7 seconds. Six fallen aides bring their king | 3.1 | Let it miss, then strike |
-| Elite | Two marked blows in turn | 3.6 | |
-| King, boss | Marks about every 4 seconds; below half its life in pairs | 8-20 | Half a minute to a minute and a half |
+| Normal | Comes to you and stands around you | 1 | Easy |
+| Messenger | Stays at the back. Every 3 seconds, it marks a circle of 2 cells under you and strikes after 900 ms. Each lightning sends one more monster to you | 1.45 | Kill it first |
+| Aide | Leads the group and uses one marked blow every 6-7 seconds. When six aides die, their king comes | 3.1 | Wait until its blow misses, and then attack |
+| Elite | Uses two marked blows, one after the other | 3.6 | |
+| King, boss | Uses a marked blow about every 4 seconds. Below half of its HP, it uses two together | 8-20 | 30 to 90 seconds |
 
 ## How strong they are
 
-One curve for all levels (`plain` in `crates/data/src/tower.rs`), which `data/monsters.toml` follows. **Change what heroes gain, and this must follow.** A plain one falls to plain blows in 3.5 seconds at level 1, and in 5.6 from level 40 on.
+All levels use one curve (`plain` in `crates/data/src/tower.rs`), and `data/monsters.toml` follows it. **If you change how heroes grow, you must change this too.** With normal attacks only, a normal monster dies in 3.5 seconds at level 1, and in 5.6 seconds from level 40 on.
 
-| Kind | Level | Life | Attack | Aide's life | Aide's attack | King's life | King's attack |
+| Kind | Level | HP | Attack | HP of the aide | Attack of the aide | HP of the king | Attack of the king |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Pheasants | 1 | 222 | 13-14 |  |  | 3,810 | 27-28 |
 | Turtledoves | 7 | 258 | 13-15 |  |  | 3,390 | 19-22 |
@@ -42,72 +42,72 @@ One curve for all levels (`plain` in `crates/data/src/tower.rs`), which `data/mo
 | Robbers | 97 | 980 | 40-44 | 3,050 | 44-48 | 10,330 | 71-79 |
 | Tomb bats | 102 | 1,030 | 43-47 | 3,200 | 47-52 | 26,500 | 72-79 |
 
-The king is the kind's own, up to three levels higher. Besides these there are bosses that stand in the world.
+Each kind has its own king, up to three levels higher. There are also bosses that always stand in the world.
 
 ## How they behave
 
 | | |
 |---|---|
-| Swing | Every 1.5 seconds; it lands 280 ms after it starts, so only dodge helps |
-| Step | One cell each half second |
-| See | 15-22 cells ahead, less to the sides; a fight or a jump is heard farther |
-| Give up | 20 cells from home |
+| Attack | Every 1.5 seconds. The blow lands 280 ms after it starts, so you cannot walk away from it. Only dodge helps |
+| Walk | One cell every half second |
+| See | 15-22 cells in front, and less to the sides. They hear a fight or a jump from farther away |
+| Stop following | 20 cells from home |
 
 ## Marked blows
 
-Shown on the ground first, then they strike what stands there. The monster stands still until then: kill, stun or throw it, and the blow is called off.
+A monster first shows a mark on the ground. Then it strikes everything on the mark. It stands still until the strike. If you kill it, stun it or throw it before that, the strike does not come.
 
-| | Costs who stands in it |
+| | If you stay on the mark, you lose |
 |---|---|
-| An aide's or elite's | A fifth of a life with no points on life, a tenth with many |
-| A king's or boss's | A tenth to a quarter; up to half of an archer's with no points on life |
+| From an aide or an elite | A fifth of your HP if you have no points in HP, or a tenth if you have many |
+| From a king or a boss | A tenth to a quarter of your HP. An archer without points in HP loses up to half |
 
-**One trick to a kind.** The elite has the aide's first.
+**Each kind has one trick.** The first blow of the elite is the same as the blow of the aide.
 
-| Kind | Aide | Elite's second | King or boss |
+| Kind | Aide | Second blow of the elite | King or boss |
 |---|---|---|---|
-| Birds | | | A line of 12 paces that throws; a circle |
-| Ghosts | A cold ring that slows | A fan | The ring; a circle |
-| Winged snakes, snakemen | A line of 9-10 paces that poisons | A pool that burns 3 times | Poison that lies 3 seconds; a line |
-| Bandits, robbers | A net in a line of 12 paces, holds 2 seconds | A fan that throws | The same two |
+| Birds | | | A line of 12 paces that throws you; a circle |
+| Ghosts | A cold ring that slows you | A fan | The ring; a circle |
+| Winged snakes, snakemen | A line of 9-10 paces that poisons you | A pool that burns 3 times | Poison that stays for 3 seconds; a line |
+| Bandits, robbers | A net in a line of 12 paces that holds you for 2 seconds | A fan that throws you | The same two |
 | Ratlings | A burning line of 8 paces | A burning circle of 2 paces | The same two |
 | Fire spirits | A burning fan of 5 paces | A burning ring, 2 to 6 paces | The same two |
 | Elves | | | A burning ring; a small burning circle |
-| Macaques, apes | A wide fan that throws | A circle | A leap on where you stood; the fan |
-| Sand monsters | A ring that pulls you in | A wide fan, just after | The same two |
-| Hill monsters | A ring: stand close or far | A circle | The same two |
-| Rock monsters | A ring that breaks twice | A circle | The same two |
+| Macaques, apes | A wide fan that throws you | A circle | A leap to the place where you stood; the fan |
+| Sand monsters | A ring that pulls you in | A wide fan, just after it | The same two |
+| Hill monsters | A ring: stand very close or far away | A circle | The same two |
+| Rock monsters | A ring that strikes twice | A circle | The same two |
 | Blade ghosts | A long line | A short fan | The same two |
-| Birdmen, hawks | A gust that pushes you far | A line | The same two |
-| Bats | A circle that strikes 3 times | A ring that slows | The same two |
+| Birdmen, hawks | A wind that pushes you far | A line | The same two |
+| Bats | A circle that strikes 3 times | A ring that slows you | The same two |
 
-Fire on the ground strikes three or four times, a second apart.
+Fire on the ground strikes three or four times, once each second.
 
 ## Rules for a good marked blow
 
-- What is drawn is what strikes.
-- It gives time: about 900 ms, never less than 600.
-- It stays where it was put.
-- It costs about a quarter of a life. Three mistakes are a lesson, not one.
-- Everybody can walk out of it, without a skill. Fly is no shelter.
-- The body shows it too: raised arms, a step back.
+- The mark on the ground is exactly the place that the blow hits.
+- You have time to leave: about 900 ms, and never less than 600.
+- The mark does not move.
+- It takes about a quarter of your HP. You can make one mistake. Three mistakes are too many.
+- Every hero can walk out of it, without a skill. Fly does not protect you.
+- The body of the monster shows it too: it raises its arms or steps back.
 
 ## Keep it fair
 
-- At most two marks on one hero.
-- Nothing strikes from outside the screen.
-- Every class can win at its level. Difficulty comes from tricks that meet, not from more life.
+- There are at most two marks on one hero at the same time.
+- No blow comes from outside the screen.
+- Every class can win at its level. Fights become difficult because tricks come together, not because monsters have more HP.
 
 ## How a mark looks
 
-Darkened ground with a rim like embers. A wave runs out from its source and reaches the rim when the blow strikes; then the ground flares or lightning falls. The rim shows weakly over what stands on it. It is a sign on the ground, clear on sand, grass and stone, never a glowing game board.
+The ground becomes dark, and its edge burns. A wave runs from the source and reaches the edge when the blow strikes. Then the ground burns or lightning falls. You can also see the edge a little over the bodies that stand on it. It is a sign on the ground that you can see well on sand, grass and stone. It must never look like a glowing game board.
 
 ## The test
 
-- A hero of the camp's level who only holds the attack key **dies**, from level 17 on.
-- The same hero who dodges and uses skills wins with a third of its life or more, without potions.
+- A hero with the same level as the camp who only holds the attack key **dies**, from level 17 on.
+- The same hero, if the player dodges and uses skills, wins with a third of the HP or more, without potions.
 
 ## Weak
 
-- The marks were tuned before the rework of 2026-12-30. Only plain hunts were played since, by scripts.
-- The four that burn the ground (both elves, the Rat King, the Eidolon King) were the hardest: scripts won 41 of 64.
+- We set the marks before the changes of 2026-12-30. After that, only scripts hunted, and only in a simple way.
+- The four bosses that burn the ground (both elves, the Rat King and the Eidolon King) were the most difficult: scripts won 41 of 64 fights.

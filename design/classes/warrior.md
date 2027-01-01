@@ -1,10 +1,10 @@
 # Warrior
 
-The wall. He goes first, stands longest and protects others.
+You are the wall. You go first, you stand longest, and you protect the others.
 
 ## Base values
 
-At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1) / 100. To compare all classes at levels 15, 40 and 140, see [README.md](README.md).
 
 | | |
 |---|---|
@@ -12,12 +12,12 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Attack | 40 (glaive) |
 | Armor: defense / magic defense | 12 / 5 |
 | Hat: defense / magic defense | 7 / 1 |
-| Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |
+| Life, mana, own attack | 600, 40, 40-44 (see `../systems/hero.md`) |
 
 ## What makes it special
 
-- With Perseverance he holds a two-handed weapon and a shield together.
-- Roar, Challenge and ShieldWall are for a team. No other fighter has three such keys.
+- With Perseverance, you can hold a two-handed weapon and a shield together.
+- Roar, Challenge and ShieldWall help your team. No other fighter has three keys like this.
 
 ## Skills
 
@@ -25,23 +25,23 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 **Details**
 
-- **Dash**: It stuns for 2 seconds after a timed ShieldBlock, and for 4 if that stopped a marked blow or a hero's skill.
+- **Dash**: After a well-timed ShieldBlock, it stuns for 2 seconds. If the ShieldBlock stopped a marked blow or the skill of a player, it stuns for 4 seconds.
 
-**By themselves**
+**Passive skills**
 
 <!-- skills perseverance -->
 
 ## Want
 
-He plays on six keys, looks at the enemy's blow, and holds the line.
+All six keys matter. You watch the blow of the enemy, and you hold your place.
 
-- **Shield or long weapon is a choice of how to play**: a shield holds and protects (Dash, ShieldBlock, ShieldWall), a long weapon hurts more and gives the team Roar. With Perseverance he has both, and chooses before the fight what each key casts.
-- **The answer to him**: wait until ShieldBlock's half second is over, or strike from behind ShieldWall.
+- **Shield or long weapon is a choice.** A shield protects (Dash, ShieldBlock, ShieldWall). A long weapon does more damage and has Roar for the team. With Perseverance, you have both, and you choose before the fight which skill is on each key.
+- **How to fight a warrior**: wait until the first half second of ShieldBlock is over, or attack from behind ShieldWall.
 
 ## Weak
 
-Superman no longer doubles the blow as old players remember; at its best it is 2.1 times. Against a player in a 1v1 duel, Challenge's 40-80% reduction for 4 seconds is strong and worth watching.
+Superman does not double the damage any more, as old players remember. Its last level gives 2.1 times. In a duel, Challenge takes 40-80% of the damage away for 4 seconds. This is strong, so we must watch it.
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells.
+A range such as 150-210% goes from the first level of a skill to its last. One pace is one cell.

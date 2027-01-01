@@ -4,53 +4,53 @@
 
 | It comes from | See |
 |---|---|
-| Purses of bandits, robbers and their leaders | `loot.md` |
-| Things of beasts, sold to any shop | `loot.md` |
-| Gear sold to a shop | `shops.md` |
+| Purses from bandits, robbers and their leaders | `loot.md` |
+| Things from animals, sold to any shop | `loot.md` |
+| Gear that you sell to a shop | `shops.md` |
 | Other players | below |
 
 | It goes to | How much |
 |---|---|
 | Gear, potions, steeds, looks | `shops.md` |
-| The market | 5% of each booth sale |
-| The warehouse | 25,000 for each further tab |
-| Broadcasts | 2,500, or 7,500 for the top; one a minute |
-| Nobility | Donations from 5,000 (`friends.md`) |
-| Who kills you | 10-30% of what you carry (`pk.md`) |
+| The market | 5% of each sale at a booth |
+| The warehouse | 25,000 for each extra tab |
+| Broadcasts | 2,500, or 7,500 for the top place. One each minute |
+| Titles | Donations from 5,000 (`friends.md`) |
+| A player who kills you | 10-30% of the silver that you carry (`pk.md`) |
 
-## What may be traded
+## What you can trade
 
 | Free | Bound |
 |---|---|
-| Meteors, Dragon Balls, stones, gems | What a new hero begins with |
-| Gear, plain, dropped **or upgraded** | Looks bought with honor |
-| Things of beasts, potions, garments, silver | Saddles and their steeds, the trainer's riding crop |
+| Meteors, Dragon Balls, stones, gems | The first gear of a new hero |
+| Gear: plain, dropped **or upgraded** | Looks for honor |
+| Things from animals, potions, garments, silver | Saddles and their steeds, the riding crop from the trainer |
 
-So a finished weapon has a price, and who found a +1 armor of another class sells it.
+So you can sell a finished weapon. And if you find a +1 armor for another class, you can sell it too.
 
-## How
+## Ways to trade
 
 | Way | How it works |
 |---|---|
-| Trade window | Face to face. No timer once it is open |
-| Booth | In the market, up to 96 cells from the bag or the warehouse, with a cry of your own. You stay at your flag; the window may be hidden |
-| Ground | What you drop, anybody takes |
-| Warehouse | 8 tabs, shared by all heroes of an account |
+| Trade window | You stand near the other player. When the window is open, there is no time limit |
+| Booth | In the market. You can offer up to 96 cells from your bag or your warehouse, with your own message. You stay at your flag, and you can hide the window |
+| Ground | Everybody can take what you drop |
+| Warehouse | 8 tabs. All heroes of an account share them |
 
-When an item changes size, the next login tries its saved position, then the first free space in the bag, then the first warehouse tab with room. If neither can hold it, login stops and the saved items stay untouched.
+We sometimes change the size of an item. At your next login, the game tries its old place, then the first free place in the bag, and then the first warehouse tab with space. If there is no space, you cannot log in, but your items stay safe.
 
-Press T or click Trade, then click another player. A request to trade lasts 30 seconds. The same player can be asked again only after that, or at once after a trade.
+Press T or click Trade, and then click the other player. A request stays open for 30 seconds. You can ask the same player again after that, or at once after a trade.
 
-**Nobody passes for the team.** A new hero can't be called GMAli, Adm1n or OyunYöneticisi, nor by a keeper's name such as RüzgarUsta.
+**Nobody can pretend to be the team.** A new hero cannot have a name such as GMAli, Adm1n or OyunYöneticisi, or the name of an NPC such as RüzgarUsta.
 
-**Moderators mute and kick.** They write `/mute NAME MINUTES` (10 if left out, 0 ends it), `/unmute NAME` or `/kick NAME` in the chat; a kicked player may come back at once. Neither works on the team itself, and nothing shows that a hero is a moderator's. A game master can do both and ban an account (`/ban NAME`, `/unban NAME`), has no look of their own, plays like any other player, and shows [GM] only to speak for the game.
+**Moderators can mute and kick.** In the chat, they write `/mute NAME MINUTES` (10 minutes without a number, and 0 ends it), `/unmute NAME` or `/kick NAME`. A kicked player can come back at once. This does not work on the team. Nothing shows that a hero belongs to a moderator. A game master can do both, and can also ban an account (`/ban NAME`, `/unban NAME`). Game masters have no special look and play like all others. They show [GM] only when they speak for the game.
 
 ## Want
 
-Trade stays free. We limit what a hero can take in, never what may be sold (`../game.md`, "Bots").
+Trade stays free. We limit how much a hero can earn, never what you can sell (`../game.md`, "Bots").
 
 ## Weak
 
-- Nobody has traded for real yet.
-- Since upgraded gear is free, a seller of silver can sell a finished hero's gear too. What holds this is that the gap is small: super and +12 make a piece 1.6 times a plain one.
-- Silver has no end once a hero has its gear, but for looks: all 176 cost 5.9 million. Houses could take more.
+- No real player traded yet.
+- Upgraded gear is free to trade. So a person who sells silver can also sell the gear of a finished hero. This does not help the buyer much, because the difference is small: super and +12 make a piece only 1.6 times as strong as a plain one.
+- When you have all your gear, looks are the only thing left to buy. All 176 looks cost 5.9 million. Houses could use more silver.

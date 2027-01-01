@@ -1,6 +1,6 @@
 # Steeds
 
-Everybody wants a finer horse. That is reason enough to come back tomorrow.
+Everybody wants a better horse. This is a good reason to come back tomorrow.
 
 ## Lineage
 
@@ -9,71 +9,71 @@ Everybody wants a finer horse. That is reason enough to come back tomorrow.
 | Life | 50 | 220 | 450 |
 | Defense | 5 | 40 | 90 |
 | Speed | +25% | +31% | +37% |
-| Breath for charges | 1,000 | 2,000 | 3,000 |
+| Stamina for charges | 1,000 | 2,000 | 3,000 |
 
 ## Breeding
 
-The minor steed is used up for the major one, which gains its points and, if the player wants, a tenth of its colour. A maroon and a white make a tawny.
+You join two steeds. You keep the major steed, and the minor steed is used up. The major gets the points of the minor and, if you want, a tenth of its color. Example: a maroon steed and a white steed make a tawny one.
 
 | Lineage | +0 | +1 | +2 | +3 | +4 | +5 | +6 | +7 | +8 | +9 | +10 | +11 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Needs for the next | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 | 2,700 | 5,500 | 9,000 |
-| Gives as a minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 | | | |
+| Points for the next one | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 | 2,700 | 5,500 | 9,000 |
+| Points that it gives as a minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 | | | |
 
-A shop's steed (5,000 silver) is +0: it gives its colour only. With 3 saddles a day, 30 points: +3 after 4 days, +5 after 5 weeks, +6 after 4 months.
+A steed from a shop (5,000 silver) is +0, so it gives only its color. If you catch 3 thieves a day, you get 30 points a day: +3 after 4 days, +5 after 5 weeks and +6 after 4 months.
 
 ## The saddle thief
 
 | | |
 |---|---|
-| Where | Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle leads there |
-| How many | 3 a day for an account, up to 9 wait |
-| Seen by | His own hero alone. The small map shows a glint every 8 seconds |
-| Hides | At least 22 cells away; again after 5 seconds at 20 cells |
-| Fights back | A net on your way that slows you for 2 seconds |
-| Leaves | **Always his saddle.** The officer gives a +1 steed of a random common colour for it. Both are bound |
+| Where | Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle takes you there |
+| How many | 3 a day for an account. Up to 9 wait for you |
+| Who sees the thief | Only you. The small map shows a light every 8 seconds |
+| Hiding | The thief hides at least 22 cells away. After you find the thief, it hides again if you are 20 cells away for 5 seconds |
+| Defense | The thief throws a net in your way. It slows you for 2 seconds |
+| Reward | **Always a saddle.** The officer gives you a +1 steed of a random common color for it. Both are bound |
 
 ## The rope
 
-One rope for thieves and horses: class, level and weapon count for nothing. Q or a click throws it.
+You use the same rope for thieves and horses. Your class, level and weapon do not matter. Throw it with Q or a click.
 
 | | |
 |---|---|
-| Reach | 10 cells. Throw ahead of one who runs |
-| The moment | After three strides he stops to look back |
-| He leaps away | From who comes within 5 cells |
-| Caught | He bolts. Stay within 11 cells until he tires: a thief 4.5 seconds, a horse 2.8 |
-| Farther off | It snaps. The strength he lost stays lost |
+| Range | 10 cells. Aim in front of a target that runs |
+| The best moment | After three steps, the target stops and looks back |
+| The target jumps away | When you come within 5 cells |
+| After you catch the target | It runs. Stay within 11 cells until it is tired: 4.5 seconds for a thief, 2.8 for a horse |
+| If you are farther away | The rope breaks. But the target stays as tired as it is |
 
-Scripted heroes caught him in 7 to 15 seconds, a trojan of 139 and an archer of 15 alike.
+Scripts caught the thief in 7 to 15 seconds. A level 139 trojan and a level 15 archer needed the same time.
 
 ## Skills in the saddle
 
-Every hero has them from the start.
+Every hero has these skills from the start.
 
 <!-- skills riding spook warcry -->
 
 ## The riding crop
 
-From level 30 the MountTrainer of Twin City sends a hero without one after five runaway horses on the Wind Plain. He gives a normal crop, bound. Dragon Balls make it finer (`gear.md`). No shop sells it.
+You can get a riding crop from level 30. If you do not have one, the MountTrainer of Twin City asks you to catch five horses that ran away to the Wind Plain. The reward is a normal riding crop, and it is bound. You can raise its grade with Dragon Balls (`gear.md`). No shop sells it.
 
 ## Want
 
-- **Three caves, nine thieves, five minutes a day.** Who brings all 9 saddles gets a tenth.
-- **A chase, not a search,** and each cave another game:
+- **Three caves, nine thieves, five minutes a day.** If you bring all 9 saddles, you get a tenth one.
+- **You chase the thief, you do not search.** Each cave is a different game:
 
 | Cave | Its game | State |
 |---|---|---|
 | Tiger Cave, small | One thief, a plain chase | Built |
-| Dragon Cave, large | Many ride there; only the one who runs has the saddle | Waits for players' word on the first |
-| Kylin Cave | Three together who throw the saddle to one another | The same |
+| Dragon Cave, large | Many thieves ride there, but only the one that runs has the saddle | We wait for what players say about the first cave |
+| Kylin Cave | Three thieves who throw the saddle to each other | The same |
 
-With 100 points a day: +3 in 2 days, +5 in 11, +6 in a month, +7 in 3 months, +8 in 10, +9 in 2.4 years.
+This gives 100 points a day: +3 in 2 days, +5 in 11 days, +6 in a month, +7 in 3 months, +8 in 10 months and +9 in 2.4 years.
 
 ## Weak
 
-- Is +9 after 2.4 years a dream or an insult? The numbers are the original's.
-- No person has played the rope yet.
-- The net is only the red circle of every marked blow; no net is seen.
-- Two friends in the cave see each other run after nothing.
-- From the castle to the cave is a long walk each day.
+- Is +9 after 2.4 years a good dream, or does it make players angry? The numbers are from the original.
+- No person tried the rope yet.
+- You do not see a net. You see only the red circle that every marked blow has.
+- When two friends are in the cave, each sees the other run after nothing.
+- The way from the castle to the cave is long, and you must go there every day.

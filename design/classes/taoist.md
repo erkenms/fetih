@@ -1,10 +1,10 @@
 # Taoist
 
-Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others alive.
+You use magic. At level 40 you choose fire, to destroy, or water, to keep others alive.
 
 ## Base values
 
-At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at levels 15, 40 and 140: [README.md](README.md).
+These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1) / 100. To compare all classes at levels 15, 40 and 140, see [README.md](README.md).
 
 | | |
 |---|---|
@@ -13,34 +13,34 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | Magic attack | 32 (backsword), 26 (wand), and 6 robe, 8 cap, 8 earring, 4 bag, 4 bracelet |
 | Armor: defense / magic defense | 6 / 7 |
 | Hat: defense / magic defense | 4 / 2 |
-| Life, mana, own attack | 600, 120, 40-44, as `../systems/hero.md` says |
+| Life, mana, own attack | 600, 120, 40-44 (see `../systems/hero.md`) |
 
-A wand gives a little less magic attack than a backsword, for its blows are harder.
+A wand gives a little less magic attack than a backsword, because its normal attack is stronger.
 
 ## What makes it special
 
-- The only class whose skills cost much mana. The young have 3 times the mana of others, fire and water 5 to 8 times, more with each rank.
-- Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
-- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old.
+- This is the only class whose skills cost much mana. Until level 40, a taoist has 3 times the mana of other classes. After that, it is 5 to 8 times, and it grows with each rank.
+- Spells hit the place where you aim. No enemy can dodge them by luck. Only magic defense makes them weaker.
+- **All your numbers come from your magic attack**: damage, healing and shields. So a better sword, a robe or a point in the tree makes all of them stronger, and no spell becomes useless later.
 
 ## Skills of both
 
 <!-- skills thunder pervade invisibility -->
 
-Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.
+When you choose fire or water, you lose Pervade and Invisibility. You get their points back at once.
 
 ## Fire
 
 <!-- skills tornado flame_step heaven_blade volcano fire_wall fire_meteor -->
 
-**Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
+**Flames.** A spell that leaves a flame does half of its damage at once. Then the flame does a tenth of the full damage every second, for 6 seconds.
 
-- Each of the four spells keeps one flame of its own on an enemy, so 4 flames need four keys. Cast again, it only renews its own.
-- When a burning enemy dies, its flames leap to the nearest one within 4 paces and burn 6 seconds again.
-- FireMeteor and HeavenBlade eat them: each does 7% at once for every second it had still to burn, so 42% when fresh, where one left alone would do 60%. If the spell does not land, the flames stay.
-- Serenity and AzureShield wash them off. So does going where she cannot strike: out of sight, off the map, or unseen by Invisibility.
-- They burn on when she dies, but leap no more.
-- She sees the number of her own flames; the others see the most that anyone has there.
+- Four spells leave flames: Tornado, FlameStep, FireWall and Volcano. Each spell can have one flame on an enemy, so 4 flames need four different spells. If you cast the same spell again, it only starts its own flame again.
+- When a burning enemy dies, its flames jump to the nearest enemy within 4 paces. They burn for 6 seconds again.
+- FireMeteor and HeavenBlade use up the flames. Each flame then does 7% at once for every second that it had left. A new flame gives 42%. If you leave it alone, it does 60% in total. If the spell does not hit, the flames stay.
+- Serenity and AzureShield remove flames. Flames also go away when you cannot attack the enemy any more: it is out of sight, it left the map, or it is invisible.
+- If you die, your flames continue to burn, but they do not jump to other enemies.
+- You see how many of your own flames are on an enemy. Other players see the highest number that one taoist has there.
 
 ## Water
 
@@ -48,58 +48,58 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 **Details**
 
-- **Tide**: Its way is wet for 3 paces to each side.
-- **Pray**: All see a green ring on who is so guarded.
+- **Tide**: The wave leaves water for 3 paces to each side of its way.
+- **Pray**: Everybody can see a green ring on a player that Pray protects.
 
-**Water conducts.** Thunder on an enemy who stands in water of hers, or of her team's, leaps to all others who stand in such water within 10 paces, with 60% of its damage.
+**Water carries lightning.** Use Thunder on an enemy that stands in your water or in the water of your team. The lightning jumps to all other enemies in such water within 10 paces, with 60% of the damage.
 
-- The water does nothing by itself to an enemy, and who steps out of it is dry at once. The other side sees its rim in red.
-- Two rains and one wave of hers can lie at once.
-- It is gone when she dies or leaves the map.
-- In the arena Pray does nothing, on the dead or the living.
+- The water alone does not hurt an enemy. An enemy that leaves the water is safe at once. The other side sees a red edge on the water.
+- You can have two rains and one wave on the ground at the same time.
+- The water goes away when you die or leave the map.
+- In the arena, Pray does nothing, for the dead or the living.
 
 ## Want
 
-**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once. Thunder stays on Q for life: it is the sound of this class.
+**Before level 40:** Thunder is on Q, Pervade on W and Invisibility on E. Three keys are enough to learn the class. At level 40, the new skills replace Pervade and Invisibility, and you get the points of these two back at once. Thunder stays on Q always, because it is the sound of this class.
 
-### Fire: when do you stop feeding it?
+### Fire: when do you stop adding flames?
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
 | Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireWall | FireMeteor |
 
-- **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. Flames and keys are built.
-- **An eaten flame does not spread.** So burning is for a camp, eating for a kill or a duel.
-- A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
-- Thunder does not burn. It is what to do while waiting, and the last blow with it pays her mana.
-- **R is a choice.** Volcano feeds: one flame on all within 9 paces. HeavenBlade eats: one enemy, once. Volcano is for a camp, HeavenBlade for a king or a duel.
-- FireCircle is gone, and Pervade for fire: they were one skill with FireofHell, whose place FireWall has: enemies walk into it, or are thrown into it.
-- The flames are on the enemy, small, the original's own, so that they can be counted. No glow over the whole screen.
-- The answer to fire: wash the flames off (Serenity, a water taoist), or walk away from your burning friend.
+- **Fire stays on the enemy**, it spreads when the enemy dies, and you can use it up. See "Flames" above. This is built.
+- **A flame that you use up does not spread.** So let it burn in a camp, and use it up for a kill or a duel.
+- A normal monster of your level must survive two fire skills. If it does not, the flames have no use. Two fire taoists each have their own flames on an enemy.
+- Thunder does not leave a flame. Use it while you wait for other skills. If the last blow on a monster is Thunder, you get mana back.
+- **R is a choice.** Volcano adds flames: one on each enemy within 9 paces. HeavenBlade uses them up: one enemy, one time. Volcano is for a camp, and HeavenBlade is for a king or a duel.
+- We removed FireCircle, and fire taoists do not have Pervade. They were the same as FireofHell. FireWall is in its place: enemies walk into it, or you throw them into it.
+- The flames on the enemy are small, and they are from the original game. So you can count them. There is no glow over the full screen.
+- **How to fight fire**: remove the flames (with Serenity or a water taoist), or move away from a friend who burns.
 
-### Water: where does the water lie?
+### Water: where do you put the water?
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
 | Thunder | HealingRain | Tide | Pray | Cure | AzureShield |
 
-- **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
-- **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
-- **Pray on the living** is her courage when alone.
-- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring.
+- **The same water heals your friends and carries your lightning.** So the question is where you put it: under your team or under the enemy. The numbers are in "Water" above.
+- **Thunder is always on Q.** The last level of Cure looks like the old AdvancedCure. If its cooldown were short, a water taoist could never die.
+- **Pray on yourself** lets you take a risk when you are alone.
+- **How to fight water**: fight on dry ground, attack two players so that the taoist must choose one to save, and wait until the green ring goes away.
 
 ## Weak
 
-Fire's pictures look old in the wrong way. Tornado still asks little by itself; what it leaves behind must carry it.
+The fire effects look old, and not in a good way. Tornado alone is still too simple. The flame that it leaves must make it interesting.
 
-A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
+A script played a water taoist alone at level 40 in shop gear, against camps of seven bandits. Five bandits died in 30 seconds, with one mana potion. Before, none died in 40 seconds. The leader and the messenger never stand close, so they take 30 seconds more, and often a second potion. The water taoist keeps almost all of the HP. Fire is about as fast, but loses almost half of the HP. We did not see a person play this yet.
 
-Against three plain monsters at a time a young taoist kills 24 to 52 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 28 to 34, water 26 to 30, a little more than the archer. Those were scripts in shop gear with their points spent.
+Against three normal monsters at a time, a taoist below level 40 kills 24 to 52 in a minute, the same as other classes. Before Thunder gave mana back, the mana was gone after ten spells, and the result was 14 to 28. Fire at levels 47 to 102 kills 28 to 34, and water 26 to 30. This is a little more than the archer. Scripts did this in shop gear, with all skill points used.
 
-Of scripted duels, water wins 38% at level 40, 44% at 70 and 77% at 120; fire 27, 59 and 62%.
+In duels between scripts, water wins 38% at level 40, 44% at level 70 and 77% at level 120. Fire wins 27%, 59% and 62%.
 
-Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
+Pray costs 280 mana, and a water taoist has 1,175 at level 40. In the fights above, the mana was only 705, so now fewer potions should be necessary.
 
 ---
 
-A range such as 150-210% is from a skill's first level to its last. Paces are cells.
+A range such as 150-210% goes from the first level of a skill to its last. One pace is one cell.
