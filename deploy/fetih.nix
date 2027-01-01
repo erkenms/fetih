@@ -154,6 +154,9 @@ in
   # website's. Both read the headers Cloudflare sent, so none is set but the host.
   services.nginx = {
     enable = true;
+    # A player holds two for as long as they play; the 512 it has by itself are soon gone.
+    eventsConfig = "worker_connections 8192;";
+    appendConfig = "worker_rlimit_nofile 16384;";
     virtualHosts.fetih = {
       listen = [
         {
@@ -167,6 +170,8 @@ in
         proxyPass = "http://127.0.0.1:5816";
         # A location that sets a header takes none from above.
         extraConfig = ''
+          # Not from other websites' pages.
+          if ($http_origin != "https://$http_host") { return 403; }
           proxy_http_version 1.1;
           proxy_set_header Host $http_host;
           proxy_set_header Upgrade $http_upgrade;
@@ -177,6 +182,9 @@ in
       };
     };
   };
+
+  # The website had nginx's port before.
+  systemd.services.nginx.after = [ "fetih-web.service" ];
 
   systemd.services.fetih-tunnel = {
     description = "Cloudflare Tunnel to the website";

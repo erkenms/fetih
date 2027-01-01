@@ -63,7 +63,7 @@ if [ "$(readlink -f /run/current-system)" = "$new" ] && { [ -z "$pack" ] || syst
   echo "running $new"
   exit
 fi
-journalctl -u fetih-server -u fetih-web -n 30 --no-pager
+journalctl -u fetih-server -u fetih-web -u nginx -n 30 --no-pager
 echo "it didn't come up: going back to $old" >&2
 if [ "$upgrade" = yes ]; then
   systemctl stop fetih-server fetih-web
