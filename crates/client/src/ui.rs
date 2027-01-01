@@ -4050,13 +4050,15 @@ impl Ui {
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
-            && let Some(tex) = pen.gfx.texture_size(icon)
+            && pen.gfx.texture_size(icon).is_some()
         {
-            let height = pistol::WIDE;
-            let draw = tex * (height / tex.y);
+            // The quiver fills only this much of its picture, from the top left.
+            const PART: [f32; 4] = [0.02, 0.035, 0.53, 0.79];
+            let shape = Vec2::new(PART[2] - PART[0], PART[3] - PART[1]);
+            let draw = shape * (pistol::WIDE / shape.y);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - 1.0 - draw.y);
-            pen.deep_shadow(|pen| _ = pen.picture(icon, pos, draw));
-            pen.picture(icon, pos, draw);
+            pen.deep_shadow(|pen| pen.f.quad(icon, pos, draw, PART, WHITE));
+            pen.f.quad(icon, pos, draw, PART, WHITE);
             let worn = self.inv.arrows();
             let total = worn.map_or(0, |s| s.amount) + self.arrow_reserve(hero);
             let amount = total.to_string();
