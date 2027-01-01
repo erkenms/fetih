@@ -1,6 +1,6 @@
 # Savaşçı
 
-Duvar. Önden gider, en uzun o ayakta kalır ve başkalarını korur.
+Duvarsın. Önden gider, en uzun sen ayakta kalır, diğerlerini korursun.
 
 ## Temel değerler
 
@@ -16,8 +16,8 @@ Duvar. Önden gider, en uzun o ayakta kalır ve başkalarını korur.
 
 ## Onu özel kılan
 
-- Azim sayesinde çift elli silahı ve kalkanı birlikte tutar.
-- Kükre, MeydanOkuma ve KalkanDuvarı takım içindir. Başka hiçbir dövüşçünün böyle üç tuşu yoktur.
+- Azim ile çift elli silahı ve kalkanı birlikte tutarsın.
+- Kükre, MeydanOkuma ve KalkanDuvarı takımın içindir. Başka hiçbir dövüşçünün böyle üç tuşu yoktur.
 
 ## Yetenekler
 
@@ -33,14 +33,14 @@ Duvar. Önden gider, en uzun o ayakta kalır ve başkalarını korur.
 
 ## Hedef
 
-Altı tuşla oynar, düşmanın darbesine bakar ve hattı tutar.
+Altı tuşun da işe yarar. Düşmanın darbesini kollar ve yerini korursun.
 
-- **Kalkan ya da uzun silah, nasıl oynanacağının seçimidir**: kalkan direnir ve korur (Atılım, KalkanBloğu, KalkanDuvarı), uzun silah daha çok can yakar ve takıma Kükre'yi verir. Azim ile ikisine de sahiptir ve her tuşun ne yapacağını dövüşten önce seçer.
-- **Ona verilecek cevap**: KalkanBloğu'nun yarım saniyesi bitene kadar bekle ya da KalkanDuvarı'nın arkasından vur.
+- **Kalkan ya da uzun silah bir seçimdir.** Kalkan korur (Atılım, KalkanBloğu, KalkanDuvarı); uzun silah daha çok hasar verir ve takıma Kükre'yi getirir. Azim ile ikisi de sende olur ve hangi tuşta ne duracağını dövüşten önce seçersin.
+- **Savaşçıya karşı**: KalkanBloğu'nun ilk yarım saniyesi bitene kadar bekle ya da KalkanDuvarı'nın arkasından vur.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
-Süpermen artık eski oyuncuların hatırladığı gibi darbeyi ikiye katlamıyor; en iyi hâlinde 2,1 katı. Bire bir düelloda MeydanOkuma'nın 4 saniyelik %40-80 azaltması güçlüdür ve göz önünde tutulmalıdır.
+Süpermen artık eski oyuncuların hatırladığı gibi hasarı ikiye katlamıyor; son seviyesinde 2,1 katı. Düelloda MeydanOkuma 4 saniye boyunca hasarın %40-80'ini alıp götürüyor. Güçlü, gözümüz üstünde.
 
 ---
 

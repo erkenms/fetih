@@ -1,6 +1,6 @@
 # Taoist
 
-Büyü. Taoist 40. seviyede yok etmek için ateşi ya da başkalarını yaşatmak için suyu seçer.
+Büyü yaparsın. 40. seviyede yok etmek için ateşi ya da başkalarını yaşatmak için suyu seçersin.
 
 ## Temel değerler
 
@@ -15,19 +15,19 @@ Büyü. Taoist 40. seviyede yok etmek için ateşi ya da başkalarını yaşatma
 | Başlık: savunma / büyü savunması | 4 / 2 |
 | Can, mana, kendi saldırısı | 600, 120, 40-44; ayrıntısı `../systems/hero.md` |
 
-Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha serttir.
+Asa, meçten biraz daha az büyü saldırısı verir; çünkü düz vuruşları daha serttir.
 
 ## Onu özel kılan
 
-- Yetenekleri çok mana isteyen tek sınıf. Manası 40. seviyeye kadar diğerlerinin 3 katı, sonra 5-8 katıdır.
-- Büyüler nişan alındıkları yeri vurur ve kimse şansla sıyrılamaz; yalnızca büyü savunması işe yarar.
-- **Her sayısı büyü saldırısının bir payıdır**: verdiği hasar da, şifası da, kalkanı da. Bu yüzden daha iyi bir meç, bir cübbe ya da ağaçtaki bir puan ona da diğerlerine olduğu kadar değer katar ve yaptığı hiçbir büyü eskimez.
+- Yetenekleri çok mana isteyen tek sınıf. Manan 40. seviyeye kadar diğerlerinin 3 katı, sonra 5-8 katıdır.
+- Büyüler nişan aldığın yere iner ve kimse şansla sıyrılamaz; yalnızca büyü savunması onları zayıflatır.
+- **Bütün sayıların büyü saldırından gelir**: hasar da, şifa da, kalkan da. Daha iyi bir meç, bir cübbe ya da ağaçtaki bir puan hepsini güçlendirir, hiçbir büyün eskimez.
 
 ## İkisinin de yetenekleri
 
 <!-- skills thunder pervade invisibility -->
 
-İki yol da Yayılım ile Görünmezlik'i geride bırakır: terfide puanları hemen geri gelir.
+Ateşi ya da suyu seçince Yayılım ile Görünmezlik gider, puanları hemen geri gelir.
 
 ## Ateş
 
@@ -46,7 +46,7 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 | Ne siler | Sükûnet, GökmavisiKalkan; düşmanın gözden ya da haritadan çıkması, görünmez olması |
 | Sen ölünce | Yanmayı sürdürürler ama sıçramazlar |
 
-- O, kendi alevlerinin sayısını görür; diğerleri oradaki en yüksek sayıyı görür.
+- Bir düşmanda kendi alevlerinin sayısını görürsün; diğerleri oradaki en yüksek sayıyı görür.
 
 ## Su
 
@@ -54,59 +54,59 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 **Ayrıntılar**
 
-- **Gelgit**: Yolu iki yana 3 adım ıslaktır.
-- **Dua**: Böyle korunanın üstündeki yeşil halkayı herkes görür.
+- **Gelgit**: Dalga, yolunun iki yanında 3 adım su bırakır.
+- **Dua**: Dua'nın koruduğu oyuncunun üstündeki yeşil halkayı herkes görür.
 
-**Su iletir.** Onun ya da takımının suyunda duran bir düşmana atılan Yıldırım, 10 adım içinde böyle bir suda duran diğer hepsine hasarının %60'ıyla sıçrar.
+**Su şimşeği taşır.** Senin ya da takımının suyunda duran bir düşmana Yıldırım at: 10 adım içinde böyle bir suda duran herkese, hasarının %60'ıyla sıçrar.
 
-- Su kendi başına bir düşmana hiçbir şey yapmaz ve çıkan hemen kurur. Karşı taraf kenarını kırmızı görür.
-- Aynı anda iki yağmuru ve bir dalgası yerde durabilir.
-- O ölünce ya da haritadan ayrılınca su yok olur.
+- Su tek başına düşmana zarar vermez, sudan çıkan hemen güvendedir. Karşı taraf suyun kenarını kırmızı görür.
+- Aynı anda iki yağmurun ve bir dalgan yerde durabilir.
+- Ölünce ya da haritadan ayrılınca suyun yok olur.
 - Arenada Dua ne ölüde ne diride işe yarar.
 
 ## Hedef
 
-**Gençken, iki yolda da:** Q'da Yıldırım, W'da Yayılım, E'de Görünmezlik. Sınıfı öğrenmek için üç tuş yeter. 40. seviyede yol, Yayılım ile Görünmezlik'in yerini alır ve puanlarını hemen geri verir. Yıldırım ömür boyu Q'da kalır: bu sınıfın sesi odur.
+**40. seviyeden önce:** Q'da Yıldırım, W'da Yayılım, E'de Görünmezlik. Sınıfı öğrenmek için üç tuş yeter. 40. seviyede yeni yetenekler Yayılım ile Görünmezlik'in yerini alır ve puanları hemen geri gelir. Yıldırım hep Q'da kalır: bu sınıfın sesi odur.
 
-### Ateş: onu beslemeyi ne zaman bırakıyorsun?
+### Ateş: beslemeyi ne zaman bırakıyorsun?
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
 | Yıldırım | Hortum | AlevAdımı | CennetKılıcı ya da Volkan | AteşDuvarı | AteşMeteoru |
 
-- **Ateş dokunduğunun üstünde kalır**, ölüden yayılır ve yutulabilir: yukarıdaki "Alevler" bölümü. Alevler ve tuşlar yapıldı.
-- **Yutulan alev yayılmaz.** Yani yakmak kamp için, yutmak bir öldürme ya da düello içindir.
-- Seviyesindeki sıradan bir canavar iki ateş yeteneğine dayanabilmeli, yoksa hiçbir alevin önemi kalmaz. İki ateş taoistinin bir düşmanda ayrı ayrı alevleri olur.
-- Yıldırım yakmaz. Beklerken yapılacak iştir ve onunla vurulan son darbe manayı öder.
+- **Ateş düşmanın üstünde kalır**, düşman ölünce yayılır ve yutulabilir: yukarıdaki "Alevler" bölümü. Yapıldı.
+- **Yutulan alev yayılmaz.** Yani kampta bırak yansın; bir öldürme ya da düello için yut.
+- Seviyendeki sıradan bir canavar iki ateş yeteneğine dayanabilmeli, yoksa alevlerin anlamı kalmaz. İki ateş taoistinin bir düşmandaki alevleri ayrıdır.
+- Yıldırım alev bırakmaz. Diğer yetenekleri beklerken kullan; son darbeyi Yıldırım'la vurursan mana geri gelir.
 - **R bir seçimdir.** Volkan besler: 9 adım içindeki herkese bir alev. CennetKılıcı yutar: tek düşman, tek sefer. Volkan kamp içindir, CennetKılıcı kral ya da düello için.
-- FireCircle kalktı, ateş için Yayılım da: FireofHell ile aynı yetenektiler ve onun yerinde artık AteşDuvarı var; düşmanlar içine yürür ya da savrulur.
-- Alevler düşmanın üstünde, küçük ve orijinalin kendi alevleridir, sayılabilsinler diye. Tüm ekranı kaplayan bir parıltı yok.
-- Ateşe verilecek cevap: alevleri sil (Sükûnet, bir su taoisti) ya da yanan dostundan uzaklaş.
+- AteşÇemberi yok, ateş taoistinde Yayılım da: ikisi de CehennemAteşi'yle aynıydı. Yerinde AteşDuvarı var; düşmanlar içine yürür ya da sen savurursun.
+- Düşmanın üstündeki alevler küçüktür ve orijinal oyundandır, sayabilesin diye. Ekranı kaplayan bir parıltı yok.
+- **Ateşe karşı**: alevleri sil (Sükûnet ya da bir su taoisti) ya da yanan dostundan uzaklaş.
 
-### Su: su nerede duruyor?
+### Su: suyu nereye seriyorsun?
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
 | Yıldırım | ŞifaYağmuru | Gelgit | Dua | Şifa | GökmavisiKalkan |
 
-- **Aynı su dostlarını iyileştirir ve şimşeğini taşır.** Yani bütün soru onu nereye serdiğidir: takımının altına mı, düşmanın altına mı? Sayılar yukarıda, "Su" bölümünde.
-- **Yıldırım hep Q'da.** Şifa'nın son seviyesi AdvancedCure gibi görünür; beklemesi kısa olsaydı asla ölmezdi.
-- **Diriye edilen Dua** yalnızken cesaretidir.
-- Suya verilecek cevap: kuru yerde dövüş, kimi kurtaracağını ona seçtir ve yeşil halkanın bitmesini bekle.
+- **Aynı su dostlarını iyileştirir ve şimşeğini taşır.** Yani soru, onu nereye serdiğin: takımının altına mı, düşmanın altına mı? Sayılar yukarıda, "Su" bölümünde.
+- **Yıldırım hep Q'da.** Şifa'nın son seviyesi eski GelişmişŞifa gibi görünür; beklemesi kısa olsaydı bir su taoisti asla ölmezdi.
+- **Kendine ettiğin Dua** yalnızken risk almana izin verir.
+- **Suya karşı**: kuru yerde dövüş, iki kişiye birden saldır ki birini seçmek zorunda kalsın ve yeşil halkanın bitmesini bekle.
 
-## Zayıf yanları
+## İçimize sinmeyenler
 
-Ateşin görüntüleri kötü anlamda eski duruyor. Hortum kendi başına hâlâ az şey ister; onu geride bıraktığı alev taşımalı.
+Ateşin görüntüleri eski duruyor, hem de kötü anlamda. Hortum tek başına hâlâ fazla basit; onu ilginç kılacak olan bıraktığı alev.
 
-Bir betik, 40. seviyede mağaza ekipmanıyla, yedi haydutluk kamplara karşı tek başına oynadı. Henüz hiçbir insan oynamadı.
+Bir betik 40. seviyede, dükkân ekipmanıyla, yedi haydutluk kamplara karşı tek başına oynadı. Henüz hiçbir insan oynamadı.
 
 | | Su | Ateş |
 |---|---|---|
 | Beş haydut düşer | 30 sn, tek mana iksiriyle (eskiden 40 sn'de hiçbiri) | Yaklaşık aynı |
 | Önder ve ulak | 30 sn daha, çoğu zaman ikinci bir iksir | |
-| Kaybettiği can | Neredeyse hiç | Yarısına yakını |
+| Kaybettiği can | Neredeyse hiç | Neredeyse yarısı |
 
-Aynı anda üç sıradan canavara karşı bir dakikada öldürdüğü; mağaza ekipmanlı, puanları dağıtılmış betiklerle:
+Aynı anda üç sıradan canavara karşı bir dakikada öldürdüğü; dükkân ekipmanlı, puanları dağıtılmış betiklerle:
 
 | | Öldürme |
 |---|---:|
@@ -115,14 +115,14 @@ Aynı anda üç sıradan canavara karşı bir dakikada öldürdüğü; mağaza e
 | Ateş, 47-102. seviye | 28-34 |
 | Su, 47-102. seviye | 26-30 |
 
-Betikli düellolarda kazandığı:
+Betiklerin düellolarında kazandığı:
 
 | Seviye | 40 | 70 | 120 |
 |---|---:|---:|---:|
 | Su | %38 | %44 | %77 |
 | Ateş | %27 | %59 | %62 |
 
-Dua, 40. seviyedeki 1.175 mananın 280'ini ister. Yukarıdaki dövüşlerde mana yalnızca 705'ti, yani artık daha az iksir gerekmeli.
+Dua, 40. seviyedeki 1.175 mananın 280'ini ister. Yukarıdaki dövüşlerde mana yalnızca 705'ti, yani artık daha az iksir yetmeli.
 
 ---
 
