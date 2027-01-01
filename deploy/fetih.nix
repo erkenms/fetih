@@ -1,6 +1,6 @@
 # The game server, the website and their backups. What isn't in this repo is in /var/lib/fetih:
 #   fetih.db     accounts and heroes
-#   pack/        `build/pack` without the maps' pictures, sent by deploy.sh
+#   pack/        `build/pack`, sent by deploy.sh
 #   web-art/     `assets/game/web`, sent by deploy.sh
 #   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket
 #                tunnel.env: TUNNEL_TOKEN, of the Cloudflare Tunnel to http://localhost:8080
@@ -141,13 +141,41 @@ in
 
   systemd.services.fetih-web = lib.recursiveUpdate service {
     description = "Fetih Online website";
-    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet}";
+    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet} --bind 127.0.0.1:8081 --socket /play/socket";
     serviceConfig.MemoryMax = "300M";
     # It ends itself when out of files, as many visitors can make it.
     serviceConfig.LimitNOFILE = 65536;
     unitConfig.StartLimitIntervalSec = 0;
     # The game goes first.
     serviceConfig.CPUWeight = 20;
+  };
+
+  # The tunnel's one address: a browser that plays speaks to the game server, all else is the
+  # website's. Both read the headers Cloudflare sent, so none is set but the host.
+  services.nginx = {
+    enable = true;
+    virtualHosts.fetih = {
+      listen = [
+        {
+          addr = "127.0.0.1";
+          port = 8080;
+        }
+      ];
+      extraConfig = "proxy_set_header Host $http_host;";
+      locations."/".proxyPass = "http://127.0.0.1:8081";
+      locations."= /play/socket" = {
+        proxyPass = "http://127.0.0.1:5816";
+        # A location that sets a header takes none from above.
+        extraConfig = ''
+          proxy_http_version 1.1;
+          proxy_set_header Host $http_host;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+          proxy_buffering off;
+          proxy_read_timeout 1h;
+        '';
+      };
+    };
   };
 
   systemd.services.fetih-tunnel = {

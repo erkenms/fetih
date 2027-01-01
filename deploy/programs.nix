@@ -51,8 +51,8 @@ in
 {
   server = program "server" [ "server" "store" "data" "rules" "net" "tq" ] { };
   web = program "web" [ "web" "store" "data" "rules" "net" "tq" ] { };
-  # What draws heroes' pages in a browser, as crates/sheet/build.sh makes it.
-  sheet = program "sheet" [ "sheet" "client" "data" "rules" "net" "tq" ] {
+  # What draws heroes' pages in a browser, and the game for one, as crates/sheet/build.sh makes them.
+  sheet = program "sheet" [ "sheet" "play" "client" "data" "rules" "net" "tq" ] {
     nativeBuildInputs = [
       wasm-bindgen-cli_0_2_130
       lld
@@ -60,10 +60,14 @@ in
     env.CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "wasm-ld";
     buildPhase = ''
       cargo build --release --offline --target wasm32-unknown-unknown -p sheet
+      RUSTFLAGS=-Ctarget-feature=+simd128 \
+        cargo build --release --offline --target wasm32-unknown-unknown -p play
     '';
     installPhase = ''
-      wasm-bindgen --target web --no-typescript --out-dir $out \
-        target/wasm32-unknown-unknown/release/sheet.wasm
+      for name in sheet play; do
+        wasm-bindgen --target web --no-typescript --out-dir $out \
+          target/wasm32-unknown-unknown/release/$name.wasm
+      done
     '';
   };
 }

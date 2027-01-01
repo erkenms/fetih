@@ -26,9 +26,8 @@ system=$(nix build --no-link --print-out-paths .#nixosConfigurations.fetih.confi
 nix copy --substitute-on-destination --to "ssh://$host" "$system"
 
 if [ "$pack" = --pack ]; then
-  # Without the maps' pictures, 3 GB that only the game draws.
   on "mkdir -p $state/pack $state/web-art"
-  rsync -rt --delete --exclude textures.bc7 --exclude index.txt build/pack/ "$host:$state/pack/"
+  rsync -rt --delete build/pack/ "$host:$state/pack/"
   rsync -rt --delete assets/game/web/ "$host:$state/web-art/"
   on "chmod -R a+rX $state/pack $state/web-art"
 fi
