@@ -174,6 +174,8 @@ struct Placed {
     gear: u32,
     hits: u8,
     since: f64,
+    /// A snare's way out of the hand.
+    hand: Option<snare::Hand>,
 }
 
 impl Placed {
@@ -3665,6 +3667,42 @@ impl Game {
             .map(|k| k.id)
     }
 
+    /// Keeps each new snare in the hand that sets it until it is let go.
+    fn hold_snares(&mut self, now: f64) {
+        for placed in &mut self.placed {
+            if placed.skill != skill::SNARE || now - placed.since > skill::CAST_MS {
+                continue;
+            }
+            let own = placed.by == self.online.id;
+            let (hero, model) = if own {
+                (&self.hero, &mut self.model)
+            } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == placed.by) {
+                (&p.hero, &mut p.model)
+            } else {
+                continue;
+            };
+            let pose = hero.pose(now, model, &self.db);
+            let held = pose.action == hero::PICK && pose.frame < snare::LEAVES;
+            if !held && placed.hand.is_some() {
+                continue;
+            }
+            let at = (model.weapon_grip(&pose, false))
+                .unwrap_or_else(|| pose.feet - Vec2::Y * (pose.lift + 30.0));
+            let ground = Vec2::new(at.x, pose.feet.y);
+            if placed.hand.is_none() {
+                let way = self.world.point_at(placed.at) - ground;
+                let ms = snare::lands_ms(way, held);
+                (self.sound).later(&self.vfs, "sound/dropequip.wav", ms, !own);
+            }
+            placed.hand = Some(snare::Hand {
+                ground,
+                stacked: pose.ground,
+                high: pose.feet.y - pose.ground - at.y,
+                since: now,
+            });
+        }
+    }
+
     /// A thing on the ground goes, by what it did if `spent`.
     fn unplaced(&mut self, placed: &Placed, spent: bool, now: f64) {
         match placed.skill {
@@ -4569,6 +4607,7 @@ impl Game {
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
+        self.hold_snares(now);
         self.sprung
             .retain(|&(_, start)| now - start < snare::SPRUNG_MS);
         self.splinters.retain(|&(_, start, _)| now - start < 1000.0);
@@ -5538,7 +5577,7 @@ impl Game {
             Storm(&'a str, Vec2, f64),
             Ground(&'a str, Vec2, f32, f64, f32),
             Placed(&'a Placed),
-            Snare(Vec2, snare::Pose),
+            Snare(snare::Shown),
             Flame(Vec2, u32, f64),
             Crack(Vec2, u32, f64),
             Wood(Vec2, f32, keg::Break),
@@ -5574,7 +5613,12 @@ impl Game {
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
         for &(at, since) in &self.sprung {
             let cell = rules::geo::cell(at);
-            extras.push(DrawExtra::Snare(at, snare::Pose::Sprung(now - since)));
+            extras.push(DrawExtra::Snare(snare::Shown {
+                ground: w.point_at(at),
+                stacked: w.stacked(cell) as f32,
+                high: 0.0,
+                pose: snare::Pose::Sprung(now - since),
+            }));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
         }
         for &(at, since, burst) in &self.splinters {
@@ -5612,12 +5656,15 @@ impl Game {
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
             } else if !skill::wets(placed.skill) {
+                let mut cell = placed.cell();
                 extras.push(if placed.skill == skill::SNARE {
-                    DrawExtra::Snare(placed.at, snare::Pose::Set(now - placed.since))
+                    let (to, stacked) = (w.point_at(placed.at), w.stacked(cell) as f32);
+                    let shown = snare::Shown::new(to, stacked, placed.since, placed.hand, now);
+                    cell = w.world_to_cell(shown.ground);
+                    DrawExtra::Snare(shown)
                 } else {
                     DrawExtra::Placed(placed)
                 });
-                let cell = placed.cell();
                 bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
             }
         }
@@ -6288,12 +6335,10 @@ impl Game {
                             1.0,
                         );
                     }
-                    DrawExtra::Snare(pos, pose) => {
-                        let ground = w.point_at(*pos);
-                        let at = ground - Vec2::Y * w.stacked(rules::geo::cell(*pos)) as f32;
+                    DrawExtra::Snare(shown) => {
                         let first = f.marks().0;
-                        snare::draw(gfx, f, at, ground, *pose);
-                        reflect_role(f, first, at);
+                        snare::draw(gfx, f, shown);
+                        reflect_role(f, first, shown.ground - Vec2::Y * shown.stacked);
                     }
                     DrawExtra::Placed(p) if p.skill == skill::POWDER_KEG => {
                         let ground = w.point_at(p.at);

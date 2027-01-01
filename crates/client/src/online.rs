@@ -2101,6 +2101,7 @@ impl Game {
                     gear,
                     hits,
                     since: now - f64::from(age),
+                    hand: None,
                 });
             }
             Down::KegHit { id, hits } => {

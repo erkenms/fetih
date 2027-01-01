@@ -21,7 +21,7 @@ const RUN: [u32; 2] = [120, 121];
 pub const JUMP: u32 = 130;
 /// `CRole::Charge`: a mounted dash, looped while the charge is held.
 const CHARGE: u32 = 713;
-const PICK: u32 = 280;
+pub const PICK: u32 = 280;
 const SPIN: u32 = 912;
 /// The ninja's low lunge, Shadow Step's: the frame it sets off in, and the ms each lasts.
 pub const SHADOW_DASH: u32 = 913;
@@ -45,6 +45,8 @@ const LAND: u32 = 530;
 pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP, BATTLE_STAND];
 const STAND_MS: f32 = 66.0;
 const PICK_FRAME_MS: f32 = 33.0;
+/// The frame of `PICK` with the hand on the ground, and how soon a snare gets there.
+const STOOP: (f32, f32) = (7.0, 160.0);
 const ATTACK_FRAME_MS: f32 = 33.0;
 /// The frame a bow looses on.
 const DRAW_FRAME: f32 = 24.0;
@@ -1938,8 +1940,23 @@ impl Hero {
             return root as f32;
         }
         self.last_battle = Some(now);
+        // Nobody stoops to the ground from a horse or the air.
+        if action == PICK && (self.mounted || self.flying(now)) {
+            if !self.airborne() {
+                let action = if self.mounted { STAND } else { HOVER };
+                self.act = Act::motion(action, now, root as f32, root as f32);
+            }
+            return root as f32;
+        }
         let frames = model.frames(&db.vfs, db, action) as f32;
-        let pace = if model.stance() == 500 && frames > DRAW_FRAME {
+        let pace = if action == PICK {
+            // Down at once to set a snare.
+            Pace {
+                strike: STOOP.0,
+                ms: STOOP.1,
+                ..Pace::PLAIN
+            }
+        } else if model.stance() == 500 && frames > DRAW_FRAME {
             Pace {
                 strike: DRAW_FRAME,
                 ms: rules::skill::DRAW_MS as f32,

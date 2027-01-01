@@ -10,9 +10,72 @@ const STEEL: Vec2 = Vec2::new(0.25, 0.75);
 const BRASS: Vec2 = Vec2::new(0.75, 0.75);
 pub const SPRUNG_MS: f64 = 325.0;
 
+/// The frame of the stoop at which it leaves the hand, and when that is.
+pub const LEAVES: f32 = 8.;
+const LEAVES_MS: f32 = 190.;
+
+/// Where it last was in the hand that sets it.
+#[derive(Clone, Copy)]
+pub struct Hand {
+    /// Under it on the ground, and how high a bridge raises that.
+    pub ground: Vec2,
+    pub stacked: f32,
+    pub high: f32,
+    pub since: f64,
+}
+
+/// A trap on its way: where over the ground, and its pose.
+#[derive(Clone, Copy)]
+pub struct Shown {
+    pub ground: Vec2,
+    pub stacked: f32,
+    pub high: f32,
+    pub pose: Pose,
+}
+
+fn flight_ms(way: Vec2) -> f32 {
+    100. + 0.3 * (way * Vec2::new(1., 2.)).length().min(400.)
+}
+
+/// How long after it is set it comes down `way` from the hand, which may stoop with it first.
+pub fn lands_ms(way: Vec2, stoops: bool) -> f64 {
+    f64::from(if stoops { LEAVES_MS } else { 0. } + flight_ms(way))
+}
+
+impl Shown {
+    /// One set at `to`, raised by `stacked`, at `since`, out of `hand`.
+    pub fn new(to: Vec2, stacked: f32, since: f64, hand: Option<Hand>, now: f64) -> Self {
+        let lands = |hand: Hand| hand.since + f64::from(flight_ms(to - hand.ground));
+        if let Some(hand) = hand
+            && now < lands(hand)
+        {
+            let way = to - hand.ground;
+            let t = (now - hand.since) as f32 / flight_ms(way);
+            let arc = (12. + way.length() * 0.12) * 4. * t * (1. - t);
+            return Self {
+                ground: hand.ground + way * t,
+                stacked: hand.stacked + (stacked - hand.stacked) * t,
+                high: hand.high * (1. - t) + arc,
+                pose: Pose::Thrown(t),
+            };
+        }
+        let down = hand.map_or(since, lands);
+        let ready = (since + skill::SNARE_OPENS_MS).max(down + 90.);
+        Self {
+            ground: to,
+            stacked,
+            high: 0.,
+            pose: Pose::Set(((now - down) / (ready - down)).min(1.) as f32),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Pose {
-    Set(f64),
+    /// How far it is on its way out of the hand.
+    Thrown(f32),
+    /// How far it has opened.
+    Set(f32),
     Sprung(f64),
 }
 
@@ -146,21 +209,16 @@ fn chain(mesh: &mut gfx::RoleMesh) {
     }
 }
 
-pub fn draw(gfx: &mut Gfx, f: &mut Frame, at: Vec2, ground: Vec2, pose: Pose) {
+pub fn draw(gfx: &mut Gfx, f: &mut Frame, shown: &Shown) {
     if gfx.texture_size(ART).is_none() {
         return;
     }
-    let (fold, lift, press) = match pose {
-        Pose::Set(age) => {
-            let t = (age / skill::SNARE_OPENS_MS).clamp(0., 1.) as f32;
-            let drop = (1. - t * 3.).max(0.);
-            let open = ((t - 0.18) / 0.66).clamp(0., 1.);
-            let recoil = ((t - 0.84) / 0.16).clamp(0., 1.);
-            (
-                1. - open * open + 0.16 * recoil * (1. - recoil),
-                12. * drop * (2. - drop),
-                0.,
-            )
+    let (fold, left, press) = match shown.pose {
+        Pose::Thrown(t) => (1., 1. - t, 0.),
+        Pose::Set(t) => {
+            let open = (t / 0.8).min(1.);
+            let recoil = ((t - 0.8) / 0.2).clamp(0., 1.);
+            (1. - open * open + 0.16 * recoil * (1. - recoil), 0., 0.)
         }
         Pose::Sprung(age) => {
             let t = (age as f32 / 95.).min(1.);
@@ -175,11 +233,14 @@ pub fn draw(gfx: &mut Gfx, f: &mut Frame, at: Vec2, ground: Vec2, pose: Pose) {
         jaw(mesh, side, fold * 1.04);
     }
 
-    let turn = Vec2::from_angle(TURN + lift * 0.025);
+    let turn = Vec2::from_angle(TURN - left * 2.4);
+    let size = 1. - 0.35 * left;
+    let lift = shown.high / std::f32::consts::FRAC_PI_6.cos();
+    let at = shown.ground - Vec2::Y * shown.stacked;
     crate::ground_prop(mesh, ART, at, gfx.look().soft_shadows > 0., |p| {
-        turn.rotate(p.truncate()).extend(p.z + lift)
+        (turn.rotate(p.truncate()).extend(p.z) * size) + Vec3::Z * lift
     });
-    f.take_role(gfx::ground_depth(ground, 0.));
+    f.take_role(gfx::ground_depth(shown.ground, 0.));
 }
 
 fn bed(mesh: &mut gfx::RoleMesh, press: f32) {

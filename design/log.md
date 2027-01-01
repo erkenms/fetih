@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-01: The archer throws his Snare
+
+He stoops, and the trap flies out of his hand to the spot and springs open there. Before, he jumped in place and the trap came out of nothing. From a horse or the air he only throws it. It catches as soon as before.
+
+From the owner: he just jumped, and a bend alone would look wrong for a trap set some way off. Scripted archers were filmed near, far, riding and flying.
+
 ## 2027-01-01: The archer's Snare
 
 The old ring sat below the spot the archer aimed at. Iron jaws now open around a bronze tiger at the centre of that spot and snap shut when the trap catches a foe.
