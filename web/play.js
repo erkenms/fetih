@@ -7,11 +7,21 @@ const KEPT = "fetih/";
 
 const script = name => new Worker(`/${name}.js?${version}`, { type: "module" });
 
+const screen = document.querySelector("main");
+const bar = screen.querySelector("progress");
+const percent = new Intl.NumberFormat(document.documentElement.lang, { style: "percent" });
+function loaded(bytes) {
+  bar.value = bytes;
+  screen.querySelector("output").value = percent.format(Math.floor(bar.position * 100) / 100);
+}
+loaded(0);
+
 let playing = false;
 
 function fail() {
-  document.querySelector("[role=status]").hidden = true;
-  document.querySelector("[role=alert]").hidden = false;
+  screen.hidden = false;
+  screen.querySelector(".loading").hidden = true;
+  screen.querySelector("[role=alert]").hidden = false;
   canvas.hidden = true;
   playing = false;
   for (const sound of sounds.values()) sound.stop();
@@ -106,8 +116,9 @@ function point() {
 }
 
 const asked = {
+  loaded: ({ how }) => loaded(how),
   ready() {
-    document.querySelector("[role=status]").hidden = true;
+    screen.hidden = true;
     begin();
   },
   failed: fail,
