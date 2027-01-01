@@ -39,6 +39,8 @@ Bağışlanan gümüş bir unvan ve rozet verir, güç vermez.
 | Konuşma | Yakın, takım, fısıltı, dünya, genel yayın; hayaletler kendi aralarında |
 | Şans Zamanı | Dua eden ya da birinin 3 kare yakınında duran en çok 2 saat biriktirir: %5 ihtimalle bir darbeyi ikiye katlar ya da birinden kurtulur |
 
+<!-- skills bless -->
+
 **Lonca yok.** Kaldırıldılar: oyundan çok kavga getiriyorlardı. Geri gelmeyecekler. Yerlerine iki taraf gelebilir (`sides.md`).
 
 ## Hedef

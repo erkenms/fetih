@@ -1,22 +1,92 @@
 {% extends "index.html" %}
 {% set title = guide.title if guide else t.guide %}
 
+{% macro cell(c) -%}
+<td{% if c.number %} class="number"{% endif %}>
+  {%- if c.picture %}<img src="{{ c.picture }}" alt="" loading="lazy">{% endif -%}
+  {%- if c.link %}<a href="{{ c.link }}">{{ c.text }}</a>{% elif c.strong %}<b>{{ c.text }}</b>{% elif c.small %}<small>{{ c.text }}</small>{% else %}{{ c.text or "" }}{% endif -%}
+  {%- if c.under %}<small>{{ c.under }}</small>{% endif -%}
+  {%- for line in c.lines or [] %}<small>{{ line }}</small>{% endfor -%}
+  {%- for p in c.pictures or [] %}<a class="drop" href="{{ p.link }}" title="{{ p.title }}"><img src="{{ p.picture }}" alt="{{ p.title }}" loading="lazy">{{ p.text }}</a>{% endfor -%}
+</td>
+{%- endmacro %}
+
+{% macro table(list) -%}
+{% if list.note %}<p class="note">{{ list.note }}</p>{% endif %}
+<div class="wide listed"><table>
+  <thead><tr>{% set first = list.rows[0].cells %}{% for name in list.head %}<th{% if first[loop.index0].number %} class="number"{% endif %}>{{ name }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for row in list.rows %}
+    <tr{% if row.id %} id="{{ row.id }}"{% endif %}>{% for c in row.cells %}{{ cell(c) }}{% endfor %}</tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
+
+{% block aside %}
+{% call box(t.guide, "rules") %}
+<div class="contents">
+  {% for part in guide_parts %}
+  <details{% if guide and guide.part == part.name %} open{% endif %}>
+    <summary>{{ t[part.name] }}</summary>
+    <ul>
+      {% for page in part.pages %}
+      <li{% if guide and guide.slug == page.slug %} aria-current="page"{% endif %}>
+        <a href="/guide/{{ page.slug }}">{% if page.picture %}<img src="{{ page.picture }}" alt="" loading="lazy">{% endif %}{{ page.title }}</a>
+        {% if guide and guide.slug == page.slug %}
+        {% for b in guide.blocks if b.kind == "heading" %}
+        <a class="under" href="#{{ b.id }}">{{ b.text }}</a>
+        {% endfor %}
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+</div>
+{% endcall %}
+{% endblock %}
+
 {% block content %}
 {% call box(title, "rules") %}
 {% if guide %}
-<article class="guide">{{ guide.text }}</article>
+<article class="guide">
+  {% for b in guide.blocks %}
+  {% if b.kind == "text" %}{{ b.html }}
+  {% elif b.kind == "heading" %}<h3 id="{{ b.id }}">{% if b.picture %}<img src="{{ b.picture }}" alt="">{% endif %}{{ b.text }}</h3>
+  {% elif b.kind == "subheading" %}<h4 id="{{ b.id }}">{{ b.text }}</h4>
+  {% elif b.kind == "table" %}{{ table(b) }}
+  {% elif b.kind == "gallery" %}
+  <ul class="gallery">
+    {% for c in b.cells %}
+    <li{% if c.id %} id="{{ c.id }}"{% endif %}><a href="{{ c.link }}"><img src="{{ c.picture }}" alt="" loading="lazy">{{ c.text }}</a><small>{{ c.under }}</small></li>
+    {% endfor %}
+  </ul>
+  {% elif b.kind == "skills" %}
+  {% for s in b.skills %}
+  <section class="skill" id="{{ s.id }}">
+    <img src="{{ s.picture }}" alt="">
+    <div>
+      <b>{{ s.name }}</b>{% if s.key %} <kbd>{{ s.key }}</kbd>{% endif %} <small>{{ s.facts }}</small>
+      <p>{{ s.text }}</p>
+      {% if s.levels %}<details><summary>{{ t.guide_each_level }}</summary>{{ table(s.levels) }}</details>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+  {% endif %}
+  {% endfor %}
+</article>
 <div class="pager">
   {% if guide.previous %}<a href="/guide/{{ guide.previous.slug }}">‹ {{ guide.previous.title }}</a>{% endif %}
-  <a href="/guide">{{ t.guide }}</a>
   {% if guide.next %}<a href="/guide/{{ guide.next.slug }}">{{ guide.next.title }} ›</a>{% endif %}
 </div>
 {% else %}
 <div class="guide">
   {% for part in guide_parts %}
   <h3>{{ t[part.name] }}</h3>
-  <ul>
+  <ul class="gallery pages">
     {% for page in part.pages %}
-    <li><a href="/guide/{{ page.slug }}">{{ page.title }}</a></li>
+    <li><a href="/guide/{{ page.slug }}">{% if page.picture %}<img src="{{ page.picture }}" alt="" loading="lazy">{% endif %}{{ page.title }}</a></li>
     {% endfor %}
   </ul>
   {% endfor %}

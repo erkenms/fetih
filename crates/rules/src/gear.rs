@@ -118,6 +118,21 @@ pub fn size(id: u32) -> (usize, usize) {
     }
 }
 
+/// The sections of `ItemMinIcon.Ani` that may have an item's icon, the first one there is. Worn
+/// items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
+pub fn icons(id: u32) -> [String; 3] {
+    let [own, other] = if is_steed(id) {
+        [30_000_000 + steed_coat(id), 300_000]
+    } else {
+        [id, 3_000_000 + id]
+    };
+    [
+        format!("item{own}"),
+        format!("item{other}"),
+        "itemdefault".into(),
+    ]
+}
+
 /// Grid size (columns, rows) of an equipment slot on the character page.
 pub fn slot_size(gear: Gear) -> (usize, usize) {
     match gear {

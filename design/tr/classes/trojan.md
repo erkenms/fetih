@@ -21,33 +21,22 @@
 
 ## Yetenekler
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | HızlıPala | Palayla: 6-10 adımlık bir hattaki tüm düşmanlara %150-210 hasar verir. | 4-3 sn |
-| Q | EsintiKılıcı | Kılıçla: 6-10 adımlık bir hattaki tüm düşmanlara %150-210 hasar verir. | 4-3 sn |
-| Q | ÖlümcülHaç | SüperKasırga sürerken: uçup sana geri dönen bir Haç Kılıcı fırlatır. Dokunduğu her düşmana gidişte de dönüşte de %160-240 hasar verir. | 3,5-2,5 sn |
-| W | ÖlümDarbesi | En çok 5-7 adımdan bir düşmanın üstüne sıçrar ve %120-180 hasar verir; düşmanın HP'si ne kadar azsa o kadar çok, en fazla iki katı. Düşman ölürse ÖlümDarbesi yeniden hazır olur. | 10-8 sn |
-| E | EjderGirdabı | Düşmanlarının içinden en çok 12 adım atılır, sonra döner. Atılım ve her dönüş %40-60 hasar verir; dönüşler, nereye yürürsen yürü 3-5 adım içindeki tüm düşmanlara ulaşır. | 13-9 sn |
-| R | SüperKasırga | 30 saniyeliğine silahların Haç Kılıcı olur: daha hızlı hareket eder ve vurursun, %120-140 hasarla. ÖlümcülHaç, AlacakaranlıkDansı ve ÖlümcülDarbe onunla, onun seviyesinde gelir. | 120-90 sn |
-| D | Herkül | Döner ve 3-6 adım içindeki tüm düşmanlara %160-240 hasar verir. | 11-8 sn |
-| D | AlacakaranlıkDansı | SüperKasırga sürerken: önünde yerden, her biri öncekinden güçlü 3 dalga bıçak çıkarır. Her düşmanı bir kez havaya savururlar; hemen önünde duranları ıskalarlar. | 9-7 sn |
-| F | KanBorcu | 4 saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra 5 adım içindeki tüm düşmanlara %100 hasarla birlikte o HP'nin %50-90'ı kadar vurur, vurduğun her düşman için %20'sini, en çok %50-90'ını geri kazanırsın. | 18-14 sn |
+<!-- skills fast_blade scent_sword fatal_cross death_blow dragon_whirl super_dragon_whirl super_cyclone hercules twilight_dance blood_debt -->
 
 **Kendiliğinden**
 
-- **NefesOdağı**: Iskalayan bir yeteneğin manasının yarısı %50-70 ihtimalle geri gelir.
-- **ÖlümcülDarbe**: SüperKasırga sürerken darbelerin %25-45 ihtimalle önündeki tüm düşmanlara %200-300 hasar verir.
+<!-- skills breath_focus mortal_strike -->
 
 ## Hançerler
 
 **Kimin sırtını görüyorsun?** Ayrı bir sınıf değil, onun kendine özgü bir biçimi: elinde hançer varken bu dördüne sahiptir, Herkül ile KanBorcu da kalır. Buradaki her sayı bir ilk tahmindir.
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | SekenHançer | Elindeki hançeri en çok 9 adım uzaktaki bir düşmana %120-180 hasarla fırlatır. Yakındaki 2 düşmana daha seker, sonra sonuncunun 4 adım arkasına düşer ve orada 6 saniye kalır. | 11-7 sn |
-| W | KırlangıçDönüşü | Elindeki hançeri havaya atar ve bir saniye boyunca, giderek azalan şekilde %50-90 daha hızlı koşarsın. 1 saniye sonra durduğun yere düşer; yapılışından 6 saniye sonra eline döner. | 16-12 sn |
-| E | Pusu | En çok 12 adımdan bir düşmanın arkasına sıçrar ve inerken bir kez vurur; ya da kendi hançerlerinden birinin çemberinde gösterdiğin yere. | 14-10 sn |
-| R | GömülüHançer | En çok 12 adımdan gölge gibi bir düşmanın arkasına atılır ve %40-60 hasarla sırtına sihirli bir hançer bırakır. 8 saniye boyunca canı, her saniye bir o kadar, durmadan akar ve %50 daha az iyileşir. | 80-60 sn |
+<!-- skills skipping_blade swallow_return pounce buried_blade -->
+
+**Ayrıntılar**
+
+- **SekenHançer**: Son düşmanın 4 adım arkasına düşer.
+- **KırlangıçDönüşü**: Hançer 1 saniye sonra yere düşer, kullanımdan 6 saniye sonra eline döner.
 
 - Yerdeki bir hançere 2 adım yaklaşınca onu alır: yürüyerek, zıplayarak ya da Pusu ile. Pusu, çemberinin üstünden geçtiği her hançeri de yakalar ve uçarken döner. Hâlâ havada olanı alamaz ama tam o düşerken inecek şekilde sıçrayabilir.
 - SekenHançer ve KırlangıçDönüşü gerçek hançerleri fırlatır. Önce sağ eldeki gider, soldaki sağa geçer; ikisi de dışarıdayken yalnızca yumrukları kalır. İlk dönen sağ ele gider. Kuşandıkları değişmez ve bu sırada silah değiştiremez.

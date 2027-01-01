@@ -1108,6 +1108,37 @@ pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     }
 }
 
+/// Pictures of skills no longer in the game, for those that shared one with another.
+pub const PICTURES: [(u32, &str); 26] = [
+    (SKIPPING_BLADE, "data/main/skill12.dds"),
+    (SWALLOW_RETURN, "data/main/skill11.dds"),
+    (POUNCE, "data/main/skill13.dds"),
+    (BURIED_BLADE, "data/main/skill3.dds"),
+    (DEATH_BLOW, "data/main/skill33.dds"),
+    (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
+    (CHALLENGE, "data/main/magicskilltype12050.dds"),
+    (SHIELD_WALL, "data/main/magicskilltype11160.dds"),
+    (SNARE, "data/main/xpskilltype4.dds"),
+    (POWDER_KEG, "data/main/magicskilltype11130.dds"),
+    (RECALL, "data/main/magicskilltype11670.dds"),
+    (SHADOW_STEP, "data/main/magicskilltype11620.dds"),
+    (FLYING_KICK, "data/main/xpskilltype2.dds"),
+    (TUMBLE, "data/main/skill1280.dds"),
+    (FLAME_STEP, "data/main/skill10423.dds"),
+    (TIDE, "data/main/skill10422.dds"),
+    (EARTH_SPLITTER, "data/main/magicskilltype11990.dds"),
+    (FIRE_WALL, "data/main/skill9.dds"),
+    (ROAR, "data/main/xpskilltype1015.dds"),
+    (SUPERMAN, "data/main/skill26.dds"),
+    // Flying Moon, Arrow Rain and Volcano.
+    (1320, "data/main/magicskilltype11230.dds"),
+    (8030, "data/main/skill2.dds"),
+    (FLY, "data/main/skill24.dds"),
+    (PERVADE_ID, "data/main/skill20.dds"),
+    (1125, "data/main/skill22.dds"),
+    (INVISIBILITY, "data/main/skill27.dds"),
+];
+
 /// The skill a hero learns to cast `id`: they share its level and cooldown.
 pub fn base(id: u32) -> u32 {
     match id {

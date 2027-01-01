@@ -47,6 +47,12 @@ One rope for thieves and horses: class, level and weapon count for nothing. Q or
 
 Scripted heroes caught him in 7 to 15 seconds, a trojan of 139 and an archer of 15 alike.
 
+## Skills in the saddle
+
+Every hero has them from the start.
+
+<!-- skills riding spook warcry -->
+
 ## The riding crop
 
 From level 30 the MountTrainer of Twin City sends a hero without one after five runaway horses on the Wind Plain. He gives a normal crop, bound. Dragon Balls make it finer (`gear.md`). No shop sells it.

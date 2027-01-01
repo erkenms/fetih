@@ -27,18 +27,16 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 ## Skills
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | EagleEye | With a rapier or pistol: thrust an enemy within 2 paces with the rapier, or shoot from afar with the pistol, for 150-230% damage. | 5-4 s |
-| W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and throw them 6 paces back, or to your PowderKeg if it stands within 10 paces of them. | 12-9 s |
-| E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. | 11-8 s |
-| R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
-| D | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
-| F | PowderKeg | Placing a keg never removes an earlier one. Three normal enemy hits break one without a blast. A keg cannot dodge or share its owner’s invulnerability. Each explodes when its owner shoots it or when its 25-second fuse burns out. It blasts all enemies within 4 paces for 220-300% damage, throws them back and sets off the kegs its blast touches, a quarter second later. A chain strikes each enemy once. EagleEye is then ready again. | 8-6 s |
+<!-- skills eagle_eye gale_bomb blade_tempest cannon_barrage blackbeards_rage powder_keg -->
+
+**Details**
+
+- **PowderKeg**: A new keg never removes an earlier one. A keg broken by enemies does not explode. It cannot dodge and does not share its owner's invulnerability. It sets off the next keg a quarter second later, and a chain strikes each enemy once.
+- **Windstorm**: He cannot leave before the third strike.
 
 **By themselves**
 
-- **Windstorm**: With a rapier: every third plain blow strikes 3 times in a row. He cannot leave before the third.
+<!-- skills windstorm -->
 
 ## Want
 

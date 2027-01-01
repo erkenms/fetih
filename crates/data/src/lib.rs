@@ -845,20 +845,20 @@ struct RawGear {
 /// What a kind's normal item has at level 1.
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
-struct GearKind {
-    attack: u32,
-    defense: u32,
-    dodge: u32,
-    hp: u32,
-    magic_attack: u32,
-    magic_defense: u32,
+pub struct GearKind {
+    pub attack: u32,
+    pub defense: u32,
+    pub dodge: u32,
+    pub hp: u32,
+    pub magic_attack: u32,
+    pub magic_defense: u32,
     /// Cells away a melee blow hits; shots have their range in `items.toml`.
-    reach: Option<u32>,
-    edge: Option<Edge>,
+    pub reach: Option<u32>,
+    pub edge: Option<Edge>,
     #[serde(default)]
-    speed: u32,
+    pub speed: u32,
     /// Percent a blow strays either side of `attack`, if not `gear.toml`'s.
-    spread: Option<u32>,
+    pub spread: Option<u32>,
 }
 
 impl RawGear {
@@ -882,8 +882,12 @@ const GRADES: [(&str, u32); 5] = [
     ("_super", 6),
 ];
 
-/// Item types by key, and items by type.
-type ItemTables = (HashMap<String, u32>, HashMap<u32, Item>);
+/// Item types by key, items by type, and what each kind of gear starts from.
+type ItemTables = (
+    HashMap<String, u32>,
+    HashMap<u32, Item>,
+    HashMap<String, GearKind>,
+);
 
 fn load_items(
     lang: Lang,
@@ -892,7 +896,10 @@ fn load_items(
     text: &HashMap<String, String>,
 ) -> Result<ItemTables, String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
-    let gear: RawGear = parse("gear.toml")?;
+    let mut gear: RawGear = parse("gear.toml")?;
+    for kind in gear.kinds.values_mut() {
+        kind.spread.get_or_insert(gear.spread);
+    }
     let words = Words::load(lang, "items.toml")?;
     if let Some(kind) = gear
         .kinds
@@ -1033,7 +1040,7 @@ fn load_items(
             }
         }
     }
-    Ok((keys, types))
+    Ok((keys, types, gear.kinds))
 }
 
 /// A skill: its name, its tip and what it does at each level. Its art is still the client's,
@@ -1089,6 +1096,41 @@ pub struct Rank {
 impl Rank {
     pub fn weapon_share(&self) -> Option<u32> {
         self.power.checked_sub(30000)
+    }
+
+    /// The number that `{field}` of an `about` stands for.
+    pub fn says(&self, field: &str) -> String {
+        let share = i64::from(self.weapon_share().unwrap_or(0));
+        number(match field {
+            "mana" => self.mana.into(),
+            "power" => self.power.into(),
+            "share" => share,
+            "bonus" => share - 100,
+            "monsters" => self.on_monsters.unwrap_or(0).into(),
+            "close" => self.close_share.into(),
+            "distance" => self.distance.into(),
+            "range" => self.range.into(),
+            "percent" => self.percent.into(),
+            "secs" => self.step_secs.into(),
+            "times" => self.times.into(),
+            "cool" => return number(self.cooldown / 1000.0),
+            _ => 0,
+        })
+    }
+}
+
+impl Skill {
+    /// Its `about` with what `says` makes of each `{field}`.
+    pub fn about_with(&self, says: impl Fn(&str) -> String) -> String {
+        let mut out = String::new();
+        let mut rest = self.about.as_str();
+        while let Some((before, after)) = rest.split_once('{') {
+            out.push_str(before);
+            let (field, after) = after.split_once('}').unwrap_or((after, ""));
+            out.push_str(&says(field));
+            rest = after;
+        }
+        out + rest
     }
 }
 
@@ -1749,6 +1791,8 @@ pub struct Data {
     /// Every item key, a grade's (`_v2`, `_refined`, …) too, to its number.
     pub items: HashMap<String, u32>,
     item_types: HashMap<u32, Item>,
+    /// What a kind's normal item has at level 1, as `gear.toml` says.
+    pub gear: HashMap<String, GearKind>,
     pub skills: HashMap<String, Skill>,
     skill_by_kind: HashMap<u32, String>,
     classes: Vec<Class>,
@@ -2418,7 +2462,7 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
     }
 
-    let (items, item_types) = load_items(lang, map, &classes, &text)?;
+    let (items, item_types, gear) = load_items(lang, map, &classes, &text)?;
     let item = |file: &str, key: &str| {
         items
             .get(key)
@@ -2732,6 +2776,7 @@ fn load(lang: Lang) -> Result<Data, String> {
         npcs,
         items,
         item_types,
+        gear,
         skills,
         skill_by_kind,
         classes,

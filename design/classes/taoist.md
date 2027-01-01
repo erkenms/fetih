@@ -25,24 +25,13 @@ A wand gives a little less magic attack than a backsword, for its blows are hard
 
 ## Skills of both
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | Thunder | Strike an enemy up to 9-14 paces away. 135-171% of her magic attack, 280% of that against monsters, and one that dies by it gives back 10% of her mana. | 2-1.55 s |
-| W | Pervade | Strike all enemies within 5 paces of a spot. 220-260%, 170% of that against monsters. | 5-4 s |
-| E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
+<!-- skills thunder pervade invisibility -->
 
 Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.
 
 ## Fire
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way and leaves a flame on each. 175-215%. | 7-5 s |
-| E | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. 140-180%. | 16-11 s |
-| R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. 480-640%. | 80-60 s |
-| R | Volcano | Strike all enemies within 9 paces of you and leave a flame on each. 310-410%. | 80-60 s |
-| D | FireWall | Raise a wall of fire up to 8 paces away, 3-5 paces to each side, for 5 seconds. Each second it strikes all enemies in it and leaves its flame on each. 110-150%. | 12-9 s |
-| F | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. 270-350%. | 14-10 s |
+<!-- skills tornado flame_step heaven_blade volcano fire_wall fire_meteor -->
 
 **Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
 
@@ -55,13 +44,12 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 ## Water
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| W | HealingRain | Rain falls up to 9 paces away and lies there for 6 seconds, 5 paces each way. She and her teammates in it recover 39-67% each second. | 14-10 s |
-| E | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. 190-230%. She and the teammates it meets recover 125-245%. Its way stays wet for 6 seconds, 3 paces to each side. | 15-11 s |
-| R | Pray | Revives a fallen character within 12 paces. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves a quarter of the life. All see a green ring on who is so guarded. | 120-60 s |
-| D | Cure | Restores 350-590% to her or another character within 12 paces. | 18-12 s |
-| F | AzureShield | A shield on her or another character takes 310-550% for 5-9 seconds, and all ailments are washed off. She can cast it while stunned. | 20-14 s |
+<!-- skills healing_rain tide pray cure azure_shield -->
+
+**Details**
+
+- **Tide**: Its way is wet for 3 paces to each side.
+- **Pray**: All see a green ring on who is so guarded.
 
 **Water conducts.** Thunder on an enemy who stands in water of hers, or of her team's, leaps to all others who stand in such water within 10 paces, with 60% of its damage.
 

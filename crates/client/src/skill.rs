@@ -47,37 +47,6 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
     }
 }
 
-/// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 26] = [
-    (SKIPPING_BLADE, "data/main/skill12.dds"),
-    (SWALLOW_RETURN, "data/main/skill11.dds"),
-    (POUNCE, "data/main/skill13.dds"),
-    (BURIED_BLADE, "data/main/skill3.dds"),
-    (DEATH_BLOW, "data/main/skill33.dds"),
-    (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
-    (CHALLENGE, "data/main/magicskilltype12050.dds"),
-    (SHIELD_WALL, "data/main/magicskilltype11160.dds"),
-    (SNARE, "data/main/xpskilltype4.dds"),
-    (POWDER_KEG, "data/main/magicskilltype11130.dds"),
-    (RECALL, "data/main/magicskilltype11670.dds"),
-    (SHADOW_STEP, "data/main/magicskilltype11620.dds"),
-    (FLYING_KICK, "data/main/xpskilltype2.dds"),
-    (TUMBLE, "data/main/skill1280.dds"),
-    (FLAME_STEP, "data/main/skill10423.dds"),
-    (TIDE, "data/main/skill10422.dds"),
-    (EARTH_SPLITTER, "data/main/magicskilltype11990.dds"),
-    (FIRE_WALL, "data/main/skill9.dds"),
-    (ROAR, "data/main/xpskilltype1015.dds"),
-    (SUPERMAN, "data/main/skill26.dds"),
-    // Flying Moon, Arrow Rain and Volcano.
-    (1320, "data/main/magicskilltype11230.dds"),
-    (8030, "data/main/skill2.dds"),
-    (FLY, "data/main/skill24.dds"),
-    (PERVADE_ID, "data/main/skill20.dds"),
-    (1125, "data/main/skill22.dds"),
-    (INVISIBILITY, "data/main/skill27.dds"),
-];
-
 /// A level of a spell: its numbers, its art, and its tip.
 pub struct Rank {
     pub numbers: &'static data::Rank,
@@ -411,7 +380,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             Rank {
                 numbers,
                 art,
-                desc_ex: about(&skill.about, numbers),
+                desc_ex: skill.about_with(|field| numbers.says(field)),
             }
         });
         out.insert(
@@ -434,7 +403,7 @@ pub fn relang(magics: &mut HashMap<u32, Magic>) {
         magic.data = skill;
         for (rank, numbers) in magic.ranks.iter_mut().zip(&skill.ranks) {
             rank.numbers = numbers;
-            rank.desc_ex = about(&skill.about, numbers);
+            rank.desc_ex = skill.about_with(|field| numbers.says(field));
         }
     }
 }
@@ -444,43 +413,6 @@ pub fn relang(magics: &mut HashMap<u32, Magic>) {
 pub struct Skill {
     pub id: u32,
     pub level: usize,
-}
-
-/// A skill's `about` with a level's numbers in it.
-pub fn about(template: &str, rank: &data::Rank) -> String {
-    let share = rank.weapon_share().unwrap_or(0);
-    let mut out = String::new();
-    let mut rest = template;
-    while let Some(open) = rest.find('{') {
-        out.push_str(&rest[..open]);
-        let (field, after) = rest[open + 1..]
-            .split_once('}')
-            .unwrap_or((&rest[open + 1..], ""));
-        let n = match field {
-            "mana" => rank.mana as i64,
-            "power" => rank.power as i64,
-            "share" => share as i64,
-            "bonus" => share as i64 - 100,
-            "monsters" => rank.on_monsters.unwrap_or(0) as i64,
-            "close" => rank.close_share as i64,
-            "distance" => rank.distance as i64,
-            "range" => rank.range as i64,
-            "percent" => rank.percent as i64,
-            "secs" => rank.step_secs as i64,
-            "times" => rank.times as i64,
-            "cool" => {
-                let secs = rank.cooldown / 1000.0;
-                out.push_str(&data::number(secs));
-                rest = after;
-                continue;
-            }
-            _ => 0,
-        };
-        out.push_str(&data::number(n));
-        rest = after;
-    }
-    out.push_str(rest);
-    out
 }
 
 /// What a cast at this level takes that its `about` doesn't say: mana, and a wait if it is a

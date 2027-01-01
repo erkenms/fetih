@@ -1,6 +1,6 @@
 Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p CRATE`; each crate's `main.rs` lists its flags.
 
-**Design**: `design/README.md` holds the purpose, how each system and class works, and what waits. Read it before you change how the game plays, and change its pages in the same commit. Players read `game.md`, `classes/` and `systems/` as the website's guide: change their Turkish in `design/tr/` too, and list a new page in `crates/web/src/guide.rs`. When told only "iterate", do what its "Iterate" says.
+**Design**: `design/README.md` holds the purpose, how each system and class works, and what waits. Read it before you change how the game plays, and change its pages in the same commit. Players read `game.md`, `classes/` and `systems/` as the website's guide: change their Turkish in `design/tr/` too, and list a new page in `crates/web/src/guide.rs`. Items, skills, monsters, shops and NPCs are listed there from `data/` by `lists.rs`: never copy their numbers into a page. When told only "iterate", do what its "Iterate" says.
 
 ## Crates
 

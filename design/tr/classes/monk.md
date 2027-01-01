@@ -24,21 +24,20 @@ Tespih yalnızca yanındaki kareye ulaşır.
 
 ## Yetenekler
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | IşıyanAvuç | Tespihle: 6 adımlık bir hattaki tüm düşmanlara %140-200 hasar verir. | 4-3 sn |
-| W | Sükûnet | Seni ve 6 adım içindeki takımı zehirden, sersemlemeden ve diğer tüm dertlerden kurtarır, 3 saniye de uzak tutar. 3 adım içindeki düşmanlar %60-100 hasar alır ve geri savrulur. | 16-12 sn |
-| E | UçanTekme | En çok 8-10 adım uzaktaki bir hedefe sıçrar. Düşman %120-180 hasar alır ve en çok 5 adım uçar; dost, 4 saniye boyunca rahibin saldırısının %45-145'ini emen bir kalkan alır. | 10-6 sn |
-| R | HafızaKaybı | 12-16 saniye boyunca daha hızlı hareket eder ve vurursun, darbelerin %130-170 hasar verir. Bittiğinde ya da yeniden kullandığında 5 adım içindeki tüm düşmanlar %100 hasar alır; bir düşmana vurduğun her sefer için %10 fazlası, en çok 20 kez. | 110-80 sn |
-| D | SakatlayanAvuç | İki tespihle: en çok 10 adım uzaktaki bir düşmanı %100-160 hasarla yanına çeker ve 1 saniye sersemletir. | 15-11 sn |
-| F | KasırgaTekme | Tespihle: 5 adım içindeki tüm düşmanları %100-160 hasarla havaya tekmeler. | 12-9 sn |
+<!-- skills radiant_palm serenity flying_kick oblivion crippling_palm whirlwind_kick -->
+
+**Ayrıntılar**
+
+- **UçanTekme**: Tekme yiyen düşman en çok 5 adım uçar.
+- **RuhKapanı**: Diğerleri dirilmek için 23 saniye bekler. Ondan önce kimse onu Dua ile diriltemez. Arenada geçmez.
+- **ÜçlüSaldırı**: Üçüncü vuruştan önce ayrılamaz.
 
 **Kendiliğinden**
 
+<!-- skills soul_shackle triple_attack -->
+
 - **Bedenler bedenlere çarpar.** Tekmelediği ya da çektiği bir düşman yolda başkalarına çarpınca, tekmelenmişse duvara çarpınca da, o darbenin %60'ını yeniden alır. Çarptıkları da o kadar alır ve bir saniye yerde kalır. Tekmelenen beden, tekmenin 60 derecesi ve 6 adım içinde arkasındaki en yakın düşmanı kendiliğinden bulur. Uçan bir okçuya çarpmaz.
 - **Havada.** Az önce savurduğu bir düşmana en geç 1,2 saniye içinde vurduğu sonraki darbe canavara üçte bir, oyuncuya beşte dört daha fazla hasar verir.
-- **RuhKapanı**: Devirdiği bir oyuncu 26-42 saniye kalkamaz (diğerleri 23 saniye bekler) ve öncesinde kimse onu duayla diriltemez. Arenada geçerli değildir.
-- **ÜçlüSaldırı**: Tespihle: her üçüncü düz vuruş art arda 3 kez vurur. Üçüncüden önce ayrılamaz.
 
 ## Hedef
 

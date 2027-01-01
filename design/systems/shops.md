@@ -46,16 +46,7 @@ Who buys every piece as it comes spends a quarter (taoist) to two fifths (archer
 
 A potion that heals a whole life costs about what one kill of that level pays.
 
-| Potion | Heals | Costs |
-|---|---:|---:|
-| Stancher | 100 | 10 |
-| Resolutive | 200 | 20 |
-| Painkiller | 350 | 35 |
-| Amrita | 500 | 50 |
-| Panacea | 700 | 70 |
-| Ginseng | 900 | 90 |
-| Vanilla | 1,200 | 115 |
-| LifePotion | 2,500 | 170 |
+<!-- kind potion -->
 
 ## Everything else
 

@@ -27,18 +27,16 @@ Erimi içindeyken düz vuruşları flöreyledir ve bir adım ötesindeki düşma
 
 ## Yetenekler
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | KartalGözü | Flöre ya da tabancayla: 2 adım içindeki düşmana flöreyi saplar ya da uzaktan tabancayla ateş eder, %150-230 hasar. | 5-4 sn |
-| W | FırtınaBombası | Bir noktanın 5 adım çevresindeki 3 düşmana %90-150 hasar verir ve onları 6 adım geriye, 10 adım içlerinde BarutFıçısı duruyorsa ona doğru savurur. | 12-9 sn |
-| E | KılıçFırtınası | Flöreyle: en çok 14 adım atılır ve yolundaki tüm düşmanlara %120-180 hasar verir. KartalGözü yeniden hazır olur. | 11-8 sn |
-| R | TopYağmuru | Flöreyle: toplar bir noktanın 5 adım çevresindeki tüm düşmanlara %280-440 hasar verir. | 80-60 sn |
-| D | Karasakal'ınÖfkesi | Tabancayla: bir atış en çok 3-5 düşman arasında seker, her birine %220-340 hasar. | 70-50 sn |
-| F | BarutFıçısı | Yeni bir fıçı koymak öncekini kaldırmaz. Düşmanın üç düz vuruşu bir fıçıyı patlatmadan kırar. Fıçı sıyrılamaz ve sahibinin dokunulmazlığını paylaşmaz. Her biri, sahibi ona ateş ettiğinde ya da 25 saniyelik fitili bittiğinde patlar. 4 adım içindeki tüm düşmanlara %220-300 hasar verir, onları geri savurur ve patlamanın dokunduğu fıçıları çeyrek saniye sonra ateşler. Bir zincir her düşmanı bir kez vurur. Ardından KartalGözü yeniden hazır olur. | 8-6 sn |
+<!-- skills eagle_eye gale_bomb blade_tempest cannon_barrage blackbeards_rage powder_keg -->
+
+**Ayrıntılar**
+
+- **BarutFıçısı**: Yeni bir fıçı öncekini kaldırmaz. Düşmanların kırdığı fıçı patlamaz. Fıçı sıyrılamaz ve sahibinin dokunulmazlığını paylaşmaz. Yanındaki fıçıyı çeyrek saniye sonra ateşler; bir zincir her düşmana bir kez vurur.
+- **Fırtına**: Üçüncü vuruştan önce ayrılamaz.
 
 **Kendiliğinden**
 
-- **Fırtına**: Flöreyle: her üçüncü düz vuruş art arda 3 kez vurur. Üçüncüden önce ayrılamaz.
+<!-- skills windstorm -->
 
 ## Hedef
 

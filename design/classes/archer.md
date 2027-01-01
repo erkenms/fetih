@@ -23,25 +23,13 @@ The quiver counts every arrow the bow can use, spare bundles in the bag too.
 
 ## Skills
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | RapidFire | With a bow: shoot an enemy several times for 190-310% damage in all. | 4.5-3.5 s |
-| Q | MortalWound | With a knife: throw several knives at an enemy for 150-230% damage to a monster and 95-155% to a player. | 3.5-2.5 s |
-| W | ScatterFire | With a bow: shoot all enemies in front of you for 110-190% damage. | 8-6 s |
-| W | BlisteringWave | With a knife: throw a fan of burning knives that strike each enemy they touch for 120-180% damage to monsters and 90-130% to players. | 8-6 s |
-| E | StarArrow | With a bow: shoot an enemy for 120-180% damage and knock it back; on foot, you also spring back. | 13-9 s |
-| E | Tumble | With a throwing knife: roll up to 6 paces, then throw a knife at each of the 3 nearest enemies within 8 paces for 90-130% damage. | 12-8 s |
-| R | ArrowRain | With a bow: arrows rain on all enemies within 9 paces for 280-440% damage. | 80-60 s |
-| R | BladeFlurry | With a knife: for 10 seconds you move faster and blades fly out in all directions, for 240-360% damage to monsters and 50% to players. | 80-60 s |
-| D | Snare | With a bow: sets a trap that enemies do not see, for 30 seconds. It holds the first to step on it for 2 seconds and deals 120-200% damage. You can have 2. | 14-10 s |
-| D | Recall | With a throwing knife: your last 6 thrown knives stay on the ground for 6 seconds. Call them back: each cuts the enemies on its way for 60-100% damage, one already cut for a third of that. | 12-8 s |
-| F | Fly | With a bow: fly for 6-10 seconds without jumping. Plain blows can't reach you; arrows, knives, spells and marked blows can. | 45-35 s |
-| F | DaggerStorm | With a knife: daggers rain on a spot for 4 seconds and strike all enemies within 4 paces for 60-100% damage to monsters and 40-60% to players each time, leaving two knives in its middle. | 16-12 s |
+<!-- skills rapid_fire mortal_wound scatter blistering_wave star_arrow tumble arrow_rain blade_flurry snare recall fly dagger_storm -->
 
 **By themselves**
 
+<!-- skills kinetic_spark -->
+
 - With a bow, the arrows decide: poisonous ones poison (`../systems/gear.md`).
-- **KineticSpark**: With a knife: your blows have a 15-35% chance to leap to 4-6 more enemies, 20% weaker each time.
 
 ## Want
 

@@ -46,16 +46,7 @@ Her parçayı çıktıkça alan, tüm gümüşünün dörtte biri (taoist) ile b
 
 Bütün bir canı dolduran iksir, o seviyede yaklaşık bir öldürmenin getirdiği kadar tutar.
 
-| İksir | İyileştirir | Fiyat |
-|---|---:|---:|
-| Dindirici | 100 | 10 |
-| Derman | 200 | 20 |
-| AğrıKesici | 350 | 35 |
-| Nektar | 500 | 50 |
-| BinDerdeDeva | 700 | 70 |
-| Ginseng | 900 | 90 |
-| Vanilya | 1.200 | 115 |
-| Abıhayat | 2.500 | 170 |
+<!-- kind potion -->
 
 ## Geri kalan her şey
 

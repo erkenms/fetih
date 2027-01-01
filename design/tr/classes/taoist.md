@@ -25,24 +25,13 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 ## İkisinin de yetenekleri
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | Yıldırım | En çok 9-14 adım uzaktaki bir düşmana vurur. Büyü saldırısının %135-171'i, canavarlara bunun %280'i; bununla ölen canavar manasının %10'unu geri verir. | 2-1,55 sn |
-| W | Yayılım | Bir noktanın 5 adım çevresindeki tüm düşmanlara vurur. %220-260, canavarlara bunun %170'i. | 5-4 sn |
-| E | Görünmezlik | Düşmanlar 3-7 saniye seni göremez ve sana vuramaz. Saldırmak ya da büyü yapmak bunu bitirir. | 25-19 sn |
+<!-- skills thunder pervade invisibility -->
 
 İki yol da Yayılım ile Görünmezlik'i geride bırakır: terfide puanları hemen geri gelir.
 
 ## Ateş
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| W | Hortum | 10-14 adım ileri bir hortum gönderir: yolundaki tüm düşmanlara vurur ve her birinde bir alev bırakır. %175-215. | 7-5 sn |
-| E | AlevAdımı | Kaybolur ve en çok 8 adım ötede belirirsin. Durduğun yer 3 saniye yanar, her saniye 3 adım içindeki tüm düşmanlara vurur ve her birinde alevini bırakır. %140-180. | 16-11 sn |
-| R | CennetKılıcı | Işıktan bir kılıç en çok 10-15 adım uzaktaki bir düşmana vurur ve üstündeki alevlerini yutar. %480-640. | 80-60 sn |
-| R | Volkan | 9 adım içindeki tüm düşmanlara vurur ve her birinde bir alev bırakır. %310-410. | 80-60 sn |
-| D | AteşDuvarı | En çok 8 adım ötede, iki yana 3-5 adım uzanan, 5 saniyelik bir ateş duvarı kurar. Her saniye içindeki tüm düşmanlara vurur ve her birinde alevini bırakır. %110-150. | 12-9 sn |
-| F | AteşMeteoru | En çok 10-14 adım uzaktaki bir düşmana bir meteor düşer ve üstündeki alevlerini yutar. %270-350. | 14-10 sn |
+<!-- skills tornado flame_step heaven_blade volcano fire_wall fire_meteor -->
 
 **Alevler.** Alev bırakan bir büyü hasarının yarısını hemen verir. Alev ise 6 saniye boyunca her saniye büyünün tüm hasarının onda birini verir.
 
@@ -55,13 +44,12 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 ## Su
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| W | ŞifaYağmuru | En çok 9 adım uzağa yağmur yağar ve orada, her yöne 5 adım, 6 saniye kalır. İçindeki kendisi ve takım arkadaşları her saniye %39-67 can kazanır. | 14-10 sn |
-| E | Gelgit | En çok 8 adım bir dalganın üstünde gider. Yolundaki tüm düşmanlara vurur ve onları sürükler. %190-230. Kendisi ve rastladığı takım arkadaşları %125-245 can kazanır. Geçtiği yol, iki yana 3 adım, 6 saniye ıslak kalır. | 15-11 sn |
-| R | Dua | 12 adım içindeki düşmüş bir karakteri diriltir. Hâlâ ayakta olan birinde, kendisi dahil, 8 saniye bekler: öldürecek darbe canın dörtte birini bırakır. Böyle korunanın üstündeki yeşil halkayı herkes görür. | 120-60 sn |
-| D | Şifa | Kendisine ya da 12 adım içindeki başka bir karaktere %350-590 can verir. | 18-12 sn |
-| F | GökmavisiKalkan | Kendisindeki ya da başka bir karakterdeki kalkan 5-9 saniye boyunca %310-550 hasar emer ve tüm dertler silinir. Sersemlemişken de yapılabilir. | 20-14 sn |
+<!-- skills healing_rain tide pray cure azure_shield -->
+
+**Ayrıntılar**
+
+- **Gelgit**: Yolu iki yana 3 adım ıslaktır.
+- **Dua**: Böyle korunanın üstündeki yeşil halkayı herkes görür.
 
 **Su iletir.** Onun ya da takımının suyunda duran bir düşmana atılan Yıldırım, 10 adım içinde böyle bir suda duran diğer hepsine hasarının %60'ıyla sıçrar.
 

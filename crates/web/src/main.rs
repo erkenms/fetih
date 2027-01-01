@@ -1,6 +1,7 @@
 mod characters;
 mod files;
 mod guide;
+mod lists;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
@@ -105,7 +106,7 @@ fn main() -> Result<()> {
     }
     site.files = files::Files::open(&site.root, &sheet);
     site.words = read_words(&site.root)?;
-    site.guide = read_guide(&site.root)?;
+    site.guide = read_guide(&site.root, &site.words)?;
     store::open(&site.db)?;
 
     // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
@@ -162,8 +163,8 @@ fn read_words(root: &Path) -> Result<[Words; 2]> {
 }
 
 /// The guide in each language, of `design/` beside the website's folder.
-fn read_guide(root: &Path) -> Result<[guide::Guide; 2]> {
-    let read = |lang| guide::Guide::read(&root.join("../design"), lang);
+fn read_guide(root: &Path, words: &[Words; 2]) -> Result<[guide::Guide; 2]> {
+    let read = |lang| guide::Guide::read(&root.join("../design"), lang, &words[lang as usize]);
     Ok([read(Lang::En)?, read(Lang::Tr)?])
 }
 
@@ -509,10 +510,12 @@ impl Site {
 
     /// The stylesheet, script, text or art at `path`, if it is one.
     fn file(&self, req: &Request, path: &str) -> Result<Option<Reply>> {
-        if let Some(face) = path.strip_prefix("/portrait/") {
-            let id = face.strip_suffix(".png").and_then(|id| id.parse().ok());
-            let face = id.and_then(|id| self.files.portrait(id));
-            return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
+        if ["/portrait/", "/item/", "/skill/"]
+            .iter()
+            .any(|p| path.starts_with(p))
+        {
+            let picture = self.files.picture(&path[1..]);
+            return Ok(Some(picture.unwrap_or_else(|| text(404, ""))));
         }
         if let Some(path) = path.strip_prefix("/game/") {
             let Some(compress) = gzip(req) else {
@@ -549,6 +552,13 @@ impl Site {
             return Ok(None);
         };
         Ok(Some(match std::fs::read(file) {
+            Ok(mut bytes) if name == "sitemap.txt" => {
+                for page in self.guide[0].addresses() {
+                    let url = format!("https://fetihoyun.com/guide/{page}");
+                    bytes.extend_from_slice(format!("{url}\n{url}?lang=tr\n").as_bytes());
+                }
+                Response::from_data(bytes).with_header(header("Content-Type", mime))
+            }
             Ok(bytes) => Response::from_data(bytes).with_header(header("Content-Type", mime)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => text(404, ""),
             Err(e) => return Err(e.into()),
@@ -771,7 +781,7 @@ impl Site {
             .then(|| characters::rankings(data::of(lang), query, |tower| self.ranked(c, tower)))
             .transpose()?;
         let mut env = Environment::new();
-        env.set_undefined_behavior(UndefinedBehavior::Strict);
+        env.set_undefined_behavior(UndefinedBehavior::SemiStrict);
         env.add_template_owned(
             "index.html",
             std::fs::read_to_string(self.root.join("index.html"))?,
@@ -859,7 +869,8 @@ mod tests {
                 site: Site {
                     root: ROOT.into(),
                     words: read_words(Path::new(ROOT)).unwrap(),
-                    guide: read_guide(Path::new(ROOT)).unwrap(),
+                    guide: read_guide(Path::new(ROOT), &read_words(Path::new(ROOT)).unwrap())
+                        .unwrap(),
                     db,
                     files: files::Files::default(),
                     tries: Mutex::default(),

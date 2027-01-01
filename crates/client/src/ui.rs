@@ -2980,19 +2980,10 @@ impl Ui {
             .or_else(|| self.pictures.first(section))
     }
 
-    /// Worn items have an icon per body: 3 in front for this one; steeds use `item300000<coat>`.
     fn icon(&self, id: u32) -> Option<&str> {
-        if rules::gear::is_steed(id) {
-            return self
-                .icons
-                .first(&format!("item{}", 30_000_000 + rules::gear::steed_coat(id)))
-                .or_else(|| self.icons.first("item300000"))
-                .or_else(|| self.icons.first("itemdefault"));
-        }
-        self.icons
-            .first(&format!("item{id}"))
-            .or_else(|| self.icons.first(&format!("item{}", 3_000_000 + id)))
-            .or_else(|| self.icons.first("itemdefault"))
+        rules::gear::icons(id)
+            .iter()
+            .find_map(|section| self.icons.first(section))
     }
 
     /// Draws a picture; nothing while it loads.

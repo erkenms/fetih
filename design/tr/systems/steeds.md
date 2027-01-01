@@ -47,6 +47,12 @@ Haydutlar ve atlar için tek bir ip: sınıf, seviye ve silah hiç önemli deği
 
 Betikle oynanan karakterler onu 7-15 saniyede yakaladı; 139. seviye bir truvan da 15. seviye bir okçu da.
 
+## Eyerdeki yetenekler
+
+Her karakterde baştan beri vardır.
+
+<!-- skills riding spook warcry -->
+
 ## Kırbaç
 
 30\. seviyeden itibaren İkiz Şehir'in BinekEğitimcisi, kırbacı olmayan bir karakteri Rüzgâr Ovası'nda kaçan beş atın peşine gönderir. Normal, bağlı bir kırbaç verir. EjderTopları onu iyileştirir (`gear.md`). Hiçbir mağaza satmaz.

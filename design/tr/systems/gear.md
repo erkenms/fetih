@@ -25,41 +25,9 @@ Nereden gelir: `shops.md` ve `loot.md`. Her sınıf ne giyer: `../classes/README
 
 ## 1. seviyedeki sayılar
 
-| Silah | Saldırı | Oynama | Erim | Ayrıca |
-|---|---:|---:|---:|---|
-| Pala | 27 | %20 | 2 | |
-| Kılıç | 27 | %20 | 2 | |
-| Flöre | 27 | %20 | 3 | |
-| Katana | 27 | %25 | 2 | |
-| Kanca | 24 | %25 | 2 | Kanama |
-| Kamçı | 28 | %20 | 2 | Yavaşlatma |
-| Gürz | 24 | %50 | 2 | Süpürme |
-| Balta | 24 | %50 | 2 | Zırh kırma |
-| Tokmak | 28 | %50 | 2 | Yavaşlatma |
-| Kral asası | 27 | %50 | 2 | Derin yara |
-| Hançer | 24 | %10 | 2 | Arkadan vurma |
-| Ninja katanası | 21 | %50 | 2 | |
-| Tespih | 26 | %20 | 1 | |
-| Meç | 14 | %15 | 2 | 32 büyü saldırısı |
-| Kazıklı kılıç (çift elli) | 40 | %25 | 3 | |
-| Teber (çift elli) | 36 | %25 | 3 | Kanama |
-| Mızrak (çift elli) | 36 | %25 | 3 | Delme |
-| Uzun balta (çift elli) | 36 | %60 | 3 | Zırh kırma |
-| Uzun tokmak (çift elli) | 36 | %60 | 3 | Süpürme |
-| Asa (çift elli) | 38 | %25 | 3 | 26 büyü saldırısı, büyü kırma |
-| Tırpan (çift elli) | 38 | %40 | 4 | 15 can |
-| Yay | 28 | %10 | uzak | |
-| Tabanca | 22 | %25 | uzak | 15 can |
-| Fırlatma bıçağı | 22 | %10 | uzak | 15 can |
+<!-- gear blade sword rapier katana ninja_weapon hook whip club axe hammer scepter dagger prayer_beads backsword glaive halbert spear poleaxe long_hammer wand scythe bow pistol throwing_knife -->
 
-| Diğer parçalar | Savunma | Büyü savunması | Ayrıca |
-|---|---:|---:|---|
-| Kalkan | 6 | 3 | 20 can |
-| Kolye | 3 | 1 | |
-| Küpe | 2 | 2 | 8 büyü saldırısı |
-| Yüzük, ağır yüzük | | | 3 ya da 4 saldırı |
-| Bilezik, taoist çantası | | | 4 büyü saldırısı |
-| Bot | | | %4 sıyrılma |
+<!-- gear trojan_armor warrior_armor archer_coat ninja_vest monk_frock pirate_armor taoist_robe trojan_coronet warrior_helmet archer_hat plume ninja_hood ninja_veil monk_headband headband pirate_headgear pirate_hood taoist_cap shield necklace taoist_bag earring ring heavy_ring bracelet boots -->
 
 ## Bir silah kendiliğinden ne yapar
 
@@ -84,12 +52,7 @@ Nereden gelir: `shops.md` ve `loot.md`. Her sınıf ne giyer: `../classes/README
 
 **Zehirli oklar** vurduğunu zehirler: 2 saniyede bir, kalan HP'nin %2'si.
 
-| Ok | Seviye | Kaç kez | Fiyat |
-|---|---:|---:|---:|
-| Zehirli | 81 | 3 | 1.000 |
-| Zalim | 94 | 4 | 1.500 |
-| İzci | 102 | 5 | 2.000 |
-| Ölümcül | 114 | 6 | 2.500 |
+<!-- kind arrow -->
 
 ## Demirci ocağı
 

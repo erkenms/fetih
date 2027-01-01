@@ -39,6 +39,8 @@ Donated silver gives a title and a badge, no power.
 | Talk | Nearby, team, whisper, world, broadcast; ghosts among themselves |
 | Lucky Time | Who prays, or stands within 3 cells of one, gathers up to 2 hours: a 5% chance to double a blow or avoid one |
 
+<!-- skills bless -->
+
 **No guilds.** The owner took them out: more drama than play. Do not bring them back. Two sides may come instead (`sides.md`).
 
 ## Want

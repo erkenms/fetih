@@ -21,33 +21,22 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 
 ## Skills
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | FastBlade | With a blade: strike all enemies in a line of 6-10 paces for 150-210% damage. | 4-3 s |
-| Q | ScentSword | With a sword: strike all enemies in a line of 6-10 paces for 150-210% damage. | 4-3 s |
-| Q | FatalCross | While SuperCyclone lasts: throw a Cross Saber that flies out and comes back to you. It strikes each enemy it touches for 160-240% damage, both ways. | 3.5-2.5 s |
-| W | DeathBlow | Leap up to 5-7 paces onto an enemy for 120-180% damage, up to twice that the less HP it has left. If it dies, DeathBlow is ready again. | 10-8 s |
-| E | DragonWhirl | Lunge up to 12 paces through your enemies, then spin. The lunge and each turn strike for 40-60% damage; the turns reach all enemies within 3-5 paces of you, wherever you walk. | 13-9 s |
-| R | SuperCyclone | For 30 seconds your weapons become Cross Sabers: you move and strike faster, for 120-140% damage. FatalCross, TwilightDance and MortalStrike come with it, at its level. | 120-90 s |
-| D | Hercules | Spin and strike all enemies within 3-6 paces for 160-240% damage. | 11-8 s |
-| D | TwilightDance | While SuperCyclone lasts: send 3 waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you. | 9-7 s |
-| F | BloodDebt | For 4 seconds you remember the HP you lose. Then you strike all enemies within 5 paces for 100% damage plus 50-90% of that HP, and recover 20% of it for each enemy struck, up to 50-90%. | 18-14 s |
+<!-- skills fast_blade scent_sword fatal_cross death_blow dragon_whirl super_dragon_whirl super_cyclone hercules twilight_dance blood_debt -->
 
 **By themselves**
 
-- **BreathFocus**: A skill that misses has a 50-70% chance to give back half its mana.
-- **MortalStrike**: While SuperCyclone lasts, your blows have a 25-45% chance to strike all enemies in front of you for 200-300% damage.
+<!-- skills breath_focus mortal_strike -->
 
 ## Daggers
 
 **Whose back do you see?** A form of his own, not a class: with daggers in hand he has these four, and Hercules and BloodDebt stay. Every number is a first guess.
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | SkippingBlade | Throw the dagger in hand at an enemy up to 9 paces away for 120-180% damage. It skips to 2 more enemies near it, then falls 4 paces behind the last one and lies there for 6 seconds. | 11-7 s |
-| W | SwallowReturn | Toss the dagger in hand up and run 50-90% faster, less and less for a second. After 1 second it falls where you stood, and 6 seconds after the cast it is back in hand. | 16-12 s |
-| E | Pounce | Spring up to 12 paces to an enemy's back and strike once as you land, or to where you point in the ring of a dagger of yours. | 14-10 s |
-| R | BuriedBlade | Dash as a shadow up to 12 paces to an enemy's back and leave a magic dagger in it for 40-60% damage. For 8 seconds its life drains steadily, by as much each second, and it heals 50% less. | 80-60 s |
+<!-- skills skipping_blade swallow_return pounce buried_blade -->
+
+**Details**
+
+- **SkippingBlade**: It falls 4 paces behind the last enemy.
+- **SwallowReturn**: The dagger falls after 1 second and is back in hand 6 seconds after the cast.
 
 - He takes up a dagger on the ground when he comes within 2 paces of it: on foot, by a jump or by Pounce. Pounce also catches each dagger whose ring he flies over, and he turns as he flies on. One still in the air he cannot take, but he can leap so that he lands as it does.
 - SkippingBlade and SwallowReturn throw the true daggers. The right hand's goes first and the left one's comes over to it; with both out he has only his fists. The first one back goes to the right hand. What he wears does not change, and he cannot change weapons meanwhile.

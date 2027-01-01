@@ -12,15 +12,22 @@ use flate2::Compression;
 use flate2::write::GzEncoder;
 use tiny_http::Response;
 use tq::Vfs;
+use tq::map::AniTable;
 
 use crate::{Reply, header};
 
 /// Bytes of packed files kept to send again.
 const KEPT: usize = 32 << 20;
 
+/// How wide a skill's own part of its picture is.
+const SKILL: u32 = 50;
+
 #[derive(Default)]
 pub struct Files {
     pack: Vfs,
+    /// `ItemMinIcon.Ani` and what the skills are drawn with.
+    items: AniTable,
+    skills: AniTable,
     sheet: PathBuf,
     /// The files packed last. Locked while one is packed, so that many asked for at once leave a
     /// processor and the memory free.
@@ -50,8 +57,14 @@ impl Files {
             changed.ok().hash(&mut all);
         }
         hash_files(&dir.join("files"), &mut all);
+        let read = |file| pack.read(file).unwrap_or_default();
+        let items = AniTable::parse(&read("ani/ItemMinIcon.Ani"));
+        let skills = ["ani/Control1.Ani", "ani/Control.Ani", "ani/Magic.Ani"].map(read);
+        let skills = AniTable::parse_many(&skills.each_ref().map(Vec::as_slice));
         Self {
             pack,
+            items,
+            skills,
             sheet: sheet.to_owned(),
             packed: Mutex::default(),
             version: format!("{:016x}", all.finish()),
@@ -127,10 +140,25 @@ impl Files {
         Some(small)
     }
 
-    /// The picture of face `id`, if there is one.
-    pub fn portrait(&self, id: u16) -> Option<Reply> {
-        let img = self.pack.picture(&format!("data/playerface/{id}.dds"))?;
-        let img = image::RgbaImage::from_raw(img.width, img.height, img.pixels)?;
+    /// The picture that `name` is the address of: a face's, an item's or a skill's, by its number.
+    pub fn picture(&self, name: &str) -> Option<Reply> {
+        let (kind, id) = name.strip_suffix(".png")?.split_once('/')?;
+        let id: u32 = id.parse().ok()?;
+        let path = match kind {
+            "portrait" => format!("data/playerface/{id}.dds"),
+            "item" => {
+                let icons = rules::gear::icons(id);
+                icons.iter().find_map(|i| self.items.first(i))?.to_owned()
+            }
+            "skill" => self.skill(id)?.to_owned(),
+            _ => return None,
+        };
+        let img = self.pack.picture(&path)?;
+        let mut img = image::RgbaImage::from_raw(img.width, img.height, img.pixels)?;
+        if kind == "skill" {
+            let side = SKILL.min(img.width());
+            img = image::imageops::crop_imm(&img, 0, 0, side, side).to_image();
+        }
         let mut png = Cursor::new(Vec::new());
         img.write_to(&mut png, image::ImageFormat::Png).ok()?;
         Some(
@@ -138,6 +166,18 @@ impl Files {
                 .with_header(header("Content-Type", "image/png"))
                 .with_header(header("Cache-Control", "public, max-age=3600")),
         )
+    }
+
+    /// The path of a skill's picture, as the client chooses it.
+    fn skill(&self, id: u32) -> Option<&str> {
+        let id = rules::skill::base(id);
+        if let Some((_, path)) = rules::skill::PICTURES.iter().find(|p| p.0 == id) {
+            return Some(path);
+        }
+        let plain = self.skills.first(&format!("magicskilltype{id}"));
+        plain
+            .filter(|path| !path.to_lowercase().ends_with("relive01.dds"))
+            .or_else(|| self.skills.first(&format!("xpskilltype{id}")))
     }
 }
 

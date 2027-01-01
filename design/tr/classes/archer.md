@@ -23,25 +23,13 @@ Sadak, yayın kullanabileceği her oku sayar; çantadaki yedek desteler de dahil
 
 ## Yetenekler
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | SeriAtış | Yayla: bir düşmana art arda ok atar, toplam %190-310 hasar. | 4,5-3,5 sn |
-| Q | ÖlümcülYara | Bıçakla: bir düşmana birkaç bıçak fırlatır; canavara %150-230, oyuncuya %95-155 hasar. | 3,5-2,5 sn |
-| W | ÇokluAtış | Yayla: önündeki tüm düşmanları %110-190 hasarla vurur. | 8-6 sn |
-| W | KavurucuDalga | Bıçakla: yelpaze gibi açılan yanan bıçaklar fırlatır; dokundukları her düşmana, canavarsa %120-180, oyuncuysa %90-130 hasar verirler. | 8-6 sn |
-| E | YıldızOk | Yayla: bir düşmana %120-180 hasar verip geri iter; yayaysan sen de geriye sıçrarsın. | 13-9 sn |
-| E | Takla | Fırlatma bıçağıyla: en çok 6 adım yuvarlanır, sonra 8 adım içindeki en yakın 3 düşmanın her birine %90-130 hasarla bir bıçak fırlatır. | 12-8 sn |
-| R | OkYağmuru | Yayla: 9 adım içindeki tüm düşmanların üstüne %280-440 hasarla ok yağar. | 80-60 sn |
-| R | BıçakSağanağı | Bıçakla: 10 saniye boyunca daha hızlı hareket edersin ve her yöne bıçaklar uçar; canavarlara %240-360, oyunculara %50 hasar. | 80-60 sn |
-| D | Kapan | Yayla: düşmanların görmediği, 30 saniyelik bir tuzak kurar. Üstüne ilk basanı 2 saniye tutar ve %120-200 hasar verir. Aynı anda 2 tane olabilir. | 14-10 sn |
-| D | GeriÇağır | Fırlatma bıçağıyla: fırlattığın son 6 bıçak 6 saniye yerde kalır. Onları geri çağır: her biri yolundaki düşmanları %60-100 hasarla keser; zaten kesilmiş olana bunun üçte biri. | 12-8 sn |
-| F | Uç | Yayla: 6-10 saniye zıplamadan uçarsın. Düz vuruşlar sana ulaşamaz; oklar, bıçaklar, büyüler ve işaretli darbeler ulaşır. | 45-35 sn |
-| F | HançerFırtınası | Bıçakla: bir noktaya 4 saniye boyunca hançer yağar; her seferinde 4 adım içindeki tüm düşmanlara, canavarsa %60-100, oyuncuysa %40-60 hasar verir ve ortasında iki bıçak bırakır. | 16-12 sn |
+<!-- skills rapid_fire mortal_wound scatter blistering_wave star_arrow tumble arrow_rain blade_flurry snare recall fly dagger_storm -->
 
 **Kendiliğinden**
 
+<!-- skills kinetic_spark -->
+
 - Yayda sonucu oklar belirler: zehirli olanlar zehirler (`../systems/gear.md`).
-- **KinetikKıvılcım**: Bıçakla: darbelerin %15-35 ihtimalle 4-6 düşmana daha sıçrar, her seferinde %20 zayıflayarak.
 
 ## Hedef
 

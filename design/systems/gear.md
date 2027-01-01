@@ -25,41 +25,9 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 ## Numbers at level 1
 
-| Weapon | Attack | Uneven by | Reach | Also |
-|---|---:|---:|---:|---|
-| Blade | 27 | 20% | 2 | |
-| Sword | 27 | 20% | 2 | |
-| Rapier | 27 | 20% | 3 | |
-| Katana | 27 | 25% | 2 | |
-| Hook | 24 | 25% | 2 | Bleeding |
-| Whip | 28 | 20% | 2 | Slow |
-| Club | 24 | 50% | 2 | Sweep |
-| Axe | 24 | 50% | 2 | Armor break |
-| Hammer | 28 | 50% | 2 | Slow |
-| Scepter | 27 | 50% | 2 | Deep wound |
-| Dagger | 24 | 10% | 2 | Backstab |
-| Ninja's katana | 21 | 50% | 2 | |
-| Prayer beads | 26 | 20% | 1 | |
-| Backsword | 14 | 15% | 2 | 32 magic attack |
-| Glaive (two hands) | 40 | 25% | 3 | |
-| Halbert (two hands) | 36 | 25% | 3 | Bleeding |
-| Spear (two hands) | 36 | 25% | 3 | Pierce |
-| Poleaxe (two hands) | 36 | 60% | 3 | Armor break |
-| Long hammer (two hands) | 36 | 60% | 3 | Sweep |
-| Wand (two hands) | 38 | 25% | 3 | 26 magic attack, magic break |
-| Scythe (two hands) | 38 | 40% | 4 | 15 life |
-| Bow | 28 | 10% | far | |
-| Pistol | 22 | 25% | far | 15 life |
-| Throwing knife | 22 | 10% | far | 15 life |
+<!-- gear blade sword rapier katana ninja_weapon hook whip club axe hammer scepter dagger prayer_beads backsword glaive halbert spear poleaxe long_hammer wand scythe bow pistol throwing_knife -->
 
-| Other pieces | Defense | Magic defense | Also |
-|---|---:|---:|---|
-| Shield | 6 | 3 | 20 life |
-| Necklace | 3 | 1 | |
-| Earring | 2 | 2 | 8 magic attack |
-| Ring, heavy ring | | | 3 or 4 attack |
-| Bracelet, taoist's bag | | | 4 magic attack |
-| Boots | | | 4% dodge |
+<!-- gear trojan_armor warrior_armor archer_coat ninja_vest monk_frock pirate_armor taoist_robe trojan_coronet warrior_helmet archer_hat plume ninja_hood ninja_veil monk_headband headband pirate_headgear pirate_hood taoist_cap shield necklace taoist_bag earring ring heavy_ring bracelet boots -->
 
 ## What a weapon does by itself
 
@@ -84,12 +52,7 @@ Example: a super blade of level 100 at +12 has 27 x 1.99 x 1.20 x 1.36 = 88 atta
 
 **Poisonous arrows** poison whom they hit: 2% of the HP left, every 2 seconds.
 
-| Arrow | Level | Bites | Price |
-|---|---:|---:|---:|
-| Poisonous | 81 | 3 | 1,000 |
-| Cruel | 94 | 4 | 1,500 |
-| Tracing | 102 | 5 | 2,000 |
-| Fatal | 114 | 6 | 2,500 |
+<!-- kind arrow -->
 
 ## The forge
 

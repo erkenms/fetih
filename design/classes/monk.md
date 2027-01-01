@@ -24,21 +24,20 @@ Beads reach only the cell beside him.
 
 ## Skills
 
-| Key | Skill | What it does | Wait |
-|---|---|---|---|
-| Q | RadiantPalm | With prayer beads: strike all enemies in a line of 6 paces for 140-200% damage. | 4-3 s |
-| W | Serenity | Frees you and the team within 6 paces from poison, stun and all other ailments, and keeps them off for 3 seconds. Enemies within 3 paces take 60-100% damage and are thrown back. | 16-12 s |
-| E | FlyingKick | Leap to a target up to 8-10 paces away. An enemy takes 120-180% damage and flies up to 5 paces; a friend gets a shield that takes 45-145% of his attack for 4 seconds. | 10-6 s |
-| R | Oblivion | For 12-16 seconds you move and strike faster, and your blows deal 130-170% damage. When it ends, or you cast it again, all enemies within 5 paces take 100% damage, and 10% more for each time you struck an enemy, up to 20 times. | 110-80 s |
-| D | CripplingPalm | With two prayer beads: pull an enemy up to 10 paces away to your side for 100-160% damage and stun it for 1 second. | 15-11 s |
-| F | WhirlwindKick | With prayer beads: kick all enemies within 5 paces into the air for 100-160% damage. | 12-9 s |
+<!-- skills radiant_palm serenity flying_kick oblivion crippling_palm whirlwind_kick -->
+
+**Details**
+
+- **FlyingKick**: A kicked enemy flies up to 5 paces.
+- **SoulShackle**: Others wait 23 seconds to rise. Nobody can pray him back before. Not in the arena.
+- **TripleAttack**: He cannot leave before the third strike.
 
 **By themselves**
 
+<!-- skills soul_shackle triple_attack -->
+
 - **Bodies strike bodies.** An enemy he kicks or pulls takes 60% of that blow again when it meets others on its way, or a wall when kicked. Those it meets take as much and lie for a second. A kicked body finds the nearest enemy behind it by itself, within 60 degrees of the kick and 6 paces. A flying archer is not struck.
 - **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more to a monster and four fifths more to a hero.
-- **SoulShackle**: A hero he fells can't rise for 26-42 seconds, where others wait 23, and nobody can pray him back before. Not in the arena.
-- **TripleAttack**: With prayer beads: every third plain blow strikes 3 times in a row. He cannot leave before the third.
 
 ## Want
 

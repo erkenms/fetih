@@ -21,22 +21,15 @@ Duvar. Önden gider, en uzun o ayakta kalır ve başkalarını korur.
 
 ## Yetenekler
 
-| Tuş | Yetenek | Ne yapar | Bekleme |
-|---|---|---|---|
-| Q | Atılım | Kalkanla: yanındaki bir düşmana %200-280 hasar verir ve onu 2 adım geri iter. Tam zamanında yapılan bir KalkanBloğu'ndan sonra 2 saniye sersemletir de. | 5-4 sn |
-| Q | UçanAy | En çok 9 adım uzaktaki bir düşmana %155-215 hasar verir. | 5-4 sn |
-| Q | EngerekDişi | Mızrakla: 4-8 adımlık bir hattaki tüm düşmanlara %170-230 hasar verir. | 4-3 sn |
-| W | KalkanBloğu | Kalkanla: ilk yarım saniyede her darbeyi durdurur; durdurulan işaretli bir darbe ya da bir oyuncunun yeteneğiyse Atılım yeniden hazır olur ve 4 saniye sersemletir. Ardından 4-8 saniye boyunca %40-72 daha fazla darbe bloklar. | 16-12 sn |
-| W | YerYaran | Yeri 6-8 adımlık bir hatta çatlatır ve üstündeki tüm düşmanlara %100-140 hasar verir. Bir saniye sonra yer yarılır: üstünde duran herkes %160-240 hasar alır ve havaya savrulur. | 10-8 sn |
-| E | AtılımGirdabı | En çok 12 adım atılır ve 3 adım içindeki tüm düşmanlara %145-205 hasar verir. | 13-9 sn |
-| R | Süpermen | 10-14 saniye boyunca darbelerin %150-210 hasar verir. Her öldürme bir saniye ekler, en çok iki katına kadar. | 110-80 sn |
-| D | MeydanOkuma | 8 adım içindeki tüm canavarları ya da tek bir düşman oyuncuyu üstüne çeker. 4 saniye boyunca herkese %40-80 daha az hasar verirler. | 18-14 sn |
-| F | KalkanDuvarı | Kalkanla: 4-8 saniyeliğine kalkanlardan bir duvar kurar. Düşmanların önden gönderdiği okları, büyüleri ve kancaları durdurur. | 26-20 sn |
-| F | Kükre | Sen ve 12 adım içindeki takımın 8-12 saniye boyunca %12-24 daha fazla hasar verir. | 30-24 sn |
+<!-- skills dash flying_moon viper_fang shield_block earth_splitter charging_vortex superman challenge shield_wall roar -->
+
+**Ayrıntılar**
+
+- **Atılım**: Zamanında yapılan KalkanBloğu'ndan sonra 2 saniye sersemletir; blok işaretli bir darbeyi ya da bir oyuncunun yeteneğini durdurduysa 4 saniye.
 
 **Kendiliğinden**
 
-- **Azim**: Çift elli bir silahla birlikte kalkan tutabilirsin.
+<!-- skills perseverance -->
 
 ## Hedef
 
