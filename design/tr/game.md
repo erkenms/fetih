@@ -53,7 +53,11 @@ Günün avı: tek bir canavar türünün ruhları için bir küp. Sayılar `syst
 - Yalnızca ruhu bir küpe giren canavar bir şey bırakır; bosslar ve terfinin istediği eşyalar hariç.
 - Mana küresinin üstündeki sayaç ruhları sayar. Fare üstüne gelince kimin ruhları olduğunu ve küpün kaç tane aldığını söyler.
 
-Mağaza ekipmanıyla bir betik dakikada 17 ila 41 canavar devirir; yani 300 öldürme 8 ila 17 dakikalık dövüştür, aradaki yollarla birlikte yaklaşık iki katı.
+| 300'lük küp, mağaza ekipmanlı bir betikle | |
+|---|---|
+| Dakikada öldürme | 17-41 |
+| Dövüş | 8-17 dakika |
+| Aradaki yollarla | Yaklaşık iki katı |
 
 ### Ne kadar sürer
 

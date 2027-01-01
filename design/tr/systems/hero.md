@@ -45,7 +45,10 @@ Tecrübe **karakterin** seviyesine göredir. Güçlü bir arkadaş küpü daha �
 
 - Vuran, tecrübesini anında alır. Son darbe diğerlerinden değerli değildir ve takım bunu paylaşmaz.
 - En yüksek av yeri olan 103'ün üstündeki karakterler 103 sayılır.
-- Bazılarında E daha yüksektir: ulakta 1,3 kat, yaverde 3,2, elitte 3,7, kralda ya da bossta 11-24.
+
+| E şunlarda daha yüksek | Ulak | Yaver | Elit | Kral, boss |
+|---|---:|---:|---:|---:|
+| Kat | 1,3 | 3,2 | 3,7 | 11-24 |
 
 ### Bir seviye ne ister
 

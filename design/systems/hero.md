@@ -45,7 +45,10 @@ At level 40, a monster of your own level gives 490 in total. A monster with 5 le
 
 - You get the experience for your own blow, at once. The last blow is not worth more than the others. A team does not share this experience.
 - The highest hunting ground is level 103. If your level is higher, it counts as 103 here.
-- Strong monsters give more E: a messenger 1.3 times, an aide 3.2, an elite 3.7, a king or a boss 11-24.
+
+| E is higher for | Messenger | Aide | Elite | King, boss |
+|---|---:|---:|---:|---:|
+| Times | 1.3 | 3.2 | 3.7 | 11-24 |
 
 ### How much experience a level needs
 

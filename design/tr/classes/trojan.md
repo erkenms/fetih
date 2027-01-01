@@ -58,7 +58,14 @@
 
 Altı tuşla oynar, KanBorcu birçok düşmanın arasında geri ödesin diye dövüşün içinde canını ortaya koyar.
 
-- Bir kampta KanBorcu'nu büyük darbeden sonra değil, hemen önce açar. 42. seviye bir truvanla, yeteneğin son seviyesinde ölçüldü: tek haydudun yanında 50 kaybedip 10 geri aldı, üçünün arasında 175'e 105, yedisinin arasında 491'e 441.
+- Bir kampta KanBorcu'nu büyük darbeden sonra değil, hemen önce aç. 42. seviye bir truvanla, yeteneğin son seviyesinde ölçüldü:
+
+| Yanındaki haydut | Kaybettiği can | Geri aldığı |
+|---|---:|---:|
+| 1 | 50 | 10 |
+| 3 | 175 | 105 |
+| 7 | 491 | 441 |
+
 - **Ona verilecek cevap**: o hatırlarken uzaklaş ya da onu tek darbede öldür.
 
 ## Zayıf yanları
@@ -67,7 +74,11 @@ Altı tuşla oynar, KanBorcu birçok düşmanın arasında geri ödesin diye dö
 
 HızlıPala ile EsintiKılıcı ikizdir ama eski oyuncular için bu oyunun kalbidirler ve kalırlar.
 
-32\. seviyede mağaza ekipmanıyla bir haydut kampını (bir yaver, bir elit, bir ulak ve dört haydut daha) 19-21 saniyede temizler; okçuya 30-40, ninjaya 35-50 saniye gerekir. Ultisi olmadan, bir betikle.
+Bir haydut kampını (bir yaver, bir elit, bir ulak ve dört haydut daha) temizleme süresi; 32. seviye, mağaza ekipmanı, ultisiz, bir betikle:
+
+| Truvan | Okçu | Ninja |
+|---:|---:|---:|
+| 19-21 sn | 30-40 sn | 35-50 sn |
 
 İki silah ona ikisinin etkisini birden verir. Bunun her dövüşte savaşçının çift elli silahından daha değerli olmadığı kontrol edilmeli.
 

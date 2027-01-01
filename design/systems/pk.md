@@ -9,7 +9,11 @@
 | Red | 30 PK points | Nothing happens | No points |
 | Black | 100 PK points | Nothing happens | No points. The black name goes to jail |
 
-If you kill a city guard, you get 5 points. One point goes away every 6 minutes while you are online. In jail, it is 3 points.
+| Points | |
+|---|---|
+| You kill a city guard | +5 |
+| Each 6 minutes online | -1 |
+| The same in jail | -3 |
 
 **Four modes** decide who you can hit: everybody, monsters only, everybody except your team, or only blue, red and black names.
 

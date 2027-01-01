@@ -20,8 +20,17 @@ Erimi içindeyken düz vuruşları flöreyledir ve bir adım ötesindeki düşma
 
 - **Zincir.** KartalGözü bir atılımdan ya da fıçıdan sonra yeniden hazır olur. İyi hazırlanan, beklemeden üç dört kez ateş eder, sonra yeniden hazırlanması gerekir.
 - **Altı mermi.** Altıncısı her zaman kritiktir ve mermisi parlar. Başka hiçbir düz atış kritik olmaz; yeteneklerin kendi ihtimali kalır.
-- **Doldurma.** Tabanca boşalınca 2,5 saniyede doldurur: bu sırada koşabilir, binekte gidebilir ve oturabilir ama ateş edemez. Havadayken, vururken ya da yetenek kullanırken doldurma ilerlemez: yerde kaldığı yerden, darbe ya da yetenek bittikten bir saniye sonra devam eder. Yani flörede kalan boş kalır ve doldurmak için dövüşten çıkması gerekir. Mermisi girmeden silindir asla dönmez: bölündüğünde başlamış olan mermi yine de tamamlanır. Dururken, koşarken, otururken ve binekteyken görülür: tabancanın üstüne eğilir, flöreyi beline asar, kemerden barut ve kurşun alır, sıkıştırır ve yeniden çeker. Hazır olduğunda bir kez duyulur.
-- **Dinlenme.** Darbesiz ve yeteneksiz geçen sekiz saniyeden sonra yarı boş tabancayı aynı şekilde doldurur. Rahatsız edilirse giren her mermi içeride kalır.
+- Yalnızca flöre kullanırsan boş tabanca boş kalır: doldurmak için dövüşten çık.
+
+| Doldurma | |
+|---|---|
+| Boş tabanca | 2,5 saniye |
+| Yarı dolu tabanca | Darbesiz ve yeteneksiz 8 saniyeden sonra |
+| Doldururken | Koşabilir, binekte gidebilir, oturabilirsin; ateş edemezsin |
+| Durur | Havada, vururken ve yetenek kullanırken. Yerde, bundan 1 saniye sonra sürer |
+| Girmiş mermiler | İçeride kalır, girmekte olan da |
+| Diğerleri | Doldurduğunu görür. Hazır olunca bir kez duyulur |
+
 - Canının yanında tabancasının silindiri durur; binek düğmesi büyüklüğünde ve can halkasıyla aynı eski bronzdan. En üstteki mermi sıradakidir: her atış bir yuvayı boşaltır ve silindiri bir döndürür, doldurma ise mermi mermi geri çevirir. Mermiler pirinç kovanlıdır; altıncının yüzü kırmızıdır.
 - Bir masumu öldürmek korsana OÖ puanının yalnızca yarısını getirir.
 

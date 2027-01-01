@@ -48,14 +48,41 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 
 | | |
 |---|---|
-| Savurma | 1,5 saniyede bir; başladıktan 280 ms sonra iner, yani yalnızca sıyrılma işe yarar |
-| Adım | Yarım saniyede bir kare |
-| Görüş | İleriye 15-22 kare, yanlara daha az; dövüş ya da zıplama daha uzaktan duyulur |
-| Vazgeçme | Yuvasından 20 kare uzakta |
+| Savurma | 1,5 saniyede bir. Darbe 0,28 saniye sonra iner: yalnızca sıyrılma işe yarar |
+| Adım | 0,5 saniyede bir kare. Adımdan sonra vurmadan önce 0,2 saniye bekler |
+| Yakında kimse yokken | 2,5-7 saniyede bir adım, yuvasından en çok 5 kare |
+| Önünü görür (iki yana 90°) | Görüşünün tamamı: çoğunda 15-22 kare |
+| Yanlarını görür (90-120°) | Görüşünün %80'i |
+| Arkasını görür | Görüşünün %55'i |
+| Seni arkasında fark ederse | 0,2-0,45 saniye sonra döner, sonra seni izler |
+| Son 10 saniyede onunla dövüştüysen | Hemen saldırır ve seni her yönde görür |
+| Kime saldırır | Gördüğü en yakın karaktere. Görünmez olan güvendedir |
+| Vazgeçme | Yuvasından ya da kampının kenarından 20 kare uzakta. Kampı yoksa, sen 36 kare uzaklaşınca da |
+| Ulağın çağrısı | Her şimşekte, 12 kare içindeki en yakın boş canavar |
+| Kralın gelişi | Altıncı yaver öldükten 2,5 saniye sonra. 5 dakika dövüşmezse gider |
+
+Her canavarın bir huyu vardır. Görüşü, erimi ve huyu, tüm canavarlar listesindeki kartındadır.
+
+| Huy | Önce seni izler | Sonra şu uzaklıkta saldırır | Dövüşü ya da zıplamayı duyar |
+|---|---:|---:|---|
+| Saldırgan | 0,3-0,6 sn | Gördüğünün %100'ü | Görüşünün 4 kare ötesinden |
+| Ölçülü | 0,5-0,9 sn | %85'i | Görüşünün 2 kare ötesinden |
+| Temkinli | 0,8-1,4 sn | %50'si | Yalnızca görüşü içinde |
+| Uysal | Dövüşü hiç başlatmaz | Yalnızca ona vurana | |
+
+Bu paydan daha uzaktaysan seni yalnızca izler.
 
 ## İşaretli darbeler
 
-Önce yerde gösterilir, sonra orada durana vurur. Canavar o ana kadar kıpırdamaz: onu öldür, sersemlet ya da savur, darbe iptal olur.
+Önce yerde gösterilir, sonra orada durana vurur.
+
+| | |
+|---|---|
+| Darbeye kadar | Kıpırdamaz. Öldür, sersemlet ya da savur: darbe iptal olur |
+| Darbeden sonra | 0,6 saniye dinlenir |
+| Canı yarının altında | Darbeler çifter çifter gelir |
+| Bir karakterin üstündeki işaret | En çok 2 |
+| Boss bir daireyi | En çok 10 kare uzağa koyar |
 
 | | İçinde duranın kaybı |
 |---|---|

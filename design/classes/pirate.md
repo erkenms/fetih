@@ -20,8 +20,17 @@ These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1
 
 - **The chain.** A dash or a keg makes EagleEye ready again. If you prepare well, you shoot three or four times without a wait. Then you must prepare again.
 - **Six bullets.** The sixth bullet is always critical, and it glows. Other normal shots are never critical. Skills have their own critical chance.
-- **Loading.** When the pistol is empty, loading takes 2.5 seconds. You can run, ride and sit during this time, but you cannot shoot. Loading stops while you are in the air and while you strike or cast. It continues when you are on the ground again, one second after the blow or skill. So if you only use the rapier, the pistol stays empty: move out of the fight to load it. You do not lose a bullet that is already on its way into the pistol. Everybody can see you load, and there is one sound when the pistol is ready.
-- **Loading at rest.** After eight seconds without a blow or a skill, you also load a pistol that is not full. If something stops you, the bullets that are already in stay in.
+- If you only use the rapier, an empty pistol stays empty: move out of the fight to load it.
+
+| Loading | |
+|---|---|
+| An empty pistol | 2.5 seconds |
+| A pistol that is not full | After 8 seconds without a blow or a skill |
+| While you load | You can run, ride and sit, but not shoot |
+| It stops | In the air, and while you strike or cast. It continues 1 second after that, on the ground |
+| Bullets that are already in | Stay in, also the one on its way |
+| Others | See you load. One sound tells that the pistol is ready |
+
 - **The cylinder.** Next to your life orb you see the cylinder of the pistol. The bullet at the top goes next. Each shot empties one place and turns the cylinder. The sixth bullet has a red face.
 - If you kill an innocent player, you get only half of the PK points.
 

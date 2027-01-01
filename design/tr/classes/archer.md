@@ -41,7 +41,11 @@ Altı tuşla oynar; yayla mesafeyi korur ya da bıçaklarını yerleştirip geri
 
 İşaretli darbesi olmayan yakın dövüşçü canavarlardan oluşan bir kampta uçan bir okçu, yürürken hâlâ 6-10 saniye güvendedir. Yayın mesafeyle değişen hasarının kulede ve okçuların zaten ölümün eşiğinde bitirdiği 62. ve 77. seviyelerde nasıl hissettirdiğine bakılmalı.
 
-Bir sürüye karşı yayla, su taoistinden sonra en yavaş; bıçakla en hızlıdır: 17 saniyeye karşı 8.
+Bir sürüye karşı süre (yaydan yavaş olan yalnızca su taoisti):
+
+| Yay | Bıçak |
+|---:|---:|
+| 17 sn | 8 sn |
 
 ---
 

@@ -41,7 +41,11 @@ All six keys matter. With a bow, you keep your distance. With knives, you throw 
 
 A flying archer is still safe for 6-10 seconds in a camp where the monsters fight close and have no marked blows. We must check how the bow feels in the tower and at levels 62 and 77, where archers almost died.
 
-Against a group of monsters, the bow is slow: only the water taoist is slower. The knives are the fastest of all. The times are 17 seconds and 8 seconds.
+Time against a group of monsters (only the water taoist is slower than the bow):
+
+| Bow | Knives |
+|---:|---:|
+| 17 s | 8 s |
 
 ---
 

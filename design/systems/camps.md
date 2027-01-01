@@ -8,7 +8,14 @@ You do not walk through a field of monsters. You attack **a camp**, and the full
 
 ## Now
 
-**The bandits, ratlings and fire spirits of Phoenix Castle have camps. The other hunting grounds do not have them yet.** There, about 4,000 monsters still stand in groups. The next group is usually only 8 cells away. But monsters see 15-22 cells and hear 4 more. So all the groups join one fight: in Ape City, 277 monsters are connected with less than 20 cells between groups. A fight has no start and no end.
+**The bandits, ratlings and fire spirits of Phoenix Castle have camps. The other hunting grounds do not have them yet.**
+
+| Ground without camps | |
+|---|---|
+| Monsters | About 4,000, in groups |
+| Free cells to the next group | Usually 8 |
+| A monster sees, and hears more | 15-22 cells, and up to 4 more |
+| The result | All groups join one fight. In Ape City, 277 monsters are connected |
 
 Monsters with the same `camp` in `data/spawns.toml` follow these rules:
 
@@ -23,9 +30,21 @@ In the world editor, a camp has a frame, a name and a mark in the middle. Drag t
 
 ### The bandits
 
-There are thirteen camps around the black lake and south of it, with 5 to 8 bandits each. The land between them is empty. A full camp comes back 90 seconds after its last monster died. Pathfinding and the big map take you to the first camp.
+| | |
+|---|---|
+| Camps | 13, around the black lake and south of it |
+| Bandits in each | 5-8 |
+| Between them | Empty land |
+| Pathfinding goes to | The first camp |
 
-When you travel to any hunting ground, you stop 30 cells before the first monsters and face them. They cannot see you or hear a jump from there. For pheasants and other shy animals, you stop at 12 cells. If you ask for the way again there, you walk to the monsters. The way goes around the area that other groups can see, if this is not much longer. This is the same on foot and on a steed.
+The way to any hunting ground, on foot and on a steed:
+
+| | |
+|---|---|
+| You stop | 30 cells before the first monsters, and you face them. They cannot see or hear you there |
+| For pheasants and other shy animals | 12 cells before them |
+| You ask for the way again there | You walk to the monsters |
+| Other groups on the way | You go around what they can see, if it is not much longer |
 
 | Camp | Who | Its place |
 |---|---|---|
@@ -45,7 +64,12 @@ When you travel to any hunting ground, you stop 30 cells before the first monste
 
 ### The ratlings
 
-There are ten camps, from the autumn forest east of Phoenix Castle to the village that the ratlings took. Each has 5 to 8 ratlings and comes back after 90 seconds (the village boss after 600). The meadow in the middle, up to the southern bridge, is free. Pathfinding and the big map take you to `east_glade`.
+| | |
+|---|---|
+| Camps | 10, from the autumn forest east of Phoenix Castle to the village that the ratlings took |
+| Ratlings in each | 5-8 |
+| Free land | The meadow in the middle, up to the southern bridge |
+| Pathfinding goes to | `east_glade` |
 
 | Camp | Who | Its place |
 |---|---|---|
@@ -62,7 +86,11 @@ There are ten camps, from the autumn forest east of Phoenix Castle to the villag
 
 ### The fire spirits
 
-There are ten camps, from the southern wooden bridge along the burning shore to the Elf King. Each has 5 to 8 fire spirits. When you cross the bridge, no monster sees you. The first camp, `bridge_glade`, is in front of you.
+| | |
+|---|---|
+| Camps | 10, from the southern wooden bridge along the burning shore to the Elf King |
+| Fire spirits in each | 5-8 |
+| When you cross the bridge | No monster sees you. `bridge_glade` is in front of you |
 
 | Camp | Who | Its place |
 |---|---|---|

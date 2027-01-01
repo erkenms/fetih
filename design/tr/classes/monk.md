@@ -36,8 +36,15 @@ Tespih yalnızca yanındaki kareye ulaşır.
 
 <!-- skills soul_shackle triple_attack -->
 
-- **Bedenler bedenlere çarpar.** Tekmelediği ya da çektiği bir düşman yolda başkalarına çarpınca, tekmelenmişse duvara çarpınca da, o darbenin %60'ını yeniden alır. Çarptıkları da o kadar alır ve bir saniye yerde kalır. Tekmelenen beden, tekmenin 60 derecesi ve 6 adım içinde arkasındaki en yakın düşmanı kendiliğinden bulur. Uçan bir okçuya çarpmaz.
-- **Havada.** Az önce savurduğu bir düşmana en geç 1,2 saniye içinde vurduğu sonraki darbe canavara üçte bir, oyuncuya beşte dört daha fazla hasar verir.
+**Tekmelediğin ya da çektiğin düşman başkalarına çarpınca**
+
+| | |
+|---|---|
+| Savrulan düşman | Darbenin %60'ını yeniden alır. Tekmelenen, duvara çarpınca da alır |
+| Çarptıkları | Aynı hasarı alır ve 1 saniye yerde kalır |
+| Tekmelenen nereye uçar | Arkasındaki en yakın düşmana, tekmenin 60 derecesi ve 6 adım içinde |
+| Uçan bir okçu | Çarpılmaz |
+| 1,2 saniye içinde ona sonraki darben | Canavara +%33, oyuncuya +%80 |
 
 ## Hedef
 
@@ -51,7 +58,11 @@ Tespih yalnızca yanındaki kareye ulaşır.
 
 - Tekme, tekmelediğinin arkasında birine ihtiyaç duyar. Bir çemberin ortasındaysa önce dışarı zıplamalıdır ve bunu ona hiçbir şey söylemez.
 - Çekiş nadiren bir bedene çarpar: çoğunlukla en yakındakini çeker.
-- Bire bir düelloda fikrinden elinde kalan bu kadardır. Tek başına betikli düelloların 40. seviyede %44'ünü, 70'te %33'ünü, 120'de %52'sini kazanır.
+- Bire bir düelloda bu fikrin çoğu işlemez. Betikli düellolarda kazandığı:
+
+| Seviye | 40 | 70 | 120 |
+|---|---:|---:|---:|
+| Rahip | %44 | %33 | %52 |
 
 ---
 

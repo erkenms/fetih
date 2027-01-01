@@ -20,7 +20,12 @@ Yan binek ana binek için harcanır; ana binek onun puanlarını ve oyuncu ister
 | Sonraki için gereken | 20 | 20 | 80 | 240 | 720 | 2.160 | 6.480 | 19.440 | 58.320 | 2.700 | 5.500 | 9.000 |
 | Yan olarak verdiği | 0 | 10 | 40 | 120 | 360 | 1.080 | 3.240 | 9.720 | 29.160 | | | |
 
-Mağazanın bineği (5.000 gümüş) +0'dır: yalnızca rengini verir. Günde 3 eyerle, yani 30 puanla: 4 günde +3, 5 haftada +5, 4 ayda +6.
+Mağazanın bineği (5.000 gümüş) +0'dır: yalnızca rengini verir. Bir artıya ulaşma süresi:
+
+| | +3 | +5 | +6 | +7 | +8 | +9 |
+|---|---:|---:|---:|---:|---:|---:|
+| Günde 3 haydut: 30 puan | 4 gün | 5 hafta | 4 ay | | | |
+| Günde 9 haydut, hedefimiz: 100 puan | 2 gün | 11 gün | 1 ay | 3 ay | 10 ay | 2,4 yıl |
 
 ## Eyer haydudu
 
@@ -55,7 +60,13 @@ Her karakterde baştan beri vardır.
 
 ## Kırbaç
 
-30\. seviyeden itibaren İkiz Şehir'in BinekEğitimcisi, kırbacı olmayan bir karakteri Rüzgâr Ovası'nda kaçan beş atın peşine gönderir. Normal, bağlı bir kırbaç verir. EjderTopları onu iyileştirir (`gear.md`). Hiçbir mağaza satmaz.
+| | |
+|---|---|
+| Seviye | 30'dan itibaren |
+| Kim verir | İkiz Şehir'in BinekEğitimcisi, kırbacın yoksa |
+| Karşılığı | Rüzgâr Ovası'na kaçan beş at |
+| Ne alırsın | Normal, bağlı bir kırbaç. Hiçbir mağaza satmaz |
+| Daha iyi kalite | EjderToplarıyla (`gear.md`) |
 
 ## Hedef
 
@@ -68,7 +79,6 @@ Her karakterde baştan beri vardır.
 | Ejder Mağarası, büyük | Orada birçoğu at sürer; eyer yalnızca kaçanda | İlki hakkında oyuncuların sözünü bekliyor |
 | Kilin Mağarası | Eyeri birbirine atan üç kişi | Aynı |
 
-Günde 100 puanla: 2 günde +3, 11 günde +5, bir ayda +6, 3 ayda +7, 10 ayda +8, 2,4 yılda +9.
 
 ## Zayıf yanları
 

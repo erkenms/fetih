@@ -19,7 +19,7 @@ A wand gives a little less magic attack than a backsword, because its normal att
 
 ## What makes it special
 
-- This is the only class whose skills cost much mana. Until level 40, a taoist has 3 times the mana of other classes. After that, it is 5 to 8 times, and it grows with each rank.
+- This is the only class whose skills cost much mana. It has 3 times the mana of other classes until level 40, and 5-8 times after that.
 - Spells hit the place where you aim. No enemy can dodge them by luck. Only magic defense makes them weaker.
 - **All your numbers come from your magic attack**: damage, healing and shields. So a better sword, a robe or a point in the tree makes all of them stronger, and no spell becomes useless later.
 
@@ -33,13 +33,19 @@ When you choose fire or water, you lose Pervade and Invisibility. You get their 
 
 <!-- skills tornado flame_step heaven_blade volcano fire_wall fire_meteor -->
 
-**Flames.** A spell that leaves a flame does half of its damage at once. Then the flame does a tenth of the full damage every second, for 6 seconds.
+**Flames**
 
-- Four spells leave flames: Tornado, FlameStep, FireWall and Volcano. Each spell can have one flame on an enemy, so 4 flames need four different spells. If you cast the same spell again, it only starts its own flame again.
-- When a burning enemy dies, its flames jump to the nearest enemy within 4 paces. They burn for 6 seconds again.
-- FireMeteor and HeavenBlade use up the flames. Each flame then does 7% at once for every second that it had left. A new flame gives 42%. If you leave it alone, it does 60% in total. If the spell does not hit, the flames stay.
-- Serenity and AzureShield remove flames. Flames also go away when you cannot attack the enemy any more: it is out of sight, it left the map, or it is invisible.
-- If you die, your flames continue to burn, but they do not jump to other enemies.
+| | |
+|---|---|
+| The spell | Does half of its damage at once |
+| The flame | 10% of the full damage every second, for 6 seconds |
+| Spells that leave a flame | Tornado, FlameStep, FireWall, Volcano |
+| Flames on one enemy | One from each spell, so at most 4. The same spell starts its own flame again |
+| A burning enemy dies | Its flames jump to the nearest enemy within 4 paces, for 6 seconds again |
+| FireMeteor and HeavenBlade | Use up the flames: 7% at once for each second left. A new flame gives 42%; alone it does 60% in total. If the spell misses, the flames stay |
+| What removes them | Serenity, AzureShield, or an enemy that is out of sight, on another map or invisible |
+| You die | The flames burn on, but they do not jump |
+
 - You see how many of your own flames are on an enemy. Other players see the highest number that one taoist has there.
 
 ## Water
@@ -92,13 +98,31 @@ When you choose fire or water, you lose Pervade and Invisibility. You get their 
 
 The fire effects look old, and not in a good way. Tornado alone is still too simple. The flame that it leaves must make it interesting.
 
-A script played a water taoist alone at level 40 in shop gear, against camps of seven bandits. Five bandits died in 30 seconds, with one mana potion. Before, none died in 40 seconds. The leader and the messenger never stand close, so they take 30 seconds more, and often a second potion. The water taoist keeps almost all of the HP. Fire is about as fast, but loses almost half of the HP. We did not see a person play this yet.
+A script played alone at level 40 in shop gear, against camps of seven bandits. No person played this yet.
 
-Against three normal monsters at a time, a taoist below level 40 kills 24 to 52 in a minute, the same as other classes. Before Thunder gave mana back, the mana was gone after ten spells, and the result was 14 to 28. Fire at levels 47 to 102 kills 28 to 34, and water 26 to 30. This is a little more than the archer. Scripts did this in shop gear, with all skill points used.
+| | Water | Fire |
+|---|---|---|
+| Five bandits die in | 30 s, with one mana potion (before: none in 40 s) | About the same |
+| The leader and the messenger | 30 s more, often a second potion | |
+| HP that it loses | Almost none | Almost half |
 
-In duels between scripts, water wins 38% at level 40, 44% at level 70 and 77% at level 120. Fire wins 27%, 59% and 62%.
+Kills in a minute against three normal monsters at a time, by scripts in shop gear with all points used:
 
-Pray costs 280 mana, and a water taoist has 1,175 at level 40. In the fights above, the mana was only 705, so now fewer potions should be necessary.
+| | Kills |
+|---|---:|
+| Below level 40, as other classes | 24-52 |
+| The same, before Thunder gave mana back | 14-28 |
+| Fire, levels 47-102 | 28-34 |
+| Water, levels 47-102 | 26-30 |
+
+Duels between scripts that it wins:
+
+| Level | 40 | 70 | 120 |
+|---|---:|---:|---:|
+| Water | 38% | 44% | 77% |
+| Fire | 27% | 59% | 62% |
+
+Pray costs 280 mana of the 1,175 at level 40. The fights above had only 705, so now fewer potions should be necessary.
 
 ---
 

@@ -53,7 +53,11 @@ This is the hunt of the day: you fill a jar with the souls of one kind of monste
 - A monster drops things only if its soul goes into your jar. Bosses and the things for a promotion are the exceptions.
 - The counter above the mana orb shows the number of souls. Put the mouse on it to see which monster, and how many souls the jar holds.
 
-A script in shop gear kills 17 to 41 monsters in a minute. So 300 kills are 8 to 17 minutes of fighting. With the walking, it is about twice as long.
+| The jar of 300, by a script in shop gear | |
+|---|---|
+| Kills in a minute | 17-41 |
+| Fighting | 8-17 minutes |
+| With the walking | About twice as long |
 
 ### How long it takes
 

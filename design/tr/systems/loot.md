@@ -13,7 +13,11 @@ Hiçbir öldürme kendi başına gümüş vermez: her öldürmede gelen küçük
 | Hayvanlar, ruhlar | Kendine ait bir şey: yumurta, tüy, diş, cevher | 10'da 1 | 10 öldürme, herhangi bir mağazada |
 | Kralları ve bossları | O şey | Her zaman | 10 öldürme |
 
-**Bir öldürme ortalama 50 + seviyesi kadar gümüş eder**: 1. seviyede 51, 40'ta 90, 102'de 152.
+**Bir öldürme ortalama 50 + seviyesi kadar gümüş eder:**
+
+| Seviye | 1 | 40 | 102 |
+|---|---:|---:|---:|
+| Gümüş | 51 | 90 | 152 |
 
 ## Malzemeler ve ekipman
 
@@ -32,11 +36,19 @@ Kaç öldürmede bir:
 | Süper Kaplumbağa Cevheri | asla | asla | asla | 20 |
 
 - Kral ya da boss her zaman, yüzdelerinin söylediği kalitede bir parça bırakır.
-- Taşların %80'i +1, %17'si +2, %3'ü +3'tür.
 - Bir parça herhangi bir sınıf ve yer için, canavarın 14 seviye altından 2 üstüne kadardır. Birinin giyemediğini başkası ister.
 - Terfinin istediği zümrüt ve ay kutusu küp olmadan da düşer.
 
-300'lük bir küpün getirdiği: 2 meteor, beş günde bir EjderTopu; haydutlardansa ayrıca 7 parça +1 ve 4 rafine.
+| Taşın artısı | +1 | +2 | +3 |
+|---|---:|---:|---:|
+| İhtimal | %80 | %17 | %3 |
+
+| 300'lük bir küpün getirdiği | |
+|---|---|
+| Meteor | Yaklaşık 2 |
+| EjderTopu | Beş günde bir |
+| Haydutlardan ayrıca: +1 parça | Yaklaşık 7 |
+| Haydutlardan ayrıca: rafine parça | 4 |
 
 ## Zayıf yanları
 

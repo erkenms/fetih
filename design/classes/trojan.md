@@ -58,7 +58,14 @@ These are the numbers at level 1. For a higher level, multiply by 1 + (level - 1
 
 All six keys matter. You risk your life inside the fight, and BloodDebt gives it back when there are many enemies.
 
-- In a camp, use BloodDebt just before the strong blow, not after it. We measured it with a level 42 trojan and the last level of the skill. Next to one bandit, the trojan lost 50 HP and got 10 back. With three bandits, it was 175 and 105. With seven, it was 491 and 441.
+- In a camp, use BloodDebt just before the strong blow, not after it. Measured with a level 42 trojan and the last level of the skill:
+
+| Bandits next to you | HP lost | HP back |
+|---|---:|---:|
+| 1 | 50 | 10 |
+| 3 | 175 | 105 |
+| 7 | 491 | 441 |
+
 - **How to fight a trojan**: go away while BloodDebt counts, or kill the trojan with one blow.
 
 ## Weak
@@ -67,7 +74,11 @@ All six keys matter. You risk your life inside the fight, and BloodDebt gives it
 
 FastBlade and ScentSword are the same skill for two weapons. But old players love them, so they stay.
 
-At level 32 in shop gear, a trojan kills a camp of bandits (an aide, an elite, a messenger and four more) in 19 to 21 seconds. An archer needs 30 to 40 seconds, and a ninja 35 to 50. A script measured this without the ultimate.
+Time to kill a camp of bandits (an aide, an elite, a messenger and four more) at level 32 in shop gear, by a script without the ultimate:
+
+| Trojan | Archer | Ninja |
+|---:|---:|---:|
+| 19-21 s | 30-40 s | 35-50 s |
 
 Two weapons give both effects at the same time. We must check that this is not always better than the two-handed weapon of a warrior.
 

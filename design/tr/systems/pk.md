@@ -9,7 +9,11 @@
 | Kırmızı | 30 puan | Suç değil | Puan yok |
 | Siyah | 100 puan | Suç değil | Puan yok; kodese gider |
 
-Bir şehir muhafızını öldürmek 5 puan verir. Çevrimiçiyken 6 dakikada bir puan silinir; kodeste 3 puan.
+| Puan | |
+|---|---|
+| Bir şehir muhafızını öldürürsen | +5 |
+| Çevrimiçi her 6 dakikada | -1 |
+| Aynısı kodeste | -3 |
 
 **Dört mod**, darbelerinin kime değeceğini söyler: herkes; yalnızca canavarlar; takımın dışındaki herkes; yalnızca mavi, kırmızı ve siyah isimler.
 

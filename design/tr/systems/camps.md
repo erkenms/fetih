@@ -8,7 +8,14 @@ Canavar dolu bir tarlada yürümezsin. **Bir kampa** saldırırsın ve kamp seni
 
 ## Şu an
 
-**Anka Kalesi'nin haydutlarının, sıçanlarının ve ateş ruhlarının kampları var; diğer tüm av yerleri kendininkini bekliyor.** Oralarda yaklaşık 4.000 canavar hâlâ sürüler hâlinde durur. Sıradaki sürü çoğunlukla 8 boş kare ötededir ama canavarlar 15-22 kare görür, 4 kare daha uzağı duyar. Böylece av yerleri birbirine karışır: Maymun Şehri'nde 277 canavar, sürüler arasında 20 kareden az boşlukla birbirine bağlıdır. Dövüşün başı ya da sonu yoktur.
+**Anka Kalesi'nin haydutlarının, sıçanlarının ve ateş ruhlarının kampları var; diğer tüm av yerleri kendininkini bekliyor.**
+
+| Kampı olmayan av yeri | |
+|---|---|
+| Canavar | Yaklaşık 4.000, sürüler hâlinde |
+| Sıradaki sürüye boş kare | Çoğunlukla 8 |
+| Bir canavar görür, daha uzağı duyar | 15-22 kare, en çok 4 kare fazlası |
+| Sonuç | Bütün sürüler tek dövüşe katılır. Maymun Şehri'nde 277 canavar birbirine bağlıdır |
 
 `data/spawns.toml` içinde aynı `camp` adını taşıyan canavarlar:
 
@@ -23,9 +30,21 @@ Dünya düzenleyicisinde bir kampın çerçevesi, adı ve ortasında bir işaret
 
 ### Haydutlar
 
-Kara gölün çevresinde ve güneyinde on üç kamp, her birinde 5-8 haydut. Aradaki arazi boştur. Bir kamp, sonuncusu düştükten 90 saniye sonra bütün olarak geri gelir. Yol bulma ve büyük harita ilk kampa götürür.
+| | |
+|---|---|
+| Kamp | 13, kara gölün çevresinde ve güneyinde |
+| Her birinde haydut | 5-8 |
+| Aralarında | Boş arazi |
+| Yol bulma nereye götürür | İlk kampa |
 
-Kampı olsun olmasın bir av yerine giden her yol, ilk canavarından 30 kare önce, onlara dönük biter. Bu, gördüklerinden ve bir zıplamayı duyduklarından uzaktır. Sülünler ve diğer ürkek hayvanlar karakterin 12 kareye gelmesine izin verir. Orada yolu yeniden isteyen sürünün yanına kadar yürür. Yaya ya da binekte her yol, çok uzatmıyorsa, yanındaki sürülerin gördüğü yerin çevresinden dolaşır.
+Yaya ya da binekte, bir av yerine giden yol:
+
+| | |
+|---|---|
+| Durduğun yer | İlk canavardan 30 kare önce, onlara dönük. Seni oradan göremez ve duyamazlar |
+| Sülünler ve diğer ürkek hayvanlar | 12 kare önce |
+| Orada yolu yeniden istersen | Canavarların yanına kadar yürürsün |
+| Yoldaki diğer sürüler | Çok uzatmıyorsa, gördükleri yerin çevresinden dolaşırsın |
 
 | Kamp | Kim | Yeri |
 |---|---|---|
@@ -45,7 +64,12 @@ Kampı olsun olmasın bir av yerine giden her yol, ilk canavarından 30 kare ön
 
 ### Sıçanlar
 
-Anka Kalesi'nin doğusundaki sonbahar ormanından istila edilmiş köye kadar on kamp, her birinde 5-8 sıçan; sonuncusu düştükten 90 saniye sonra (köyün bossu için 600) geri gelirler. Güney köprüsüne giden orta çayır açık kalır. Yol bulma ve büyük harita `east_glade` kampına götürür.
+| | |
+|---|---|
+| Kamp | 10, Anka Kalesi'nin doğusundaki sonbahar ormanından istila edilmiş köye kadar |
+| Her birinde sıçan | 5-8 |
+| Boş arazi | Güney köprüsüne giden orta çayır |
+| Yol bulma nereye götürür | `east_glade` |
 
 | Kamp | Kim | Yeri |
 |---|---|---|
@@ -62,7 +86,11 @@ Anka Kalesi'nin doğusundaki sonbahar ormanından istila edilmiş köye kadar on
 
 ### Ateş ruhları
 
-Güneydeki ahşap köprünün ötesinde, yanan kıyı boyunca PeriKral'a kadar on kamp, her birinde 5-8 ateş ruhu. Köprüyü geçen, gözlerden uzak bir yere iner; ileride `bridge_glade` bekler.
+| | |
+|---|---|
+| Kamp | 10, güneydeki ahşap köprüden yanan kıyı boyunca PeriKral'a kadar |
+| Her birinde ateş ruhu | 5-8 |
+| Köprüyü geçince | Seni hiçbir canavar görmez. `bridge_glade` önündedir |
 
 | Kamp | Kim | Yeri |
 |---|---|---|

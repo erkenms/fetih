@@ -13,7 +13,11 @@ Silver does not come from each kill. If it did, you would soon stop seeing these
 | Animals, spirits | Something of their own: an egg, a feather, a tooth, ore | 1 in 10 | 10 kills, in any shop |
 | Their kings and bosses | The same thing | Always | 10 kills |
 
-**On average, a kill gives 50 + its level in silver**: 51 at level 1, 90 at level 40, 152 at level 102.
+**On average, a kill gives 50 + its level in silver:**
+
+| Level | 1 | 40 | 102 |
+|---|---:|---:|---:|
+| Silver | 51 | 90 | 152 |
 
 ## Materials and gear
 
@@ -32,11 +36,19 @@ The numbers say how many kills you need, on average, for one of these:
 | Super Tortoise Gem | never | never | never | 20 |
 
 - A king or a boss always drops one piece of gear. The percentages show its grade.
-- 80% of the stones are +1, 17% are +2 and 3% are +3.
 - The gear can be for any class and any slot. Its level is from 14 below the monster to 2 above it. If you cannot use it, another player wants it.
 - The emerald and the moon box for a promotion also drop without a jar.
 
-A jar of 300 souls gives about 2 meteors, and a Dragon Ball every fifth day. Bandits also drop about 7 pieces with +1 and 4 refined pieces.
+| Plus of a stone | +1 | +2 | +3 |
+|---|---:|---:|---:|
+| Chance | 80% | 17% | 3% |
+
+| A jar of 300 souls gives | |
+|---|---|
+| Meteors | About 2 |
+| Dragon Balls | One every fifth day |
+| Bandits also: pieces with +1 | About 7 |
+| Bandits also: refined pieces | 4 |
 
 ## Weak
 

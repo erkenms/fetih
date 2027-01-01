@@ -36,8 +36,15 @@ Prayer beads reach only the cell next to you.
 
 <!-- skills soul_shackle triple_attack -->
 
-- **Thrown enemies hurt others.** When an enemy that you kick or pull hits other enemies, it takes 60% of that damage again. A kicked enemy also takes it from a wall. The enemies that it hits take the same damage and fall down for a second. A kicked enemy flies to the nearest enemy behind it, within 60 degrees of the kick and 6 paces. It does not hit a flying archer.
-- **Bonus after a throw.** For 1.2 seconds after you throw an enemy, your next blow on it is stronger: a third more on a monster, four fifths more on a player.
+**When an enemy that you kick or pull hits other enemies**
+
+| | |
+|---|---|
+| The thrown enemy | Takes 60% of the blow again. A kicked enemy also takes it from a wall |
+| The enemies that it hits | Take the same damage and fall down for 1 second |
+| Where a kicked enemy flies | To the nearest enemy behind it, within 60 degrees of the kick and 6 paces |
+| A flying archer | Is not hit |
+| Your next blow on it, within 1.2 seconds | +33% on a monster, +80% on a player |
 
 ## Want
 
@@ -51,7 +58,11 @@ Prayer beads reach only the cell next to you.
 
 - The kick needs another enemy behind the target. When enemies are all around you, you must jump out first. Nothing in the game tells you this.
 - The pulled enemy almost never hits another one, because you usually pull the nearest.
-- In a duel against one player, most of this idea does not work. The scripts win 44% of their duels at level 40, 33% at level 70 and 52% at level 120.
+- In a duel against one player, most of this idea does not work. Duels between scripts that it wins:
+
+| Level | 40 | 70 | 120 |
+|---|---:|---:|---:|
+| Monk | 44% | 33% | 52% |
 
 ---
 

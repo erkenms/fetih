@@ -48,14 +48,41 @@ Each kind has its own king, up to three levels higher. There are also bosses tha
 
 | | |
 |---|---|
-| Attack | Every 1.5 seconds. The blow lands 280 ms after it starts, so you cannot walk away from it. Only dodge helps |
-| Walk | One cell every half second |
-| See | 15-22 cells in front, and less to the sides. They hear a fight or a jump from farther away |
-| Stop following | 20 cells from home |
+| Attack | Every 1.5 seconds. The blow lands after 0.28 seconds: only dodge helps |
+| Walk | One cell every 0.5 seconds. After a step, it waits 0.2 seconds before it attacks |
+| With nobody near | One step every 2.5-7 seconds, at most 5 cells from home |
+| Sees in front (90° to each side) | All of its sight: 15-22 cells for most |
+| Sees at its sides (90-120°) | 80% of its sight |
+| Sees behind | 55% of its sight |
+| Notices you behind it | It turns after 0.2-0.45 seconds, and then it watches you |
+| You fought it in the last 10 seconds | It attacks at once and sees you all around |
+| Whom it attacks | The nearest hero that it sees. Invisible heroes are safe |
+| Stops following | 20 cells from home, or from the edge of its camp. Without a camp, also when you are 36 cells away |
+| A messenger calls | The nearest free monster within 12 cells, with each lightning |
+| A king comes | 2.5 seconds after the sixth aide died. It leaves after 5 minutes without a fight |
+
+Each monster has a temper. Its sight, range and temper are on its card in the list of all monsters.
+
+| Temper | Watches you first | Then attacks within | Hears a fight or a jump |
+|---|---:|---:|---|
+| Fierce | 0.3-0.6 s | 100% of what it sees | 4 cells past its sight |
+| Steady | 0.5-0.9 s | 85% | 2 cells past its sight |
+| Wary | 0.8-1.4 s | 50% | Only within its sight |
+| Meek | It never starts a fight | Only the hero who hit it | |
+
+If you are farther away than this share, it only watches you.
 
 ## Marked blows
 
-A monster first shows a mark on the ground. Then it strikes everything on the mark. It stands still until the strike. If you kill it, stun it or throw it before that, the strike does not come.
+A monster first shows a mark on the ground. Then it strikes everything on the mark.
+
+| | |
+|---|---|
+| Until the strike | It stands still. Kill, stun or throw it, and the strike does not come |
+| After the strike | It rests for 0.6 seconds |
+| Below half of its HP | The blows come in pairs |
+| Marks on one hero | At most 2 |
+| A boss puts a circle | Up to 10 cells away |
 
 | | If you stay on the mark, you lose |
 |---|---|

@@ -19,7 +19,7 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 ## Onu özel kılan
 
-- Yetenekleri çok mana isteyen tek sınıf. Gençlerin manası diğerlerinin 3 katı, ateş ile suyun 5-8 katıdır; her rütbede artar.
+- Yetenekleri çok mana isteyen tek sınıf. Manası 40. seviyeye kadar diğerlerinin 3 katı, sonra 5-8 katıdır.
 - Büyüler nişan alındıkları yeri vurur ve kimse şansla sıyrılamaz; yalnızca büyü savunması işe yarar.
 - **Her sayısı büyü saldırısının bir payıdır**: verdiği hasar da, şifası da, kalkanı da. Bu yüzden daha iyi bir meç, bir cübbe ya da ağaçtaki bir puan ona da diğerlerine olduğu kadar değer katar ve yaptığı hiçbir büyü eskimez.
 
@@ -33,13 +33,19 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 <!-- skills tornado flame_step heaven_blade volcano fire_wall fire_meteor -->
 
-**Alevler.** Alev bırakan bir büyü hasarının yarısını hemen verir. Alev ise 6 saniye boyunca her saniye büyünün tüm hasarının onda birini verir.
+**Alevler**
 
-- Dört büyünün her biri bir düşmanda kendine ait tek bir alev tutar; yani 4 alev dört tuş ister. Yeniden yapılınca yalnızca kendininkini tazeler.
-- Yanan bir düşman ölünce alevleri 4 adım içindeki en yakın düşmana sıçrar ve yeniden 6 saniye yanar.
-- AteşMeteoru ve CennetKılıcı onları yutar: her alev, kalan her saniyesi için bir anda %7 verir; yani tazeyken %42, oysa kendi hâline bırakılsa %60 verirdi. Büyü isabet etmezse alevler kalır.
-- Sükûnet ve GökmavisiKalkan onları siler. Onun vuramayacağı bir yere gitmek de siler: gözden ya da haritadan çıkmak, Görünmezlik ile kaybolmak.
-- O ölünce yanmayı sürdürürler ama artık sıçramazlar.
+| | |
+|---|---|
+| Büyü | Hasarının yarısını hemen verir |
+| Alev | 6 saniye boyunca her saniye tüm hasarın %10'unu verir |
+| Alev bırakan büyüler | Hortum, AlevAdımı, AteşDuvarı, Volkan |
+| Bir düşmandaki alev | Her büyüden bir tane, yani en çok 4. Aynı büyü yalnızca kendi alevini tazeler |
+| Yanan düşman ölünce | Alevleri 4 adım içindeki en yakın düşmana sıçrar, yeniden 6 saniye yanar |
+| AteşMeteoru ve CennetKılıcı | Alevleri yutar: kalan her saniye için bir anda %7. Taze alev %42 verir; kendi hâline bırakılsa toplam %60 verirdi. Büyü isabet etmezse alevler kalır |
+| Ne siler | Sükûnet, GökmavisiKalkan; düşmanın gözden ya da haritadan çıkması, görünmez olması |
+| Sen ölünce | Yanmayı sürdürürler ama sıçramazlar |
+
 - O, kendi alevlerinin sayısını görür; diğerleri oradaki en yüksek sayıyı görür.
 
 ## Su
@@ -92,13 +98,31 @@ Asa, meçten biraz daha az büyü saldırısı verir; çünkü darbeleri daha se
 
 Ateşin görüntüleri kötü anlamda eski duruyor. Hortum kendi başına hâlâ az şey ister; onu geride bıraktığı alev taşımalı.
 
-Tek başına bir su taoisti, 40. seviyede mağaza ekipmanıyla, yedi haydutluk kamplara karşı, tuşlarda bir betikle: beşi 30 saniyede ve tek mana iksiriyle düşüyor; eskiden 40 saniyede hiçbirini öldüremiyordu. Yakına hiç gelmeyen önder ve ulağı 30 saniye daha, çoğu zaman ikinci bir iksir ister. Canının neredeyse tamamını korur; ateş yaklaşık aynı hızdadır ve yarısına yakınını kaybeder. Henüz kimse bir insanın onu oynadığını görmedi.
+Bir betik, 40. seviyede mağaza ekipmanıyla, yedi haydutluk kamplara karşı tek başına oynadı. Henüz hiçbir insan oynamadı.
 
-Aynı anda üç sıradan canavara karşı genç bir taoist, diğerleri gibi dakikada 24-52 öldürür; Yıldırım mana geri vermeden önce on büyüden sonra boş kalıyor ve 14-28 öldürüyordu. 47-102. seviye ateş 28-34, su 26-30 öldürür, okçudan biraz fazla. Bunlar mağaza ekipmanlı, puanları dağıtılmış betiklerdi.
+| | Su | Ateş |
+|---|---|---|
+| Beş haydut düşer | 30 sn, tek mana iksiriyle (eskiden 40 sn'de hiçbiri) | Yaklaşık aynı |
+| Önder ve ulak | 30 sn daha, çoğu zaman ikinci bir iksir | |
+| Kaybettiği can | Neredeyse hiç | Yarısına yakını |
 
-Betikli düelloların su 40. seviyede %38'ini, 70'te %44'ünü, 120'de %77'sini kazanır; ateş %27, %59 ve %62'sini.
+Aynı anda üç sıradan canavara karşı bir dakikada öldürdüğü; mağaza ekipmanlı, puanları dağıtılmış betiklerle:
 
-Dua 280 mana ister ve 40. seviyede 1.175 manası vardır. Yukarıdaki dövüşler 705 manası varken yapıldı, yani artık daha az iksire ihtiyaç duymalı.
+| | Öldürme |
+|---|---:|
+| 40. seviyenin altında, diğer sınıflar gibi | 24-52 |
+| Aynısı, Yıldırım mana geri vermeden önce | 14-28 |
+| Ateş, 47-102. seviye | 28-34 |
+| Su, 47-102. seviye | 26-30 |
+
+Betikli düellolarda kazandığı:
+
+| Seviye | 40 | 70 | 120 |
+|---|---:|---:|---:|
+| Su | %38 | %44 | %77 |
+| Ateş | %27 | %59 | %62 |
+
+Dua, 40. seviyedeki 1.175 mananın 280'ini ister. Yukarıdaki dövüşlerde mana yalnızca 705'ti, yani artık daha az iksir gerekmeli.
 
 ---
 

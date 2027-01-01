@@ -20,7 +20,12 @@ You join two steeds. You keep the major steed, and the minor steed is used up. T
 | Points for the next one | 20 | 20 | 80 | 240 | 720 | 2,160 | 6,480 | 19,440 | 58,320 | 2,700 | 5,500 | 9,000 |
 | Points that it gives as a minor | 0 | 10 | 40 | 120 | 360 | 1,080 | 3,240 | 9,720 | 29,160 | | | |
 
-A steed from a shop (5,000 silver) is +0, so it gives only its color. If you catch 3 thieves a day, you get 30 points a day: +3 after 4 days, +5 after 5 weeks and +6 after 4 months.
+A steed from a shop (5,000 silver) is +0, so it gives only its color. The time to reach a plus:
+
+| | +3 | +5 | +6 | +7 | +8 | +9 |
+|---|---:|---:|---:|---:|---:|---:|
+| 3 thieves a day: 30 points | 4 days | 5 weeks | 4 months | | | |
+| 9 thieves a day, as we want: 100 points | 2 days | 11 days | 1 month | 3 months | 10 months | 2.4 years |
 
 ## The saddle thief
 
@@ -55,7 +60,13 @@ Every hero has these skills from the start.
 
 ## The riding crop
 
-You can get a riding crop from level 30. If you do not have one, the MountTrainer of Twin City asks you to catch five horses that ran away to the Wind Plain. The reward is a normal riding crop, and it is bound. You can raise its grade with Dragon Balls (`gear.md`). No shop sells it.
+| | |
+|---|---|
+| From level | 30 |
+| Who gives it | The MountTrainer of Twin City, if you do not have one |
+| For | Five horses that ran away to the Wind Plain |
+| What you get | A normal riding crop, bound. No shop sells it |
+| A better grade | With Dragon Balls (`gear.md`) |
 
 ## Want
 
@@ -68,7 +79,6 @@ You can get a riding crop from level 30. If you do not have one, the MountTraine
 | Dragon Cave, large | Many thieves ride there, but only the one that runs has the saddle | We wait for what players say about the first cave |
 | Kylin Cave | Three thieves who throw the saddle to each other | The same |
 
-This gives 100 points a day: +3 in 2 days, +5 in 11 days, +6 in a month, +7 in 3 months, +8 in 10 months and +9 in 2.4 years.
 
 ## Weak
 
