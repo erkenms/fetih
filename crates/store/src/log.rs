@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS sample (
 CREATE INDEX IF NOT EXISTS sample_at ON sample(at);
 ";
 
-/// How many days a row stays.
+/// How many days a row stays; the privacy page says so too.
 const KEPT: [(&str, i64); 4] = [
     ("event", 90),
     ("ledger", 90),
