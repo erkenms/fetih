@@ -1,6 +1,6 @@
 # The game server, the website and their backups. What isn't in this repo is in /var/lib/fetih:
 #   fetih.db     accounts and heroes
-#   log.db       what happened, for some months; not backed up
+#   log.db       what happened; its backups are made daily and kept a week
 #   pack/        `build/pack`, sent by deploy.sh
 #   web-art/     `assets/game/web`, sent by deploy.sh
 #   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket
@@ -19,6 +19,7 @@
 let
   state = "/var/lib/fetih";
   db = "${state}/fetih.db";
+  log = "${state}/log.db";
   bucket = "fetihoyun-backup";
   # The game server's own address: in Cloudflare's DNS, but not behind its proxy.
   host = "game.fetihoyun.com";
@@ -60,11 +61,31 @@ let
       echo "$name"
     '';
   };
+  backupLog = pkgs.writeShellApplication {
+    name = "fetih-backup-log";
+    runtimeInputs = tools;
+    text = ''
+      ${r2}
+      # Big: on the disk, not in memory. What a run that was stopped left goes first.
+      dir=${state}/backup-log
+      rm -rf "$dir"
+      trap 'rm -rf "$dir"' EXIT
+      mkdir "$dir"
+      # `.backup` would begin anew each time the game writes.
+      sqlite3 -readonly ${log} ".timeout 20000" "VACUUM INTO '$dir/log.db'"
+      zstd -q --rm "$dir/log.db"
+      name=log/$(date -u +%Y-%m-%d/%H%M%SZ).db.zst
+      rclone copyto "$dir/log.db.zst" "$bucket/$name"
+      rclone delete --min-age 7d "$bucket/log"
+      echo "$name"
+    '';
+  };
   restore = pkgs.writeShellApplication {
     name = "fetih-restore";
     runtimeInputs = tools ++ [ pkgs.systemd ];
     text = ''
-      # fetih-restore: names the backups. fetih-restore NAME: puts one in place of the database.
+      # fetih-restore: names the backups. fetih-restore NAME: puts one in place of the database,
+      # or of the log if it is one of log/.
       set -a
       # shellcheck disable=SC1091
       [ -n "''${BACKUPS:-}" ] || . ${state}/secrets/backup.env
@@ -74,6 +95,10 @@ let
         rclone lsf -R --files-only "$bucket" | sort
         exit
       fi
+      case $1 in
+        log/*) db=${log} ;;
+        *) db=${db} ;;
+      esac
       dir=$(mktemp -d ${state}/restore.XXXXXX)
       trap 'rm -rf "$dir"' EXIT
       rclone copyto "$bucket/$1" "$dir/fetih.db.zst"
@@ -83,10 +108,10 @@ let
       systemctl stop fetih-server fetih-web
       old=${state}/before-restore-$(date -u +%Y%m%dT%H%M%SZ)
       mkdir "$old"
-      for file in ${db}*; do
+      for file in "$db"*; do
         [ ! -e "$file" ] || mv "$file" "$old/"
       done
-      mv "$dir/fetih.db" ${db}
+      mv "$dir/fetih.db" "$db"
       systemctl start fetih-server fetih-web
       echo "restored $1; the database it replaced is in $old"
     '';
@@ -196,6 +221,29 @@ in
       ExecStart = lib.getExe backup;
       PrivateTmp = true;
     };
+  };
+  systemd.services.fetih-backup-log = {
+    description = "Copy of the log to R2";
+    unitConfig.ConditionPathExists = [
+      "${state}/secrets/backup.env"
+      log
+    ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      EnvironmentFile = "${state}/secrets/backup.env";
+      ExecStart = lib.getExe backupLog;
+      # The game goes first.
+      CPUWeight = 10;
+      IOWeight = 10;
+    };
+  };
+  systemd.timers.fetih-backup-log = {
+    wantedBy = [ "timers.target" ];
+    # Early morning in Istanbul.
+    timerConfig.OnCalendar = "03:20 UTC";
+    timerConfig.Persistent = true;
   };
   systemd.timers.fetih-backup = {
     wantedBy = [ "timers.target" ];
