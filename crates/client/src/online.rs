@@ -582,7 +582,7 @@ pub const MOVES: [u32; 16] = [
     110, 111, 120, 121, 130, 300, 320, 330, 331, 401, 402, 403, 404, 405, 406, 230,
 ];
 
-/// Reads what the figure in `msg` stands and is drawn with, if there is a new one.
+/// Reads what the figure in `msg` is drawn with as it stands, walks and runs, if there is a new one.
 #[cfg(not(target_arch = "wasm32"))]
 fn read_figure(db: &RoleDb, msg: &Down) -> Option<Model> {
     let mut figure = match msg {
@@ -596,7 +596,9 @@ fn read_figure(db: &RoleDb, msg: &Down) -> Option<Model> {
         }
         _ => None,
     }?;
-    figure.clip(&db.vfs, db, role::NPC_STANDBY);
+    for action in [role::NPC_STANDBY, 110, 120] {
+        figure.clip(&db.vfs, db, action);
+    }
     Some(figure)
 }
 

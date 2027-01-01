@@ -1380,6 +1380,7 @@ impl Game {
             let shows = (game.ui.magics.values().flat_map(|magic| &magic.ranks))
                 .flat_map(|rank| rank.art.effects().map(str::to_owned))
                 .collect();
+            std::thread::spawn(|| std::sync::LazyLock::force(&reach::PAINTED));
             let effects = game.effects.reader(&game.vfs);
             game.online
                 .read_ahead(&game.db, effects, hero, moves, shows);
