@@ -22,7 +22,7 @@ const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
 /// Poison comes again and again, so it doesn't pop: smaller than a blow, it fades in on the
 /// body, rises a little and is gone before the next bite, a second later.
-const POISON_SCALE: f32 = 0.21;
+const POISON_SCALE: f32 = 0.25;
 const POISON_MS: f64 = 1000.0;
 const POISON_RISE: f32 = 20.0;
 const SPREAD: u32 = 30;
