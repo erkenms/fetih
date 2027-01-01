@@ -7,7 +7,8 @@ use net::{
     BoothItemView, BoothView, Down, Line, MAX_BOOTH_PRICE, Stack,
 };
 
-use super::{NO_SILVER, Player, World, typed};
+use super::{NO_SILVER, Player, World, record, typed};
+use store::log;
 
 #[derive(Clone, Debug)]
 pub(super) struct Booth {
@@ -299,6 +300,11 @@ impl World {
                 };
                 booth.hawk.clone_from(&hawk);
                 let npc = booth.npc;
+                let p = &self.players[&conn];
+                p.logs(log::info("chat"))
+                    .with("channel", "booth")
+                    .with("text", hawk.as_str())
+                    .send();
                 self.booth_by_npc.insert(npc, (conn, hawk.clone()));
                 self.broadcast_booth_sign(npc, Some((conn, hawk)));
                 self.broadcast_booth_view(conn);
@@ -493,7 +499,10 @@ impl World {
         if !self.save_transfer(&[&buyer_hero, &seller_hero], bank) {
             return;
         }
+        let names = [buyer_hero.name.clone(), seller_hero.name.clone()];
+        record::cause("booth_bought", Some(&names[1]));
         self.set_items(buyer_id, buyer_hero);
+        record::cause("booth_sold", Some(&names[0]));
         self.set_items(owner_id, seller_hero);
 
         if bank_sale {

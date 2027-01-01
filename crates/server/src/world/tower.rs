@@ -155,6 +155,7 @@ impl World {
         let power = p.hero.tower.power();
         p.hero.tower.win();
         p.hero.tower_at = at;
+        p.logs(log::info("floor_won")).with("floor", floor).send();
         p.refit();
         p.tell(Down::Tower(p.hero.tower));
         let stronger = p.hero.tower.power() > power;
@@ -204,7 +205,9 @@ impl World {
 
     pub(super) fn show_highest(&mut self, id: u32, npc: u32) {
         let highest = self.db.highest().unwrap_or_else(|e| {
-            eprintln!("loading the tower's highest: {e:#}");
+            log::error("load_failed", format!("{e:#}"))
+                .with("what", "highest")
+                .send();
             Vec::new()
         });
         self.npc_says(id, npc, npc::highest(highest));

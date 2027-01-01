@@ -18,11 +18,12 @@ use rules::skill::*;
 use rules::status::{Poison, Status, Ult};
 use rules::tree::Gifts;
 
-use super::{Player, World};
+use super::{Player, World, record};
 pub(super) use daggers::Buried;
 use daggers::Twirl;
 pub(super) use flames::Fire;
 pub(super) use placed::Placed;
+use store::log;
 
 /// What a client's clock may run ahead of the server's.
 pub(super) const SLACK_MS: f64 = 80.0;
@@ -910,6 +911,8 @@ impl World {
             }
         }
         let owner = self.players.get(&by).map(|p| p.hero.name.clone());
+        let loser = self.players[&id].hero.name.clone();
+        record::cause("pk_loss", owner.as_deref());
         for (slot, stack) in dropped {
             let Some(cell) = self.ground_cell(map, at) else {
                 return;
@@ -928,7 +931,8 @@ impl World {
             if !gone {
                 return;
             }
-            self.put_ground(map, cell, stack, owner.clone(), now);
+            let from = Some(loser.clone());
+            self.put_ground(map, cell, stack, owner.clone(), from, now);
             let q = self.player(id);
             q.spared_until = now + rules::pk::SPARED_MS;
             q.tell(Down::Notice(match slot {
@@ -1651,6 +1655,7 @@ impl World {
         }
         if hp == 0 && self.players.contains_key(&by) {
             if !passive {
+                self.player(by).did.kills += 1;
                 let m = &self.monsters[&id];
                 let (life, cell) = (m.kind.life, m.cell);
                 self.reap(by, life, cell.as_vec2(), now);
@@ -1880,6 +1885,19 @@ impl World {
             self.pk_attack(by, id, now);
         }
         if hp == 0 {
+            let p = &self.players[&id];
+            let died = p.logs(log::info("died")).with("level", p.hero.level);
+            match by {
+                Target::Hero(by) => match self.players.get(&by) {
+                    Some(killer) => died.other(&killer.hero.name).with("innocent", innocent),
+                    None => died,
+                },
+                Target::Monster(m) => match self.monsters.get(&m) {
+                    Some(m) => died.with("monster", m.kind.key.as_str()),
+                    None => died,
+                },
+            }
+            .send();
             self.kill_hero(id, now);
             match by {
                 Target::Hero(by) => {
@@ -2031,7 +2049,6 @@ impl World {
         (p.fight.poisoner, p.fight.bleed) = (None, None);
         p.fight.potions = [None; 2];
         super::World::close_npc(&self.npcs, p);
-        eprintln!("{} died", p.hero.name);
         super::World::save_player(&mut self.db, p);
         self.cancel_trade(id);
         self.clear_requests(id, super::Ask::Team);
@@ -2608,7 +2625,7 @@ impl World {
         };
         if bow.is_some() {
             inv.spend_arrow();
-            self.player(id).apply_inv(&inv);
+            self.player(id).apply_shot(&inv);
         }
         let combo = (!shoots && keg.is_none()).then(|| {
             let p = &self.players[&id];
@@ -3214,7 +3231,7 @@ impl World {
                 return;
             }
             inv.spend_arrow();
-            self.player(id).apply_inv(&inv);
+            self.player(id).apply_shot(&inv);
         }
         if ranged && s.weapon != rules::gear::KNIFE {
             let kept = |i| self.players[&id].is_offered(i);
@@ -3377,7 +3394,7 @@ impl World {
                 for _ in 0..spent {
                     inv.spend_arrow();
                 }
-                self.player(id).apply_inv(&inv);
+                self.player(id).apply_shot(&inv);
             }
             return;
         }

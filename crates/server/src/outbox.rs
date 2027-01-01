@@ -64,7 +64,7 @@ impl Outbox {
         if !waiting.closed
             && let Err(e) = what(&mut waiting.frames)
         {
-            eprintln!("a message too long: {e}");
+            store::log::error("message_too_long", e).send();
             waiting.closed = true;
         }
         if waiting.frames.len() > MOST {

@@ -14,7 +14,8 @@ use rules::saddle::{
 
 use super::fight::Pending;
 use super::guard::leap_ms;
-use super::{Gait, Monster, NEIGHBORS, World, far, npc};
+use super::{Gait, Monster, NEIGHBORS, World, far, npc, record};
+use store::log;
 
 /// From a hero's coming, or the last catch, to the next thief.
 const COMES_MS: f64 = 3000.0;
@@ -558,11 +559,15 @@ impl World {
         left.left = rest;
         // Counted first: a saddle lost to a crash is better than one too many.
         if let Err(e) = self.db.save_saddles(account, left) {
-            eprintln!("saving the saddles left to account {account}: {e:#}");
+            self.players[&id]
+                .logs(log::error("save_failed", format!("{e:#}")))
+                .with("what", "saddles")
+                .send();
             return;
         }
         self.saddles.insert(account, left);
         self.count_thieves(account);
+        record::cause("thief", None);
         let stack = rules::gear::Stack {
             bound: true,
             ..rules::gear::Stack::new(saddle, 1)
@@ -577,7 +582,7 @@ impl World {
             let (map, name) = (hero.map, hero.name.clone());
             let cell = IVec2::from_array(hero.cell);
             let cell = self.ground_cell(map, cell).unwrap_or(cell);
-            self.put_ground(map, cell, stack.into(), Some(name), now);
+            self.put_ground(map, cell, stack.into(), Some(name), None, now);
         }
         self.players[&id].tell(Down::Notice(self.thieves_left(id)));
     }

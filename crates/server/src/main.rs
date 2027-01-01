@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use net::{Down, Up};
+use store::log;
 use tq::Vfs;
 
 use db::Db;
@@ -48,6 +49,8 @@ const WAITING_PER_ADDRESS: usize = 16;
 
 static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
 static WAITING: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
+/// Connections turned away since the last sample: too many to log one by one.
+static TURNED_AWAY: AtomicU32 = AtomicU32::new(0);
 
 /// Set once the server is told to stop: the world saves its heroes first. `kill` lets the players
 /// know and gives them `world::CLOSES_MS`; Ctrl-C, or a second `kill`, does not wait.
@@ -106,6 +109,25 @@ fn leave(counts: &Mutex<BTreeMap<IpAddr, usize>>, ip: IpAddr) {
     }
 }
 
+/// Logs how many connections there are.
+fn sample() {
+    let count = |counts: &Mutex<BTreeMap<IpAddr, usize>>| {
+        let counts = counts.lock().unwrap();
+        counts.values().sum::<usize>() as f64
+    };
+    log::sample("server.connections", count(&OPEN));
+    log::sample("server.connections_waiting", count(&WAITING));
+    let away = TURNED_AWAY.swap(0, Ordering::Relaxed);
+    log::sample("server.connections_turned_away", away.into());
+    // Its second number is the pages in memory.
+    #[cfg(target_os = "linux")]
+    if let Ok(pages) = std::fs::read_to_string("/proc/self/statm")
+        && let Some(pages) = pages.split(' ').nth(1).and_then(|n| n.parse::<f64>().ok())
+    {
+        log::sample("server.memory_mb", pages * 4096.0 / f64::from(1 << 20));
+    }
+}
+
 fn main() -> Result<()> {
     let mut pack = tq::pack_dir();
     let mut db = PathBuf::from(store::DEFAULT_DB);
@@ -142,14 +164,25 @@ fn main() -> Result<()> {
             db.display()
         );
         eprintln!("{email} is now {}", role.key());
+        log::open(&db, "server");
+        let account = store::account(&store::connect(&db)?, email)?;
+        log::info("role_granted")
+            .account(account.context("no account")?)
+            .with("to", role.key())
+            .send();
+        log::flush();
         return Ok(());
     }
+    log::open(&db, "server");
     let mut world = World::new(Vfs::pack(&pack)?, Db::open(&db)?)?;
     if data.join("npcs.toml").is_file() {
         world = world.with_data_dir(data)?;
     }
     let listener = TcpListener::bind(&bind).with_context(|| format!("bind {bind}"))?;
-    eprintln!("listening on {}", listener.local_addr()?);
+    log::info("started")
+        .with("address", listener.local_addr()?.to_string())
+        .with("build", net::build())
+        .send();
     let _ = CERTIFICATE.set(tls::Certificate::new(cert));
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
@@ -160,7 +193,7 @@ fn main() -> Result<()> {
                     io::ErrorKind::Interrupted | io::ErrorKind::ConnectionAborted
                 )
             {
-                eprintln!("accepting connections: {e}");
+                log::error("accept_failed", e).send();
                 thread::sleep(Duration::from_millis(250));
             }
             result.ok()
@@ -169,16 +202,22 @@ fn main() -> Result<()> {
             let Ok(ip) = stream.peer_addr().map(|a| a.ip()) else {
                 continue;
             };
-            let Some(waiting) = admit(ip) else { continue };
+            let Some(waiting) = admit(ip) else {
+                TURNED_AWAY.fetch_add(1, Ordering::Relaxed);
+                continue;
+            };
             let (tx, db) = (tx.clone(), db.clone());
             let slot = AddressSlot(ip);
             if let Err(e) = thread::Builder::new().spawn(move || {
                 let _slot = slot;
                 if let Err(e) = serve(conn, stream, waiting, &db, &tx) {
-                    eprintln!("connection {conn}: {e:#}");
+                    log::info("connection_failed")
+                        .ip(Some(ip))
+                        .with("error", format!("{e:#}"))
+                        .send();
                 }
             }) {
-                eprintln!("starting connection {conn}: {e}");
+                log::error("connection_not_started", e).send();
             }
         }
     });
@@ -187,7 +226,14 @@ fn main() -> Result<()> {
         // SAFETY: the handler only stores to atomics.
         unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
     }
-    world.run(rx)
+    let ended = world.run(rx);
+    match &ended {
+        Ok(()) => log::info("stopped"),
+        Err(e) => log::error("stopped", format!("{e:#}")),
+    }
+    .send();
+    log::flush();
+    ended
 }
 
 /// What a connection sends, heard no longer than until `end`, however slowly it comes.
@@ -289,7 +335,9 @@ fn serve(
     let mut first = [0];
     stream.set_read_timeout(Some(LOGIN_WAIT))?;
     stream.peek(&mut first)?;
-    let near = stream.peer_addr()?.ip().is_loopback();
+    let ip = stream.peer_addr()?.ip();
+    let near = ip.is_loopback();
+    let refused = |why: &str| log::info("login_refused").ip(Some(ip)).with("why", why);
     let (db, mut reader, mut writer, ticket_id): (_, _, Box<dyn Write + Send>, _) = match first[0] {
         22 => {
             let certificate = CERTIFICATE.get().context("no certificate")?;
@@ -322,6 +370,7 @@ fn serve(
         bail!("spoke before logging in");
     };
     if build != net::build() {
+        refused("game_outdated").with("build", build).send();
         net::send(&mut writer, &Down::Refused("game_outdated".into()))?;
         return Ok(());
     }
@@ -330,15 +379,22 @@ fn serve(
         "login ticket differs from handshake"
     );
     let Some(account) = store::redeem(&db.0, &ticket)? else {
+        refused("ticket_expired").send();
         net::send(&mut writer, &Down::Refused("ticket_expired".into()))?;
         return Ok(());
     };
     if db.role(account)? == net::Role::Banned {
+        refused("banned").account(account).send();
         net::send(&mut writer, &Down::Refused("banned".into()))?;
         return Ok(());
     }
     // Choosing or making a hero takes as long as the player likes; it holds no login slot.
     waiting.take();
+    log::info("entered")
+        .account(account)
+        .ip(Some(ip))
+        .with("browser", !matches!(reader, Ear::Game(_)))
+        .send();
     reader.heard().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
     let (heroes, slots) = roster(&db, account, world)?;
@@ -357,7 +413,18 @@ fn serve(
                 profession,
                 body,
                 platform,
-            } => db.create(name.trim(), account, profession, body, platform)?,
+            } => {
+                let made = db.create(name.trim(), account, profession, body, platform)?;
+                if let Ok(name) = &made {
+                    log::info("hero_created")
+                        .account(account)
+                        .hero(name)
+                        .ip(Some(ip))
+                        .with("profession", profession)
+                        .send();
+                }
+                made
+            }
             Up::SwapPlatforms(a, b) => {
                 db.swap(account, a, b)?;
                 continue;
@@ -413,9 +480,29 @@ fn serve(
         world.send(Event::Left { conn })?;
         return Err(e.into());
     }
-    while let Ok(msg) = net::recv(&mut reader) {
+    let mut flooded = false;
+    loop {
+        let msg = match net::recv(&mut reader) {
+            Ok(msg) => msg,
+            Err(e) => {
+                // Our client never says what can't be read.
+                if e.kind() == io::ErrorKind::InvalidData {
+                    log::warn("message_unreadable")
+                        .account(account)
+                        .ip(Some(ip))
+                        .with("error", e.to_string())
+                        .send();
+                }
+                break;
+            }
+        };
         world.send(Event::Up { conn, msg })?;
-        thread::sleep(pace.wait(Instant::now()));
+        let wait = pace.wait(Instant::now());
+        if !wait.is_zero() && !flooded {
+            flooded = true;
+            log::warn("flooded").account(account).ip(Some(ip)).send();
+        }
+        thread::sleep(wait);
     }
     world.send(Event::Left { conn })?;
     Ok(())

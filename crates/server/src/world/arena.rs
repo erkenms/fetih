@@ -642,7 +642,10 @@ impl World {
 
     fn save_arena(&mut self, rows: &[(Mode, String, Record)]) {
         if let Err(e) = self.db.save_arena(rows) {
-            eprintln!("saving {} arena records: {e:#}", rows.len());
+            log::error("save_failed", format!("{e:#}"))
+                .with("what", "arena")
+                .with("records", rows.len())
+                .send();
         }
     }
 
@@ -975,6 +978,14 @@ impl World {
     fn decide(&mut self, room: u32, winner: Option<usize>, drawn: bool) {
         let counts = winner.is_none_or(|won| self.win_counts(room, won));
         let m = &self.arena.matches[&room];
+        let names = m.sides.iter().map(|side| side.names.clone());
+        log::info("match_decided")
+            .with("mode", format!("{:?}", m.mode).to_lowercase())
+            .with("sides", names.collect::<Vec<_>>())
+            .with("winner", winner)
+            .with("drawn", drawn)
+            .with("counts", counts)
+            .send();
         let records = &mut self.arena.records[m.mode as usize];
         let (mut changed, mut honored) = (Vec::new(), Vec::new());
         for (i, side) in m.sides.iter().enumerate() {

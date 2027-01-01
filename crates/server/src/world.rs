@@ -30,11 +30,13 @@ mod gift;
 mod grid;
 mod guard;
 mod loot;
+mod record;
 mod sense;
 mod thief;
 mod tower;
 use crate::npc::{self, Npc, Reply};
 use grid::{Blocks, Held, IdMap, IdSet};
+use store::log;
 
 /// How far a hero sees, in cells either way, and can talk, trade and give: roles farther off
 /// leave its screen, and an NPC, booth or trade window it has open closes. The client shows
@@ -603,6 +605,8 @@ fn typed(text: &str, limit: usize) -> String {
 }
 
 struct GroundItem {
+    /// The hero that had it, if one did.
+    from: Option<String>,
     stack: net::Stack,
     map: MapId,
     cell: IVec2,
@@ -623,6 +627,8 @@ impl GroundItem {
 
 struct Player {
     account: i64,
+    joined_at: f64,
+    did: record::Doings,
     history: edit::History,
     hero: net::Hero,
     /// When the next thief can come for it.
@@ -837,6 +843,13 @@ impl Player {
     }
 
     fn apply_inv(&mut self, inv: &rules::gear::Inventory) {
+        let before = self.hero.clone();
+        self.apply_shot(inv);
+        record::changed(self.account, &before, &self.hero);
+    }
+
+    /// Arrows alone are gone, or what it has is the same.
+    fn apply_shot(&mut self, inv: &rules::gear::Inventory) {
         self.set_inv(inv);
         self.inventory();
     }
@@ -867,6 +880,7 @@ impl Player {
 }
 
 pub struct World {
+    load: record::Load,
     vfs: Vfs,
     db: Db,
     donors: Vec<net::Donor>,
@@ -1031,6 +1045,7 @@ impl World {
             fallen: HashMap::new(),
             start: Instant::now(),
             epoch_ms,
+            load: Default::default(),
             data_dir: None,
         };
         world.set_doors();
@@ -1057,21 +1072,27 @@ impl World {
         let mut next_save = self.now() + SAVE_MS;
         let mut told = u32::MAX;
         loop {
+            let mut heard = 0;
             // Blows land as they are due, not at the next tick.
             let wake = next_tick.min(Instant::now() + self.next_blow());
-            match events.recv_timeout(wake.saturating_duration_since(Instant::now())) {
+            let event = events.recv_timeout(wake.saturating_duration_since(Instant::now()));
+            let woke = Instant::now();
+            match event {
                 Ok(event) => {
+                    heard += 1;
                     self.hear(event);
                     // What came meanwhile, so that each writer wakes once for all of it.
                     while Instant::now() < wake
                         && let Ok(event) = events.try_recv()
                     {
+                        heard += 1;
                         self.hear(event);
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
+            record::cause("fight", None);
             self.land_due(self.now());
             if Instant::now() >= next_tick {
                 next_tick = (next_tick + TICK).max(Instant::now());
@@ -1080,12 +1101,14 @@ impl World {
                 if let Ok(time) = SystemTime::now().duration_since(UNIX_EPOCH) {
                     self.turn_archer_master(npc::assassin_hours(time.as_secs_f64() * 1000.0));
                 }
+                record::cause("tick", None);
                 self.tick(now);
+                self.tick_log(now);
                 if Instant::now() >= next_status {
                     next_status = Instant::now() + Duration::from_secs(5);
                     let online = self.players.values().filter(|p| p.online()).count();
                     if let Err(e) = self.db.publish_status(online) {
-                        eprintln!("publishing game status: {e}");
+                        log::error("save_failed", e).with("what", "status").send();
                     }
                     self.tick_roles();
                 }
@@ -1093,7 +1116,9 @@ impl World {
                     next_save = now + SAVE_MS;
                     self.save_all();
                     if let Err(e) = self.delete_left() {
-                        eprintln!("deleting heroes: {e:#}");
+                        log::error("save_failed", format!("{e:#}"))
+                            .with("what", "deleted heroes")
+                            .send();
                     }
                 }
                 if crate::STOP.load(Ordering::Relaxed) {
@@ -1116,6 +1141,12 @@ impl World {
                 .values()
                 .filter_map(Player::out)
                 .for_each(Outbox::flush);
+            let took = woke.elapsed().as_secs_f64() * 1000.0;
+            self.load.step(took, heard);
+        }
+        let now = self.now();
+        for p in self.players.values_mut() {
+            p.write_doings(now);
         }
         if !self.save_all() {
             anyhow::ensure!(self.save_all(), "final save failed");
@@ -1133,11 +1164,17 @@ impl World {
                 }
                 Ok(_) => continue,
                 Err(e) => {
-                    eprintln!("reading a role: {e:#}");
+                    log::error("load_failed", format!("{e:#}"))
+                        .with("what", "role")
+                        .send();
                     return;
                 }
             };
             let p = self.player(id);
+            p.logs(log::info("role_changed"))
+                .with("from", p.hero.role.key())
+                .with("to", role.key())
+                .send();
             p.hero.role = role;
             p.editing &= role.commands();
             p.speed_preview &= role.commands();
@@ -1170,10 +1207,14 @@ impl World {
                 leaves,
                 reply,
             } => {
-                if self.playing(&name, 0).is_none()
-                    && let Err(e) = self.db.leave(&name, account, leaves)
-                {
-                    eprintln!("deleting {name}: {e:#}");
+                if self.playing(&name, 0).is_none() {
+                    let done = match self.db.leave(&name, account, leaves) {
+                        Ok(()) => log::info("hero_leaves").with("leaves", leaves),
+                        Err(e) => {
+                            log::error("save_failed", format!("{e:#}")).with("what", "leaves")
+                        }
+                    };
+                    done.account(account).hero(&name).send();
                 }
                 let _ = reply.send(());
             }
@@ -1216,7 +1257,10 @@ impl World {
                     Some(Map::new(&dmap, self.cells.get_mut(&id).unwrap()))
                 }
                 Err(e) => {
-                    eprintln!("map {id}: {e:#}");
+                    log::error("load_failed", format!("{e:#}"))
+                        .with("what", "map")
+                        .with("map", id.key())
+                        .send();
                     None
                 }
             };
@@ -1514,7 +1558,12 @@ impl World {
     }
 
     fn joined(&mut self, conn: u32, account: i64, name: &str, out: Outbox, stream: TcpStream) {
+        let fails = |error: log::Event, what: &str| {
+            error.account(account).hero(name).with("what", what).send();
+        };
+        let ip = stream.peer_addr().ok().map(|a| a.ip());
         let mut returned = false;
+        let replaced = self.named(name, conn).is_some();
         let mut hero = if let Some(old) = self.named(name, conn) {
             self.leave_match(old);
             let mut hero = self.players[&old].hero.clone();
@@ -1532,7 +1581,11 @@ impl World {
                     hero
                 }
                 result => {
-                    eprintln!("loading {name}: {result:?}");
+                    let why = match result {
+                        Err(e) => format!("{e:#}"),
+                        Ok(_) => "no such hero".into(),
+                    };
+                    fails(log::error("load_failed", why), "hero");
                     out.tell(&Down::Refused("cant_load_hero".into()));
                     return;
                 }
@@ -1542,7 +1595,7 @@ impl World {
             match self.db.hunt(account) {
                 Ok(pool) => self.hunts.insert(account, pool),
                 Err(e) => {
-                    eprintln!("loading the jars of {name}: {e:#}");
+                    fails(log::error("load_failed", format!("{e:#}")), "jars");
                     out.tell(&Down::Refused("cant_load_hero".into()));
                     return;
                 }
@@ -1552,14 +1605,14 @@ impl World {
             match self.db.saddles(account) {
                 Ok(saddles) => self.saddles.insert(account, saddles),
                 Err(e) => {
-                    eprintln!("loading the saddles left to {name}: {e:#}");
+                    fails(log::error("load_failed", format!("{e:#}")), "saddles");
                     out.tell(&Down::Refused("cant_load_hero".into()));
                     return;
                 }
             };
         }
         let muted_until = self.db.muted_until(account).unwrap_or_else(|e| {
-            eprintln!("loading whether {name} is muted: {e:#}");
+            fails(log::error("load_failed", format!("{e:#}")), "mute");
             0.0
         });
         let day = npc::day(self.now());
@@ -1591,15 +1644,13 @@ impl World {
         hero.cell = self
             .open_cell(conn, hero.map, IVec2::from_array(hero.cell), ARRIVAL)
             .to_array();
-        eprintln!(
-            "{} joined on map {} at {:?}",
-            hero.name, hero.map, hero.cell
-        );
         let map = hero.map;
         let at = IVec2::from_array(hero.cell).as_vec2();
         let mut player = Player {
             thief_comes: 0.0,
             account,
+            joined_at: self.now(),
+            did: record::Doings::new(self.now()),
             history: edit::History::default(),
             fit: fight::Fit::of(&hero, [false; 2]),
             hero,
@@ -1655,7 +1706,8 @@ impl World {
                 let cell = tab.free_spot(item[0])?;
                 Some((tab, cell))
             }) else {
-                eprintln!("loading {name}: no room in bag or bank for {}", item[0]);
+                let why = format!("no room in bag or bank for {}", item[0]);
+                fails(log::error("load_failed", why), "items");
                 player.tell(Down::Refused("cant_load_hero".into()));
                 return;
             };
@@ -1730,8 +1782,14 @@ impl World {
         match store::remind(&self.db.0, account) {
             Ok(true) => player.notice("confirm_email"),
             Ok(false) => {}
-            Err(e) => eprintln!("reminding {name} of the e-mail address: {e:#}"),
+            Err(e) => fails(log::error("save_failed", format!("{e:#}")), "reminder"),
         }
+        player
+            .logs(log::info("joined"))
+            .ip(ip)
+            .with("level", player.hero.level)
+            .with("replaced", replaced)
+            .send();
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         if bank_changed {
@@ -1762,7 +1820,7 @@ impl World {
         Self::close_npc(&self.npcs, p);
         p.editing = false;
         p.disconnect();
-        eprintln!("{} disconnected in a fight", p.hero.name);
+        p.logs(log::info("cut_off_in_fight")).send();
     }
 
     fn depart(&mut self, conn: u32) {
@@ -1776,13 +1834,20 @@ impl World {
         self.clear_requests(conn, Ask::Marry);
         self.leave_team(conn, false);
         self.clear_requests(conn, Ask::Trade);
+        let now = self.now();
+        let p = self.player(conn);
+        p.write_doings(now);
+        p.logs(log::info("left"))
+            .with("seconds", ((now - p.joined_at) / 1000.0).round())
+            .with("level", p.hero.level)
+            .send();
         let p = &self.players[&conn];
-        eprintln!("{} left", p.hero.name);
-        if let Err(e) = self.db.save(&p.hero) {
-            eprintln!("saving {} on departure: {e:#}, retrying", p.hero.name);
-            if let Err(e) = self.db.save(&p.hero) {
-                eprintln!("failed to save {} on departure: {e:#}", p.hero.name);
-            }
+        for last in [false, true] {
+            let Err(e) = self.db.save(&p.hero) else { break };
+            p.logs(log::error("save_failed", format!("{e:#}")))
+                .with("what", "hero")
+                .with("lost", last)
+                .send();
         }
         self.tell_watchers(conn, Down::Gone(conn));
         let mut p = self.players.remove(&conn).expect("checked above");
@@ -1806,7 +1871,10 @@ impl World {
         let pools: Vec<_> = self.hunted.iter().map(|&a| (a, self.hunts[&a])).collect();
         let heroes: Vec<&net::Hero> = dirty.iter().map(|id| &self.players[id].hero).collect();
         if let Err(e) = self.db.save_hunters(&heroes, &pools) {
-            eprintln!("saving {} heroes: {e:#}", heroes.len());
+            log::error("save_failed", format!("{e:#}"))
+                .with("what", "heroes")
+                .with("heroes", heroes.len())
+                .send();
             return false;
         }
         self.hunted.clear();
@@ -1823,7 +1891,7 @@ impl World {
             return Ok(());
         }
         for name in &names {
-            eprintln!("{name} is deleted");
+            log::info("hero_deleted").hero(name).send();
             self.away.remove(name);
             self.arena.forget(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
@@ -1854,7 +1922,9 @@ impl World {
         p.dirty = false;
         if let Err(e) = db.save(&p.hero) {
             p.dirty = true;
-            eprintln!("saving {}: {e:#}", p.hero.name);
+            p.logs(log::error("save_failed", format!("{e:#}")))
+                .with("what", "hero")
+                .send();
         }
     }
 
@@ -2474,11 +2544,13 @@ impl World {
         cell: IVec2,
         stack: net::Stack,
         owner: Option<String>,
+        from: Option<String>,
         now: f64,
     ) {
         let id = self.next_ground;
         self.next_ground += 1;
         let ground = GroundItem {
+            from,
             stack,
             map,
             cell,
@@ -2531,7 +2603,8 @@ impl World {
             return;
         }
         if let Some(cell) = cell {
-            self.put_ground(map, cell, stack, None, self.now());
+            let from = Some(self.players[&id].hero.name.clone());
+            self.put_ground(map, cell, stack, None, from, self.now());
         }
         self.players[&id].tell(Down::Dropped(stack[0]));
     }
@@ -2559,6 +2632,7 @@ impl World {
             return;
         }
         let stack = item.stack;
+        record::cause("pick_up", item.from.as_deref());
         if is_coins(stack) {
             let Some(silver) = p.hero.silver.checked_add(stack[1]) else {
                 p.refuse("silver_full");
@@ -2629,6 +2703,13 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (kind, place) = (m.kind, (m.map, m.cell));
+        if kind.boss {
+            self.players[&killer]
+                .logs(log::info("boss_killed"))
+                .with("monster", kind.key.as_str())
+                .with("heroes", m.struck.len())
+                .send();
+        }
         let mut near = self.with_team(killer, place);
         for &hero in &m.struck {
             if self.players.contains_key(&hero) {
@@ -2752,8 +2833,11 @@ impl World {
             p.refuse("silver_full");
             return None;
         };
+        let before = p.hero.clone();
         p.hero.silver = all;
         p.hero.jar = Default::default();
+        record::cause("jar", None);
+        record::changed(p.account, &before, &p.hero);
         self.earn(id, rules::hunt::exp_of(level, levels));
         self.tell_near(id, Down::Rose(id));
         self.save_jar(id);
@@ -2823,6 +2907,7 @@ impl World {
     fn earn(&mut self, id: u32, exp: u64) {
         let p = self.player(id);
         let was = p.hero.level;
+        p.did.exp += exp;
         p.hero.exp += exp;
         while p.hero.level < rules::hero::MAX_LEVEL
             && p.hero.exp >= rules::hero::level_exp(p.hero.level)
@@ -2835,6 +2920,9 @@ impl World {
             p.hero.exp = 0;
         }
         if level > was {
+            p.logs(log::info("level_gained"))
+                .with("level", level)
+                .send();
             p.refit();
             let max = p.stats();
             if !p.dead() {
@@ -2875,7 +2963,7 @@ impl World {
                 < drop.numerator.saturating_mul(fortune)
                 && let Some(at) = self.ground_cell(map, cell)
             {
-                self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), now);
+                self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), None, now);
             }
         }
         if !all {
@@ -2884,11 +2972,11 @@ impl World {
         if let Some(silver) = self.purse_left(kind).and_then(coins)
             && let Some(at) = self.ground_cell(map, cell)
         {
-            self.put_ground(map, at, silver, owner.clone(), now);
+            self.put_ground(map, at, silver, owner.clone(), None, now);
         }
         for stack in self.gear_left(kind, fortune) {
             if let Some(at) = self.ground_cell(map, cell) {
-                self.put_ground(map, at, stack.into(), owner.clone(), now);
+                self.put_ground(map, at, stack.into(), owner.clone(), None, now);
             }
         }
     }
@@ -2931,7 +3019,11 @@ impl World {
         match self.db.save_items(heroes, bank) {
             Ok(()) => true,
             Err(e) => {
-                eprintln!("saving item transfer: {e:#}");
+                let names: Vec<&str> = heroes.iter().map(|hero| hero.name.as_str()).collect();
+                log::error("save_failed", format!("{e:#}"))
+                    .with("what", "items")
+                    .with("heroes", names)
+                    .send();
                 false
             }
         }
@@ -2952,6 +3044,7 @@ impl World {
 
     fn set_items(&mut self, id: u32, hero: net::Hero) {
         let p = self.player(id);
+        record::changed(p.account, &p.hero, &hero);
         (p.hero, p.dirty) = (hero, false);
         p.refit();
         p.inventory();
@@ -3378,16 +3471,16 @@ impl World {
             }
             _ => return self.cancel_trade(a),
         };
-        for (id, hero) in [a, b].into_iter().zip(heroes) {
+        let names = [a, b].map(|id| self.players[&id].hero.name.clone());
+        for (i, (id, hero)) in [a, b].into_iter().zip(heroes).enumerate() {
+            record::cause("trade", Some(&names[1 - i]));
             self.set_items(id, hero);
             let p = self.player(id);
             p.trade = None;
             p.tell(Down::TradeDone);
         }
-        eprintln!(
-            "{} and {} traded",
-            self.players[&a].hero.name, self.players[&b].hero.name
-        );
+        let traded = self.players[&a].logs(log::info("traded"));
+        traded.other(&names[1]).send();
     }
 
     /// Hero `id` as its trade with `with` leaves it; else its name, if it has no room for it.
@@ -3440,6 +3533,7 @@ impl World {
     fn send_to_jail(&mut self, id: u32, now: f64) {
         self.send_to(id, jail().map, jail().at);
         self.rise(id, now);
+        self.players[&id].logs(log::info("jailed")).send();
         self.players[&id].notice("jailed");
     }
 
@@ -3582,6 +3676,7 @@ impl World {
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
+                record::cause("fare", None);
                 if fare > 0 && !self.pay(conn, fare, |_| {}) {
                     return;
                 }
@@ -3617,12 +3712,17 @@ impl World {
             self.npc_says(conn, npc_id, npc::told("trade_first"));
             return;
         }
+        record::cause("promotion", None);
         if !self.edit_items(conn, |hero| {
             hero.profession = to;
             item.is_none_or(|item| take_items(&mut hero.bag, item, 1))
         }) {
             return;
         }
+        self.players[&conn]
+            .logs(log::info("promoted"))
+            .with("profession", to)
+            .send();
         self.players[&conn].tell(Down::Profession(to));
         let left = self.leave_behind(conn);
         if left > 0 {
@@ -3661,6 +3761,7 @@ impl World {
         let Some((made, count)) = made else {
             return;
         };
+        record::cause("forge", None);
         if !self.edit_items(conn, |hero| {
             let set = if from_alt {
                 &mut hero.alt
@@ -3711,6 +3812,7 @@ impl World {
             p.refuse("hair_same");
             return;
         }
+        record::cause("barber", None);
         if !self.pay(conn, Look::HAIR_PRICE, |hero| hero.hair = hair) {
             return;
         }
@@ -3865,13 +3967,21 @@ impl World {
         } else {
             let saved = self.db.save_divorce(&hero, &ex_name);
             if let Err(e) = &saved {
-                eprintln!("saving divorce: {e:#}");
+                self.players[&id]
+                    .logs(log::error("save_failed", format!("{e:#}")))
+                    .with("what", "divorce")
+                    .send();
             }
             saved.is_ok()
         };
         if !saved {
             return false;
         }
+        self.players[&id]
+            .logs(log::info("divorced"))
+            .other(&ex_name)
+            .send();
+        record::cause("divorce", Some(&ex_name));
         let line = Line::new("divorce_told").with(Arg::Name(hero.name.clone()));
         self.set_items(id, hero);
         self.wed(id, None);
@@ -3958,6 +4068,8 @@ impl World {
             self.clear_requests(id, Ask::Marry);
             self.wed(id, spouse);
         }
+        let married = self.players[&from].logs(log::info("married"));
+        married.other(&b.name).send();
         let line = Line::new("marry_done").with(Arg::Name(a.name));
         self.tell_everyone(Down::Notice(line.with(Arg::Name(b.name))));
     }
@@ -4043,6 +4155,14 @@ impl World {
         if !self.players.get(&conn).is_some_and(Player::online) {
             return;
         }
+        let (order, now) = (record::order(&msg), self.now());
+        record::cause(order, None);
+        if !matches!(msg, Up::Ping) {
+            self.player(conn).did.count(order);
+        }
+        if matches!(msg, Up::Cast { .. }) {
+            self.player(conn).did.casts(now);
+        }
         match msg {
             Up::Login { .. }
             | Up::Enter { .. }
@@ -4116,8 +4236,20 @@ impl World {
                     net::Step::Jump => fly || self.no_jump.contains(&map),
                     _ => false,
                 };
-                if savings < cost || stunned || balked || !self.can_move(map, fly, from, to, step) {
+                let refused = if savings < cost {
+                    Some("refused_too_fast")
+                } else if stunned {
+                    Some("refused_stunned")
+                } else if balked {
+                    Some("refused_step")
+                } else if !self.can_move(map, fly, from, to, step) {
+                    Some("refused_way")
+                } else {
+                    None
+                };
+                if let Some(refused) = refused {
                     let p = self.player(conn);
+                    p.did.count(refused);
                     (p.moved_at, p.move_savings) = (now, savings);
                     p.put_back();
                     return;
@@ -4206,6 +4338,7 @@ impl World {
                 let stunned = self.players[&conn].fight.status.stunned(self.now());
                 let flashed = self.players[&conn].flashes > 0;
                 if !through || stunned || flashed || !self.walkable(map, to) {
+                    self.player(conn).did.count("refused_portal");
                     self.restore_place(conn);
                     return;
                 }
@@ -4309,6 +4442,7 @@ impl World {
                 let p = self.player(conn);
                 let until = p.said_until.max(now) + SAY_MS;
                 if until > now + SAY_DEBT_MS {
+                    p.did.count("refused_chat");
                     p.refuse("chat_too_fast");
                     if channel == net::WHISPER_CHAT && !to.is_empty() {
                         p.tell(Down::WhisperFailed { to, seq });
@@ -4325,6 +4459,13 @@ impl World {
                     net::GHOST_CHAT if !p.dead() => return,
                     _ => channel,
                 };
+                let mut chat = p.logs(log::info("chat"));
+                if !to.is_empty() {
+                    chat = chat.other(&to);
+                }
+                chat.with("channel", record::channel(channel))
+                    .with("text", body.as_str())
+                    .send();
                 let said = Down::Said {
                     channel,
                     from: p.hero.name.clone(),
@@ -4942,7 +5083,9 @@ impl World {
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         self.sync_gear_pos(id, inv);
         let p = self.player(id);
+        let before = p.hero.clone();
         p.set_inv(inv);
+        record::changed(p.account, &before, &p.hero);
         let st = &mut p.fight.status;
         // Its vigor stays with the hero, whichever steed it wears.
         if inv.steed().is_some() {
@@ -5031,7 +5174,9 @@ impl World {
         if self.players[&id].hero.tree.spent() > 0 {
             return;
         }
+        record::cause("relearn", None);
         self.edit_items(id, |hero| take_items(&mut hero.bag, item, 1));
+        self.players[&id].logs(log::info("relearned")).send();
         let now = self.now();
         let p = self.player(id);
         p.fight.status.unlearn(now);
@@ -5091,7 +5236,9 @@ impl World {
         let role = p.hero.role;
         let bans = matches!(act, net::Moderation::Ban { .. });
         if !role.moderates() || bans && !role.commands() {
-            eprintln!("{} may not {act:?}", p.hero.name);
+            p.logs(log::warn("moderation_refused"))
+                .with("order", format!("{act:?}"))
+                .send();
             return;
         }
         let (net::Moderation::Mute { name, .. }
@@ -5106,13 +5253,22 @@ impl World {
             p.refuse("moderate_team");
             return;
         }
-        eprintln!("{}: {act:?}", p.hero.name);
+        let acted = p.logs(log::info("moderated")).other(name);
+        match &act {
+            net::Moderation::Mute { minutes, .. } => acted.with("mute_minutes", *minutes),
+            net::Moderation::Kick { .. } => acted.with("kicked", true),
+            net::Moderation::Ban { banned, .. } => acted.with("banned", *banned),
+        }
+        .send();
         match act {
             net::Moderation::Mute { name, minutes } => {
                 let minutes = minutes.min(net::MUTE_MINUTES);
                 let until = self.now() + f64::from(minutes) * 60_000.0;
                 if let Err(e) = self.db.mute(account, until) {
-                    eprintln!("muting {name}: {e:#}");
+                    log::error("save_failed", format!("{e:#}"))
+                        .hero(&name)
+                        .with("what", "mute")
+                        .send();
                     return;
                 }
                 let line = match minutes {
@@ -5151,7 +5307,10 @@ impl World {
                     false => net::Role::Player,
                 };
                 if let Err(e) = self.db.set_role(account, role) {
-                    eprintln!("banning {name}: {e:#}");
+                    log::error("save_failed", format!("{e:#}"))
+                        .hero(&name)
+                        .with("what", "ban")
+                        .send();
                     return;
                 }
                 self.tick_roles();
@@ -5165,12 +5324,17 @@ impl World {
         use net::Command::*;
         let p = &self.players[&id];
         if !p.hero.role.commands() {
-            eprintln!("{} may not give commands (not a game master)", p.hero.name);
+            p.logs(log::warn("command_refused"))
+                .with("command", said(&command))
+                .send();
             if matches!(command, Teleport { .. }) {
                 self.restore_place(id);
             }
             return;
         }
+        p.logs(log::info("commanded"))
+            .with("command", said(&command))
+            .send();
         let now = self.now();
         let fits = |&stack: &net::Stack| {
             let rules::gear::Stack {
@@ -5232,13 +5396,14 @@ impl World {
             }
             SpawnItem { stack, cell } => {
                 let map = p.hero.map;
+                let from = Some(p.hero.name.clone());
                 let cell = IVec2::from_array(cell);
                 if fits(&stack)
                     && !rules::gear::is_bound(stack)
                     && self.walkable(map, cell)
                     && !self.ground_occupied(map, cell)
                 {
-                    self.put_ground(map, cell, stack, None, now);
+                    self.put_ground(map, cell, stack, None, from, now);
                 }
             }
             Give(stack) => {
@@ -5381,7 +5546,10 @@ impl World {
             self.players[&id].tell(Down::EditError(e.to_string()));
             // The editor shows an edit before it is made.
             self.players[&id].tell(self.editable(self.players[&id].hero.map));
-            eprintln!("{}'s edit: {e:#}", self.players[&id].hero.name);
+            let p = &self.players[&id];
+            p.logs(log::info("edit_refused"))
+                .with("error", format!("{e:#}"))
+                .send();
         }
     }
 
@@ -5395,6 +5563,11 @@ impl World {
         self.data_dir = Some(dir);
         Ok(self)
     }
+}
+
+/// A game master's order, as the log keeps it: whole outfits and fields of cells are long.
+fn said(command: &net::Command) -> String {
+    format!("{command:?}").chars().take(300).collect()
 }
 
 fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {

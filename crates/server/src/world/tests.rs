@@ -755,7 +755,7 @@ fn visibility_crosses_blocks_and_clears_when_roles_leave() {
     world.move_monster(monster, edge, Gait::Walk);
     let item = world.next_ground;
     let stack = [data::get().items["meteor"], 1, 0];
-    world.put_ground(map, edge, stack, None, world.now());
+    world.put_ground(map, edge, stack, None, None, world.now());
     // Which of the hero, the monster and the item come into sight, and which go out of it.
     let sees = |inbox: &Inbox| {
         let mut seen = [[false; 3]; 2];
@@ -887,7 +887,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     let item = world.next_ground;
     let cell = IVec2::from_array(start().at);
     let owner = world.hero(1).name.clone();
-    world.put_ground(start().map, cell, stack, Some(owner.clone()), now);
+    world.put_ground(start().map, cell, stack, Some(owner.clone()), None, now);
     world.handle(2, Up::PickUp(item));
     assert!(world.ground.contains_key(&item));
     team(&mut world, 1, Toggle(TeamRule::Items));
@@ -1193,7 +1193,7 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     let item = world.next_ground;
     let stack = [data::get().items["stancher"], 1, 0];
     let owner = world.hero(1).name.clone();
-    world.put_ground(map, IVec2::from_array(cell), stack, Some(owner), now);
+    world.put_ground(map, IVec2::from_array(cell), stack, Some(owner), None, now);
     world.handle(2, Up::PickUp(item));
     assert!(world.ground.contains_key(&item));
     world.ground.get_mut(&item).unwrap().expires -= LOOT_OWNER_MS;

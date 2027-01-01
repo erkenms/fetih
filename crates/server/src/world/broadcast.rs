@@ -141,6 +141,11 @@ impl World {
                 if !self.pay(conn, BROADCAST_COST, |_| {}) {
                     return;
                 }
+                self.players[&conn]
+                    .logs(log::info("chat"))
+                    .with("channel", record::channel(net::BROADCAST_CHAT))
+                    .with("text", text.as_str())
+                    .send();
                 let (_, rank) = self.broadcasts.enqueue(sender, role, text);
                 self.save_broadcasts();
                 self.players[&conn].tell(Down::BroadcastQueued { rank });
@@ -198,7 +203,9 @@ impl World {
 
     fn save_broadcasts(&self) {
         if let Err(e) = self.db.replace_broadcasts(&self.broadcasts.entries) {
-            eprintln!("Can't save the broadcast queue: {e:#}");
+            log::error("save_failed", format!("{e:#}"))
+                .with("what", "broadcasts")
+                .send();
         }
     }
 }

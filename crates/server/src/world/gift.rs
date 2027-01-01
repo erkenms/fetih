@@ -245,9 +245,19 @@ impl World {
             None => hero.gift_day = self.gifts.day,
         }
         if let Err(e) = self.db.save_present(&hero, &names[1], what, self.gifts.day) {
-            eprintln!("saving a present: {e:#}");
+            self.players[&id]
+                .logs(log::error("save_failed", format!("{e:#}")))
+                .with("what", "present")
+                .send();
             return;
         }
+        self.players[&id]
+            .logs(log::info("gave"))
+            .other(&names[1])
+            .with("present", what.kind.key())
+            .with("count", what.count)
+            .send();
+        record::cause("gift", Some(&names[1]));
         self.set_items(id, hero);
         let before = self.gift_states();
         let amount = u64::from(what.count);
