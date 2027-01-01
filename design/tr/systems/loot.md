@@ -1,0 +1,43 @@
+# Canavarlar ne bırakır
+
+Tek kural: **herkes taşıyabileceğini bırakır.** Hiçbir kumru kılıç bırakmaz. Hepsi yalnızca ruhu bir küpe giren canavarlardan ve bosslardan gelir (`../game.md`, "Kaptanın küpü").
+
+## Gümüş
+
+Hiçbir öldürme kendi başına gümüş vermez: her öldürmede gelen küçük bir tutar kısa sürede hiç görülmez olur.
+
+| Kim | Ne bırakır | Ne sıklıkta | Değeri |
+|---|---|---|---|
+| Haydutlar, soyguncular | Bir kese | 4'te 1 | 2-6 öldürme |
+| Kralları ve bossları | Bir kese | Her zaman | 5-15 öldürme |
+| Hayvanlar, ruhlar | Kendine ait bir şey: yumurta, tüy, diş, cevher | 10'da 1 | 10 öldürme, herhangi bir mağazada |
+| Kralları ve bossları | O şey | Her zaman | 10 öldürme |
+
+**Bir öldürme ortalama 50 + seviyesi kadar gümüş eder**: 1. seviyede 51, 40'ta 90, 102'de 152.
+
+## Malzemeler ve ekipman
+
+Kaç öldürmede bir:
+
+| | Sıradan hayvan | Sıradan haydut, soyguncu | Her türün ulağı, yaveri, eliti | Kral, boss |
+|---|---:|---:|---:|---:|
+| Meteor | 150 | 150 | 40 | 4 |
+| EjderTopu | 1.500 | 1.500 | 300 | 8 |
+| Sade parça +1 | asla | 40 | 8 | 8 |
+| Rafine parça | asla | 70 | 14 | %43 |
+| Yekta parça | asla | 400 | 80 | %40 |
+| Elit parça | asla | 1.800 | 360 | %15 |
+| Süper parça | asla | 20.000 | 4.000 | %2 |
+| Artı taşı | asla | asla | asla | 5 |
+| Süper Kaplumbağa Cevheri | asla | asla | asla | 20 |
+
+- Kral ya da boss her zaman, yüzdelerinin söylediği kalitede bir parça bırakır.
+- Taşların %80'i +1, %17'si +2, %3'ü +3'tür.
+- Bir parça herhangi bir sınıf ve yer için, canavarın 14 seviye altından 2 üstüne kadardır. Birinin giyemediğini başkası ister.
+- Terfinin istediği zümrüt ve ay kutusu küp olmadan da düşer.
+
+300'lük bir küpün getirdiği: 2 meteor, beş günde bir EjderTopu; haydutlardansa ayrıca 7 parça +1 ve 4 rafine.
+
+## Zayıf yanları
+
+- Bu oranlar öldürme sayarak çıkarıldı. Kimse onlarla bir hafta avlanmadı.

@@ -9,7 +9,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | | |
 |---|---|
 | Weapons | Two-handed (glaive, spear, halbert, poleaxe, long hammer), or one hand and a shield from level 40 |
-| Attack | 38 (glaive) |
+| Attack | 40 (glaive) |
 | Armor: defense / magic defense | 12 / 5 |
 | Hat: defense / magic defense | 7 / 1 |
 | Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |

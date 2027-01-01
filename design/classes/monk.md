@@ -9,7 +9,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | | |
 |---|---|
 | Weapons | Two sets of prayer beads (the second from level 40), or a scepter |
-| Attack | 26 (beads), 28 (scepter) |
+| Attack | 26 (beads), 27 (scepter) |
 | Armor: defense / magic defense | 11 / 6 |
 | Hat: defense / magic defense | 7 / 1 |
 | Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |

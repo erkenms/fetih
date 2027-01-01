@@ -80,7 +80,7 @@ For one address; one IPv6 network (/64) is one address, and a /48 gets five time
 
 | Rule | Number |
 |---|---|
-| Tower | From level 40; 3 floors a day, 9 wait at most. Every tenth gives 10 life and 1 attack |
+| Tower | From level 40; 3 floors a day, 9 wait at most. Every tenth gives 3 life, every fiftieth 1 attack |
 | Some of its floors | A fallen enemy rises after 8 seconds if another lives |
 | Arena | From level 40. The first 5 wins of a day give honor; only 2 over the same account count |
 | Struck by others as the arena calls | The second time that day, no queue for 10 minutes |

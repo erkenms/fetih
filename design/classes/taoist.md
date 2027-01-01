@@ -33,9 +33,6 @@ A wand gives a little less magic attack than a backsword, for its blows are hard
 
 Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.
 
-**By itself**
-
-
 ## Fire
 
 | Key | Skill | What it does | Wait |

@@ -1,0 +1,87 @@
+# Oyunun hiç söylemediği küçük kurallar
+
+Oyuncunun karşılaşabileceği ama hiçbir yerde okumadığı kurallar. Kendi sayfası olanların burada yalnızca adı geçer.
+
+## Dövüş
+
+| Kural | Sayı |
+|---|---|
+| Sıyrılma | En çok %60 ve yalnızca düz vuruşlar; yetenek, işaretli darbe ve muhafız asla ıskalamaz |
+| Bir karakterin yeri | Herhangi bir nokta; adım, zıplama, atılma, tuzak ve darbe için aynı. Canavarlar, savrulduklarında da, tam karelerde durur |
+| Çeyrek kareden yakına tıklama | Karakteri döndürür ama adım attırmaz |
+| 1 kare içinde bitecek bir atılma | Yapılmaz ve hiçbir şey harcamaz |
+| Şans Zamanı | Bir darbeyi ikiye katlamak için %5, birini silmek için %5 ihtimal |
+| Yıldırım | Öldürdüğü canavar mananın %10'unu geri verir |
+| KalkanBloğu | İlk yarım saniyesi darbeyi tamamen durdurur ve sonraki Atılım'ı sersemletici yapar |
+| DerinYara, kralda ya da kulede | En çok üç darbelik; diğerlerinde canın bir payı |
+| Yedi yetenek | Canavarlara karşı, oyunculara karşı olandan başka sayılar |
+| Rahibin savurduğuna vurduğu darbe | 1,2 saniye boyunca canavara +%33, oyuncuya +%80 |
+| Truvanın Pusu ya da GömülüHançer ile üstüne sıçradığı canavar | En erken 1 saniye sonra yeniden vurur |
+| KırlangıçDönüşü'nün havaya attığı hançer | 1 saniye sonra, yere indiğinde alınabilir |
+| Yerdeki bir hançer | 2 adım içinde, 3 adımı kesen bir dönüşle alınır; zıplamayı sürdürürken de |
+| Üstüne zıpladığı bir hançer | İnerken alınır, hemen yeniden zıplasa bile |
+| Pusu'nun üstünden uçtuğu hançer | 2 adım içinden geçerse yakalanır; sondaki darbe onun gücünü taşır |
+| Kimsenin almadığı hançer | Yerdeki 6 saniyesi bitince ele döner |
+| Elde olmayan bir hançer | O dönene kadar iki takımdaki silahlar da değiştirilemez |
+| Hançerler dışarıdayken hançer yetenekleri | Eldeki hançerler kadar güçlü; GömülüHançer hep ikisiyleymiş gibi |
+| Pusu'dan sonraki darbe ve GömülüHançer'in saplanışı | Hareketle iptal edilemez |
+| Öncekinin bitmesini bekleyen, erimdeki bir yetenek | Karaktere yürümesi söylense de yapılır; erim dışındaki bırakılır |
+| KırlangıçDönüşü'nü yeniden yapmak | En erken 1 saniye sonra |
+| Krallar, bosslar, muhafızlar | Sersemletilemez, yavaşlatılamaz, yerinden oynatılamaz |
+| Ağaçtaki son nefes | 3 dakikada bir |
+| Ağaçtan bekleme süresi azaltma | En çok %60 kısa |
+| Ağaçtaki servet | Üstünde 1.500.000 gümüş varken tam |
+| İksirler | 5 saniyede etki eder, sonraki 20 saniye sonra |
+| Bir pencere açıldıktan ya da kapandıktan hemen sonra kolla hızlı basışlar | Sayılmaz; kimse yanlışlıkla bir şey almasın ya da zıplamasın diye |
+
+## Av ve ganimet
+
+| Kural | Sayı |
+|---|---|
+| Günün küpü | Karakter başına değil, hesap başına bir |
+| Canavarların bıraktıkları | Yalnızca ruhu bir küpe giren bir şey bırakır; boss her zaman bırakır |
+| Gümüş | Dörtte biri kese bırakır; bir bossunki on öldürmelik |
+| Rafine, yekta, elit, süper | 70, 400, 1.800, 20.000'de 1; önderlik edenlerden beş kat sık |
+| +1 bir parça | 40'ta 1; önderlik edenlerden beş kat sık |
+| Boss | Her zaman bir parça, 5'te 1 artı taşı, 20'de 1 cevher |
+| Tecrübe | Canavarın seviyesi seninkinden uzaklaştıkça azalır (`hero.md`) |
+| Kral | Haritasında 6 yaver düştükten sonra gelir, 5 dakika dövüşsüz kalınca gider |
+| Yerde | 20 saniye sahibine ait, 60 saniye sonra yok olur |
+
+## Karakterler
+
+| Kural | Sayı |
+|---|---|
+| Karakterler kime bakar | 6 kareden yakına gelene ya da 10 kare içinde konuşana; görünmeze asla |
+| Sol el | Tek başına bir şey tutmaz: sağ eldeki çantaya giderken onu da götürür, iki takımda da |
+| Kalktıktan sonra | 5 saniye hasar alınmaz |
+| Dövüşte oyundan çıkmak | Karakter 10 saniye kalır |
+| Bir oyuncunun öldürdüğü | 40. seviyenin altında ve sonraki 10 dakikada hiçbir şey kaybetmez (`pk.md`) |
+| OÖ puanı | 6 dakikada biri silinir, kodeste üçü; korsan yarısını alır |
+| Binekten inmiş | Bir düşman düşürdüyse 60 saniye, kendi darbenden sonra 5 |
+| Evlilik | 20. seviyeden itibaren; boşanmak 3 meteor |
+| Sohbet | Saniyede bir satır, bir kerede sekiz |
+| Ekrandaki bir mesaj | 2 dakika sonra gider, sohbet çubuğu açıkken geri gelir; yeniden söylenirse yeni satır yerine 3 saniye yanıp söner |
+| Moderatörün susturduğu | Hesabın tamamından sohbet, fısıltı, genel yayın ve tezgâh seslenişi yok; söylenmedikçe 10 dakika, en çok bir hafta (`trade.md`) |
+| Bir zıplama | Hileye karşı, sunucuda da ekrandaki kadar sürer |
+
+## Giriş ve kayıt
+
+Tek bir adres için; bir IPv6 ağı (/64) tek adrestir, bir /48 beş katını alır. Sitede bu makinenin kendisine sınır yoktur.
+
+| Kural | Sayı |
+|---|---|
+| Yanlış parola | Bir kerede 10, sonra 30 saniyede bir tane daha. Doğrusu hakkından yemez |
+| Yeni hesap | Bir kerede 10, sonra 6 dakikada bir tane daha. Zaten alınmış bir e-posta da hakkından yer |
+| Hesap formları, doğru ya da yanlış | Bir kerede 60, sonra saniyede bir |
+| Oyuna bağlantılar | 256; bunların 16'sı henüz giriş yapmamış olabilir |
+
+## Kule, arena, haydutlar
+
+| Kural | Sayı |
+|---|---|
+| Kule | 40. seviyeden itibaren; günde 3 kat, en çok 9 bekler. Her onuncusu 3 can, her ellincisi 1 saldırı verir |
+| Bazı katları | Başkası yaşıyorsa düşen bir düşman 8 saniye sonra kalkar |
+| Arena | 40. seviyeden itibaren. Günün ilk 5 galibiyeti itibar verir; aynı hesaba karşı yalnızca 2'si sayılır |
+| Arena çağırırken başkalarının vurduğu | O gün ikinci kez olursa 10 dakika sıraya giremez |
+| Eyer haydutları | Günde 3, en çok 9 bekler |

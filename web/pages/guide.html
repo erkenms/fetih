@@ -1,0 +1,26 @@
+{% extends "index.html" %}
+{% set title = guide.title if guide else t.guide %}
+
+{% block content %}
+{% call box(title, "rules") %}
+{% if guide %}
+<article class="guide">{{ guide.text }}</article>
+<div class="pager">
+  {% if guide.previous %}<a href="/guide/{{ guide.previous.slug }}">‹ {{ guide.previous.title }}</a>{% endif %}
+  <a href="/guide">{{ t.guide }}</a>
+  {% if guide.next %}<a href="/guide/{{ guide.next.slug }}">{{ guide.next.title }} ›</a>{% endif %}
+</div>
+{% else %}
+<div class="guide">
+  {% for part in guide_parts %}
+  <h3>{{ t[part.name] }}</h3>
+  <ul>
+    {% for page in part.pages %}
+    <li><a href="/guide/{{ page.slug }}">{{ page.title }}</a></li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</div>
+{% endif %}
+{% endcall %}
+{% endblock %}

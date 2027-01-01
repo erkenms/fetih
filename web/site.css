@@ -242,6 +242,7 @@ footer {
   }
 
   nav a { padding-block: 10px; }
+  nav a:last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 }
 
 /* Three columns plus the page gutters need 1008px. */
@@ -286,6 +287,19 @@ th, td { padding: 4px; }
 th { color: var(--crimson); border-bottom: 1px solid var(--earth); }
 tr:nth-child(even) { background: #866d4914; }
 th:last-child, td:last-child { text-align: right; }
+
+.guide :is(h3, h4) { margin: 18px 0 6px; color: var(--crimson); font: bold 14px Georgia, serif; }
+.guide h3 { padding-bottom: 3px; border-bottom: 1px solid var(--earth); }
+.guide > :first-child { margin-top: 2px; }
+.guide h4 { font-size: 12px; }
+.guide blockquote { margin: 8px 0; padding: 1px 10px; border-left: 3px solid var(--crimson); }
+.guide .wide { margin: 8px 0; overflow-x: auto; }
+.guide :is(th, td) { text-align: left; vertical-align: top; }
+.guide .number { text-align: right; }
+.guide td.number { white-space: nowrap; }
+.guide strong { color: inherit; }
+.guide ul { padding-left: 18px; }
+.guide thead:not(:has(th:not(:empty))) { display: none; }
 
 .filters, .results, .pager, .identity, .ranks a {
   display: flex;

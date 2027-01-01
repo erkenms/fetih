@@ -21,6 +21,7 @@ let
   site = pkgs.runCommand "fetih-site" { } ''
     mkdir -p $out/assets/game
     cp -r ${../web} $out/web
+    cp -r ${../design} $out/design
     install -D ${../data/lang/en/web.toml} $out/data/lang/en/web.toml
     install -D ${../data/lang/tr/web.toml} $out/data/lang/tr/web.toml
     ln -s ${state}/web-art $out/assets/game/web

@@ -1,0 +1,83 @@
+# Mağazalar
+
+Ekipmanın ne yaptığı `gear.md` sayfasında; gümüşün nereden gelip nereye gittiği `trade.md` sayfasında.
+
+## Kim hangi seviyelere ekipman satar
+
+Her sınıf için sade ekipman. Karaktere sırada gereken şey her zaman iki şehirde bulunur.
+
+| Şehir | Silahlar | Zırh ve takı |
+|---|---|---|
+| İkiz Şehir | 1-35 | 1-42 |
+| Anka Kalesi | 25-55 | 25-57 |
+| Maymun Şehri | 45-75 | 45-72 |
+| Çöl Şehri: Demirci, Zırhçı, Satıcı | 65-95 | 65-100 |
+| Kuş Adası | 85-115 | 85-116 |
+| Çöl Şehri: SilahUstası, ZırhUstası, Kuyumcu | 105-121 | 102-120 |
+
+Her 5 seviyede yeni bir silah, diğer parçalarda yaklaşık her 10 seviyede bir yenisi gelir.
+
+## Ekipman ne tutar
+
+10\. seviyeden itibaren, hemen öncesindeki beş seviyelik avın getirdiği gümüşün bir payı:
+
+| Parça | Pay |
+|---|---:|
+| Çift elli silah, yay | %14 |
+| Meç | %12 |
+| Zırh | %10 |
+| Tek elli silah, kalkan | %7 |
+| Başlık, takı, bot | %5,5 |
+
+| Seviye | Beş seviyenin getirdiği | Tek elli silah | Çift elli silah | Zırh | Başlık, yüzük, bot |
+|---:|---:|---:|---:|---:|---:|
+| 15 | 35.000 | 2.500 | 4.900 | 3.500 | 1.900 |
+| 30 | 88.000 | 6.200 | 12.300 | 8.800 | 4.800 |
+| 50 | 160.000 | 11.000 | 22.000 | 16.000 | 8.800 |
+| 70 | 193.000 | 14.000 | 27.000 | 19.000 | 10.600 |
+| 100 | 243.000 | 17.000 | 34.000 | 24.000 | 13.400 |
+| 120 | 276.000 | 19.000 | 39.000 | 28.000 | 15.200 |
+
+Her parçayı çıktıkça alan, tüm gümüşünün dörtte biri (taoist) ile beşte ikisini (okçu, kalkanlı savaşçı) ekipmana harcar.
+
+**Mağaza geri alır**: fiyatın üçte birine, 10. seviyeden itibaren ekipmanı yirmide birine. Silah bir seçimdir, ödünç değil.
+
+## İksirler
+
+Bütün bir canı dolduran iksir, o seviyede yaklaşık bir öldürmenin getirdiği kadar tutar.
+
+| İksir | İyileştirir | Fiyat |
+|---|---:|---:|
+| Dindirici | 100 | 10 |
+| Derman | 200 | 20 |
+| AğrıKesici | 350 | 35 |
+| Nektar | 500 | 50 |
+| BinDerdeDeva | 700 | 70 |
+| Ginseng | 900 | 90 |
+| Vanilya | 1.200 | 115 |
+| Abıhayat | 2.500 | 170 |
+
+## Geri kalan her şey
+
+| Kim | Ne satar | Kaça |
+|---|---|---|
+| Her şehrin Eczacısı | İksirler, şehir parşömenleri | 5-170, parşömen 100 |
+| Market'in Eczacısı | En iyi üç iksir, iki havai fişek | |
+| Her şehrin Satıcısı | Yedi saç boyası | 200 |
+| Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
+| Ahır, eğitimci | Binekler | 5.000 |
+| BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
+
+- Giysiler ve silah görünümleri gümüşle alınmaz. Gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
+- Fare bir görünümün ya da boyanın üstündeyken onu kendi karakterinde görürsün.
+
+## Hedef
+
+- **Yeni bir silah bir olaydır.** Karakter onu dört gözle bekler ve bazen seçmesi gerekir: şimdi silah mı, zırh mı?
+- Avlanıp başka bir şey yapmayan, kendine uyanı her zaman giyebilir. Hediyeye ya da bineğe harcayan arada bir parça atlar.
+- Bir öldürmenin getirdiği değişince fiyatlar aynı paylarla yeniden hesaplanır.
+
+## Zayıf yanları
+
+- Bir silah görünümü yalnızca kendi türünden silahın üstünde görünür.
+- Hiçbir mağazada her gün yeni bir şey yok.

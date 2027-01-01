@@ -9,7 +9,7 @@ At level 1; multiply by 1 + (level - 1) / 100. All classes side by side, at leve
 | | |
 |---|---|
 | Weapons | Bow and arrows, or throwing knives |
-| Attack | 26 (bow), 22 (knife) |
+| Attack | 28 (bow), 22 (knife) |
 | Armor: defense / magic defense | 8 / 6 |
 | Hat: defense / magic defense | 4 / 1 |
 | Life, mana, own attack | 600, 40, 40-44, as `../systems/hero.md` says |

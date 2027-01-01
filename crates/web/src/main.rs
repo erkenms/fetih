@@ -1,5 +1,6 @@
 mod characters;
 mod files;
+mod guide;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
@@ -47,6 +48,8 @@ struct Site {
     root: PathBuf,
     /// By [`Lang`].
     words: [Words; 2],
+    /// By [`Lang`].
+    guide: [guide::Guide; 2],
     db: PathBuf,
     files: files::Files,
     /// What each network has left of each limit, by how many times the limit it may do.
@@ -74,6 +77,7 @@ fn main() -> Result<()> {
     let mut site = Site {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
         words: Default::default(),
+        guide: Default::default(),
         db: store::DEFAULT_DB.into(),
         files: files::Files::default(),
         tries: Mutex::default(),
@@ -101,6 +105,7 @@ fn main() -> Result<()> {
     }
     site.files = files::Files::open(&site.root, &sheet);
     site.words = read_words(&site.root)?;
+    site.guide = read_guide(&site.root)?;
     store::open(&site.db)?;
 
     // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
@@ -154,6 +159,12 @@ fn read_words(root: &Path) -> Result<[Words; 2]> {
         }
     }
     Ok(words)
+}
+
+/// The guide in each language, of `design/` beside the website's folder.
+fn read_guide(root: &Path) -> Result<[guide::Guide; 2]> {
+    let read = |lang| guide::Guide::read(&root.join("../design"), lang);
+    Ok([read(Lang::En)?, read(Lang::Tr)?])
 }
 
 fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
@@ -726,6 +737,7 @@ impl Site {
         let path = if path == "/index.html" { "/" } else { path };
         let character = path.strip_prefix("/character/");
         let mut hero = None;
+        let mut guide = None;
         let page = match path {
             "/" => "home",
             "/register" if account.is_some() => return Ok(redirect("/")),
@@ -735,6 +747,10 @@ impl Site {
             _ if let Some(name) = character => {
                 hero = characters::profile(c, data::of(lang), name)?;
                 if hero.is_some() { "character" } else { "" }
+            }
+            _ if let Some(slug) = path.strip_prefix("/guide/") => {
+                guide = self.guide[lang as usize].page(slug);
+                if guide.is_some() { "guide" } else { "" }
             }
             p => p
                 .strip_prefix('/')
@@ -770,7 +786,8 @@ impl Site {
             )
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
-            path, status, board, hero, online,
+            path, status, board, hero, online, guide,
+            guide_parts => self.guide[lang as usize].parts,
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),
@@ -842,6 +859,7 @@ mod tests {
                 site: Site {
                     root: ROOT.into(),
                     words: read_words(Path::new(ROOT)).unwrap(),
+                    guide: read_guide(Path::new(ROOT)).unwrap(),
                     db,
                     files: files::Files::default(),
                     tries: Mutex::default(),
