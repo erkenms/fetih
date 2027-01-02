@@ -550,9 +550,15 @@ impl World {
     /// The map with all that its first frame needs, for who has the time.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn load_ahead(vfs: &Vfs, id: MapId) -> Result<Self> {
-        let mut world = Self::load(vfs, id)?;
-        world.water_picture = Some(world.take_water());
-        Ok(world)
+        // On a thread of its own, as each frame waits for those that all else shares.
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()?
+            .install(|| {
+                let mut world = Self::load(vfs, id)?;
+                world.water_picture = Some(world.take_water());
+                Ok(world)
+            })
     }
 
     pub fn take_water(&mut self) -> Water {
