@@ -1912,7 +1912,13 @@ impl Game {
             Win::Graphics => {
                 let g = self.gm.graphics;
                 let (fps, slowest) = self.gm.frames;
-                let frames = [&self.frame, &self.ui_frame, &self.hud_frame].map(|f| f.counts());
+                let frames = [
+                    &self.frame,
+                    &self.ui_frame,
+                    &self.numbers_frame,
+                    &self.hud_frame,
+                ]
+                .map(|f| f.counts());
                 let draws: usize = frames.iter().map(|f| f.0).sum();
                 let triangles: usize = frames.iter().map(|f| f.1).sum();
                 let smooth = [("Off", 0), ("Low", 1), ("High", 2)];

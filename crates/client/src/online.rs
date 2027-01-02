@@ -118,6 +118,8 @@ pub struct Peer {
     pub model: Model,
     /// When the player last struck it.
     pub struck_at: f64,
+    /// When it last struck the player.
+    pub strikes_at: f64,
     /// Its triangles as last drawn, in world pixels, for the mouse.
     pub hull: role::Hull,
     pub bubble: Option<(String, f64)>,
@@ -2186,6 +2188,18 @@ impl Game {
                 hp,
                 harm,
             } if id == o.id => {
+                match by {
+                    net::Target::Hero(by) => {
+                        if let Some(p) = o.peers.iter_mut().find(|p| p.id == by) {
+                            p.strikes_at = now;
+                        }
+                    }
+                    net::Target::Monster(by) => {
+                        if let Some(i) = o.monster(by) {
+                            self.monsters[i].strikes_at = now;
+                        }
+                    }
+                }
                 let critical = harm == Harm::Blow && self.struck_critically(id, by, now);
                 self.struck((damage, critical, harm), absorbed, hp, now);
             }
@@ -2581,6 +2595,7 @@ impl Game {
                     bubble: None,
                     numbers: Vec::new(),
                     struck_at: f64::NEG_INFINITY,
+                    strikes_at: f64::NEG_INFINITY,
                 });
             }
             Down::GuardChase { id, on } => {

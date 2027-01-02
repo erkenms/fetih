@@ -360,8 +360,6 @@ pub struct Frame {
     pub glow: f32,
     /// Pixels to a unit, if quads are to start and end on whole pixels.
     pub snap: f32,
-    /// Whether it follows a view that zooms: words stand and grow between pixels.
-    pub sliding: bool,
     /// Active window origin `(logical, physical)`. Rounding relative to it keeps
     /// internal cell sizes, borders, and item boxes constant while dragging.
     snap_origin: Option<(Vec2, Vec2)>,
@@ -845,7 +843,7 @@ impl Frame {
             v
         }));
         self.indices.extend(tris.iter().map(|&i| base + i));
-        self.has_3d = true;
+        self.has_3d |= depth.is_some() || blend == Blend::Pool;
         let kind = match blend {
             Blend::Over => Kind::EffectAlpha,
             Blend::Add => Kind::EffectAdd,
@@ -1545,6 +1543,31 @@ impl Pipelines {
             color: hide,
             alpha: hide,
         });
+        // What `fs_raw*` leaves to blending: its colour plus what's under it times its factor.
+        let mut raw = (
+            "fs_raw",
+            "fs_raw_alpha",
+            "fs_raw_add",
+            Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+        );
+        let mut raws = sprites.clone();
+        let dual = wgpu::Features::DUAL_SOURCE_BLENDING;
+        if device.features().contains(dual) {
+            raw = (
+                "fs_raw_dual",
+                "fs_raw_alpha_dual",
+                "fs_raw_add_dual",
+                Some(BlendState {
+                    color: blend(BlendFactor::One, BlendFactor::Src1),
+                    alpha: BlendComponent::OVER,
+                }),
+            );
+            raws.0 = module(["enable dual_source_blending;", SHADER, DUAL_SHADER].concat());
+        }
+        let source_of = |kind| match kind {
+            Kind::EffectRaw | Kind::EffectRawAlpha | Kind::EffectRawAdd => &raws,
+            _ => &sprites,
+        };
         let mut draws = HashMap::new();
         for (kind, fs, blend) in [
             (Kind::Sprite, "fs_sprite", over),
@@ -1561,6 +1584,11 @@ impl Pipelines {
             (Kind::Occluder, "fs_occluder", occlude),
             (Kind::XpLiquid, "fs_xp_liquid", over),
             (Kind::Tube, "fs_tube", over),
+            (Kind::EffectAlpha, "fs_sprite", over),
+            (Kind::EffectAdd, "fs_sprite", additive),
+            (Kind::EffectRaw, raw.0, raw.3),
+            (Kind::EffectRawAlpha, raw.1, raw.3),
+            (Kind::EffectRawAdd, raw.2, raw.3),
         ] {
             let how = How {
                 vs: match kind {
@@ -1572,7 +1600,7 @@ impl Pipelines {
                 blend,
                 ..Default::default()
             };
-            draws.insert((kind, 1), later(&sprites, fs, how));
+            draws.insert((kind, 1), later(source_of(kind), fs, how));
         }
         let finish = later(&finishes, "fs", How::default());
         let screen = |onto| How {
@@ -1616,27 +1644,6 @@ impl Pipelines {
             depth_fail_op: Stencil::Keep,
             pass_op,
         };
-        // What `fs_raw*` leaves to blending: its colour plus what's under it times its factor.
-        let mut raw = (
-            "fs_raw",
-            "fs_raw_alpha",
-            "fs_raw_add",
-            Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-        );
-        let mut raws = sprites.clone();
-        let dual = wgpu::Features::DUAL_SOURCE_BLENDING;
-        if device.features().contains(dual) {
-            raw = (
-                "fs_raw_dual",
-                "fs_raw_alpha_dual",
-                "fs_raw_add_dual",
-                Some(BlendState {
-                    color: blend(BlendFactor::One, BlendFactor::Src1),
-                    alpha: BlendComponent::OVER,
-                }),
-            );
-            raws.0 = module(["enable dual_source_blending;", SHADER, DUAL_SHADER].concat());
-        }
         for (kind, fs, blend, compare) in [
             (Kind::Shadow, "fs_shadow", over, Always),
             (Kind::Penumbra, "fs_penumbra", over, Always),
@@ -1708,15 +1715,7 @@ impl Pipelines {
                 },
                 ..Default::default()
             };
-            let from = if matches!(
-                kind,
-                Kind::EffectRaw | Kind::EffectRawAlpha | Kind::EffectRawAdd
-            ) {
-                &raws
-            } else {
-                &sprites
-            };
-            draws.insert((kind, SAMPLES), later(from, fs, how));
+            draws.insert((kind, SAMPLES), later(source_of(kind), fs, how));
         }
         let max = BlendComponent {
             operation: wgpu::BlendOperation::Max,
@@ -7072,9 +7071,11 @@ fn fs_tube(i: Out) -> @location(0) vec4<f32> {
     var liq = orb_liquid(vec2<f32>(0.0, p.y), z, refr, i.color.a, 1.3, ORB_BLOOD[0], ORB_BLOOD[1], ORB_BLOOD[2]);
     // Its edge catches the light.
     liq += ORB_BLOOD[2] * exp(-pow((end - 0.25) / 0.30, 2.0)) * step(i.color.r, 0.99) * 0.45 * z;
-    col = mix(col, liq, smoothstep(-aa, aa, end));
-    // The glass, darker where the frame holds it.
-    col *= (0.35 + 0.65 * smoothstep(0.0, 4.0, min(p.x, long - p.x))) * (1.0 - 0.75 * pow(abs(p.y), 2.5));
+    // Darker where the frame holds it: the liquid in its own colour, never black.
+    let rim = pow(abs(p.y), 2.5);
+    liq = mix(liq, ORB_BLOOD[1] * 0.3, 0.8 * rim);
+    col = mix(col * (1.0 - 0.75 * rim), liq, smoothstep(-aa, aa, end));
+    col *= 0.35 + 0.65 * smoothstep(0.0, 4.0, min(p.x, long - p.x));
     col += vec3<f32>(1.0, 0.90, 0.82) * exp(-pow((p.y + 0.56) / 0.13, 2.0)) * 0.06;
     return vec4<f32>(col, 1.0);
 }

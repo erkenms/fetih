@@ -177,6 +177,8 @@ pub struct Monster {
     /// the server last did.
     foretold: Option<f64>,
     pub told_at: f64,
+    /// When it last struck the player.
+    pub strikes_at: f64,
     /// Cells a ms it still runs on as it swings.
     lunge: f32,
     /// Out of the hero's sight, by the server's say.
@@ -249,6 +251,7 @@ impl Monster {
             knock: (Vec2::ZERO, f64::NEG_INFINITY),
             foretold: None,
             told_at: f64::NEG_INFINITY,
+            strikes_at: f64::NEG_INFINITY,
             lunge: 0.0,
             away: false,
             shown: None,

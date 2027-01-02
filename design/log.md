@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Bars keep their size, and damage passes over them
+
+Names and bars have one size at every zoom; they grew when near, and flickered on the way. Who strikes you lies over the rest too, after the one you struck last. The numbers of blows are no longer hidden by a bar. A bar begins in a dark of its own colour, and the foot of a boss's is a dark red, not black. The steed's vigor is gold and comes out from behind the bar: there is the place for whatever else lasts a while.
+
+From the owner. The green of the vigor looked like life.
+
 ## 2027-01-02: A wardrobe for all your heroes
 
 A look that is used goes into the account's wardrobe and never comes out. All heroes of the account can wear it at once, each in its own choice of six. Dark looks can be bought there. Weapon looks are chosen once for each kind of weapon, and show in both hands. Looks left the Equipment window; those that heroes wore are in their wardrobes.

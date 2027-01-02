@@ -1,6 +1,6 @@
 //! What hangs over a head: a hero's name, marks, life and mana, a monster's name and life. Every
-//! length is in units of one scale, rounded to whole pixels, so all of it grows as one and lies
-//! the same at any zoom.
+//! length is in units of the interface, rounded to whole pixels: no zoom changes it, and no line
+//! of it is now thin, now thick.
 
 use super::*;
 use crate::argb;
@@ -39,6 +39,9 @@ const PLAIN_BLOOD: Fill = [0xffee4a36, 0xffd6301f, 0xffb81f12, 0xffb81f12];
 /// The player's own, and its team's.
 const OURS: Fill = [0xff78f06c, 0xff52b042, 0xff358a20, 0xff1a4512];
 const MANA_FILL: Fill = [0xff58c4ff, 0xff46b2f2, 0xff3a9fe6, 0xff143f5c];
+/// The steed's vigor, and that of a winded one.
+const VIGOR: Fill = [0xfff2cc68, 0xffd6a03a, 0xffa8741f, 0xff4e3209];
+const WINDED: Fill = [0xffa8a29a, 0xff827c75, 0xff5e5954, 0xff2c2926];
 const SHIELD: Fill = [0xffffffff, 0xffd2e6f0, 0xffa0bccc, 0xff4d626e];
 const EMPTY: [u32; 2] = [0xff0d0a09, 0xff2b2420];
 
@@ -79,21 +82,16 @@ const ABOVE: f32 = 5.0;
 
 #[derive(Clone, Copy)]
 pub struct Scale {
-    pub grown: f32,
     pub dpi: f32,
-    /// Between two zooms nothing keeps to whole pixels.
-    pub sliding: bool,
 }
 
 impl Scale {
     pub fn px(self, units: f32) -> f32 {
-        let v = units * self.grown * self.dpi;
-        (if self.sliding { v } else { v.round().max(1.0) }) / self.dpi
+        (units * self.dpi).round().max(1.0) / self.dpi
     }
 
     fn half(self, v: f32) -> f32 {
-        let v = v * self.dpi / 2.0;
-        (if self.sliding { v } else { v.round() }) / self.dpi
+        (v * self.dpi / 2.0).round() / self.dpi
     }
 
     /// The top of a name over what reaches up to `foot`.
@@ -109,8 +107,8 @@ pub struct Life {
     pub life: f32,
     pub shield: f32,
     pub mana: f32,
-    /// The steed's vigor, its colour, and how much it shows.
-    pub vigor: Option<(f32, [f32; 4], f32)>,
+    /// The steed's vigor, whether it is winded, and how much of this shows.
+    pub vigor: Option<(f32, bool, f32)>,
 }
 
 pub struct HeroTag<'a> {
@@ -185,6 +183,17 @@ fn fill(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, [top, middle, foot, under
     pen.fill(at + Vec2::Y * low, size.with_y(line), ink(under));
 }
 
+/// The dark of its own colour that what fills a bar begins with, as if it came from under the rim.
+fn begin(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, of: Fill) {
+    let [.., foot, under] = of.map(ink);
+    for (i, alpha) in [1.0, 0.35].into_iter().enumerate() {
+        let x = s.px(1.0) * i as f32;
+        let wide = s.px(1.0).min(size.x - x).max(0.0);
+        let dark = [foot, under].map(|[r, g, b, a]| [r, g, b, a * alpha]);
+        pen.f.graded(at + Vec2::X * x, size.with_x(wide), dark);
+    }
+}
+
 /// A life bar: what it has, and what a blow just took of it.
 fn life_bar(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, of: Fill, [life, shown]: [f32; 2]) {
     let wide = |pen: &Pen, share: f32| size.with_x(pen.snap(size.x * share.clamp(0.0, 1.0)));
@@ -194,6 +203,7 @@ fn life_bar(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, of: Fill, [life, show
         pen.fill(at, had, ink(LOST));
     }
     fill(pen, s, at, has, of);
+    begin(pen, s, at, has, of);
 }
 
 /// The least between two lines, or they would be a raster.
@@ -202,7 +212,7 @@ const APART: f32 = 5.0;
 /// A strong line across what is full at each 1000, and weak ones from the top at each 100, or at
 /// each 500 where those would be too close.
 fn ticks(pen: &mut Pen, s: Scale, (at, size): (Vec2, Vec2), full: f32, max: f32) {
-    let far = |step: f32| size.x / s.grown * step / max >= APART;
+    let far = |step: f32| size.x * step / max >= APART;
     let weak = [100.0, 500.0].into_iter().find(|&step| far(step));
     let weak = weak.map(|step| (step, size.y * 0.5, 0.85));
     let strong = far(1000.0).then_some((1000.0, size.y, 1.0));
@@ -234,7 +244,7 @@ impl Ui {
     fn hero_marks(&self, s: Scale, tag: &HeroTag, [bar, row]: [Rect; 2]) -> [Option<Rect>; 3] {
         let high = bar.1.y - bar.0.y;
         let flag = tag.flag.map(|_| {
-            let size = Vec2::new(s.px(high / s.grown * FLAG), high);
+            let size = Vec2::new(s.px(high * FLAG), high);
             (bar.0 - size.with_y(0.0), bar.0.with_y(bar.1.y))
         });
         let side = Vec2::splat(s.px(MARK));
@@ -278,6 +288,10 @@ impl Ui {
             (None, Some((_, to))) => to + Vec2::X * line,
             _ => bar.1,
         };
+        if let Some((share, winded, shown)) = tag.life.and_then(|life| life.vigor) {
+            let of = if winded { WINDED } else { VIGOR };
+            below(pen, s, bar, share, of, shown);
+        }
         if tag.life.is_some() || flag.is_some() {
             rim(pen, s, (left, right), BRONZE);
         }
@@ -411,6 +425,27 @@ fn boss_frame(pen: &mut Pen, of: &BossFrame, (from, to): Rect) {
     }
 }
 
+/// A bar that comes and goes under a hero's own, for what lasts a while: a part of it lies behind
+/// the rim, drawn after it, whose shadow falls on it.
+fn below(pen: &mut Pen, s: Scale, (from, to): Rect, share: f32, of: Fill, shown: f32) {
+    let faded = |c: u32| c & 0xffffff | ((shown * 255.0) as u32) << 24;
+    let line = s.px(1.0);
+    let at = Vec2::new(from.x + 3.0 * line, to.y);
+    let size = Vec2::new(to.x - from.x - 6.0 * line, 2.0 * line + s.px(MANA));
+    let dark = ink(faded(DARK));
+    pen.fill(
+        at - Vec2::X * line,
+        size + Vec2::new(2.0 * line, line),
+        dark,
+    );
+    pen.f.graded(at, size, EMPTY.map(faded).map(ink));
+    let has = size.with_x(pen.snap(size.x * share));
+    fill(pen, s, at, has, of.map(faded));
+    begin(pen, s, at, has, of.map(faded));
+    let shade = [0.45 * shown, 0.0].map(|a| [0.0, 0.0, 0.0, a]);
+    pen.f.graded(at, size.with_y(pen.snap(size.y * 0.5)), shade);
+}
+
 /// The shield goes on where life ends; what is over a full bar squeezes both.
 fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life, ours: bool) {
     let (line, edge) = (s.px(1.0), s.px(1.0) * RIM);
@@ -430,12 +465,5 @@ fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life, ours: bool) {
     pen.f.graded(at, size, EMPTY.map(ink));
     let mana = pen.snap(size.x * of.mana.clamp(0.0, 1.0));
     fill(pen, s, at, size.with_x(mana), MANA_FILL);
-    if let Some((share, color, shown)) = of.vigor {
-        let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
-        let at = Vec2::new(from.x + line, to.y);
-        let all = Vec2::new(to.x - from.x - 2.0 * line, size.y + line);
-        pen.fill(at, all, faded(ink(DARK)));
-        let vigor = size.with_x(pen.snap(size.x * share));
-        pen.fill(at + Vec2::X * (edge - line), vigor, faded(color));
-    }
+    begin(pen, s, at, size.with_x(mana), MANA_FILL);
 }

@@ -1921,14 +1921,14 @@ pub(crate) fn vigor(hero: &Hero) -> (f32, [f32; 4]) {
     (ratio, color)
 }
 
-/// The vigor bar's fill: the life orb's red when spent, through amber, to the jade of the orbs'
-/// gems when full.
+/// The vigor bar's fill: the life orb's red when spent, through amber, to the gold
+/// of the bar over the hero.
 fn vigor_color(ratio: f32) -> [f32; 4] {
     const STOPS: [(f32, [f32; 3]); 4] = [
         (0.0, [168.0, 34.0, 24.0]),
         (0.35, [196.0, 118.0, 40.0]),
-        (0.5, [62.0, 140.0, 104.0]),
-        (1.0, [62.0, 140.0, 104.0]),
+        (0.5, [214.0, 160.0, 58.0]),
+        (1.0, [214.0, 160.0, 58.0]),
     ];
     let i = STOPS
         .iter()

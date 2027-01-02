@@ -937,6 +937,8 @@ struct Game {
     frame: Frame,
     /// Names, bars and bubbles over the scene, at full size.
     ui_frame: Frame,
+    /// The numbers of blows, in the world but over its names and bars.
+    numbers_frame: Frame,
     /// The windows, at `ui_scale`.
     hud_frame: Frame,
     /// How near the camera is, on its way to the player's own (`Preferences::zoom`), and when it
@@ -1005,6 +1007,9 @@ const UI_HEIGHT: f32 = 1060.0;
 const UI_MIN_WIDTH: f32 = 850.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
 const WORLD_HEIGHT: f32 = 900.0;
+
+/// For how long a blow keeps a name and bar over the others.
+const FIGHT_MS: f64 = 5000.0;
 
 /// The camera's way from where the hero stood on its platform to the hero: a brief hold as the
 /// bars begin to part, then a smooth pan with the hero as big as it stood there, which eases
@@ -1366,6 +1371,7 @@ impl Game {
             ahead: None,
             frame: Frame::default(),
             ui_frame: Frame::default(),
+            numbers_frame: Frame::default(),
             hud_frame: Frame::default(),
             quit: false,
             back: None,
@@ -5412,6 +5418,7 @@ impl Game {
         let mut layers = vec![
             (*camera, &self.frame),
             (ui, &self.ui_frame),
+            (*camera, &self.numbers_frame),
             (ui, &self.hud_frame),
         ];
         layers.extend(
@@ -5578,6 +5585,7 @@ impl Game {
     }
 
     fn build_view(&mut self, gfx: &mut Gfx, camera: &Camera, size: (u32, u32), now: f64) {
+        self.numbers_frame.clear();
         let editing = self.editing();
         let mut look = self.gm.graphics;
         if editing || !self.world.id.get().clouds {
@@ -7199,6 +7207,7 @@ impl Game {
         let hero = (&mut self.hero_numbers, hero);
         let mut placed: Vec<_> = monsters.chain([hero]).chain(peers).collect();
         zoomnum::lay(&mut placed, now);
+        let f = &mut self.numbers_frame;
         for (numbers, at) in placed {
             for n in numbers {
                 n.draw(&mut self.effects, vfs, gfx, f, at, now);
@@ -7227,7 +7236,7 @@ impl Game {
         if self.editing() {
             self.ui.clear(&mut self.hud_frame, screen, dpi);
             self.ui_frame.clear();
-            (self.ui_frame.snap, self.ui_frame.sliding) = (dpi, false);
+            self.ui_frame.snap = dpi;
             self.draw_editor(gfx, camera, screen, dpi);
             self.build_gm(gfx, screen, dpi, now);
             return;
@@ -7259,7 +7268,7 @@ impl Game {
             self.ui.lacks.insert(skill.id, lack);
         }
         self.dress_shop(gfx);
-        let sliding = self.zooms();
+        let zooms = self.zooms();
         self.ui.again = self.again();
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
@@ -7315,29 +7324,21 @@ impl Game {
             dressed,
         );
         self.ui_frame.clear();
-        self.ui_frame.sliding = sliding;
-        self.ui_frame.snap = if sliding { 0.0 } else { dpi };
+        self.ui_frame.snap = dpi;
         if let Some(front) = &self.front {
             front.draw(gfx, &mut self.ui_frame, screen, dpi, now);
         }
         let to_screen = |p: Vec2| {
-            if sliding {
-                (p - camera.origin) * camera.scale / dpi
+            if zooms {
+                // The camera is between pixels: rounded apart, the two would shake.
+                ((p - camera.origin) * camera.scale).round() / dpi
             } else {
                 world_to_ui(p, camera, dpi)
             }
         };
-        let whole = |v: f32| if sliding { v } else { v.round() };
-        let snap = |v: f32| whole(v) / dpi;
+        let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);
-        // What hangs over a head grows as one when the camera nears, but slower than the figure.
-        let near = (camera.scale * WORLD_HEIGHT / (screen.y * dpi)).max(1.0);
-        let grown = near.sqrt();
-        let hang = ui::tag::Scale {
-            grown,
-            dpi,
-            sliding,
-        };
+        let hang = ui::tag::Scale { dpi };
         let on_screen = |head: Vec2| {
             head.x >= -100.0
                 && head.x <= screen.x + 100.0
@@ -7475,8 +7476,8 @@ impl Game {
                 shield: shield as f32 / max as f32,
                 mana: self.hero.mp as f32 / stats.max_mp.max(1) as f32,
                 vigor: (vigor_shown > 0.0).then(|| {
-                    let (ratio, color) = ui::vigor(&self.hero);
-                    (ratio, color, vigor_shown)
+                    let (ratio, _) = ui::vigor(&self.hero);
+                    (ratio, self.hero.winded, vigor_shown)
                 }),
             }
         };
@@ -7543,7 +7544,8 @@ impl Game {
         };
         // Names are always on by default (like `CPlayer::s_bShowName`).
         if !hide_tags {
-            // Booths show their number.
+            // Booths show their number, on a board of the world: it grows with that.
+            self.ui_frame.snap = if zooms { 0.0 } else { dpi };
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
@@ -7576,20 +7578,27 @@ impl Game {
                     }
                 }
             }
-            // All of them at their heads, whatever they lie on. The last over the others: who the
-            // player struck last, then heroes, bosses and leaders, and the nearer.
+            self.ui_frame.snap = dpi;
+            // All of them at their heads, whatever they lie on. The last over the others: whom the
+            // player struck last, who strikes it, its team, then heroes, bosses and leaders, and
+            // the nearer.
+            let recent = |at: f64| if now - at < FIGHT_MS { at } else { 0.0 };
             let monsters = (self.monsters.iter().enumerate())
                 .filter(|(_, m)| m.alive())
-                .map(|(i, m)| (m.told_at, false, m.kind.might(), m.pos.y, Unit::Monster(i)));
+                .map(|(i, m)| {
+                    let order = (recent(m.strikes_at) > 0.0, false, false, m.kind.might());
+                    (recent(m.told_at), order, m.pos.y, Unit::Monster(i))
+                });
             let peers = (self.online.peers.iter().enumerate()).map(|(i, p)| {
-                let might = data::Might::Common;
-                (p.struck_at, true, might, p.hero.pos.y, Unit::Peer(i))
+                let team = self.ui.teammate(p.id);
+                let order = (recent(p.strikes_at) > 0.0, team, true, data::Might::Common);
+                (recent(p.struck_at), order, p.hero.pos.y, Unit::Peer(i))
             });
             let mut order: Vec<_> = monsters.chain(peers).collect();
             order.sort_by(|a, b| {
                 (a.0.total_cmp(&b.0))
-                    .then((a.1, a.2).cmp(&(b.1, b.2)))
-                    .then(a.3.total_cmp(&b.3))
+                    .then(a.1.cmp(&b.1))
+                    .then(a.2.total_cmp(&b.2))
             });
             for (.., u) in order {
                 if hovered_role == Some(u) {

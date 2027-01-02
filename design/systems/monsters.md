@@ -54,7 +54,7 @@ Each kind has its own king, up to three levels higher. There are also bosses tha
 | From 10,000 HP | The same, longer and with a thicker edge |
 | From 20,000 HP | Beast heads bite the ends. No bar is richer than this |
 
-Only the bars of kings and bosses are the moving liquid of the life orb; the others are clear and still. Every monster always shows its name and bar. They always stay right over its head, also where they lie on those of others. The one you struck last lies over the rest, and after it bosses, aides and elites.
+Only the bars of kings and bosses are the moving liquid of the life orb; the others are clear and still. Every monster always shows its name and bar. They always stay right over its head, also where they lie on those of others. What matters to you lies over the rest: the one under your mouse, then your own, the one you struck last, those who struck you in the last 5 seconds, your team, other players, bosses, and aides and elites. Their size is the same at every zoom. The numbers of blows pass over them all.
 
 ## How they behave
 
