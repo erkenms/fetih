@@ -34,34 +34,36 @@ const LEADER: Vec2 = Vec2::new(66.0, 6.0);
 /// How thick the brass round a camp leader's bar is.
 const LEADER_RAIL: f32 = 1.0;
 
-/// A boss's frame by its power: its size, and the opening in it for the life and the name. The
-/// first two are from `tools/boss_frame.py`, which sets their thickness.
+/// A boss's frame: its size, the opening in it for the life and the name, where the rail over that
+/// begins, and how wide its middle is. For a shorter bar the rails beside the middle lose a piece:
+/// squeezed, they would blur.
 struct BossFrame {
     art: &'static str,
     size: Vec2,
     hole: [f32; 4],
+    rail: f32,
+    middle: f32,
 }
 
-const BOSS: [BossFrame; 3] = [
-    BossFrame {
-        art: "art/boss_bar_1.png",
-        size: Vec2::new(948.0, 252.0),
-        hole: [78.0, 120.0, 870.0, 192.0],
-    },
-    BossFrame {
-        art: "art/boss_bar_2.png",
-        size: Vec2::new(1044.0, 252.0),
-        hole: [78.0, 120.0, 966.0, 192.0],
-    },
-    BossFrame {
-        art: "art/boss_bar_3.png",
-        size: Vec2::new(1655.0, 296.0),
-        hole: [202.0, 165.0, 1452.0, 251.0],
-    },
-];
-/// How high the opening hangs, and how far over it the middle of the number is.
+const PLAIN: BossFrame = BossFrame {
+    art: "art/boss_plain.png",
+    size: Vec2::new(1005.0, 221.0),
+    hole: [63.5, 96.5, 942.0, 166.5],
+    rail: 78.0,
+    middle: 465.0,
+};
+const BEASTS: BossFrame = BossFrame {
+    art: "art/boss_beasts.png",
+    size: Vec2::new(1050.0, 194.0),
+    hole: [134.0, 96.5, 916.0, 150.0],
+    rail: 77.0,
+    middle: 360.0,
+};
+/// By a boss's power, its frame and how long its life is.
+const BOSS: [(&BossFrame, f32); 3] = [(&PLAIN, 130.0), (&PLAIN, 148.0), (&BEASTS, 172.0)];
+/// How high the opening hangs, and how far over the rail the middle of the number is.
 const BOSS_LIFE: f32 = 12.0;
-const ABOVE: f32 = 9.5;
+const ABOVE: f32 = 5.0;
 
 #[derive(Clone, Copy)]
 pub struct Scale {
@@ -249,11 +251,11 @@ impl Ui {
             Might::Common => even(COMMON, 1.0),
             Might::Leader => even(LEADER, LEADER_RAIL + 1.0),
             Might::Boss(tier) => {
-                let of = &BOSS[tier];
+                let (of, long) = BOSS[tier];
                 let [x0, y0, x1, y1] = of.hole;
                 let scale = BOSS_LIFE / (y1 - y0);
                 (
-                    Vec2::new(x1 - x0, y1 - y0) * scale,
+                    Vec2::new(long, BOSS_LIFE),
                     Vec2::new(x0, y0) * scale,
                     (of.size - Vec2::new(x1, y1)) * scale,
                     3.0,
@@ -305,19 +307,38 @@ impl Ui {
         // Under the edges of the opening too.
         let under = Vec2::splat(s.px(1.0));
         (pen.f).tube(at - under, size + 2.0 * under, Fluid::Blood, level);
-        if pen.gfx.texture_size(BOSS[tier].art).is_some() {
-            pen.f.sprite(BOSS[tier].art, from, to - from);
-        }
+        boss_frame(pen, BOSS[tier].0, tag.frame);
+        let of = BOSS[tier].0;
+        let rail = from.y + (to.y - from.y) * of.rail / of.size.y;
         let number = (life as u32).to_string();
         for (words, px, middle) in [
             (&kind.name, s.px(11.0), at.y + size.y / 2.0),
-            (&number, s.px(11.0), at.y - s.px(ABOVE)),
+            (&number, s.px(11.0), rail - s.px(ABOVE)),
         ] {
             let wide = self.role_name_width(words, px);
             let at = Vec2::new(from.x + (to.x - from.x - wide) / 2.0, middle - px / 2.0);
             let at = pen.f.snap_point(at);
             pen.ringed(&self.font, words, at, px, kit::CREAM, BLACK);
         }
+    }
+}
+
+fn boss_frame(pen: &mut Pen, of: &BossFrame, (from, to): Rect) {
+    if pen.gfx.texture_size(of.art).is_none() {
+        return;
+    }
+    let (size, all) = (to - from, of.size.x);
+    let scale = size.y / of.size.y;
+    let side = pen.snap((size.x - of.middle * scale) / 2.0);
+    let (kept, middle) = (side / scale, (all - of.middle) / 2.0);
+    for (x, wide, u0, u1) in [
+        (from.x, side, 0.0, kept),
+        (from.x + side, size.x - 2.0 * side, middle, all - middle),
+        (to.x - side, side, all - kept, all),
+    ] {
+        let uv = [u0 / all, 0.0, u1 / all, 1.0];
+        let size = size.with_x(wide);
+        (pen.f).quad(of.art, from.with_x(x), size, uv, WHITE);
     }
 }
 
