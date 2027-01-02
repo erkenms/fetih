@@ -8,7 +8,7 @@ use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part, PathTable};
 
-use crate::gfx::{Graphics, RoleMesh, Vertex, anew, around};
+use crate::gfx::{Graphics, RoleMesh, Vertex, anew, around, off_view};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
@@ -1675,10 +1675,12 @@ impl Model {
         }
     }
 
-    /// `build` into its own mesh.
-    pub fn rebuild(&mut self, pose: &Pose, look: &Graphics) {
+    /// `build` into its own mesh, for `view` if only that shows it.
+    pub fn rebuild(&mut self, pose: &Pose, look: &Graphics, view: Option<(Vec2, Vec2)>) {
         let mut mesh = std::mem::take(&mut self.mesh);
-        self.build(pose, look, anew(&mut mesh));
+        let out = anew(&mut mesh);
+        out.views.extend(view);
+        self.build(pose, look, out);
         self.mesh = mesh;
     }
 
@@ -2324,6 +2326,21 @@ impl Model {
             .transform_point3a(SHADOW_LIGHT.into());
         for shadow in [true, false] {
             let first_vertex = out.vertices.len();
+            if !shadow && drop.is_none() && out.hides(pose.feet) {
+                let corner = |p: &Vec3A| {
+                    let q = view.transform_point3a(*p) * pose.scale;
+                    pose.feet + Vec2::new(q.x, q.z - pose.lift)
+                };
+                let (mut lo, mut hi) = around(&out.vertices);
+                for p in world.iter().map(corner) {
+                    (lo, hi) = (lo.min(p), hi.max(p));
+                }
+                out.hidden = out
+                    .views
+                    .iter()
+                    .all(|&view| off_view(view, lo, hi, pose.feet.y));
+                out.around = (lo, hi);
+            }
             let mut rest = &world[..];
             for s in &skins {
                 let sm = s.sm;
@@ -2383,7 +2400,7 @@ impl Model {
                         }));
                     out.indices
                         .extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
-                } else {
+                } else if !out.hidden {
                     room.view.clear();
                     room.view
                         .extend(mine.iter().map(|&p| view.transform_point3a(p)));
@@ -2409,10 +2426,11 @@ impl Model {
             if shadow && look.soft_shadows > 0.0 && first_vertex < out.vertices.len() {
                 out.shadow_bounds = Some(around(&out.vertices[first_vertex..]));
             }
-            if !shadow {
+            if !shadow && !out.hidden {
                 out.around = around(&out.vertices[first_vertex..]);
             }
         }
+        out.feet = pose.feet.y;
         (self.marks, self.held_marks) = (marks, held_marks);
         self.bend_legs = bend_legs;
         self.last_rider_lift = pose.ground + rider_lift;
