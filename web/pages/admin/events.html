@@ -5,11 +5,11 @@
 <form class="filters" action="/admin/events">
   <select name="kind" aria-label="{{ t.admin_event }}">
     <option value="">{{ t.admin_event }}</option>
-    {% for key in admin.kinds %}<option{% if admin.kind == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+    {% for key in admin.kinds %}<option value="{{ key }}"{% if admin.kind == key %} selected{% endif %}>{{ t["admin_k_" ~ key] or (t["admin_e_" ~ key] or key)|replace("{who}", "")|replace("{other}", "…")|replace("{", "")|replace("}", "") }}</option>{% endfor %}
   </select>
   <select name="level" aria-label="{{ t.admin_level }}">
     <option value="">{{ t.admin_level }}</option>
-    {% for key in ["info", "warn", "error"] %}<option{% if admin.level == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+    {% for key in ["info", "warn", "error"] %}<option value="{{ key }}"{% if admin.level == key %} selected{% endif %}>{{ word("l", key) }}</option>{% endfor %}
   </select>
   <input type="search" name="hero" aria-label="{{ t.character }}" placeholder="{{ t.character }}" value="{{ admin.hero }}">
   <input type="search" name="account" aria-label="{{ t.admin_account }}" placeholder="{{ t.admin_account }} #" value="{{ admin.account }}">

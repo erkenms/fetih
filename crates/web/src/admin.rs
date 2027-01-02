@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use data::Data;
-use minijinja::{Environment, Value, context};
+use minijinja::{Environment, HtmlEscape, Value, context};
 use net::Role;
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use rules::gear::Stack;
@@ -58,6 +58,10 @@ fn when(at: i64) -> String {
     format!("{year}-{month:02}-{day:02} {hour:02}:{minute:02}")
 }
 
+fn hours(seconds: i64) -> String {
+    format!("{}:{:02}", seconds / 3600, seconds / 60 % 60)
+}
+
 /// `n` with its thousands apart.
 fn number(n: i64) -> String {
     let digits = n.unsigned_abs().to_string();
@@ -85,12 +89,58 @@ fn short(n: f64) -> String {
     format!("{}{unit}", n.replace('-', "−"))
 }
 
+fn escaped(text: &str) -> String {
+    HtmlEscape(text).to_string()
+}
+
+fn hero_link(name: &str) -> String {
+    let name = escaped(name);
+    format!("<a href=\"/admin/hero/{name}\">{name}</a>")
+}
+
+/// An event as `line` of the website says it, where `{who}`, `{other}` and the keys of its details
+/// stand for what it has, and then the details that are left.
+fn told(line: &str, event: Value) -> Result<Value, minijinja::Error> {
+    let text = |key: &str| -> Result<_, minijinja::Error> {
+        let value = event.get_attr(key)?;
+        Ok((!value.is_none() && !value.is_undefined()).then(|| value.to_string()))
+    };
+    let account = |id: &str| format!("<a href=\"/admin/account/{0}\">#{0}</a>", escaped(id));
+    let who = match (text("hero")?, text("account")?, text("ip")?) {
+        (Some(hero), ..) => hero_link(&hero),
+        (None, Some(id), _) => account(&id),
+        (None, None, ip) => escaped(ip.as_deref().unwrap_or("–")),
+    };
+    let (mut rest, mut target) = (Vec::new(), None);
+    let mut fields = vec![("who".to_string(), who)];
+    for pair in event.get_attr("detail")?.try_iter()? {
+        let (key, value) = (pair.get_item_by_index(0)?, pair.get_item_by_index(1)?);
+        match (key.as_str().unwrap_or_default(), value.to_string()) {
+            ("target", id) => target = Some(account(&id)),
+            (key, value) if line.contains(&format!("{{{key}}}")) => {
+                fields.push((key.into(), escaped(&value)));
+            }
+            (key, value) => rest.push(context! { key, value }),
+        }
+    }
+    let other = text("other")?.map(|name| hero_link(&name));
+    fields.push(("other".into(), other.or(target).unwrap_or("–".into())));
+    // Of the line alone: what fills it may have braces too.
+    let mut said = String::new();
+    for (i, part) in line.split(['{', '}']).enumerate() {
+        match fields.iter().find(|(key, _)| i % 2 == 1 && key == part) {
+            Some((_, value)) => said += value,
+            None => said += &escaped(part),
+        }
+    }
+    Ok(context! { said => Value::from_safe_string(said), rest })
+}
+
 pub fn filters(env: &mut Environment) {
+    env.add_filter("told", told);
     env.add_filter("when", when);
     env.add_filter("n", number);
-    env.add_filter("hours", |seconds: i64| {
-        format!("{}:{:02}", seconds / 3600, seconds / 60 % 60)
-    });
+    env.add_filter("hours", hours);
 }
 
 /// What the address asks for after its `?`.
@@ -127,6 +177,16 @@ impl Query {
 
     fn since(&self) -> i64 {
         now() - self.days() * DAY
+    }
+
+    /// Which of `tabs` is open, the first if none is asked for, and the links to all.
+    fn tabs<'a>(&self, tabs: &[&'a str]) -> (&'a str, Vec<Value>) {
+        let asked = tabs.iter().find(|tab| **tab == self.get("tab"));
+        let tab = *asked.unwrap_or(&tabs[0]);
+        let links = tabs
+            .iter()
+            .map(|&key| context! { key, link => format!("tab={key}"), open => key == tab });
+        (tab, links.collect())
     }
 
     /// The links to look back as far as [`RANGES`], and which one is open.
@@ -394,7 +454,7 @@ pub fn page(
         "/health" => ("health", health(c, q)?),
         rest => {
             let found = if let Some(id) = rest.strip_prefix("/account/") {
-                ("account", account(c, data, id.parse().unwrap_or(0))?)
+                ("account", account(c, data, q, id.parse().unwrap_or(0))?)
             } else if let Some(name) = rest.strip_prefix("/hero/") {
                 let name = percent_encoding::percent_decode_str(name).decode_utf8_lossy();
                 ("hero", hero(c, data, q, &name)?)
@@ -407,12 +467,39 @@ pub fn page(
             (view, shown)
         }
     };
-    let ranges =
-        matches!(view, "overview" | "economy" | "play" | "health" | "hero").then(|| q.ranges());
+    let ranges = matches!(view, "overview" | "economy" | "play" | "health" | "hero");
+    let ranges = ranges.then(|| q.ranges());
     Ok(Some((
         view,
         context! { view, query => q.link(), ranges, ..shown },
     )))
+}
+
+/// The heroes in the world, of `account` or of all, by when they came. Their places are some
+/// seconds old.
+fn playing(c: &Connection, data: &Data, account: Option<i64>) -> Result<Vec<Value>> {
+    all(
+        c,
+        "WITH came AS (SELECT hero, account, max(id) AS id, max(at) AS at FROM log.event
+            WHERE kind = 'joined' AND (?1 IS NULL OR account = ?1) AND at >=
+                (SELECT max(at) FROM log.event WHERE kind = 'started' AND source = 'server')
+            GROUP BY hero)
+         SELECT h.name, h.account, h.profession, h.level, h.map, h.x, h.y, came.at
+         FROM came JOIN hero h ON h.name = came.hero
+         WHERE EXISTS (SELECT 1 FROM game_status WHERE updated >= unixepoch() - 15)
+            AND NOT EXISTS (SELECT 1 FROM log.event l WHERE l.hero = came.hero
+                AND l.kind = 'left' AND l.at >= came.at AND l.id > came.id)
+         ORDER BY came.at DESC",
+        [account],
+        |r| {
+            Ok(context! {
+                name => r.get::<_, String>(0)?, account => r.get::<_, i64>(1)?,
+                profession => data.profession(r.get(2)?).map_or("", |p| &p.name),
+                level => r.get::<_, u32>(3)?, map => map_name(data, &r.get::<_, String>(4)?),
+                x => r.get::<_, i32>(5)?, y => r.get::<_, i32>(6)?, since => r.get::<_, i64>(7)?,
+            })
+        },
+    )
 }
 
 fn overview(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
@@ -473,7 +560,7 @@ fn overview(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
                 "SELECT (at + ?1) / ?2, count(*) FROM log.event WHERE kind = 'registered' AND at >= ?3 GROUP BY 1", &[])?,
             levels,
         ],
-        maps, classes,
+        maps, classes, playing => playing(c, data, None)?,
         countries => all(c,
             "SELECT json_extract(detail, '$.country'), count(*) FROM log.event
              WHERE kind = 'registered' AND at >= ? GROUP BY 1 ORDER BY 2 DESC LIMIT 12",
@@ -539,7 +626,7 @@ fn accounts(c: &Connection, q: &Query) -> Result<Value> {
         }
         // The search of every page opens the one it finds, or the hero of that very name.
         if !named {
-            go = Some(format!("/admin/account/{id}")).filter(|_| count == 0);
+            go = (count == 0).then(|| format!("/admin/account/{id}"));
             if let Some(hero) = heroes.iter().find(|h| store::fold(h) == needle) {
                 let name = utf8_percent_encode(hero, NON_ALPHANUMERIC);
                 (go, named) = (Some(format!("/admin/hero/{name}")), true);
@@ -560,7 +647,7 @@ fn accounts(c: &Connection, q: &Query) -> Result<Value> {
     })
 }
 
-fn account(c: &Connection, data: &Data, id: i64) -> Result<Option<Value>> {
+fn account(c: &Connection, data: &Data, q: &Query, id: i64) -> Result<Option<Value>> {
     let Some((email, role, muted, confirmed, bank)) = c
         .query_row(
             "SELECT email, role, muted_until, remind_at = 0, bank FROM account WHERE id = ?",
@@ -617,6 +704,47 @@ fn account(c: &Connection, data: &Data, id: i64) -> Result<Option<Value>> {
             },
         )
         .optional()?;
+    let (tab, tabs) = q.tabs(&["heroes", "warehouse", "logins", "chat", "ledger", "history"]);
+    let shown = match tab {
+        "logins" => logins(c, id)?,
+        "chat" => {
+            let mut only = Only::default();
+            only.and("account = #", id);
+            only.0.push("kind = 'chat'".into());
+            page_of(&mut only, q, |only| read_events(c, data, only, PAGE))?
+        }
+        "ledger" => {
+            let mut only = Only::default();
+            only.and("account = #", id);
+            page_of(&mut only, q, |only| read_ledger(c, data, only, PAGE))?
+        }
+        "history" => {
+            let mut only = Only::default();
+            // What was done to it has the one who did it for its account.
+            only.and(
+                "(account = # AND kind <> 'chat' OR kind = 'moderated' AND (json_extract(detail, '$.target') = #
+                    OR other IN (SELECT name FROM hero WHERE account = #)))",
+                id,
+            );
+            page_of(&mut only, q, |only| read_events(c, data, only, PAGE))?
+        }
+        _ => context! {},
+    };
+    Ok(Some(context! {
+        id, email, role => role.key(), confirmed, heroes, registered, stored, tab, tabs,
+        team => role.commands(), playing => playing(c, data, Some(id))?,
+        muted => Some(muted).filter(|&until| until > now()),
+        bank_silver => bank.as_ref().map_or(0, |bank| bank.silver),
+        logins => one(c, "SELECT count(*) FROM session WHERE account = ? AND expires > unixepoch()", [id])?,
+        seconds => one(c, "SELECT sum(seconds) FROM log.play WHERE account = ?", [id])?,
+        played => one(c, "SELECT max(began + seconds * 1000) FROM log.play WHERE account = ?", [id])?,
+        longest_mute => net::MUTE_MINUTES, usual_mute => net::MUTE_USUAL,
+        ..shown
+    }))
+}
+
+/// When `id` played, and from where.
+fn logins(c: &Connection, id: i64) -> Result<Value> {
     let plays = all(
         c,
         "SELECT began, hero, seconds, active, level_before, level, browser, ip FROM log.play
@@ -650,23 +778,18 @@ fn account(c: &Connection, data: &Data, id: i64) -> Result<Option<Value>> {
             Ok(context! { ip, at, others })
         })
         .collect::<Result<Vec<_>>>()?;
-    let mut did = Only::default();
-    // What was done to it has the one who did it for its account.
-    did.and(
-        "(account = # AND kind <> 'chat' OR kind = 'moderated' AND (json_extract(detail, '$.target') = #
-            OR other IN (SELECT name FROM hero WHERE account = #)))",
-        id,
-    );
-    Ok(Some(context! {
-        id, email, role => role.key(), confirmed, heroes, registered, plays, addresses, stored,
-        team => role.commands(),
-        muted => Some(muted).filter(|&until| until > now()),
-        bank_silver => bank.as_ref().map_or(0, |bank| bank.silver),
-        logins => one(c, "SELECT count(*) FROM session WHERE account = ? AND expires > unixepoch()", [id])?,
-        seconds => one(c, "SELECT sum(seconds) FROM log.play WHERE account = ?", [id])?,
-        longest_mute => net::MUTE_MINUTES, usual_mute => net::MUTE_USUAL,
-        rows => read_events(c, data, &did, 30)?,
-    }))
+    Ok(context! { plays, addresses })
+}
+
+/// The rows that `read` finds, from where the address says, and the link to the next.
+fn page_of(
+    only: &mut Only,
+    q: &Query,
+    read: impl FnOnce(&Only) -> Result<Vec<Value>>,
+) -> Result<Value> {
+    before(only, q);
+    let rows = read(only)?;
+    Ok(context! { older => older(&rows, q)?, rows })
 }
 
 fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Value>> {
@@ -710,6 +833,31 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
     else {
         return Ok(None);
     };
+    let (tab, tabs) = q.tabs(&["hero", "activity", "chat", "ledger", "history"]);
+    let mut only = Only::default();
+    let shown = match tab {
+        "activity" => activity(c, q, &name)?,
+        "ledger" => {
+            only.and("hero = #", name.clone());
+            page_of(&mut only, q, |only| read_ledger(c, data, only, PAGE))?
+        }
+        "chat" | "history" => {
+            only.and("(hero = # OR other = #)", name.clone());
+            let chat = if tab == "chat" { "=" } else { "<>" };
+            only.0.push(format!("kind {chat} 'chat'"));
+            page_of(&mut only, q, |only| read_events(c, data, only, PAGE))?
+        }
+        _ => held(c, data, &name)?,
+    };
+    let account = hero.get_attr("account")?.as_i64();
+    let playing = playing(c, data, account)?.into_iter();
+    let playing = playing.filter(|p| p.get_attr("name").is_ok_and(|n| n.as_str() == Some(&name)));
+    Ok(Some(
+        context! { hero, tab, tabs, playing => playing.collect::<Vec<_>>(), ..shown },
+    ))
+}
+
+fn held(c: &Connection, data: &Data, name: &str) -> Result<Value> {
     let held = |worn: bool| {
         all(
             c,
@@ -718,6 +866,11 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
             |r| Ok(item(data, Stack::from([r.get(0)?, r.get(1)?, r.get(2)?]))),
         )
     };
+    Ok(context! { worn => held(true)?, bag => held(false)? })
+}
+
+/// What a hero did each day.
+fn activity(c: &Connection, q: &Query, name: &str) -> Result<Value> {
     let days = q.days();
     let doings = all(
         c,
@@ -739,25 +892,18 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
             })
         },
     )?;
-    let mut did = Only::default();
-    did.and("(hero = # OR other = #)", name.clone());
-    did.0.push("kind <> 'chat'".into());
-    let mut owned = Only::default();
-    owned.and("hero = #", name.clone());
     let sum = |what: &str| {
         format!(
             "SELECT (at + ?1) / ?2, {what} FROM log.activity WHERE hero = ?4 AND at >= ?3 GROUP BY 1"
         )
     };
-    Ok(Some(context! {
-        hero, doings, worn => held(true)?, bag => held(false)?,
+    Ok(context! {
+        doings,
         graphs => [
             over(c, "silver + bank_silver", days, Shape::Kept, &sum("max(silver + bank_silver) * 1.0"), &[&name])?,
             over(c, "kills", days, Shape::Bars, &sum("sum(kills) * 1.0"), &[&name])?,
         ],
-        rows => read_events(c, data, &did, 20)?,
-        entries => read_ledger(c, data, &owned, 20)?,
-    }))
+    })
 }
 
 /// How often the server refused orders in rows of `activity`.
@@ -801,9 +947,49 @@ fn read_events(c: &Connection, data: &Data, only: &Only, most: usize) -> Result<
             serde_json::Value::String(text) => text.clone(),
             other => other.to_string(),
         };
+        let kind: String = r.get(4)?;
+        // Some have a line for each thing they can be.
+        let line = match kind.as_str() {
+            "moderated" => {
+                let was = |key: &str| detail.get(key).map(&words);
+                let what = match () {
+                    _ if was("mute_minutes").is_some_and(|n| n == "0") => "unmute",
+                    _ if was("mute_minutes").is_some() => "mute",
+                    _ if was("banned").is_some_and(|b| b == "true") => "ban",
+                    _ if was("banned").is_some() => "unban",
+                    _ if was("role").is_some_and(|role| role == "moderator") => "promote",
+                    _ if was("role").is_some() => "demote",
+                    _ if was("logged_out").is_some() => "log_out",
+                    _ if was("mailed").is_some_and(|what| what == "password") => "mail_reset",
+                    _ if was("mailed").is_some() => "mail_confirm",
+                    _ if was("email").is_some() => "email",
+                    _ => "kick",
+                };
+                format!("moderated_{what}")
+            }
+            "hero_leaves" if detail.get("leaves").is_some_and(|at| *at == 0) => "hero_stays".into(),
+            "died" if detail.contains_key("monster") => "died_to".into(),
+            kind => kind.to_string(),
+        };
+        let shown = |key: &str, v: &serde_json::Value| match (key, v.as_f64()) {
+            ("seconds", Some(n)) => hours(n as i64),
+            ("leaves", Some(at)) => when(at as i64 * 1000),
+            ("profession", Some(id)) => data
+                .profession(id as u8)
+                .map_or(words(v), |p| p.name.clone()),
+            ("monster", None) => match data.monsters.get(v.as_str().unwrap_or_default()) {
+                Some(monster) => monster.name.clone(),
+                None => words(v),
+            },
+            _ => words(v),
+        };
         let detail: Vec<_> = detail
             .iter()
-            .map(|(key, v)| (key.clone(), words(v)))
+            // The line of an order says what it was.
+            .filter(|(key, _)| {
+                kind != "moderated" || matches!(key.as_str(), "mute_minutes" | "target" | "why")
+            })
+            .map(|(key, v)| (key.clone(), shown(key, v)))
             .collect();
         let text = detail
             .iter()
@@ -817,7 +1003,7 @@ fn read_events(c: &Connection, data: &Data, only: &Only, most: usize) -> Result<
         Ok(context! {
             id => r.get::<_, i64>(0)?, at => r.get::<_, i64>(1)?,
             source => r.get::<_, String>(2)?, level => r.get::<_, String>(3)?,
-            kind => r.get::<_, String>(4)?, account => r.get::<_, Option<i64>>(5)?,
+            kind, line, account => r.get::<_, Option<i64>>(5)?,
             hero => r.get::<_, Option<String>>(6)?, other => r.get::<_, Option<String>>(7)?,
             ip => r.get::<_, Option<String>>(8)?,
             map => map.as_deref().map(|key| map_name(data, key)),

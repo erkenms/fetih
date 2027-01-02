@@ -10,7 +10,7 @@
   <thead><tr><th>{{ t.admin_cause }}</th><th class="number">{{ t.guide_times }}</th><th class="number">{{ t.admin_gained }}</th><th class="number">{{ t.admin_spent }}</th><th class="number">{{ t.admin_net }}</th></tr></thead>
   <tbody>
     {% for r in admin.causes %}
-    <tr><td><a href="/admin/ledger?cause={{ r.cause }}">{{ r.cause }}</a></td><td class="number">{{ r.times|n }}</td><td class="number">{{ r.gained|n }}</td><td class="number">{{ r.lost|n }}</td><td class="number">{% if r.net > 0 %}+{% endif %}{{ r.net|n }}</td></tr>
+    <tr><td><a href="/admin/ledger?cause={{ r.cause }}">{{ word("c", r.cause) }}</a></td><td class="number">{{ r.times|n }}</td><td class="number">{{ r.gained|n }}</td><td class="number">{{ r.lost|n }}</td><td class="number">{% if r.net > 0 %}+{% endif %}{{ r.net|n }}</td></tr>
     {% endfor %}
   </tbody>
 </table></div>

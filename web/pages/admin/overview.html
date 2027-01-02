@@ -3,18 +3,19 @@
 {% block content %}
 {% call box(t.admin_overview, "rank") %}
 <dl class="facts">
-  <div><dt>{{ t.admin_now }}</dt><dd>{{ online if online is not none else "–" }}</dd></div>
-  <div><dt>{{ t.admin_peak }}</dt><dd>{{ admin.peak|n }}</dd></div>
-  <div><dt>{{ t.admin_played_today }}</dt><dd>{{ admin.played|n }}</dd></div>
-  <div><dt>{{ t.admin_hours_today }}</dt><dd>{{ admin.seconds|hours }}</dd></div>
-  <div><dt>{{ t.admin_new_today }}</dt><dd>{{ admin.registered|n }}</dd></div>
+  <div><dt>{{ t.admin_now }}</dt><dd><a href="#playing">{{ online if online is not none else "–" }}</a></dd></div>
+  <div><dt>{{ t.admin_peak }}</dt><dd><a href="#server.online">{{ admin.peak|n }}</a></dd></div>
+  <div><dt>{{ t.admin_played_today }}</dt><dd><a href="/admin/accounts?by=played">{{ admin.played|n }}</a></dd></div>
+  <div><dt>{{ t.admin_hours_today }}</dt><dd><a href="/admin/play?days=1">{{ admin.seconds|hours }}</a></dd></div>
+  <div><dt>{{ t.admin_new_today }}</dt><dd><a href="/admin/accounts">{{ admin.registered|n }}</a></dd></div>
   <div><dt>{{ t.admin_faults_today }}</dt><dd><a href="/admin/health?days=1">{{ admin.faults|n }}</a></dd></div>
-  <div><dt>{{ t.admin_accounts }}</dt><dd>{{ admin.accounts|n }}</dd></div>
-  <div><dt>{{ t.admin_heroes }}</dt><dd>{{ admin.heroes|n }}</dd></div>
+  <div><dt>{{ t.admin_accounts }}</dt><dd><a href="/admin/accounts">{{ admin.accounts|n }}</a></dd></div>
+  <div><dt>{{ t.admin_heroes }}</dt><dd><a href="/rankings">{{ admin.heroes|n }}</a></dd></div>
 </dl>
 {{ ranges() }}
 {{ graphs(admin.graphs) }}
 {% endcall %}
+{% if admin.playing %}<div id="playing">{% call box(t.admin_now, "rank") %}{{ playing(admin.playing) }}{% endcall %}</div>{% endif %}
 <div class="three">
 {% call box(t.admin_where, "scroll") %}
 <table>{% for m in admin.maps %}<tr><td>{{ m.name }}</td><td>{{ m.heroes }}</td></tr>{% else %}<tr><td>{{ t.admin_none }}</td></tr>{% endfor %}</table>

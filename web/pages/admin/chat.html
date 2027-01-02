@@ -8,20 +8,11 @@
   <input type="search" name="text" aria-label="{{ t.admin_said }}" placeholder="{{ t.admin_said }}" value="{{ admin.text }}">
   <select name="channel" aria-label="{{ t.admin_channel }}">
     <option value="">{{ t.admin_channel }}</option>
-    {% for key in ["talk", "whisper", "team", "world", "broadcast", "ghost"] %}<option{% if admin.channel == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+    {% for key in ["talk", "whisper", "team", "world", "broadcast", "ghost"] %}<option value="{{ key }}"{% if admin.channel == key %} selected{% endif %}>{{ word("ch", key) }}</option>{% endfor %}
   </select>
   <button>{{ t.search }}</button>
 </form>
-{% if admin.rows %}
-<div class="wide"><table class="log">
-  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_channel }}</th><th>{{ t.character }}</th><th>{{ t.admin_said }}</th></tr></thead>
-  <tbody>
-    {% for r in admin.rows %}
-    <tr><td>{{ r.at|when }}</td><td>{{ r.channel or "" }}</td><td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td><td class="said">{{ r.text or "" }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table></div>
-{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{{ said(admin.rows) }}
 {{ older() }}
 {% endcall %}
 {% endblock %}

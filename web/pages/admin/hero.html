@@ -14,10 +14,22 @@
   <div><dt>{{ t.floor }}</dt><dd>{{ h.tower }}</dd></div>
   <div><dt>PK</dt><dd>{{ h.pk_points }}</dd></div>
   <div><dt>{{ t.admin_spouse }}</dt><dd>{{ who(h.spouse) or "–" }}</dd></div>
-  <div><dt>{{ t.admin_place }}</dt><dd>{{ h.map }} {{ h.x }} {{ h.y }}</dd></div>
+  <div><dt>{{ t.admin_in_game if admin.playing else t.admin_place }}</dt><dd>{{ h.map }} {{ h.x }} {{ h.y }}</dd></div>
   <div><dt>{{ t.admin_created }}</dt><dd>{{ h.created|when }}</dd></div>
   {% if h.leaves %}<div><dt>{{ t.admin_leaves }}</dt><dd>{{ t.admin_yes }}</dd></div>{% endif %}
 </dl>
+{% endcall %}
+{{ tabs() }}
+{% if admin.tab == "hero" %}
+{% call box(t.admin_worn, "package") %}{{ goods(admin.worn) }}{% endcall %}
+{% call box(t.admin_bag, "package") %}{{ goods(admin.bag) }}{% endcall %}
+{% call box(t.admin_learned, "scroll") %}
+{% for list in [h.skills, h.tree, h.subclasses] %}{% if list %}<p>{{ list }}</p>{% endif %}{% endfor %}
+{% endcall %}
+{% else %}
+{% set icons = {"activity": "rank", "chat": "contact", "ledger": "quill", "history": "scroll"} %}
+{% call box(t["admin_tab_" ~ admin.tab], icons[admin.tab]) %}
+{% if admin.tab == "activity" %}
 {{ ranges() }}
 {{ graphs(admin.graphs) }}
 {% if admin.doings %}
@@ -30,18 +42,10 @@
   </tbody>
 </table></div>
 {% endif %}
+{% elif admin.tab == "chat" %}{{ said(admin.rows) }}
+{% elif admin.tab == "ledger" %}{{ changed(admin.rows) }}
+{% else %}{{ happened(admin.rows) }}{% endif %}
+{{ older() }}
 {% endcall %}
-{% call box(t.admin_worn, "package") %}{{ goods(admin.worn) }}{% endcall %}
-{% call box(t.admin_bag, "package") %}{{ goods(admin.bag) }}{% endcall %}
-{% call box(t.admin_learned, "scroll") %}
-{% for list in [h.skills, h.tree, h.subclasses] %}{% if list %}<p>{{ list }}</p>{% endif %}{% endfor %}
-{% endcall %}
-{% call box(t.admin_ledger, "quill") %}
-{{ changed(admin.entries) }}
-<div class="pager"><a href="/admin/ledger?hero={{ h.name }}">{{ t.admin_ledger }} ›</a></div>
-{% endcall %}
-{% call box(t.admin_history, "scroll") %}
-{{ happened(admin.rows) }}
-<div class="pager"><a href="/admin/events?hero={{ h.name }}">{{ t.admin_events }} ›</a><a href="/admin/chat?hero={{ h.name }}">{{ t.admin_chat }} ›</a></div>
-{% endcall %}
+{% endif %}
 {% endblock %}

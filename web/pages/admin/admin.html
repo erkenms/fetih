@@ -1,6 +1,6 @@
 {% extends "index.html" %}
 {% macro graph(g) -%}
-<figure class="graph">
+<figure class="graph" id="{{ g.name }}">
   <figcaption><b>{{ t["admin_g_" ~ g.name] or g.name }}</b><output></output></figcaption>
   <svg viewBox="0 0 480 150" role="img" aria-label="{{ t["admin_g_" ~ g.name] or g.name }}" data-said="{{ g.said }}" data-left="{{ g.left }}" data-right="{{ g.right }}">
     {% for l in g.lines %}
@@ -29,19 +29,46 @@
 {% macro goods(items) -%}
 <ul class="goods">{% for i in items %}<li><img src="/item/{{ i.id }}.png" alt="" loading="lazy">{{ i.name }}{% if i.amount > 1 %} ×{{ i.amount|n }}{% endif %}</li>{% endfor %}</ul>
 {%- endmacro %}
+{% macro tabs() -%}
+<div class="boards">
+  {% for tab in admin.tabs %}<a href="{{ path }}?{{ tab.link }}"{% if tab.open %} aria-current="page"{% endif %}>{{ t["admin_tab_" ~ tab.key] }}</a>{% endfor %}
+</div>
+{%- endmacro %}
+{# A name of the log's in words, if it has any. #}
+{% macro word(kind, key) %}{{ t["admin_" ~ kind ~ "_" ~ key] or key }}{% endmacro %}
+{% macro playing(rows) -%}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.character }}</th><th>{{ t.class }}</th><th class="number">{{ t.level }}</th><th>{{ t.admin_place }}</th><th>{{ t.admin_since }}</th></tr></thead>
+  <tbody>
+    {% for p in rows %}<tr><td>{{ who(p.name) }} <a class="id" href="/admin/account/{{ p.account }}">#{{ p.account }}</a></td><td>{{ p.profession }}</td><td class="number">{{ p.level }}</td><td>{{ p.map }} {{ p.x }} {{ p.y }}</td><td>{{ p.since|when }}</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
 {% macro happened(rows) -%}
 {% if rows %}
 <div class="wide"><table class="log">
-  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_event }}</th><th>{{ t.character }}</th><th>{{ t.admin_detail }}</th><th>{{ t.admin_place }}</th></tr></thead>
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_event }}</th><th>{{ t.admin_detail }}</th><th>{{ t.admin_place }}</th></tr></thead>
   <tbody>
     {% for r in rows %}
+    {% set told = (t["admin_e_" ~ r.line] or "{who} " ~ r.line)|told(r) %}
     <tr class="{{ r.level }}">
       <td>{{ r.at|when }}</td>
-      <td><a href="/admin/events?kind={{ r.kind }}">{{ r.kind }}</a>{% if r.level != "info" %} <b>{{ r.level }}</b>{% endif %}</td>
-      <td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}{% if r.account %} <a class="id" href="/admin/account/{{ r.account }}">#{{ r.account }}</a>{% endif %}</td>
-      <td>{% for key, value in r.detail %}{% if value|length > 160 %}<details><summary>{{ key }} {{ value[:120] }}…</summary><pre>{{ value }}</pre></details>{% else %}<span><i>{{ key }}</i> {% if key == "target" %}<a href="/admin/account/{{ value }}">#{{ value }}</a>{% else %}{{ value }}{% endif %}</span> {% endif %}{% endfor %}</td>
+      <td>{{ told.said }}</td>
+      <td>{% for d in told.rest %}{% if d.value|length > 160 %}<details><summary>{{ d.key }} {{ d.value[:120] }}…</summary><pre>{{ d.value }}</pre></details>{% elif d.key == "why" %}<span>{{ d.value }}</span> {% else %}<span><i>{{ d.key }}</i> {{ d.value }}</span> {% endif %}{% endfor %}</td>
       <td>{% if r.map %}{{ r.map }} {{ r.x }} {{ r.y }}{% endif %}{% if r.ip %} <a href="/admin/accounts?q={{ r.ip }}">{{ r.ip }}</a>{% endif %}</td>
     </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{%- endmacro %}
+{% macro said(rows) -%}
+{% if rows %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_channel }}</th><th>{{ t.character }}</th><th>{{ t.admin_said }}</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr><td>{{ r.at|when }}</td><td>{{ word("ch", r.channel) }}</td><td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td><td class="said">{{ r.text or "" }}</td></tr>
     {% endfor %}
   </tbody>
 </table></div>
@@ -56,8 +83,8 @@
     <tr>
       <td>{{ r.at|when }}</td>
       <td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td>
-      <td><a href="/admin/ledger?cause={{ r.cause }}">{{ r.cause }}</a></td>
-      <td>{% if r.item %}<img src="/item/{{ r.item.id }}.png" alt="" loading="lazy">{{ r.item.name }}{% else %}{{ r.what }}{% endif %}</td>
+      <td><a href="/admin/ledger?cause={{ r.cause }}">{{ word("c", r.cause) }}</a></td>
+      <td>{% if r.item %}<img src="/item/{{ r.item.id }}.png" alt="" loading="lazy">{{ r.item.name }}{% else %}{{ word("w", r.what) }}{% endif %}</td>
       <td class="number">{% if r.amount > 0 %}+{% endif %}{{ r.amount|n }}</td>
       <td class="number">{% if r.balance is not none %}{{ r.balance|n }}{% endif %}</td>
     </tr>

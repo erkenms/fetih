@@ -1,6 +1,7 @@
 {% set title = admin.email %}
 
 {% block content %}
+{% set icons = {"heroes": "rank", "warehouse": "package", "logins": "key", "chat": "contact", "ledger": "quill", "history": "scroll"} %}
 {% call box(admin.email, "account") %}
 {% if error %}<p role="alert">{{ t[error] }}</p>{% endif %}
 {% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
@@ -9,6 +10,7 @@
   <div><dt>{{ t.admin_role }}</dt><dd>{{ t["admin_" ~ admin.role] }}</dd></div>
   <div><dt>{{ t.admin_confirmed }}</dt><dd>{{ t.admin_yes if admin.confirmed else t.admin_no }}</dd></div>
   <div><dt>{{ t.admin_registered }}</dt><dd>{% if admin.registered %}{{ admin.registered.at|when }} {{ admin.registered.country }} {{ admin.registered.lang }}{% else %}–{% endif %}</dd></div>
+  <div><dt>{{ t.admin_last }}</dt><dd>{% if admin.playing %}{{ t.admin_in_game }}{% for p in admin.playing %} {{ who(p.name) }}{% endfor %}{% elif admin.played %}{{ admin.played|when }}{% else %}–{% endif %}</dd></div>
   <div><dt>{{ t.admin_played }}</dt><dd>{{ admin.seconds|hours }}</dd></div>
   <div><dt>{{ t.admin_bank }}</dt><dd>{{ admin.bank_silver|n }}</dd></div>
   <div><dt>{{ t.admin_logins }}</dt><dd>{{ admin.logins }}</dd></div>
@@ -40,7 +42,9 @@
 </div>
 {% endif %}
 {% endcall %}
-{% call box(t.admin_heroes, "rank") %}
+{{ tabs() }}
+{% call box(t["admin_tab_" ~ admin.tab], icons[admin.tab]) %}
+{% if admin.tab == "heroes" %}
 {% if admin.heroes %}
 <div class="wide"><table class="log">
   <thead><tr><th>{{ t.character }}</th><th>{{ t.class }}</th><th class="number">{{ t.level }}</th><th class="number">{{ t.admin_silver }}</th><th class="number">{{ t.floor }}</th><th class="number">PK</th><th>{{ t.admin_place }}</th><th>{{ t.admin_created }}</th></tr></thead>
@@ -56,25 +60,10 @@
   </tbody>
 </table></div>
 {% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
-{% endcall %}
-{% call box(t.admin_history, "scroll") %}
-{{ happened(admin.rows) }}
-<div class="pager"><a href="/admin/events?account={{ admin.id }}">{{ t.admin_events }} ›</a><a href="/admin/chat?account={{ admin.id }}">{{ t.admin_chat }} ›</a></div>
-{% endcall %}
-{% call box(t.admin_sessions, "quill") %}
-{% if admin.plays %}
-<div class="wide"><table class="log">
-  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.character }}</th><th class="number">{{ t.admin_played }}</th><th class="number">{{ t.admin_active }}</th><th class="number">{{ t.level }}</th><th>{{ t.admin_client }}</th><th>IP</th></tr></thead>
-  <tbody>
-    {% for p in admin.plays %}
-    <tr><td>{{ p.began|when }}</td><td>{{ who(p.hero) }}</td><td class="number">{{ p.seconds|hours }}</td><td class="number">{{ p.active|hours }}</td>
-      <td class="number">{{ p.before }}{% if p.level != p.before %} › {{ p.level }}{% endif %}</td><td>{{ t.admin_browser if p.browser else t.admin_installed }}</td><td>{{ p.ip or "" }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table></div>
-{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
-{% endcall %}
-{% call box(t.admin_addresses, "key") %}
+{% elif admin.tab == "warehouse" %}
+<p>{{ t.admin_silver }}: <b>{{ admin.bank_silver|n }}</b></p>
+{{ goods(admin.stored) }}
+{% elif admin.tab == "logins" %}
 {% if admin.addresses %}
 <div class="wide"><table class="log">
   <thead><tr><th>IP</th><th>{{ t.admin_last }}</th><th>{{ t.admin_others }}</th></tr></thead>
@@ -86,6 +75,21 @@
   </tbody>
 </table></div>
 {% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+<h3>{{ t.admin_sessions }}</h3>
+{% if admin.plays %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.character }}</th><th class="number">{{ t.admin_played }}</th><th class="number">{{ t.admin_active }}</th><th class="number">{{ t.level }}</th><th>{{ t.admin_client }}</th><th>IP</th></tr></thead>
+  <tbody>
+    {% for p in admin.plays %}
+    <tr><td>{{ p.began|when }}</td><td>{{ who(p.hero) }}</td><td class="number">{{ p.seconds|hours }}</td><td class="number">{{ p.active|hours }}</td>
+      <td class="number">{{ p.before }}{% if p.level != p.before %} › {{ p.level }}{% endif %}</td><td>{{ t.admin_browser if p.browser else t.admin_installed }}</td><td>{{ p.ip or "" }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% elif admin.tab == "chat" %}{{ said(admin.rows) }}
+{% elif admin.tab == "ledger" %}{{ changed(admin.rows) }}
+{% else %}{{ happened(admin.rows) }}{% endif %}
+{{ older() }}
 {% endcall %}
-{% if admin.stored %}{% call box(t.admin_stored, "package") %}{{ goods(admin.stored) }}{% endcall %}{% endif %}
 {% endblock %}

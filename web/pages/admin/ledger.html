@@ -7,12 +7,12 @@
   <input type="search" name="item" aria-label="{{ t.guide_item }}" placeholder="{{ t.guide_item }}" value="{{ admin.item }}">
   <select name="cause" aria-label="{{ t.admin_cause }}">
     <option value="">{{ t.admin_cause }}</option>
-    {% for key in admin.causes %}<option{% if admin.cause == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
-    {% if admin.cause and admin.cause not in admin.causes %}<option selected>{{ admin.cause }}</option>{% endif %}
+    {% for key in admin.causes %}<option value="{{ key }}"{% if admin.cause == key %} selected{% endif %}>{{ word("c", key) }}</option>{% endfor %}
+    {% if admin.cause and admin.cause not in admin.causes %}<option value="{{ admin.cause }}" selected>{{ word("c", admin.cause) }}</option>{% endif %}
   </select>
   <select name="what" aria-label="{{ t.admin_what }}">
     <option value="">{{ t.admin_what }}</option>
-    {% for key in ["silver", "bank_silver", "honor", "item"] %}<option{% if admin.what == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+    {% for key in ["silver", "bank_silver", "honor", "item"] %}<option value="{{ key }}"{% if admin.what == key %} selected{% endif %}>{{ word("w", key) }}</option>{% endfor %}
   </select>
   <button>{{ t.search }}</button>
 </form>
