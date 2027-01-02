@@ -74,6 +74,7 @@ pub const KINDS: [(&str, &[&[&str]]); 3] = [
             &["two_handed_accessory"],
             &["bow_accessory"],
             &["shield_accessory"],
+            &["mount_armor"],
             &["flower", "bouquet", "gift"],
         ],
     ),

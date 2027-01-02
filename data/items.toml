@@ -6,7 +6,8 @@
 # A stat that differs by grade is a list, one a grade, or `{ base, step }`. `kind` names a
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
 # higher rank of its class; `sex`, `male` or `female`, whom a garment is cut for; `hair`, the hair
-# it puts on the hero while worn; `present`, what it is when given to another hero;
+# it puts on the hero while worn; `mount`, the kind (801 a horse) and coat of `mount.dbc` a steed
+# looks like under it; `present`, what it is when given to another hero;
 # `firework`, the effects it goes off with, one after another, and the sound of each; `honor`, what it costs in
 # arena honor where honor is taken.
 
@@ -16586,3 +16587,411 @@ kind = "leisure"
 price = 3000
 range = 0
 firework = [["benison", "sound/skyrocket4.wav"]]
+
+[purple_tiger]
+type = 200000
+kind = "mount_armor"
+mount = 80200
+price = 1000000
+
+[scarlet_tiger]
+type = 200001
+kind = "mount_armor"
+mount = 80201
+price = 1000000
+
+[sigil_tiger]
+type = 200002
+kind = "mount_armor"
+mount = 80202
+price = 1000000
+
+[blaze_tiger]
+type = 200003
+kind = "mount_armor"
+mount = 80203
+price = 1000000
+
+[inferno_tiger]
+type = 200004
+kind = "mount_armor"
+mount = 80204
+price = 1000000
+
+[chaos_tiger]
+type = 200005
+kind = "mount_armor"
+mount = 80205
+price = 1000000
+
+[sapphire_tiger]
+type = 200006
+kind = "mount_armor"
+mount = 80206
+price = 1000000
+
+[furious_tiger]
+type = 200007
+kind = "mount_armor"
+mount = 80207
+price = 1000000
+
+[runed_tiger]
+type = 200008
+kind = "mount_armor"
+mount = 80208
+price = 1000000
+
+[golden_tiger]
+type = 200009
+kind = "mount_armor"
+mount = 80209
+price = 1000000
+
+[cloud_tiger]
+type = 200010
+kind = "mount_armor"
+mount = 80210
+price = 1000000
+
+[rage_tiger]
+type = 200011
+kind = "mount_armor"
+mount = 80213
+price = 1000000
+
+[thunder_tiger]
+type = 200012
+kind = "mount_armor"
+mount = 80235
+price = 1000000
+
+[emerald_tiger]
+type = 200015
+kind = "mount_armor"
+mount = 80229
+price = 1000000
+
+[abyss_tiger]
+type = 200016
+kind = "mount_armor"
+mount = 80231
+price = 1000000
+
+[jasper_tiger]
+type = 200017
+kind = "mount_armor"
+mount = 80214
+price = 1000000
+
+[soul_tiger]
+type = 200018
+kind = "mount_armor"
+mount = 80225
+price = 1000000
+
+[haze_tiger]
+type = 200020
+kind = "mount_armor"
+mount = 80223
+price = 1000000
+
+[winged_frostcat]
+type = 200021
+kind = "mount_armor"
+mount = 83800
+price = 1000000
+
+[red_deer]
+type = 200100
+kind = "mount_armor"
+mount = 80300
+price = 1000000
+
+[marsh_deer]
+type = 200101
+kind = "mount_armor"
+mount = 80301
+price = 1000000
+
+[sika_deer]
+type = 200102
+kind = "mount_armor"
+mount = 80302
+price = 1000000
+
+[emerald_deer]
+type = 200103
+kind = "mount_armor"
+mount = 80303
+price = 1000000
+
+[golden_deer]
+type = 200104
+kind = "mount_armor"
+mount = 80304
+price = 1000000
+
+[joy_deer]
+type = 200105
+kind = "mount_armor"
+mount = 80305
+price = 1000000
+
+[celestial_deer]
+type = 200106
+kind = "mount_armor"
+mount = 80306
+price = 1000000
+
+[cloud_deer]
+type = 200107
+kind = "mount_armor"
+mount = 80307
+price = 1000000
+
+[icy_deer]
+type = 200108
+kind = "mount_armor"
+mount = 80308
+price = 1000000
+
+[amethyst_deer]
+type = 200109
+kind = "mount_armor"
+mount = 80309
+price = 1000000
+
+[saint_deer]
+type = 200110
+kind = "mount_armor"
+mount = 80336
+price = 1000000
+
+[dream_deer]
+type = 200111
+kind = "mount_armor"
+mount = 80330
+price = 1000000
+
+[crimson_deer]
+type = 200120
+kind = "mount_armor"
+mount = 80311
+price = 1000000
+
+[cerise_deer]
+type = 200121
+kind = "mount_armor"
+mount = 80312
+price = 1000000
+
+[glowing_deer]
+type = 200122
+kind = "mount_armor"
+mount = 80316
+price = 1000000
+
+[phantom_deer]
+type = 200123
+kind = "mount_armor"
+mount = 80326
+price = 1000000
+
+[mirage_deer]
+type = 200124
+kind = "mount_armor"
+mount = 80328
+price = 1000000
+
+[jasper_deer]
+type = 200125
+kind = "mount_armor"
+mount = 80329
+price = 1000000
+
+[celestial_deer_2]
+type = 200126
+kind = "mount_armor"
+mount = 80343
+price = 1000000
+
+[icy_tiger]
+type = 200201
+kind = "mount_armor"
+mount = 80217
+price = 1000000
+
+[jade_hare]
+type = 200407
+kind = "mount_armor"
+mount = 81000
+price = 1000000
+
+[somersault_cloud]
+type = 200410
+kind = "mount_armor"
+mount = 81500
+price = 1000000
+
+[chaos_bull]
+type = 200411
+kind = "mount_armor"
+mount = 81600
+price = 1000000
+
+[silver_beast]
+type = 200412
+kind = "mount_armor"
+mount = 80400
+price = 1000000
+
+[green_eyed_beast]
+type = 200413
+kind = "mount_armor"
+mount = 81700
+price = 1000000
+
+[royal_ape]
+type = 200414
+kind = "mount_armor"
+mount = 81800
+price = 1000000
+
+[polar_bear]
+type = 200415
+kind = "mount_armor"
+mount = 81900
+price = 1000000
+
+[roaring_chow]
+type = 200416
+kind = "mount_armor"
+mount = 80900
+price = 1000000
+
+[auspicious_kylin]
+type = 200417
+kind = "mount_armor"
+mount = 80700
+price = 1000000
+
+[ancient_elephant]
+type = 200418
+kind = "mount_armor"
+mount = 81300
+price = 1000000
+
+[gold_globefish]
+type = 200419
+kind = "mount_armor"
+mount = 81100
+price = 1000000
+
+[celestial_bird]
+type = 200420
+kind = "mount_armor"
+mount = 80800
+price = 1000000
+
+[saint_dragon]
+type = 200421
+kind = "mount_armor"
+mount = 82000
+price = 1000000
+
+[winebibber_panda]
+type = 200427
+kind = "mount_armor"
+mount = 82300
+price = 1000000
+
+[wild_camel]
+type = 200431
+kind = "mount_armor"
+mount = 82200
+price = 1000000
+
+[lion_king]
+type = 200433
+kind = "mount_armor"
+mount = 82400
+price = 1000000
+
+[pegasus]
+type = 200438
+kind = "mount_armor"
+mount = 82600
+price = 1000000
+
+[ice_phoenix]
+type = 200439
+kind = "mount_armor"
+mount = 82500
+price = 1000000
+
+[soul_kylin]
+type = 200453
+kind = "mount_armor"
+mount = 82700
+price = 1000000
+
+[dancing_snake]
+type = 200458
+kind = "mount_armor"
+mount = 82800
+price = 1000000
+
+[flame_fox]
+type = 200474
+kind = "mount_armor"
+mount = 83100
+price = 1000000
+
+[snow_fox]
+type = 200475
+kind = "mount_armor"
+mount = 83200
+price = 1000000
+
+[drummer_panda]
+type = 200476
+kind = "mount_armor"
+mount = 83600
+price = 1000000
+
+[heaven_rhino]
+type = 200487
+kind = "mount_armor"
+mount = 84600
+price = 1000000
+
+[scale_dragon]
+type = 200488
+kind = "mount_armor"
+mount = 83300
+price = 1000000
+
+[aladdins_carpet]
+type = 200492
+kind = "mount_armor"
+mount = 85200
+price = 1000000
+
+[vigorous_turkey]
+type = 200493
+kind = "mount_armor"
+mount = 85100
+price = 1000000
+
+[money_horse]
+type = 200494
+kind = "mount_armor"
+mount = 85500
+price = 1000000
+
+[love_horse]
+type = 200495
+kind = "mount_armor"
+mount = 85300
+price = 1000000

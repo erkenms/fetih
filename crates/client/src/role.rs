@@ -156,7 +156,15 @@ impl RoleDb {
                         .flatten()
                 })
         };
-        get(look).or_else(|| get(*self.motion_looks.get(&look)?))
+        // Most mounts have only the motions that differ from a horse rider's.
+        let rider = mount.map_or(0, |id| id / 10_000 % 100 * 1000) + look;
+        get(look)
+            .or_else(|| get(*self.motion_looks.get(&look)?))
+            .or_else(|| {
+                let of = u64::from(*self.motion_looks.get(&rider)?) * 10_000_000;
+                let key = of + u64::from(stance) * 10_000 + u64::from(action);
+                self.motions.get(&key)
+            })
     }
 
     /// The files that `looks` and the NPCs `npcs` are drawn from: their parts, and every motion

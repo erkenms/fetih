@@ -9,7 +9,7 @@ use crate::hero::{Look, Profession};
 pub const BAG_COLUMNS: usize = 6;
 pub const BAG_ROWS: usize = 12;
 pub const BAG_SLOTS: usize = BAG_COLUMNS * BAG_ROWS;
-pub const WORN_SLOTS: usize = 12;
+pub const WORN_SLOTS: usize = 13;
 
 /// Arrows, by item number.
 pub fn is_arrow(id: u32) -> bool {
@@ -239,6 +239,8 @@ pub enum Gear {
     Crop,
     /// Worn over the armor, for its look only.
     Garment,
+    /// What the steed looks like under its rider.
+    MountArmor,
 }
 
 /// What the alternate set has places for (`CDlgSubWeapon`).
@@ -266,6 +268,7 @@ impl Gear {
         Gear::Steed,
         Gear::Crop,
         Gear::Garment,
+        Gear::MountArmor,
     ];
 
     /// Where an item goes, by the thousands of its id.
@@ -276,6 +279,7 @@ impl Gear {
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
             160 => Gear::Boots,
+            200 => Gear::MountArmor,
             203 => Gear::Crop,
             // 899 is our own: the Performer's suit.
             181..=194 | 899 => Gear::Garment,
@@ -720,6 +724,13 @@ impl Inventory {
 
     pub fn steed(&self) -> Option<u32> {
         self.worn(Gear::Steed).filter(|&id| is_steed(id))
+    }
+
+    /// `mount.dbc` key of what the hero rides: its steed, or the look worn over it.
+    pub fn mount(&self) -> Option<u32> {
+        let steed = self.steed()?;
+        let look = self.worn(Gear::MountArmor).and_then(|id| data::get().item(id)?.mount);
+        Some(look.map_or_else(|| steed_mount_id(steed), |m| m * 100 + steed_lineage(steed)))
     }
 
     pub fn crop(&self) -> Option<u32> {

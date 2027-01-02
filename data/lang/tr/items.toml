@@ -7501,3 +7501,207 @@ about = "HavaiFişek"
 [blessing_firework]
 name = "HayırDuasıFişeği"
 about = "HavaiFişek"
+
+[purple_tiger]
+name = "MorKaplan"
+
+[scarlet_tiger]
+name = "KızılKaplan"
+
+[sigil_tiger]
+name = "MühürKaplanı"
+
+[blaze_tiger]
+name = "AlevKaplanı"
+
+[inferno_tiger]
+name = "CehennemKaplanı"
+
+[chaos_tiger]
+name = "KaosKaplanı"
+
+[sapphire_tiger]
+name = "SafirKaplan"
+
+[furious_tiger]
+name = "ÖfkeliKaplan"
+
+[runed_tiger]
+name = "RunluKaplan"
+
+[golden_tiger]
+name = "AltınKaplan"
+
+[cloud_tiger]
+name = "BulutKaplanı"
+
+[rage_tiger]
+name = "HiddetKaplanı"
+
+[thunder_tiger]
+name = "YıldırımKaplanı"
+
+[emerald_tiger]
+name = "ZümrütKaplan"
+
+[abyss_tiger]
+name = "UçurumKaplanı"
+
+[jasper_tiger]
+name = "YeşimKaplan"
+
+[soul_tiger]
+name = "RuhKaplanı"
+
+[haze_tiger]
+name = "PusKaplanı"
+
+[winged_frostcat]
+name = "KanatlıBuzKedisi"
+
+[red_deer]
+name = "KızılGeyik"
+
+[marsh_deer]
+name = "BataklıkGeyiği"
+
+[sika_deer]
+name = "BenekliGeyik"
+
+[emerald_deer]
+name = "ZümrütGeyik"
+
+[golden_deer]
+name = "AltınGeyik"
+
+[joy_deer]
+name = "NeşeGeyiği"
+
+[celestial_deer]
+name = "GökGeyiği"
+
+[cloud_deer]
+name = "BulutGeyiği"
+
+[icy_deer]
+name = "BuzGeyiği"
+
+[amethyst_deer]
+name = "AmetistGeyik"
+
+[saint_deer]
+name = "ErmişGeyik"
+
+[dream_deer]
+name = "DüşGeyiği"
+
+[crimson_deer]
+name = "LalGeyik"
+
+[cerise_deer]
+name = "KirazGeyik"
+
+[glowing_deer]
+name = "IşıltılıGeyik"
+
+[phantom_deer]
+name = "HayaletGeyik"
+
+[mirage_deer]
+name = "SerapGeyiği"
+
+[jasper_deer]
+name = "YeşimGeyik"
+
+[celestial_deer_2]
+name = "GökGeyiği"
+
+[icy_tiger]
+name = "BuzKaplanı"
+
+[jade_hare]
+name = "YeşimTavşan"
+
+[somersault_cloud]
+name = "TaklaBulutu"
+
+[chaos_bull]
+name = "KaosBoğası"
+
+[silver_beast]
+name = "GümüşCanavar"
+
+[green_eyed_beast]
+name = "YeşilGözlüCanavar"
+
+[royal_ape]
+name = "KralMaymun"
+
+[polar_bear]
+name = "KutupAyısı"
+
+[roaring_chow]
+name = "KükreyenÇavÇav"
+
+[auspicious_kylin]
+name = "UğurluKilin"
+
+[ancient_elephant]
+name = "KadimFil"
+
+[gold_globefish]
+name = "AltınBalonBalığı"
+
+[celestial_bird]
+name = "GökKuşu"
+
+[saint_dragon]
+name = "ErmişEjder"
+
+[winebibber_panda]
+name = "SarhoşPanda"
+
+[wild_camel]
+name = "YabaniDeve"
+
+[lion_king]
+name = "AslanKral"
+
+[pegasus]
+name = "Pegasus"
+
+[ice_phoenix]
+name = "BuzAnkası"
+
+[soul_kylin]
+name = "RuhKilini"
+
+[dancing_snake]
+name = "DansEdenYılan"
+
+[flame_fox]
+name = "AlevTilkisi"
+
+[snow_fox]
+name = "KarTilkisi"
+
+[drummer_panda]
+name = "DavulcuPanda"
+
+[heaven_rhino]
+name = "GökGergedanı"
+
+[scale_dragon]
+name = "PulluEjder"
+
+[aladdins_carpet]
+name = "Alaaddin'inHalısı"
+
+[vigorous_turkey]
+name = "DinçHindi"
+
+[money_horse]
+name = "ParaAtı"
+
+[love_horse]
+name = "AşkAtı"

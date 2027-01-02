@@ -619,8 +619,9 @@ pub enum Job {
 }
 
 /// The kinds of items worn for their look alone.
-pub const LOOKS: [&str; 5] = [
+pub const LOOKS: [&str; 6] = [
     "garment",
+    "mount_armor",
     "one_handed_accessory",
     "two_handed_accessory",
     "bow_accessory",
@@ -688,6 +689,8 @@ pub struct Item {
     pub attack_range: u32,
     /// The hair it puts on the hero while worn.
     pub hair: Option<u32>,
+    /// What a steed looks like under it: `mount.dbc`'s kind and coat.
+    pub mount: Option<u32>,
     /// The city whose revive point this scroll uses.
     pub teleport: Option<MapId>,
     /// The effects it goes off with, one after another, and the sound of each, for all near.
@@ -865,6 +868,7 @@ struct RawItem {
     magic_defense: Option<Graded<u32>>,
     range: Option<Graded<u32>>,
     hair: Option<u32>,
+    mount: Option<u32>,
     teleport: Option<String>,
     #[serde(default)]
     firework: Vec<(String, String)>,
@@ -1058,6 +1062,7 @@ fn load_items(
                 speed: formula.map_or(0, |k| k.speed),
                 attack_range: r.range.as_ref().map_or(1, |g| g.of(grade)),
                 hair: r.hair,
+                mount: r.mount,
                 teleport,
                 firework: r.firework.clone(),
                 present: r.present,

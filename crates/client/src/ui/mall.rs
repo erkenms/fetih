@@ -11,6 +11,8 @@ const EDGE: f32 = 3.0;
 const TOP: f32 = 64.0;
 /// The line under the boxes: what is chosen and its price.
 const LINE: f32 = 26.0;
+/// What a tab has beside its word.
+const TAB_PAD: f32 = 14.0;
 const TRY: &str = "mall-try";
 const BUY: &str = "mall-buy";
 
@@ -32,6 +34,7 @@ pub(super) fn category(id: u32) -> ShopTab {
         360 => "shop_one",
         370 => "mall_bows",
         380 => "mall_shields",
+        200 => "mall_mounts",
         _ => "mall_garments",
     })
 }
@@ -94,13 +97,20 @@ impl Ui {
 
         let left = at.x + GRID_AT.x;
         let wide = SHOP_COLS as f32 * STEP;
-        let step = (wide / tabs.len() as f32).floor();
-        for (i, kind) in tabs.into_iter().enumerate() {
+        // Each as wide as its word needs, for all words to be of one size.
+        let words: Vec<f32> = (tabs.iter())
+            .map(|kind| self.font.width(kind.label(), PX) + TAB_PAD)
+            .collect();
+        let share = wide / words.iter().sum::<f32>();
+        let mut x = left;
+        for (i, (kind, word)) in tabs.into_iter().zip(words).enumerate() {
             let key = format!("shop_tab {i}");
             let look = if kind == tab { Look::On } else { Look::Up };
-            let place = Vec2::new(left + i as f32 * step, at.y + 34.0);
-            let place = (place, Vec2::new(step - 2.0, kit::PILL_H));
-            self.word_button(pen, &key, place, kind.label(), look);
+            let end = x + word * share;
+            let place = Vec2::new(x.round(), at.y + 34.0);
+            let size = Vec2::new(end.round() - place.x - 2.0, kit::PILL_H);
+            self.word_button(pen, &key, (place, size), kind.label(), look);
+            x = end;
         }
 
         let grid = Vec2::new(left + (STEP - BOX_SIZE) / 2.0, at.y + TOP);

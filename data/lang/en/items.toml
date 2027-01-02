@@ -7501,3 +7501,207 @@ about = "Firework"
 [blessing_firework]
 name = "BlessingFirework"
 about = "Firework"
+
+[purple_tiger]
+name = "PurpleTiger"
+
+[scarlet_tiger]
+name = "ScarletTiger"
+
+[sigil_tiger]
+name = "SigilTiger"
+
+[blaze_tiger]
+name = "BlazeTiger"
+
+[inferno_tiger]
+name = "InfernoTiger"
+
+[chaos_tiger]
+name = "ChaosTiger"
+
+[sapphire_tiger]
+name = "SapphireTiger"
+
+[furious_tiger]
+name = "FuriousTiger"
+
+[runed_tiger]
+name = "RunedTiger"
+
+[golden_tiger]
+name = "GoldenTiger"
+
+[cloud_tiger]
+name = "CloudTiger"
+
+[rage_tiger]
+name = "RageTiger"
+
+[thunder_tiger]
+name = "ThunderTiger"
+
+[emerald_tiger]
+name = "EmeraldTiger"
+
+[abyss_tiger]
+name = "AbyssTiger"
+
+[jasper_tiger]
+name = "JasperTiger"
+
+[soul_tiger]
+name = "SoulTiger"
+
+[haze_tiger]
+name = "HazeTiger"
+
+[winged_frostcat]
+name = "WingedFrostcat"
+
+[red_deer]
+name = "RedDeer"
+
+[marsh_deer]
+name = "MarshDeer"
+
+[sika_deer]
+name = "SikaDeer"
+
+[emerald_deer]
+name = "EmeraldDeer"
+
+[golden_deer]
+name = "GoldenDeer"
+
+[joy_deer]
+name = "JoyDeer"
+
+[celestial_deer]
+name = "CelestialDeer"
+
+[cloud_deer]
+name = "CloudDeer"
+
+[icy_deer]
+name = "IcyDeer"
+
+[amethyst_deer]
+name = "AmethystDeer"
+
+[saint_deer]
+name = "SaintDeer"
+
+[dream_deer]
+name = "DreamDeer"
+
+[crimson_deer]
+name = "CrimsonDeer"
+
+[cerise_deer]
+name = "CeriseDeer"
+
+[glowing_deer]
+name = "GlowingDeer"
+
+[phantom_deer]
+name = "PhantomDeer"
+
+[mirage_deer]
+name = "MirageDeer"
+
+[jasper_deer]
+name = "JasperDeer"
+
+[celestial_deer_2]
+name = "CelestialDeer"
+
+[icy_tiger]
+name = "IcyTiger"
+
+[jade_hare]
+name = "JadeHare"
+
+[somersault_cloud]
+name = "SomersaultCloud"
+
+[chaos_bull]
+name = "ChaosBull"
+
+[silver_beast]
+name = "SilverBeast"
+
+[green_eyed_beast]
+name = "GreenEyedBeast"
+
+[royal_ape]
+name = "RoyalApe"
+
+[polar_bear]
+name = "PolarBear"
+
+[roaring_chow]
+name = "RoaringChow"
+
+[auspicious_kylin]
+name = "AuspiciousKylin"
+
+[ancient_elephant]
+name = "AncientElephant"
+
+[gold_globefish]
+name = "GoldGlobefish"
+
+[celestial_bird]
+name = "CelestialBird"
+
+[saint_dragon]
+name = "SaintDragon"
+
+[winebibber_panda]
+name = "WinebibberPanda"
+
+[wild_camel]
+name = "WildCamel"
+
+[lion_king]
+name = "LionKing"
+
+[pegasus]
+name = "Pegasus"
+
+[ice_phoenix]
+name = "IcePhoenix"
+
+[soul_kylin]
+name = "SoulKylin"
+
+[dancing_snake]
+name = "DancingSnake"
+
+[flame_fox]
+name = "FlameFox"
+
+[snow_fox]
+name = "SnowFox"
+
+[drummer_panda]
+name = "DrummerPanda"
+
+[heaven_rhino]
+name = "HeavenRhino"
+
+[scale_dragon]
+name = "ScaleDragon"
+
+[aladdins_carpet]
+name = "Aladdin'sCarpet"
+
+[vigorous_turkey]
+name = "VigorousTurkey"
+
+[money_horse]
+name = "MoneyHorse"
+
+[love_horse]
+name = "LoveHorse"

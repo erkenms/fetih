@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 36;
+const SCHEMA: i64 = 37;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -89,6 +89,9 @@ const STEPS: &[&str] = &[
         made INTEGER NOT NULL
      );",
     "ALTER TABLE hero ADD COLUMN flag TEXT NOT NULL DEFAULT ''",
+    // A worn slot more: the alternate set's stand one further. Around zero, as no two may meet.
+    "UPDATE item SET slot = -slot - 1 WHERE worn AND slot >= 12;
+     UPDATE item SET slot = -slot WHERE slot < 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 

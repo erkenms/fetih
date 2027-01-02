@@ -143,7 +143,8 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Body, [129.0, 303.0, 2.0, 3.0]),
     (Gear::Steed, [9.0, 387.0, 1.0, 1.0]),
     (Gear::Crop, [44.0, 387.0, 1.0, 1.0]),
-    (Gear::Garment, [79.0, 387.0, 1.0, 1.0]),
+    (Gear::Garment, [79.0, 352.0, 1.0, 1.0]),
+    (Gear::MountArmor, [79.0, 387.0, 1.0, 1.0]),
 ];
 
 /// A floor of the tower, as the player reads it.
@@ -1587,7 +1588,7 @@ impl ShopTab {
 fn is_look(id: u32) -> bool {
     matches!(
         Gear::of(id),
-        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory)
+        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory | Gear::MountArmor)
     )
 }
 

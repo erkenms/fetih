@@ -448,6 +448,8 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
 
     let meshes = dbc::paths(&read("ini/3DObj.dbc")?, false)?;
     let textures = dbc::paths(&read("ini/3DTexture.dbc")?, false)?;
+    let looks = items.iter().filter_map(|&id| data::get().item(id)?.mount);
+    let looks = looks.flat_map(|m| (0..data::STEED_BLOCK).map(move |bred| m * 100 + bred));
     let steeds: HashSet<u32> = items
         .iter()
         .filter(|&&id| rules::gear::is_steed(id))
@@ -456,6 +458,7 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
                 .map(move |bred| id / data::STEED_BLOCK * data::STEED_BLOCK + bred)
         })
         .map(rules::gear::steed_mount_id)
+        .chain(looks)
         .collect();
     let mut parts: Vec<Part> = Vec::new();
     for (table, body) in [("armor", true), ("armet", true), ("weapon", false)] {

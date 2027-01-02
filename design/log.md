@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Steeds can look like other animals
+
+The GarmentMerchant also sells 68 looks for a steed: tigers, deer, a dragon, a cloud and others, for 1,000,000 silver each. They go in a place of their own beside the garment. Speed and vigor stay the steed's.
+
+From the owner. They are the original's mount armors.
+
 ## 2027-01-02: New life bars
 
 A hero's bar has a line at each 100 HP and a strong one at each 1,000, and its mana below. Everybody sees the mana of others now. Life and mana are the liquid of the orbs. Bosses have a plain edge of old, worn brass, their name in the bar and their HP over it in a shade between two small claws; only the greatest have beast heads at the ends. What hangs over a head has one layout that is the same at every zoom: the name always over the middle of the bar, the flag at the bar's left end, the nobility left of it, the flower right, the face over the name of who you point at.

@@ -516,8 +516,8 @@ pub fn effective_look(
     } else {
         dressed
     };
-    if mounted && let Some(steed) = inv.steed() {
-        out.mount = Some(crate::gear::steed_mount_id(steed));
+    if mounted {
+        out.mount = inv.mount();
     }
     out
 }

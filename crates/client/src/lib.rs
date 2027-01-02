@@ -2191,6 +2191,11 @@ impl Game {
                 ) = (None, None);
                 tmp.worn[hand as usize] = Some(Stack::new(weapon, 1));
             }
+            // And one for a steed, on any.
+            if gear == Gear::MountArmor && tmp.steed().is_none() {
+                let steed = data::get().items["maroon_steed"];
+                tmp.worn[Gear::Steed as usize] = Some(Stack::new(steed, 1));
+            }
             &tmp
         } else {
             &self.ui.inv
@@ -2205,7 +2210,7 @@ impl Game {
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
-            self.hero.mounted,
+            self.hero.mounted || matches!(self.tried_look, Some((Gear::MountArmor, _))),
             suit,
         );
         if let Some(hair) = self.tried_hair {
@@ -2213,6 +2218,12 @@ impl Game {
             look.head = 119_000 + hair;
         }
         look
+    }
+
+    /// Where the hero's name stands: higher if it tries on what a steed looks like.
+    fn hero_top(&self) -> Vec2 {
+        let tries = matches!(self.tried_look, Some((Gear::MountArmor, _))) && !self.hero.mounted;
+        self.hero.bubble_world_pos() - Vec2::new(0.0, if tries { 52.0 } else { 0.0 })
     }
 
     fn refresh_model(&mut self) {
@@ -7395,6 +7406,7 @@ impl Game {
                 }),
             }
         };
+        let top = self.hero_top();
         let hero_tag = |u: Unit| {
             let (hero, name, face, foe, noble, flower) = match u {
                 Unit::Peer(i) => {
@@ -7440,7 +7452,10 @@ impl Game {
                 face: (hovered_role == Some(u)).then_some((hero.body, face)),
                 life: (!hero.dead()).then(life),
             };
-            let head = to_screen(hero.bubble_world_pos());
+            let head = to_screen(match u {
+                Unit::Hero => top,
+                _ => hero.bubble_world_pos(),
+            });
             on_screen(head).then_some((tag, head))
         };
         let hero_box = |u: Unit| {
@@ -7586,12 +7601,12 @@ impl Game {
                 Some(u) => draw_hero_tag(gfx, &mut self.ui_frame, u),
             }
             // Over every name and bar.
-            let hero_top = |hero: &Hero| self.ui.hero_top(hang, to_screen(hero.bubble_world_pos()));
+            let hero_top = |at: Vec2| self.ui.hero_top(hang, to_screen(at));
             let hero = &self.hero;
-            let hero = (!hero.dead()).then(|| (&self.ui.chat_bubble, hero_top(hero), hero.dir()));
+            let hero = (!hero.dead()).then(|| (&self.ui.chat_bubble, hero_top(top), hero.dir()));
             let peers = (self.online.peers.iter())
                 .filter(|p| !p.hero.dead())
-                .map(|p| (&p.bubble, hero_top(&p.hero), p.hero.dir()));
+                .map(|p| (&p.bubble, hero_top(p.hero.bubble_world_pos()), p.hero.dir()));
             let monsters = (self.monsters.iter())
                 .filter(|m| m.alive())
                 .map(|m| (&m.bubble, monster_tag(m).1.top, m.dir()));
