@@ -2460,6 +2460,7 @@ impl Belt {
 struct Writer<'a> {
     belt: &'a Belt,
     device: &'a wgpu::Device,
+    queue: &'a wgpu::Queue,
     commands: &'a mut wgpu::CommandEncoder,
     lent: &'a mut Vec<wgpu::Buffer>,
     /// What is written into now, and how much of it is, and is on its way.
@@ -2467,14 +2468,17 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
-    /// Writes a piece of `size` bytes, or of none, for `to` from its byte `at` on.
-    fn piece(
-        &mut self,
-        to: &wgpu::Buffer,
-        at: &mut usize,
-        size: usize,
-        write: impl FnOnce(wgpu::WriteOnly<[u8]>),
-    ) {
+    /// Writes `piece` for `to` from its byte `at` on.
+    fn piece(&mut self, to: &wgpu::Buffer, at: &mut usize, piece: &[u8]) {
+        let size = piece.len();
+        if cfg!(target_arch = "wasm32") {
+            // A browser's mapped buffer is copied whole, there and back.
+            if size > 0 {
+                self.queue.write_buffer(to, *at as u64, piece);
+            }
+            *at += size;
+            return;
+        }
         if (self.now.as_ref())
             .is_none_or(|(buffer, _, used, _)| used + size > buffer.size() as usize)
         {
@@ -2484,7 +2488,7 @@ impl Writer<'_> {
             self.now = Some((buffer, view, 0, 0));
         }
         let (_, view, used, _) = self.now.as_mut().unwrap();
-        write(view.slice(*used..*used + size));
+        view.slice(*used..*used + size).copy_from_slice(piece);
         *used += size;
         *at += size;
     }
@@ -3732,6 +3736,7 @@ impl Gfx {
         let mut writer = Writer {
             belt: &self.belt,
             device,
+            queue,
             commands,
             lent,
             now: None,
@@ -3739,19 +3744,21 @@ impl Gfx {
         let figures = || frame.figures.iter();
         let mut at = 0;
         for v in std::iter::once(&frame.vertices).chain(figures().map(|(m, _)| &m.vertices)) {
-            let v = bytemuck::cast_slice(v);
-            writer.piece(&layer.vertices, &mut at, v.len(), |mut to| {
-                to.copy_from_slice(v)
-            });
+            writer.piece(&layer.vertices, &mut at, bytemuck::cast_slice(v));
         }
         writer.send(&layer.vertices, at);
         at = 0;
         let figures = figures().map(|(m, at)| (&m.indices, own + at));
-        for (i, base) in std::iter::once((&frame.indices, 0)).chain(figures) {
-            writer.piece(&layer.indices, &mut at, size_of_val(&i[..]), |to| {
-                let (to, _) = to.into_chunks();
-                to.write_iter(i.iter().map(|i| (i + base).to_ne_bytes()));
-            });
+        writer.piece(
+            &layer.indices,
+            &mut at,
+            bytemuck::cast_slice(&frame.indices),
+        );
+        let mut moved: Vec<u32> = Vec::new();
+        for (i, base) in figures {
+            moved.clear();
+            moved.extend(i.iter().map(|i| i + base));
+            writer.piece(&layer.indices, &mut at, bytemuck::cast_slice(&moved));
         }
         writer.end(&layer.indices, at);
     }
