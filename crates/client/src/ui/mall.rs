@@ -119,23 +119,6 @@ impl Ui {
         rules::gear::cut_for(id, self.wearer.2)
     }
 
-    /// What is left to pay for a look of which the hero has one lent.
-    fn rest(&self, id: u32) -> Option<looks::Price> {
-        let now = wall_ms();
-        let all = self.inv.worn.iter().chain(&self.inv.alt);
-        (all.chain(&self.inv.bag).flatten())
-            .find(|s| s.id == id && s.lease.is_some_and(|l| l.left(now) > 0))
-            .and_then(|&s| looks::rest(s))
-    }
-
-    /// What the looks' shop takes for `id`, for good or lent.
-    pub(super) fn look_price(&self, id: u32, lent: bool) -> Option<looks::Price> {
-        match self.rest(id) {
-            Some(rest) if !lent => Some(rest),
-            _ => looks::cost(data::get().item(id)?, lent),
-        }
-    }
-
     /// Chooses an item; one who tries looks on goes on to this one.
     pub(super) fn mall_choose(&mut self, id: u32) {
         let fits = self.cut(id);
@@ -273,7 +256,7 @@ impl Ui {
                 let room = Vec2::new(CARD.x, CARD.y - STRIP) - 12.0;
                 self.item_picture(pen, id, pos + 6.0, room, 0.0);
             }
-            if let Some(price) = self.look_price(id, false) {
+            if let Some(price) = data::get().item(id).and_then(|i| looks::cost(i, false)) {
                 let price = price.shown();
                 let end = pos.x + CARD.x - 6.0 - self.font.width(&price, PX);
                 pen.text(&self.font, &price, Vec2::new(end, strip.y + 3.0), PX, WHITE);
@@ -355,9 +338,7 @@ impl Ui {
             .into_iter()
             .enumerate()
             {
-                let (Some(full), Some(now)) =
-                    (looks::cost(item, way), self.look_price(item.id, way))
-                else {
+                let Some(price) = looks::cost(item, way) else {
                     continue;
                 };
                 let pos = Vec2::new(stage.x + i as f32 * (STAGE.x - WAY.x), at.y + WAYS);
@@ -370,17 +351,8 @@ impl Ui {
                 let middle = pos.x + WAY.x / 2.0;
                 let head = Vec2::new(middle, pos.y + 14.0);
                 self.heading(pen, word, head, (WAY.x - 12.0, 13.0), arena::GOLD);
-                let price = now.shown();
-                let mut x = middle - self.font.width(&price, PRICE) / 2.0;
-                if now != full {
-                    const OLD: [f32; 4] = [0.6, 0.64, 0.66, 1.0];
-                    let old = full.shown();
-                    let room = self.font.width(&old, PX);
-                    x += room / 2.0 + 4.0;
-                    let at = Vec2::new(x - room - 8.0, pos.y + 26.0);
-                    pen.text(&self.font, &old, at, PX, OLD);
-                    pen.fill(at + Vec2::new(-1.0, 7.0), Vec2::new(room + 2.0, 1.0), OLD);
-                }
+                let price = price.shown();
+                let x = middle - self.font.width(&price, PRICE) / 2.0;
                 pen.text(&self.font, &price, Vec2::new(x, pos.y + 24.0), PRICE, WHITE);
             }
         }

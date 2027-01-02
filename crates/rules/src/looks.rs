@@ -1,6 +1,5 @@
 //! What looks cost, and how long one that is not bought for good lasts.
 
-use crate::gear::Stack;
 use data::Item;
 use serde::{Deserialize, Serialize};
 
@@ -86,20 +85,16 @@ impl Price {
             data::Lang::En => format!("${}.{:02}", self.cents / 100, self.cents % 100),
         }
     }
-
-    pub fn less(self, paid: Self) -> Self {
-        price(self.lira - paid.lira, self.cents - paid.cents)
-    }
 }
 
-/// By tier: for good, and lent.
+/// By tier: for good, and lent. The lira's are close to the dollars', as anyone may pay in either.
 const WORN: [[Price; 2]; 3] = [
-    [price(149, 399), price(49, 149)],
-    [price(269, 699), price(89, 249)],
-    [price(399, 999), price(129, 349)],
+    [price(199, 399), price(75, 149)],
+    [price(349, 699), price(129, 249)],
+    [price(499, 999), price(179, 349)],
 ];
 /// A look for a weapon is never lent.
-const HELD: [Price; 3] = [price(69, 199), price(119, 299), price(179, 499)];
+const HELD: [Price; 3] = [price(99, 199), price(149, 299), price(249, 499)];
 
 /// What a look costs, for good or `lent`; none if it isn't sold so.
 pub fn cost(item: &Item, lent: bool) -> Option<Price> {
@@ -108,11 +103,4 @@ pub fn cost(item: &Item, lent: bool) -> Option<Price> {
         "garment" | "mount_armor" => Some(WORN[tier][usize::from(lent)]),
         _ => (!lent).then_some(HELD[tier]),
     }
-}
-
-/// What is left to pay to have `stack`, a lent look, for good.
-pub fn rest(stack: Stack) -> Option<Price> {
-    stack.lease?;
-    let item = data::get().item(stack.id)?;
-    Some(cost(item, false)?.less(cost(item, true)?))
 }

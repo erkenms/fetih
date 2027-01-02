@@ -66,4 +66,4 @@ Ticaret serbest kalır. Neyin satılabileceğini asla değil, bir karakterin ne 
 
 - Henüz kimse gerçekten ticaret yapmadı.
 - Yükseltilmiş ekipman serbest olduğundan gümüş satan biri bitmiş bir karakterin ekipmanını da satabilir. Bunu tutan şey farkın küçük olmasıdır: süper ve +12, bir parçayı sadesinin 1,6 katı yapar.
-- Ekipmanını tamamlamış bir karakter için gümüşün, görünümler dışında gideceği yer yok: 232'sinin tamamı 467 milyon tutar. Evler daha fazlasını alabilir.
+- Ekipmanını tamamlamış bir karakter için gümüşün, görünümler dışında gideceği yer yok: 232'sinin tamamı 607 milyon tutar. Evler daha fazlasını alabilir.

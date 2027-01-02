@@ -66,14 +66,13 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 
 | Görünüm | Sade | İyi | En iyi |
 |---|---|---|---|
-| Giysi ya da binek, kalıcı | ₺149, $3,99 | ₺269, $6,99 | ₺399, $9,99 |
-| Aynısı 14 günlük | ₺49, $1,49 | ₺89, $2,49 | ₺129, $3,49 |
-| Silah görünümü, kalıcı | ₺69, $1,99 | ₺119, $2,99 | ₺179, $4,99 |
+| Giysi ya da binek, kalıcı | ₺199, $3,99 | ₺349, $6,99 | ₺499, $9,99 |
+| Aynısı 14 günlük | ₺75, $1,49 | ₺129, $2,49 | ₺179, $3,49 |
+| Silah görünümü, kalıcı | ₺99, $1,99 | ₺149, $2,99 | ₺249, $4,99 |
 
 - Parayla ödeme gelene kadar bir lira 10.000 gümüştür.
 - Görünümler eşyadır: giyersin, takas edersin, tezgâha koyarsın. Dükkânlar geri almaz.
 - 14 günlük görünümün süresi ilk giydiğinde başlar; oyun önce sorar. Süre sen oynamazken de işler, bitince görünüm gider.
-- 14 günlüğü varken süresi bitmeden kalıcısını alırsan yalnızca fiyatın kalanını ödersin. Elindeki eşya kalıcı olur.
 - Yalnızca rengi farklı olanlar tek kartta durur. Her renk ayrı alınır.
 - Karşı cinsiyetin görünümünü de hediye için alabilirsin, ama deneyemezsin.
 - Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.

@@ -4297,47 +4297,28 @@ impl World {
         }
     }
 
-    /// A look for good, or `lent` for `looks::DAYS`. One that the hero has lent already stays for
-    /// good for the rest of the price.
+    /// A look for good, or `lent` for `looks::DAYS`.
     fn look_buy(&mut self, conn: u32, item: &data::Item, lent: bool) {
         use rules::looks::{self, Lease};
         let p = &self.players[&conn];
         let mut inv = p.inv();
-        let now = self.now();
-        let had = if lent {
-            None
-        } else {
-            // What it wears before what it carries.
-            let bag = inv.bag.iter_mut().enumerate();
-            let bag = bag.filter(|&(slot, _)| !p.is_offered(slot)).map(|(_, s)| s);
-            (inv.worn.iter_mut().chain(&mut inv.alt).chain(bag).flatten())
-                .find(|s| s.id == item.id && s.lease.is_some_and(|l| l.left(now) > 0))
-        };
-        let price = match &had {
-            Some(stack) => looks::rest(**stack),
-            None => looks::cost(item, lent),
-        };
-        let Some(price) = price.map(looks::Price::silver) else {
+        let Some(price) = looks::cost(item, lent).map(looks::Price::silver) else {
             return;
         };
         if p.purse() < price {
             p.refuse(NO_SILVER);
             return;
         }
-        if let Some(stack) = had {
-            stack.lease = None;
-        } else {
-            let Some(slot) = inv.free_spot(item.id) else {
-                p.bag_full(item.id);
-                return;
-            };
-            inv.bag[slot] = Some(rules::gear::Stack {
-                lease: lent.then_some(Lease::Days(looks::DAYS)),
-                ..rules::gear::Stack::new(item.id, 1)
-            });
-        }
+        let Some(slot) = inv.free_spot(item.id) else {
+            p.bag_full(item.id);
+            return;
+        };
+        inv.bag[slot] = Some(rules::gear::Stack {
+            lease: lent.then_some(Lease::Days(looks::DAYS)),
+            ..rules::gear::Stack::new(item.id, 1)
+        });
         self.pay(conn, price, |hero| {
-            (hero.bag, hero.worn, hero.alt) = inv.stacks();
+            hero.bag = inv.stacks().0;
         });
     }
 

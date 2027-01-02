@@ -10,7 +10,7 @@ From the owner, after League of Legends: the flat bars looked cheap. The liquid 
 
 ## 2027-01-02: The looks' shop shows heroes, not icons
 
-The GarmentMerchant's window shows each look on your own hero, with one card for looks that differ only in colour, and the chosen one large. Looks have three groups of prices, as plain ones are not worth what the best are. Garments and mounts can also be had for 14 days, and that price counts when you buy the look permanently, so that you can try before you pay in full. Looks for the other sex are there too, as gifts. Four gowns that were copies left the shop.
+The GarmentMerchant's window shows each look on your own hero, with one card for looks that differ only in colour, and the chosen one large. Looks have three groups of prices, as plain ones are not worth what the best are. Garments and mounts can also be had for 14 days. Looks for the other sex are there too, as gifts. Four gowns that were copies left the shop.
 
 ## 2027-01-02: Clear life bars, and none hidden
 

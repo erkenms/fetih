@@ -5822,7 +5822,7 @@ impl Ui {
 
     fn affords(&self, item: u32) -> bool {
         if let Some(shop) = self.shop.as_ref().filter(|s| s.mall) {
-            let price = self.look_price(item, shop.lent);
+            let price = (data::get().item(item)).and_then(|i| rules::looks::cost(i, shop.lent));
             return price.is_some_and(|price| self.silver >= price.silver());
         }
         (data::get().item(item)).is_some_and(|i| match self.honor_price(i) {
@@ -6219,7 +6219,7 @@ impl Ui {
             let of = if let Some((_, Stack { lease, .. })) = self.dyeing {
                 lease.map_or(String::new(), mall::lease_left)
             } else if let Some((item, _, lent)) = self.buying.filter(|_| mall) {
-                let price = self.look_price(item, lent);
+                let price = (data::get().item(item)).and_then(|i| rules::looks::cost(i, lent));
                 price.map_or(String::new(), |price| data::number(price.silver()))
             } else {
                 let cost = self.buying.and_then(|(item, ..)| data::get().item(item));
