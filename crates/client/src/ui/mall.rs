@@ -11,6 +11,8 @@ const EDGE: f32 = 3.0;
 const TOP: f32 = 64.0;
 /// The line under the boxes: what is chosen and its price.
 const LINE: f32 = 26.0;
+/// The buttons, clear of the frame by as much as the boxes are.
+const FOOT: f32 = 50.0;
 /// What a tab has beside its word.
 const TAB_PAD: f32 = 14.0;
 const TRY: &str = "mall-try";
@@ -19,7 +21,7 @@ const BUY: &str = "mall-buy";
 /// The window's size.
 pub(super) fn size() -> Vec2 {
     let boxes = Vec2::new(SHOP_COLS as f32, SHOP_ROWS as f32) * STEP;
-    Vec2::new(2.0 * GRID_AT.x + boxes.x, TOP + boxes.y + LINE + BAG_FOOT)
+    Vec2::new(2.0 * GRID_AT.x + boxes.x, TOP + boxes.y + LINE + FOOT)
 }
 
 /// Whether `items` are looks to buy with silver. The arena has looks for honor alone.
@@ -160,19 +162,22 @@ impl Ui {
             );
         }
 
-        let foot = at.y + size.y - BAG_FOOT + 10.0;
+        let foot = at.y + size.y - FOOT + 10.0;
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
-            let x = 57.0 - (self.font.width(&label, PX) / 2.0).round();
-            pen.text(&self.font, &label, Vec2::new(left + x, foot), PX, WHITE);
+            let middle = Vec2::new(left + 48.0, foot + kit::PILL_H / 2.0);
+            let ink = self.font.ink_center(&label, PX, pen.dpi);
+            let place = pen.f.snap_point(middle - ink);
+            pen.text(&self.font, &label, place, PX, WHITE);
         }
         for (key, section, x, shown) in [
             ("152-1550", "button203", 0.0, page > 0),
             ("152-1551", "button204", 80.0, page + 1 < count),
         ] {
             if shown {
-                let place = Vec2::new(left + x, foot);
-                self.picture_icon(pen, key, section, place, self.size(key));
+                let size = self.size(key);
+                let place = Vec2::new(left + x, foot + ((kit::PILL_H - size.y) / 2.0).round());
+                self.picture_icon(pen, key, section, place, size);
             }
         }
         let fits = chosen.is_some_and(|id| self.cut(id));

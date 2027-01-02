@@ -62,7 +62,7 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 | <!-- icon card_flowers -->Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
 | <!-- icon icon_skill7001 -->Ahır, eğitimci | Binekler | 5.000 |
 | <!-- icon tab_tree_on -->BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
-| <!-- icon kind/garment -->GiysiSatıcısı, Market'te | Bütün giysiler, silah ve binek görünümleri, 239 tane | Tanesi 1.000.000 |
+| <!-- icon kind/garment -->GiysiSatıcısı, Market'te | Bütün giysiler, silah ve binek görünümleri, 236 tane | Tanesi 1.000.000 |
 
 - Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
 - Arenanın 13 görünümü GiysiSatıcısı'nda da var. Arenada onurla alınırlar.

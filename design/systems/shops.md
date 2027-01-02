@@ -62,7 +62,7 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 | <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
 | <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |
 | <!-- icon tab_tree_on -->WisdomSage, in the market | All skill points back | A Dragon Ball |
-| <!-- icon kind/garment -->GarmentMerchant, in the market | Every garment, weapon look and mount look, 239 | 1,000,000 each |
+| <!-- icon kind/garment -->GarmentMerchant, in the market | Every garment, weapon look and mount look, 236 | 1,000,000 each |
 
 - Silver buys looks only for now. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
 - The GarmentMerchant has the arena's 13 looks too. There they cost honor.

@@ -15470,7 +15470,6 @@ price = 1000000
 [dreamy_fairy_suit_2]
 type = 192135
 kind = "garment"
-price = 1000000
 
 [anniversary_suit_male]
 type = 192165
@@ -15552,12 +15551,10 @@ kind = "garment"
 [college_suit_2]
 type = 192375
 kind = "garment"
-price = 1000000
 
 [college_suit_3]
 type = 192395
 kind = "garment"
-price = 1000000
 
 [color_of_wind]
 type = 192425
