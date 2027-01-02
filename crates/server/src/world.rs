@@ -1651,6 +1651,7 @@ impl World {
             if let Ok(Some(kept)) = self.db.hero(name) {
                 hero.role = kept.role;
             }
+            self.tell_watchers(old, Down::Returns { was: old, id: conn });
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
             self.depart(old);
