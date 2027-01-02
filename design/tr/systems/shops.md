@@ -48,12 +48,16 @@ Bütün bir canı dolduran iksir, o seviyede yaklaşık bir öldürmenin getirdi
 
 <!-- kind potion -->
 
+## Havai fişekler
+
+Havai fişek eğlence içindir; herkes birkaç tane patlatabilmeli. Gösteri büyüdükçe fiyat artar: tek bir çatapat bir öldürmenin getirdiğinden ucuzdur, 50. seviyede bir kalp ya da kısa bir şiir yaklaşık üç, en büyük fişek on öldürme tutar.
+
 ## Geri kalan her şey
 
 | Kim | Ne satar | Kaça |
 |---|---|---|
 | <!-- icon kind/potion -->Her şehrin Eczacısı | İksirler, şehir parşömenleri | 5-170, parşömen 100 |
-| <!-- icon kind/potion -->Market'in Eczacısı | Aynı iksirler ve parşömenler, bütün havai fişekler | Aynı, havai fişek 1.000-15.000 |
+| <!-- icon kind/potion -->Market'in Eczacısı | Aynı iksirler ve parşömenler, bütün havai fişekler | Aynı, havai fişek 50-1.000 |
 | Her şehrin Satıcısı | Yedi saç boyası | 200 |
 | <!-- icon card_flowers -->Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
 | <!-- icon icon_skill7001 -->Ahır, eğitimci | Binekler | 5.000 |

@@ -21,9 +21,6 @@ pharmacy = [
     "ape_city_gate",
     "desert_city_gate",
     "bird_island_gate",
-    "maroon_steed",
-    "white_steed",
-    "black_steed",
 ]
 
 # The three breeding starts from, and the four no breeding of those gives.

@@ -48,12 +48,16 @@ A potion that heals all of your HP costs about as much silver as one kill at tha
 
 <!-- kind potion -->
 
+## Fireworks
+
+A firework is for fun, so anybody can set off a few. The bigger the show, the more it costs: a single firecracker costs less than one kill gives, a heart or a short poem about three kills at level 50, and the biggest skyrocket about ten.
+
 ## Everything else
 
 | Who | Sells | Price |
 |---|---|---|
 | <!-- icon kind/potion -->Pharmacist of each city | Potions, scrolls to the cities | 5-170, scrolls 100 |
-| <!-- icon kind/potion -->Pharmacist of the market | The same potions and scrolls, all fireworks | The same, fireworks 1,000-15,000 |
+| <!-- icon kind/potion -->Pharmacist of the market | The same potions and scrolls, all fireworks | The same, fireworks 50-1,000 |
 | Storekeeper of each city | Seven hair dyes | 200 |
 | <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
 | <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |
