@@ -48,13 +48,13 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 
 | | Barı |
 |---|---|
-| Sıradan, ulak | Koyu kenarlı, düz, küçük bir bar |
+| Sıradan, ulak | Koyu kenarlı, küçük bir bar |
 | Yaver, elit: canı sıradanın iki katı ve üstü | Daha uzun, ince pirinç kenarlı |
 | Kral, canı 10.000'in altındaki boss | Sade pirinç kenarlı, adı barın içinde, canı hemen üstünde, iki küçük pençenin arasındaki gölgede |
 | 10.000 candan itibaren | Aynısı, daha uzun ve kenarı daha kalın |
 | 20.000 candan itibaren | Uçlarını canavar başları ısırır. Bundan süslüsü yok |
 
-Her canavarın adı ve barı hep görünür. İkisi üst üste gelecekse, arkadakininki yukarı, ötekinin üstüne çıkar. Başın hemen üstündeki yer önce bossların, yaverlerin ve elitlerindir.
+Yalnızca kralların ve bossların barında can küresinin akan sıvısı vardır, ötekiler sade ve durgundur. Her canavarın adı ve barı hep görünür. İkisi üst üste gelecekse, arkadakininki yukarı, ötekinin üstüne çıkar. Başın hemen üstündeki yer önce bossların, yaverlerin ve elitlerindir.
 
 ## Nasıl davranırlar
 

@@ -9,8 +9,10 @@ use data::Might;
 /// Two corners.
 pub type Rect = (Vec2, Vec2);
 
-const LIFE: Vec2 = Vec2::new(82.0, 8.0);
+const LIFE: Vec2 = Vec2::new(90.0, 9.0);
 const MANA: f32 = 3.0;
+/// The rim round a bar, and the dark line in it.
+const RIM: f32 = 2.0;
 /// How far the bar reaches down over the head, and the name keeps from the bar.
 const SINK: f32 = 4.0;
 const GAP: f32 = 4.0;
@@ -21,23 +23,26 @@ const MARK: f32 = 28.0;
 /// The face over the name of who is pointed at.
 const FACE: f32 = 36.0;
 
-const EDGE: u32 = 0xe0080605;
-/// A normal monster's life, and what a blow just took of it.
-const FLAT: u32 = 0xffc81c16;
+const DARK: u32 = 0xff0b0807;
+/// Round all of it, off any ground.
+const SHADOW: u32 = 0x90000000;
+/// A rim's metal at its top and its foot: a hero's, and the brass of who leads a camp.
+const BRONZE: [u32; 2] = [0xffaca08a, 0xff54493c];
+const BRASS: [u32; 2] = [0xffe0c489, 0xff6e5026];
+/// What a blow just took.
 const LOST: u32 = 0xfff4dca4;
-/// What fills the other bars, at its top, its middle and its foot.
-type Fill = [u32; 3];
-const BLOOD: Fill = [0xfff0503a, 0xffcc2016, 0xff8c0e0c];
-const MANA_FILL: Fill = [0xff6cb4ff, 0xff2f7ce0, 0xff1c52ac];
-const SHIELD: Fill = [0xfff2fbff, 0xffb4d4e4, 0xff7e9fb4];
-const EMPTY: u32 = 0xff1c1513;
+/// What fills a bar, at its top, its middle, its foot, and in the line under that.
+type Fill = [u32; 4];
+const BLOOD: Fill = [0xfff2543e, 0xffc42a1c, 0xff8f120c, 0xff450907];
+/// The player's own, and its team's.
+const OURS: Fill = [0xff78f06c, 0xff52b042, 0xff358a20, 0xff1a4512];
+const MANA_FILL: Fill = [0xff58c4ff, 0xff46b2f2, 0xff3a9fe6, 0xff143f5c];
+const SHIELD: Fill = [0xffffffff, 0xffd2e6f0, 0xffa0bccc, 0xff4d626e];
+const EMPTY: [u32; 2] = [0xff0d0a09, 0xff2b2420];
 
 /// `ShowLife`'s, and that of who leads a camp.
-const COMMON: Vec2 = Vec2::new(50.0, 4.0);
+const COMMON: Vec2 = Vec2::new(50.0, 5.0);
 const LEADER: Vec2 = Vec2::new(66.0, 6.0);
-
-/// How thick the brass round a camp leader's bar is.
-const LEADER_RAIL: f32 = 1.0;
 
 /// A boss's frame: its size, the opening in it for the life and the name, where the rail over that
 /// begins, and how wide its middle is. For a shorter bar the rails beside the middle lose a piece:
@@ -114,6 +119,8 @@ pub struct HeroTag<'a> {
     pub noble: (usize, bool),
     pub flower: Option<net::FlowerMark>,
     pub face: Option<(u32, u16)>,
+    /// The player's own, or a teammate's.
+    pub ours: bool,
     /// None of the dead.
     pub life: Option<Life>,
 }
@@ -132,21 +139,53 @@ fn ink(c: u32) -> [f32; 4] {
     [r, g, b, a]
 }
 
-fn fill(pen: &mut Pen, at: Vec2, size: Vec2, of: Fill) {
-    let [top, middle, foot] = of.map(ink);
-    let high = size.with_y(pen.snap(size.y / 2.0));
-    pen.f.graded(at, high, [top, middle]);
-    let low = Vec2::Y * high.y;
-    pen.f.graded(at + low, size - low, [middle, foot]);
+/// For the shaders, which lose count of more.
+fn seconds(now: f64) -> f32 {
+    (now / 1000.0 % 3600.0) as f32
+}
+
+/// A box without its corners.
+fn cut(pen: &mut Pen, s: Scale, (from, to): Rect, colors: [u32; 2]) {
+    let (corner, size) = (s.px(1.0), to - from);
+    let colors = colors.map(ink);
+    let side = Vec2::new(corner, size.y - 2.0 * corner);
+    pen.f.graded(from + Vec2::Y * corner, side, colors);
+    pen.f
+        .graded(Vec2::new(to.x - corner, from.y + corner), side, colors);
+    let middle = size - Vec2::X * (2.0 * corner);
+    pen.f.graded(from + Vec2::X * corner, middle, colors);
+}
+
+/// What a bar lies in: a rim of `metal` in a shadow, and a dark line in it.
+fn rim(pen: &mut Pen, s: Scale, (from, to): Rect, metal: [u32; 2]) {
+    let line = Vec2::splat(s.px(1.0));
+    cut(pen, s, (from - line, to + line), [SHADOW; 2]);
+    cut(pen, s, (from, to), metal);
+    pen.fill(from + line, to - from - 2.0 * line, ink(DARK));
+}
+
+fn fill(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, [top, middle, foot, under]: Fill) {
+    if size.x <= 0.0 {
+        return;
+    }
+    let line = s.px(1.0);
+    let half = pen.snap((size.y - line) / 2.0);
+    let low = size.y - line - half;
+    pen.f.graded(at, size.with_y(half), [ink(top), ink(middle)]);
+    let at = at + Vec2::Y * half;
+    pen.f.graded(at, size.with_y(low), [ink(middle), ink(foot)]);
+    pen.fill(at + Vec2::Y * low, size.with_y(line), ink(under));
 }
 
 /// A life bar: what it has, and what a blow just took of it.
-fn blood(pen: &mut Pen, at: Vec2, size: Vec2, [life, shown]: [f32; 2]) {
+fn life_bar(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, of: Fill, [life, shown]: [f32; 2]) {
     let wide = |pen: &Pen, share: f32| size.with_x(pen.snap(size.x * share.clamp(0.0, 1.0)));
     let (has, had) = (wide(pen, life), wide(pen, shown));
-    pen.fill(at, size, ink(EMPTY));
-    pen.fill(at, had, ink(LOST));
-    fill(pen, at, has, BLOOD);
+    pen.f.graded(at, size, EMPTY.map(ink));
+    if had.x > has.x {
+        pen.fill(at, had, ink(LOST));
+    }
+    fill(pen, s, at, has, of);
 }
 
 /// The least between two lines, or they would be a raster.
@@ -157,7 +196,7 @@ const APART: f32 = 5.0;
 fn ticks(pen: &mut Pen, s: Scale, (at, size): (Vec2, Vec2), full: f32, max: f32) {
     let far = |step: f32| size.x / s.grown * step / max >= APART;
     let weak = [100.0, 500.0].into_iter().find(|&step| far(step));
-    let weak = weak.map(|step| (step, size.y * 0.5, 0.7));
+    let weak = weak.map(|step| (step, size.y * 0.5, 0.85));
     let strong = far(1000.0).then_some((1000.0, size.y, 1.0));
     let width = s.px(1.0);
     for (step, high, alpha) in weak.into_iter().chain(strong) {
@@ -196,10 +235,10 @@ pub fn rise(s: Scale, own: Rect, aside: f32, laid: &[Rect]) -> f32 {
 impl Ui {
     /// The corners of a hero's bar, and of its name: neither moves for any mark.
     fn hero_rows(&self, s: Scale, name: &str, head: Vec2) -> [Rect; 2] {
-        let edge = s.px(1.0);
+        let edge = s.px(1.0) * RIM;
         let size = Vec2::new(
             s.px(LIFE.x) + 2.0 * edge,
-            s.px(LIFE.y) + s.px(MANA) + 3.0 * edge,
+            s.px(LIFE.y) + s.px(MANA) + s.px(1.0) + 2.0 * edge,
         );
         let at = Vec2::new(head.x - s.half(size.x), head.y + s.px(SINK) - size.y);
         let wide = self.role_name_width(name, s.px(PX));
@@ -255,22 +294,32 @@ impl Ui {
         let rows = self.hero_rows(s, tag.name, head);
         let [bar, row] = rows;
         let pen = &mut Pen::new(gfx, f, s.dpi);
+        let [noble, flag, flower] = self.hero_marks(s, tag, rows);
+        let flag = flag.filter(|_| named);
+        let line = s.px(1.0);
+        // One rim for the flag and the bar, its metal between them.
+        let left = flag.map_or(bar.0, |f| f.0);
+        let right = match (tag.life, flag) {
+            (None, Some((_, to))) => to + Vec2::X * line,
+            _ => bar.1,
+        };
+        if tag.life.is_some() || flag.is_some() {
+            rim(pen, s, (left, right), BRONZE);
+        }
         if let Some(life) = tag.life {
-            hero_life(pen, s, bar, life);
+            if flag.is_some() {
+                let high = Vec2::new(line, bar.1.y - bar.0.y);
+                pen.f.graded(bar.0, high, BRONZE.map(ink));
+            }
+            hero_life(pen, s, bar, life, tag.ours);
         }
         if !named {
             return;
         }
-        let [noble, flag, flower] = self.hero_marks(s, tag, rows);
         if let (Some((from, to)), Some(country)) = (flag, tag.flag) {
-            let edge = Vec2::splat(s.px(1.0));
-            pen.fill(from, to - from + edge.with_y(0.0), ink(EDGE));
-            flag::draw(
-                pen,
-                country,
-                from + edge,
-                to - from - edge * Vec2::new(1.0, 2.0),
-            );
+            let to = to + Vec2::X * line;
+            let edge = Vec2::splat(line * RIM);
+            flag::draw(pen, country, from + edge, to - from - 2.0 * edge);
         }
         if let Some((from, to)) = noble {
             nobility::badge(pen, from, to.x - from.x, tag.noble.0, tag.noble.1);
@@ -281,9 +330,9 @@ impl Ui {
         if let Some((body, face)) = tag.face {
             let path = profile::face(body, face);
             if pen.gfx.texture_size(&path).is_some() {
-                let (side, edge) = (s.px(FACE), s.px(1.0));
+                let (side, edge) = (s.px(FACE), s.px(1.0) * RIM);
                 let at = Vec2::new(head.x - s.half(side), row.0.y - s.px(GAP) - side);
-                pen.fill(at - edge, Vec2::splat(side + 2.0 * edge), ink(EDGE));
+                rim(pen, s, (at - edge, at + side + edge), BRONZE);
                 pen.f.sprite(&path, at, Vec2::splat(side));
             }
         }
@@ -295,7 +344,7 @@ impl Ui {
         let even = |size: Vec2, rail: f32| (size, Vec2::splat(rail), Vec2::splat(rail), rail);
         let (size, before, after, below) = match might {
             Might::Common => even(COMMON, 1.0),
-            Might::Leader => even(LEADER, LEADER_RAIL + 1.0),
+            Might::Leader => even(LEADER, RIM),
             Might::Boss(tier) => {
                 let (of, long) = BOSS[tier];
                 let [x0, y0, x1, y1] = of.hole;
@@ -330,6 +379,7 @@ impl Ui {
         kind: &data::Monster,
         tag: &MonsterTag,
         [life, shown, max]: [f32; 3],
+        now: f64,
     ) {
         let pen = &mut Pen::new(gfx, f, s.dpi);
         let (at, size) = tag.life;
@@ -338,20 +388,19 @@ impl Ui {
         let level = [life / max, shown / max];
         let Might::Boss(tier) = might else {
             if might == Might::Leader {
-                brass(pen, s, tag.frame);
-                blood(pen, at, size, level);
-                return;
+                rim(pen, s, tag.frame, BRASS);
+            } else {
+                let line = Vec2::splat(s.px(1.0));
+                cut(pen, s, (from - line, to + line), [SHADOW; 2]);
+                pen.fill(from, to - from, ink(DARK));
             }
-            pen.fill(from, to - from, ink(EDGE));
-            for (share, color) in [(shown, LOST), (life, FLAT)] {
-                let wide = pen.snap(size.x * (share / max).clamp(0.0, 1.0));
-                pen.fill(at, size.with_x(wide), ink(color));
-            }
+            life_bar(pen, s, at, size, BLOOD, level);
             return;
         };
         // Under the edges of the opening too.
         let under = Vec2::splat(s.px(1.0));
-        blood(pen, at - under, size + 2.0 * under, level);
+        let level = [level[0], level[1], seconds(now)];
+        pen.f.tube(at - under, size + 2.0 * under, level);
         boss_frame(pen, BOSS[tier].0, tag.frame);
         let of = BOSS[tier].0;
         let rail = from.y + (to.y - from.y) * of.rail / of.size.y;
@@ -388,48 +437,30 @@ fn boss_frame(pen: &mut Pen, of: &BossFrame, (from, to): Rect) {
 }
 
 /// The shield goes on where life ends; what is over a full bar squeezes both.
-fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life) {
-    let edge = s.px(1.0);
-    pen.fill(from, to - from, ink(EDGE));
+fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life, ours: bool) {
+    let (line, edge) = (s.px(1.0), s.px(1.0) * RIM);
     let at = from + edge;
     let size = Vec2::new(to.x - from.x - 2.0 * edge, s.px(LIFE.y));
     let whole = (of.life + of.shield).max(1.0);
     let life = of.life / whole;
-    blood(pen, at, size, [life, life]);
+    let blood = if ours { OURS } else { BLOOD };
+    life_bar(pen, s, at, size, blood, [life, life]);
     let shield = pen.snap(size.x * of.shield / whole);
-    if shield > 0.0 {
-        let at = at + Vec2::X * pen.snap(size.x * life);
-        fill(pen, at, size.with_x(shield), SHIELD);
-    }
+    let after = at + Vec2::X * pen.snap(size.x * life);
+    fill(pen, s, after, size.with_x(shield), SHIELD);
     let max = of.max as f32;
     ticks(pen, s, (at, size), max * (of.life + of.shield), max * whole);
-    let at = at + Vec2::Y * (size.y + edge);
+    let at = at + Vec2::Y * (size.y + line);
     let size = size.with_y(s.px(MANA));
-    pen.fill(at, size, ink(EMPTY));
+    pen.f.graded(at, size, EMPTY.map(ink));
     let mana = pen.snap(size.x * of.mana.clamp(0.0, 1.0));
-    fill(pen, at, size.with_x(mana), MANA_FILL);
+    fill(pen, s, at, size.with_x(mana), MANA_FILL);
     if let Some((share, color, shown)) = of.vigor {
         let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
-        let at = at + Vec2::Y * (size.y + edge);
-        let wide = Vec2::new(to.x - from.x, size.y + edge);
-        pen.fill(Vec2::new(from.x, at.y), wide, faded(ink(EDGE)));
+        let at = Vec2::new(from.x + line, to.y);
+        let all = Vec2::new(to.x - from.x - 2.0 * line, size.y + line);
+        pen.fill(at, all, faded(ink(DARK)));
         let vigor = size.with_x(pen.snap(size.x * share));
-        pen.fill(at, vigor, faded(color));
+        pen.fill(at + Vec2::X * (edge - line), vigor, faded(color));
     }
-}
-
-const LIT: u32 = 0xffe0c489;
-const BRASS: u32 = 0xff97733f;
-const SHADE: u32 = 0xff50391d;
-
-/// A plain brass edge in a dark line, lit from above.
-fn brass(pen: &mut Pen, s: Scale, (from, to): Rect) {
-    let (edge, size) = (s.px(1.0), to - from);
-    let line = pen.f.hairline();
-    pen.fill(from, size, ink(EDGE | 0xff000000));
-    let (at, size) = (from + edge, size - 2.0 * edge);
-    pen.fill(at, size, ink(BRASS));
-    pen.fill(at, size.with_y(line), ink(LIT));
-    let foot = at + Vec2::Y * (size.y - line);
-    pen.fill(foot, size.with_y(line), ink(SHADE));
 }

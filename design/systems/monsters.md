@@ -48,13 +48,13 @@ Each kind has its own king, up to three levels higher. There are also bosses tha
 
 | | Its bar |
 |---|---|
-| Normal, messenger | A small flat bar with a dark edge |
+| Normal, messenger | A small bar with a dark edge |
 | Aide, elite: twice the HP of a normal one, or more | Longer, with a thin brass edge |
 | King, boss below 10,000 HP | A plain brass edge, its name in the bar, its HP over it in a shade between two small claws |
 | From 10,000 HP | The same, longer and with a thicker edge |
 | From 20,000 HP | Beast heads bite the ends. No bar is richer than this |
 
-Every monster always shows its name and bar. Where two would lie on each other, the one of the monster farther back goes up, over the other. Bosses, aides and elites keep the place right over their heads first.
+Only the bars of kings and bosses are the moving liquid of the life orb; the others are clear and still. Every monster always shows its name and bar. Where two would lie on each other, the one of the monster farther back goes up, over the other. Bosses, aides and elites keep the place right over their heads first.
 
 ## How they behave
 

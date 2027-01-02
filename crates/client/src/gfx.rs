@@ -91,6 +91,7 @@ enum Kind {
     Orb,
     OrbShield,
     XpLiquid,
+    Tube,
     /// The liquid of a life bar.
     Shadow,
     Silhouette,
@@ -607,6 +608,15 @@ impl Frame {
         let mut quad = tinted(corners(pos, size), WHOLE, top);
         (quad[2].color, quad[3].color) = (foot, foot);
         self.quads_of(Kind::Sprite, "white", quad);
+    }
+
+    /// A bar of the life orb's liquid (`fs_tube`): `level` of it full, drained from `trail`.
+    pub fn tube(&mut self, pos: Vec2, size: Vec2, [level, trail, time]: [f32; 3]) {
+        let (pos, size) = self.snap_rect(pos, size);
+        let long = 2.0 * size.x / size.y;
+        let params = [level, trail, long, time];
+        let quad = tinted(corners(pos, size), [0.0, -1.0, long, 1.0], params);
+        self.quads_of(Kind::Tube, "white", quad);
     }
 
     /// A crescent of `texture` in an orb's right side (`fs_orb_shield`): `params` is `[width,
@@ -1541,6 +1551,7 @@ impl Pipelines {
             (Kind::Reflection, "fs_soft", over),
             (Kind::Occluder, "fs_occluder", occlude),
             (Kind::XpLiquid, "fs_xp_liquid", over),
+            (Kind::Tube, "fs_tube", over),
         ] {
             let how = How {
                 vs: match kind {
@@ -1649,6 +1660,7 @@ impl Pipelines {
             (Kind::Orb, "fs_orb", over, Always),
             (Kind::OrbShield, "fs_orb_shield", over, Always),
             (Kind::XpLiquid, "fs_xp_liquid", over, Always),
+            (Kind::Tube, "fs_tube", over, Always),
         ] {
             let how = How {
                 vs: match kind {
@@ -6861,6 +6873,33 @@ fn orb_bubbles(p: vec2<f32>, t: f32, seed: f32) -> f32 {
     return min(glow, 1.0);
 }
 
+const ORB_LIGHT = vec3<f32>(-0.4659, -0.5874, 0.6616);
+// Its deepest, its body, and where light gathers in it.
+const ORB_BLOOD = array<vec3<f32>, 3>(vec3<f32>(0.045, 0.002, 0.004), vec3<f32>(0.54, 0.012, 0.012), vec3<f32>(1.0, 0.20, 0.045));
+
+// The orbs' liquid at `p` of a globe, `z` deep there, whose glass shows what is at `refr`.
+fn orb_liquid(p: vec2<f32>, z: f32, refr: vec2<f32>, t: f32, seed: f32, deep: vec3<f32>, body: vec3<f32>, glow: vec3<f32>) -> vec3<f32> {
+    let d = length(p);
+    let ndl = max(dot(vec3<f32>(p, z), ORB_LIGHT), 0.0);
+    let flow1 = refr * 2.55 + vec2<f32>(sin(t * 0.28 + seed) * 0.25, t * 0.22);
+    let wx = orb_fbm(flow1 + vec2<f32>(seed, -seed));
+    let wy = orb_fbm(flow1 + vec2<f32>(4.1 - seed, 2.9 + seed) + vec2<f32>(0.0, t * 0.14));
+    let swirl1 = orb_fbm(refr * 3.15 + (vec2<f32>(wx, wy) - 0.5) * 2.1 + vec2<f32>(seed, t * 0.30));
+    let swirl2 = orb_fbm(refr * 2.1 * 0.85 + vec2<f32>(-t * 0.09, t * 0.15) + vec2<f32>(wx * 0.8, wy * 0.8));
+    let wisps = pow(clamp((swirl1 * 0.68 + swirl2 * 0.32 - 0.26) / 0.48, 0.0, 1.0), 1.2);
+
+    // Light through the upper left gathers in the lower right.
+    let c_dir = clamp(p.x * 0.40 + p.y * 0.91, 0.0, 1.0);
+    let c_ring = exp(-pow(d - 0.56, 2.0) / 0.075);
+    let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.88 * wisps);
+
+    let thickness = pow(z, 0.88);
+    let body_mix = clamp((0.12 + 0.52 * thickness + 0.36 * pow(ndl, 1.35)) * (0.52 + 0.78 * wisps), 0.0, 1.0);
+    let glow_mix = clamp(caustic * 0.95 + pow(ndl, 3.0) * 0.22 * wisps, 0.0, 1.0);
+
+    return mix(mix(deep, body, body_mix), glow, glow_mix);
+}
+
 @fragment
 fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let p = i.uv;
@@ -6882,12 +6921,11 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     let z = sqrt(max(1.0 - d * d, 0.0));
     let n = vec3<f32>(p.x, p.y, z);
     let refr = p * (0.76 + 0.24 * z);
-    let light = normalize(vec3<f32>(-0.46, -0.58, 0.67));
-    let ndl = max(dot(n, light), 0.0);
+    let light = ORB_LIGHT;
 
-    let col_deep = select(vec3<f32>(0.045, 0.002, 0.004), vec3<f32>(0.003, 0.010, 0.085), is_mana);
-    let col_body = select(vec3<f32>(0.54, 0.012, 0.012), vec3<f32>(0.012, 0.10, 0.60), is_mana);
-    let col_glow = select(vec3<f32>(1.0, 0.20, 0.045), vec3<f32>(0.10, 0.56, 1.0), is_mana);
+    let col_deep = select(ORB_BLOOD[0], vec3<f32>(0.003, 0.010, 0.085), is_mana);
+    let col_body = select(ORB_BLOOD[1], vec3<f32>(0.012, 0.10, 0.60), is_mana);
+    let col_glow = select(ORB_BLOOD[2], vec3<f32>(0.10, 0.56, 1.0), is_mana);
     let col_surf = select(vec3<f32>(1.0, 0.36, 0.18), vec3<f32>(0.34, 0.78, 1.0), is_mana);
     let col_trail = select(vec3<f32>(0.92, 0.42, 0.08), vec3<f32>(0.28, 0.70, 0.95), is_mana);
 
@@ -6921,24 +6959,7 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     // The liquid.
     let in_body = smoothstep(surf_y - 0.016, surf_y + 0.016, p.y);
     if in_body > 0.001 {
-        let flow1 = refr * 2.55 + vec2<f32>(sin(t * 0.28 + seed) * 0.25, t * 0.22);
-        let wx = orb_fbm(flow1 + vec2<f32>(seed, -seed));
-        let wy = orb_fbm(flow1 + vec2<f32>(4.1 - seed, 2.9 + seed) + vec2<f32>(0.0, t * 0.14));
-        let swirl1 = orb_fbm(refr * 3.15 + (vec2<f32>(wx, wy) - 0.5) * 2.1 + vec2<f32>(seed, t * 0.30));
-        let swirl2 = orb_fbm(refr * 2.1 * 0.85 + vec2<f32>(-t * 0.09, t * 0.15) + vec2<f32>(wx * 0.8, wy * 0.8));
-        let wisps = pow(clamp((swirl1 * 0.68 + swirl2 * 0.32 - 0.26) / 0.48, 0.0, 1.0), 1.2);
-
-        // Light through the upper left gathers in the lower right.
-        let c_dir = clamp(p.x * 0.40 + p.y * 0.91, 0.0, 1.0);
-        let c_ring = exp(-pow(d - 0.56, 2.0) / 0.075);
-        let caustic = pow(c_dir, 1.7) * c_ring * (0.55 + 0.88 * wisps);
-
-        let thickness = pow(z, 0.88);
-        let body_mix = clamp((0.12 + 0.52 * thickness + 0.36 * pow(ndl, 1.35)) * (0.52 + 0.78 * wisps), 0.0, 1.0);
-        let glow_mix = clamp(caustic * 0.95 + pow(ndl, 3.0) * 0.22 * wisps, 0.0, 1.0);
-
-        var liq = mix(col_deep, col_body, body_mix);
-        liq = mix(liq, col_glow, glow_mix);
+        var liq = orb_liquid(p, z, refr, t, seed, col_deep, col_body, col_glow);
 
         let bub = orb_bubbles(refr, t, seed) * smoothstep(0.0, 0.14, p.y - surf_y) * (0.4 + 0.6 * z);
         liq += col_surf * bub * 0.18;
@@ -7021,6 +7042,32 @@ fn fs_orb_shield(i: Out) -> @location(0) vec4<f32> {
     let aa = max(fwidth(d), 0.012);
     let mask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
     return vec4<f32>(col, a * mask * glow);
+}
+
+// A glass tube of the life orb's liquid, lying down. `uv` is in halves of its height: along it,
+// and -1 to 1 across. Red is how full it is, green what it drains from, blue its length, alpha
+// the seconds.
+@fragment
+fn fs_tube(i: Out) -> @location(0) vec4<f32> {
+    let p = i.uv;
+    let long = i.color.b;
+    let z = sqrt(max(1.0 - p.y * p.y * 0.9, 0.0));
+    let bulge = 0.45 * (1.0 - z);
+    let aa = max(fwidth(p.x) * 0.7, 0.02);
+    let end = i.color.r * long - bulge - p.x;
+    let trail = max(i.color.g, i.color.r) * long - bulge - p.x;
+
+    var col = vec3<f32>(0.010, 0.013, 0.019) * (0.65 + 0.75 * z);
+    col = mix(col, vec3<f32>(0.92, 0.42, 0.08) * (0.25 + 0.55 * z), smoothstep(-aa, aa, trail) * 0.8);
+    let refr = vec2<f32>(p.x * 0.6, p.y * (0.76 + 0.24 * z) * 0.6);
+    var liq = orb_liquid(vec2<f32>(0.0, p.y), z, refr, i.color.a, 1.3, ORB_BLOOD[0], ORB_BLOOD[1], ORB_BLOOD[2]);
+    // Its edge catches the light.
+    liq += ORB_BLOOD[2] * exp(-pow((end - 0.25) / 0.30, 2.0)) * step(i.color.r, 0.99) * 0.45 * z;
+    col = mix(col, liq, smoothstep(-aa, aa, end));
+    // The glass, darker where the frame holds it.
+    col *= (0.35 + 0.65 * smoothstep(0.0, 4.0, min(p.x, long - p.x))) * (1.0 - 0.75 * pow(abs(p.y), 2.5));
+    col += vec3<f32>(1.0, 0.90, 0.82) * exp(-pow((p.y + 0.56) / 0.13, 2.0)) * 0.06;
+    return vec4<f32>(col, 1.0);
 }
 
 @fragment

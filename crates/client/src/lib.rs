@@ -7368,7 +7368,7 @@ impl Game {
                                 tag: &ui::tag::MonsterTag,
                                 show_name: bool| {
             let life = [m.hp as f32, m.life_shown, m.kind.life as f32];
-            (self.ui).monster_life(gfx, ui_frame, hang, &m.kind, tag, life);
+            (self.ui).monster_life(gfx, ui_frame, hang, &m.kind, tag, life, now);
             if !show_name || m.kind.boss {
                 return;
             }
@@ -7451,6 +7451,10 @@ impl Game {
                 noble: (noble, rules::hero::Look::is_female(hero.body)),
                 flower,
                 face: (hovered_role == Some(u)).then_some((hero.body, face)),
+                ours: match u {
+                    Unit::Peer(i) => self.ui.teammate(self.online.peers[i].id),
+                    _ => true,
+                },
                 life: (!hero.dead()).then(life),
             };
             let head = to_screen(match u {

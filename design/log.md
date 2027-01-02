@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Green for your own, and finer bars
+
+Your own bar and those of your team are green, all others red. The bars of heroes, aides and normal monsters have a metal rim or a dark edge in a soft shadow, and go from light to dark. Kings and bosses have the liquid of the life orb again, the very same one.
+
+From the owner, after League of Legends: the flat bars looked cheap. The liquid was to go from heroes and camp leaders only.
+
 ## 2027-01-02: Clear life bars, and none hidden
 
 The bars are one clean colour again, lighter above and darker below, without the moving liquid of the orbs. The lines of a hero's bar are wider and darker: one at each 100 HP, or at each 500 HP where those would be too close, and a strong one at each 1,000. In a crowd every monster keeps its name and its bar: what would lie on another goes up over it, and comes back down when there is room.
