@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2027-01-02: New life bars
 
-A hero's bar has a line at each 100 HP and a strong one at each 1,000, and its mana below. Everybody sees the mana of others now. Life and mana are the liquid of the orbs. Bosses have a plain brass edge, their name in the bar and their HP on a plate over it; only the greatest have beast heads at the ends. What hangs over a head has one layout that is the same at every zoom: the name always over the middle of the bar, the flag at the bar's left end, the nobility left of it, the flower right, the face over the name of who you point at.
+A hero's bar has a line at each 100 HP and a strong one at each 1,000, and its mana below. Everybody sees the mana of others now. Life and mana are the liquid of the orbs. Bosses have a plain brass edge, their name in the bar and their HP over it on a soft shade; only the greatest have beast heads at the ends. What hangs over a head has one layout that is the same at every zoom: the name always over the middle of the bar, the flag at the bar's left end, the nobility left of it, the flower right, the face over the name of who you point at.
 
 From the owner, after League of Legends. Before, the bar followed the window's height and the name did not, so they ran into each other. The first frames, with clouds, dragons and a jade, were too big and too rich, and the orbs have the same dragons already.
 

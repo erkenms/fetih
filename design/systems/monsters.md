@@ -50,7 +50,7 @@ Each kind has its own king, up to three levels higher. There are also bosses tha
 |---|---|
 | Normal, messenger | A small bar with a dark edge |
 | Aide, elite: twice the HP of a normal one, or more | Longer, with a thin brass edge |
-| King, boss below 10,000 HP | A plain brass edge, its name in the bar, its HP on a small plate over it |
+| King, boss below 10,000 HP | A plain brass edge, its name in the bar, its HP over it on a soft shade |
 | From 10,000 HP | The same, longer and with a thicker edge |
 | From 20,000 HP | Beast heads bite the ends. No bar is richer than this |
 
