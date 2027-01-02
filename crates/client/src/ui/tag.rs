@@ -316,7 +316,8 @@ impl Ui {
         }
         if let (Some((from, to)), Some(country)) = (flag, tag.flag) {
             let to = to + Vec2::X * line;
-            let edge = Vec2::splat(line * RIM);
+            // One pixel of the dark line: the picture has a dark border of its own.
+            let edge = Vec2::splat(line + 1.0 / s.dpi);
             flag::draw(pen, country, from + edge, to - from - 2.0 * edge);
         }
         if let Some((from, to)) = noble {
