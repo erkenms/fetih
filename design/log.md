@@ -8,11 +8,11 @@ At `/admin`, a game master sees who plays, every account and hero, chat, events,
 
 From the owner. Tried with invented players, and with two scripted heroes: the one muted on the website was not heard by the other.
 
-## 2027-01-02: Cheap fireworks, and no steeds at the Pharmacists
+## 2027-01-02: Fireworks that take silver, and no steeds at the Pharmacists
 
-A firework cost 1,000 to 15,000 silver, up to a whole jar's worth for a few seconds. Now it costs 50 to 1,000, by the size of its show. The Pharmacists of the cities no longer sell steeds: the stable does.
+A firework cost 1,000 to 15,000 silver, too much to buy often. Now it costs 200 to 5,000, by the size of its show: players should spend the most on them in total, so neither too dear to buy nor cheap enough to spam. The Pharmacists of the cities no longer sell steeds: the stable does.
 
-From the owner. The prices are ours.
+From the owner. The prices are our estimate from a day's income; no player has bought at them yet. The log can show what sells.
 
 ## 2027-01-02: All fireworks, and a full Pharmacist in the market
 

@@ -13012,35 +13012,35 @@ price = 10
 [firework]
 type = 720030
 kind = "leisure"
-price = 300
+price = 1500
 range = 0
 firework = [["firework-like", "sound/firework1.wav"]]
 
 [endless_love]
 type = 720031
 kind = "leisure"
-price = 300
+price = 1500
 range = 0
 firework = [["firework-2love", "sound/firework1.wav"]]
 
 [my_wish]
 type = 720032
 kind = "leisure"
-price = 300
+price = 1500
 range = 0
 firework = [["firework-1love", "sound/firework1.wav"]]
 
 [fine_skyrocket]
 type = 720036
 kind = "leisure"
-price = 300
+price = 1500
 range = 0
 firework = [["l-rocket1", "sound/skyrocket1.wav"], ["l-rocket2", "sound/skyrocket2.wav"]]
 
 [great_skyrocket]
 type = 720037
 kind = "leisure"
-price = 500
+price = 2500
 range = 0
 firework = [
     ["m-rocket1", "sound/skyrocket1.wav"],
@@ -13052,28 +13052,28 @@ firework = [
 [super_skyrocket]
 type = 720038
 kind = "leisure"
-price = 1000
+price = 5000
 range = 0
 firework = [["o-rocket", "sound/skyrocket6.wav"]]
 
 [firecracker]
 type = 723505
 kind = "leisure"
-price = 50
+price = 200
 range = 0
 firework = [["firecracker2", "sound/firework2.wav"]]
 
 [firecracker_string]
 type = 723506
 kind = "leisure"
-price = 100
+price = 500
 range = 0
 firework = [["firecracker-single", "sound/firework2.wav"]]
 
 [firecracker_curtain]
 type = 723507
 kind = "leisure"
-price = 200
+price = 1000
 range = 0
 firework = [["firecracker1", "sound/firework2.wav"]]
 
@@ -16621,13 +16621,13 @@ present = { kind = "jade", count = 999 }
 [happiness_firework]
 type = 3000025
 kind = "leisure"
-price = 500
+price = 3000
 range = 0
 firework = [["x-rocket", "sound/skyrocket3.wav"]]
 
 [blessing_firework]
 type = 3000026
 kind = "leisure"
-price = 500
+price = 3000
 range = 0
 firework = [["benison", "sound/skyrocket4.wav"]]
