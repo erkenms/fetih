@@ -1833,8 +1833,8 @@ fn a_login_ends_no_cooldown_and_clears_no_blue_name() {
     p.crime_until = until;
     world.left(1);
     let _again = join(&mut world, 3, "Duelist");
-    assert_eq!(world.status(3).cooldown(7), until);
-    assert_eq!(world.players[&3].crime_until, until);
+    assert_eq!(world.status(1).cooldown(7), until);
+    assert_eq!(world.players[&1].crime_until, until);
 }
 
 #[test]
@@ -1854,6 +1854,20 @@ fn a_flashing_hero_lingers_after_disconnect_until_its_name_stops_flashing() {
 
     world.hurt_hero(2, 1, 50, true, false, world.now());
     assert!(world.hero(1).hp < world.players[&1].stats().max_hp);
+
+    // Its player comes back to the same hero, and nobody sees any of that.
+    let back = join(&mut world, 3, "Duelist");
+    assert!(world.players[&1].online() && !world.players.contains_key(&3));
+    assert!(back.hears(|m| matches!(m, Down::Welcome { id: 1, .. })));
+    assert!(back.hears(|m| matches!(m, Down::Appear { id: 2, .. })));
+    assert!(!two.hears(|m| matches!(m, Down::Gone(1) | Down::Appear { id: 1, .. })));
+    world.hear(Event::Left { conn: 1 });
+    assert!(
+        world.players[&1].online(),
+        "its old connection no longer speaks for it"
+    );
+    world.hear(Event::Left { conn: 3 });
+    assert!(!world.players[&1].online());
 
     // Once its name stops flashing, it leaves the world.
     world.tick(until);
@@ -1875,8 +1889,8 @@ fn a_game_master_no_more_loses_the_role_by_a_login_over_its_own() {
     };
     world.player(1).hero.role = net::Role::GameMaster;
     let _again = join(&mut world, 3, "Duelist");
-    assert!(!world.players.contains_key(&1));
-    assert_eq!(world.hero(3).role, net::Role::Player);
+    assert!(!world.players.contains_key(&3));
+    assert_eq!(world.hero(1).role, net::Role::Player);
 }
 
 #[test]
@@ -2374,9 +2388,9 @@ fn swings_and_the_death_lifecycle() {
         hero.skills.push((1100, 0));
     });
     world.player(1).fight.rest();
-    world.casts(1, 1100, Aim::Role(Target::Hero(3)));
-    assert!(back.hears(|msg| matches!(msg, Down::Revived(3))));
-    world.left(3);
+    world.casts(1, 1100, Aim::Role(Target::Hero(2)));
+    assert!(back.hears(|msg| matches!(msg, Down::Revived(2))));
+    world.left(2);
     let _inbox = join(&mut world, 4, "Second");
     assert!(!world.players[&4].dead());
     assert!(!world.players[&4].hurtable(world.now()));

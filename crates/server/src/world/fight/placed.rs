@@ -143,6 +143,13 @@ impl World {
         self.placed = all;
     }
 
+    /// The client of hero `id` is new: it is told of all of it again.
+    pub(in crate::world) fn forget_placed(&mut self, id: u32) {
+        for placed in &mut self.placed {
+            placed.seen.retain(|&q| q != id);
+        }
+    }
+
     /// Shows the `i`th thing placed to all near it.
     fn reveal(&mut self, i: usize, now: f64) {
         let placed = &self.placed[i];

@@ -2562,17 +2562,6 @@ impl Game {
                     self.foe = None;
                 }
             }
-            // Who attacks it goes on.
-            Down::Returns { was, id } => {
-                if self.foe == Some(was) {
-                    self.foe = Some(id);
-                }
-                if let Some((_, crate::Aim::Role(target))) = &mut self.spell
-                    && *target == Target::Peer(was)
-                {
-                    *target = Target::Peer(id);
-                }
-            }
             Down::MonsterAppear {
                 id,
                 kind,

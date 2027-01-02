@@ -1449,11 +1449,6 @@ pub enum Down {
         action: u32,
     },
     Gone(u32),
-    /// Hero `was` is about to go and come back as `id`, its player in by a new connection.
-    Returns {
-        was: u32,
-        id: u32,
-    },
     Said {
         channel: u8,
         from: String,

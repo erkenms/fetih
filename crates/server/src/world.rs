@@ -918,6 +918,8 @@ pub struct World {
     /// How heroes that went stood in their fights, until when their names are blue, and when
     /// they went, by name.
     away: HashMap<String, (fight::Fighter, f64, f64)>,
+    /// The hero each connection plays: one that took another's place has the hero it had.
+    seats: HashMap<u32, u32>,
     /// Connections that have yet to choose a hero, and their accounts.
     lobbies: HashMap<u32, (i64, Weak<Outbox>)>,
     /// Who asked whom what of late, and when it may again: not at once if there was no yes. By
@@ -1033,6 +1035,7 @@ impl World {
             saddles: HashMap::new(),
             thieves: Vec::new(),
             away: HashMap::new(),
+            seats: HashMap::new(),
             lobbies: HashMap::new(),
             asked: Vec::new(),
             player_blocks: Blocks::default(),
@@ -1287,8 +1290,16 @@ impl World {
                     self.joined(conn, account, &name, out, stream, browser);
                 }
             }
-            Event::Up { conn, msg } => self.handle(conn, msg),
-            Event::Left { conn } => self.left(conn),
+            Event::Up { conn, msg } => {
+                if let Some(&id) = self.seats.get(&conn) {
+                    self.handle(id, msg);
+                }
+            }
+            Event::Left { conn } => {
+                if let Some(id) = self.seats.remove(&conn) {
+                    self.left(id);
+                }
+            }
         }
     }
 
@@ -1642,35 +1653,24 @@ impl World {
             error.account(account).hero(name).with("what", what).send();
         };
         self.lobbies.remove(&conn);
+        if let Some(id) = self.named(name, conn) {
+            return self.taken_up(id, conn, out, stream, browser);
+        }
         let ip = stream.peer_addr().ok().map(|a| a.ip());
-        let mut returned = false;
-        let replaced = self.named(name, conn).is_some();
-        let mut hero = if let Some(old) = self.named(name, conn) {
-            self.leave_match(old);
-            let mut hero = self.players[&old].hero.clone();
-            if let Ok(Some(kept)) = self.db.hero(name) {
-                hero.role = kept.role;
+        let returned;
+        let mut hero = match self.db.hero(name) {
+            Ok(Some(hero)) => {
+                returned = self.db.tree_returned(&hero).unwrap_or_default();
+                hero
             }
-            self.tell_watchers(old, Down::Returns { was: old, id: conn });
-            // Told why, and cut off once its writer has sent that.
-            self.players[&old].tell(Down::Replaced);
-            self.depart(old);
-            hero
-        } else {
-            match self.db.hero(name) {
-                Ok(Some(hero)) => {
-                    returned = self.db.tree_returned(&hero).unwrap_or_default();
-                    hero
-                }
-                result => {
-                    let why = match result {
-                        Err(e) => format!("{e:#}"),
-                        Ok(_) => "no such hero".into(),
-                    };
-                    fails(log::error("load_failed", why), "hero");
-                    out.tell(&Down::Refused("cant_load_hero".into()));
-                    return;
-                }
+            result => {
+                let why = match result {
+                    Err(e) => format!("{e:#}"),
+                    Ok(_) => "no such hero".into(),
+                };
+                fails(log::error("load_failed", why), "hero");
+                out.tell(&Down::Refused("cant_load_hero".into()));
+                return;
             }
         };
         if !self.hunts.contains_key(&account) {
@@ -1700,7 +1700,6 @@ impl World {
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
-        let jar = pool.left > 0;
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
@@ -1838,9 +1837,82 @@ impl World {
         player.fight.status.shackled_until = player.hero.shackled_until as f64;
         player.fight.status.protected_until = player.hero.protected_until as f64;
         player.look = player.derived_look(self.now());
+        let account = player.account;
+        self.player_blocks.insert(conn, map, player.cell());
+        self.players.insert(conn, player);
+        self.seats.insert(conn, conn);
+        self.welcome(conn, false);
+        if bank_changed {
+            self.sync_bank(conn);
+        }
+        if returned {
+            self.players[&conn].notice("tree_returned");
+        }
+        self.refresh(conn);
+        self.show_marks(conn);
+        self.enters_cave(conn);
+        self.tell_lobbies(account);
+    }
+
+    /// A new connection takes its player's place in hero `id`, which stands in the world: nobody
+    /// near it sees any of that.
+    fn taken_up(&mut self, id: u32, conn: u32, out: Arc<Outbox>, stream: TcpStream, browser: bool) {
+        let now = self.now();
+        // Told why, and cut off once its writer has sent that.
+        self.players[&id].tell(Down::Replaced);
+        self.unlink(id);
+        self.seats.retain(|_, hero| *hero != id);
+        self.seats.insert(conn, id);
+        let role = self.db.role(self.players[&id].account);
+        let p = self.player(id);
+        p.write_doings(now);
+        if let Ok(role) = role {
+            p.hero.role = role;
+        }
+        p.ip = stream.peer_addr().ok().map(|a| a.ip());
+        (p.link, p.browser) = (Some((out, stream)), browser);
+        (p.joined_at, p.level_before) = (now, p.hero.level);
+        (p.active_ms, p.acted_at) = (0.0, now);
+        p.history = edit::History::default();
+        // What its last client was in the middle of, and this one knows nothing of.
+        (p.flashes, p.displaced_until) = (0, 0.0);
+        (p.speed_preview, p.no_cooldowns) = (false, false);
+        p.marry_candidates.clear();
+        p.fight.sent = None;
+        p.monsters.clear();
+        p.npcs.clear();
+        p.ground.clear();
+        if std::mem::take(&mut p.gesture) != 0 {
+            self.tell_watchers(id, Down::Gestured { id, action: 0 });
+        }
+        self.welcome(id, true);
+        let p = &self.players[&id];
+        if !p.dead() {
+            // It may stand between two cells.
+            p.put_back();
+        }
+        p.tell(Down::NoJump(self.no_jump.contains(&p.hero.map)));
+        for &q in &p.heroes {
+            if !self.players[&q].unseen.contains(&id) {
+                p.tell(self.appearance(q));
+            }
+        }
+        if let Some(leader) = p.team {
+            self.send_team(leader);
+        }
+        self.refresh(id);
+        self.show_marks(id);
+        self.forget_placed(id);
+        let account = self.players[&id].account;
+        self.tell_lobbies(account);
+    }
+
+    /// Tells the client of hero `id`, just come, who it is and how it stands.
+    fn welcome(&mut self, id: u32, replaced: bool) {
+        let player = &self.players[&id];
         let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
-            id: conn,
+            id,
             hero,
             now_ms: self.now() as u64,
         });
@@ -1854,41 +1926,37 @@ impl World {
                 });
             }
         }
-        self.tell_map(&player);
-        self.send_nobility(&player);
-        self.send_gifts(&player);
+        self.tell_map(player);
+        self.send_nobility(player);
+        self.send_gifts(player);
+        let jar = self.hunts[&player.account].left > 0;
         player.tell(Down::Jar(jar, player.hero.jar, player.hero.errand));
-        player.tell(Down::Thieves(self.saddles[&account].left));
+        player.tell(Down::Thieves(self.saddles[&player.account].left));
         player.tell(Down::ArenaWins(self.arena.wins(&player.hero.name)));
-        player.tell(Down::Honor(self.honor(&player)));
-        player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
-        self.send_last_broadcast(&player);
-        if returned {
-            player.notice("tree_returned");
+        player.tell(Down::Honor(self.honor(player)));
+        player.tell(Down::FlowerMark(id, self.gifts.mark(&player.hero)));
+        self.send_last_broadcast(player);
+        if player.infamy(self.now()).crime {
+            let infamy = player.infamy(self.now());
+            player.tell(Down::Infamy { id, infamy });
         }
-        match store::remind(&self.db.0, account) {
+        match store::remind(&self.db.0, player.account) {
             Ok(true) => player.notice("confirm_email"),
             Ok(false) => {}
-            Err(e) => fails(log::error("save_failed", format!("{e:#}")), "reminder"),
+            Err(e) => player
+                .logs(log::error("save_failed", format!("{e:#}")))
+                .with("what", "reminder")
+                .send(),
         }
         player
             .logs(log::info("joined"))
-            .ip(ip)
+            .ip(player.ip)
             .with("level", player.hero.level)
             .with("replaced", replaced)
-            .with("browser", browser)
+            .with("browser", player.browser)
             .send();
         player.write_play(self.now());
-        self.player_blocks.insert(conn, map, player.cell());
-        self.players.insert(conn, player);
-        if bank_changed {
-            self.sync_bank(conn);
-        }
-        self.expected(conn);
-        self.refresh(conn);
-        self.show_marks(conn);
-        self.enters_cave(conn);
-        self.tell_lobbies(account);
+        self.expected(id);
     }
 
     fn left(&mut self, conn: u32) {
@@ -1899,20 +1967,27 @@ impl World {
             self.depart(conn);
             return;
         }
-        self.arena_withdraw(conn);
-        self.leave_match(conn);
-        self.cancel_trade(conn);
-        self.close_booth(conn);
-        self.clear_requests(conn, Ask::Marry);
-        self.clear_requests(conn, Ask::Team);
-        self.clear_requests(conn, Ask::Trade);
-        let p = self.players.get_mut(&conn).unwrap();
-        Self::close_npc(&self.npcs, p);
-        p.editing = false;
-        p.disconnect();
+        self.unlink(conn);
+        let p = &self.players[&conn];
         p.logs(log::info("cut_off_in_fight")).send();
         let account = p.account;
         self.tell_lobbies(account);
+    }
+
+    /// Hero `id` stays in the world, its client gone.
+    fn unlink(&mut self, id: u32) {
+        self.arena_withdraw(id);
+        self.leave_match(id);
+        self.cancel_trade(id);
+        self.close_booth(id);
+        self.close_booth_view(id);
+        self.clear_requests(id, Ask::Marry);
+        self.clear_requests(id, Ask::Team);
+        self.clear_requests(id, Ask::Trade);
+        let p = self.players.get_mut(&id).unwrap();
+        Self::close_npc(&self.npcs, p);
+        p.editing = false;
+        p.disconnect();
     }
 
     fn depart(&mut self, conn: u32) {
