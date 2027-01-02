@@ -2442,12 +2442,13 @@ impl Model {
                             light: 1.0,
                             ..*look
                         };
-                        // `fs_water` takes the place in it, the way it faces and the time.
+                        // `fs_water` takes the place in it, the way it faces, its turn and the time.
+                        let turn = (pose.facing_deg.rem_euclid(360.0) / 360.0 * 4096.0).floor();
                         let water = |q: Vec3A, _: Vec2, n: Vec3A, _: f32| {
                             let p = (unturned.transform_point3a(q) - mid) / half;
                             let [right, down] = [n.x, n.z].map(|n| n * 0.5 + 0.5);
                             Vertex {
-                                color: [right, down, p.y * 0.5 + 0.5, 1.0 + pose.water],
+                                color: [right, down, turn + p.y * 0.45 + 0.5, 1.0 + pose.water],
                                 ..screen(q, Vec2::new(p.x, p.z), n, 1.0)
                             }
                         };

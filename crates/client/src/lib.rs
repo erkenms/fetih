@@ -6982,9 +6982,9 @@ impl Game {
                         }
                         reflect_role(f, first, n.pos);
                         n.hull = h;
-                        if let Some(name) = n.effect() {
+                        if let Some((name, pace)) = n.effect() {
                             let at = n.pos - Vec2::new(0.0, n.ground);
-                            fx.draw(vfs, gfx, f, name, at, Some(layer), now);
+                            fx.draw(vfs, gfx, f, name, at, Some(layer), now * pace);
                         }
                         if let Some(start) = n.shadow_at {
                             fx.draw_once(

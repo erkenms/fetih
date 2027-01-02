@@ -6208,13 +6208,16 @@ fn pool_slope(g: vec2<f32>, t: f32) -> vec2<f32> {
     let steep = (out * (-5.5 / (away - 5.3)) + vec2<f32>(-out.y, out.x) * 3.0 / away) * away / 6.5;
     // It swells a little where they meet.
     let swell = out * away * 0.045 * exp(-away * away / 260.0);
-    return n - swell + steep * arm * 0.30 * exp(-away / 95.0) * smoothstep(7.0, 24.0, away);
+    return n - swell + steep * arm * 0.42 * exp(-away / 105.0) * smoothstep(7.0, 24.0, away);
 }
+
+/// The whirl goes round in the 8 seconds in which the LoveStone floats up and down.
+const WHIRL_TURN = 0.7853982;
 
 /// How far the whirl's arms have turned at `g`.
 fn whirl_phase(g: vec2<f32>, t: f32) -> f32 {
     let turn = atan2(g.y, g.x);
-    return 3.0 * turn + 5.5 * log(70.0 / max(length(g) - 5.3, 1.0)) - 1.9 * t + 0.5 * sin(turn + 0.31 * t);
+    return 3.0 * turn + 5.5 * log(70.0 / max(length(g) - 5.3, 1.0)) - 3.0 * WHIRL_TURN * t + 0.5 * sin(turn + 0.31 * t);
 }
 
 /// The pale veins in the arms, like the LoveStone's.
@@ -6231,9 +6234,9 @@ fn whirl_veins(g: vec2<f32>, t: f32) -> f32 {
 /// is gone: on the screen from the spring, and how near.
 fn strand(k: i32, up: f32, t: f32) -> vec3<f32> {
     let own = f32(k);
-    let high = pow(up, 1.6) * (66.0 + 12.0 * sin(own * 2.4 + 0.45 * t));
+    let high = pow(up, 1.6) * (80.0 + 12.0 * sin(own * 2.4 + 0.45 * t));
     let wide = 3.4 + 15.0 * (1.0 - up) * (1.0 - up) + 1.2 * sin(own * 1.7 + 3.0 * up - 0.6 * t);
-    let turn = own * 1.2566 + 0.63 * t - 4.4 * up + 0.35 * sin(own * 4.1 + 0.5 * t);
+    let turn = own * 1.2566 + WHIRL_TURN * t - 4.4 * up + 0.35 * sin(own * 4.1 + 0.5 * t);
     return vec3<f32>(wide * cos(turn), wide * sin(turn) * 0.5 - high * 0.866, sin(turn));
 }
 
@@ -6311,7 +6314,7 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
         let lap = smoothstep(0.02, 0.12, out) * (1.0 - smoothstep(0.12, 0.34, out));
         c += vec3<f32>(0.035, 0.075, 0.130) * lap * exp(-bank * 40.0) * step(0.001, bank) * (0.5 + 0.5 * sin(0.8 * t + g.x * 0.06 + g.y * 0.04 + n.x * 9.0));
         // Veins in the arms.
-        c += vec3<f32>(0.02, 0.15, 0.40) * whirl_veins(g, t) * exp(-length(g) / 62.0) * out;
+        c += vec3<f32>(0.05, 0.27, 0.62) * whirl_veins(g, t) * exp(-length(g) / 66.0) * out;
         // Light where the water leaves the pool.
         let heart = exp(-dot(g, g) / 420.0);
         c += vec3<f32>(0.004, 0.050, 0.200) * heart;
@@ -6323,8 +6326,9 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
 
     // What the stone draws up: thin strands that come out of the pool and are gone in the air.
     let p = (i.uv - spring) * vec2<f32>(510.0, 340.0);
+    let pixel = fwidth(p.x);
     var shown = base.a;
-    if abs(p.x) < 26.0 && p.y > -74.0 && p.y < 16.0 {
+    if abs(p.x) < 26.0 && p.y > -86.0 && p.y < 16.0 {
         for (var k = 0; k < 5; k++) {
             var below = strand(k, 0.0, t);
             var least = vec3<f32>(1e3, 0.0, 0.0);
@@ -6334,7 +6338,8 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
                 let way = above.xy - below.xy;
                 let part = saturate(dot(p - below.xy, way) / max(dot(way, way), 1e-4));
                 let gap = length(p - below.xy - way * part);
-                let thick = mix(1.25, 0.50, up);
+                // Never thinner than what the screen can show.
+                let thick = max(mix(1.5, 0.65, up), pixel * 0.75);
                 if gap / thick < least.x {
                     least = vec3<f32>(gap / thick, up - (1.0 - part) / 20.0, mix(below.z, above.z, part));
                 }
@@ -6342,9 +6347,9 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
             }
             let there = smoothstep(0.0, 0.22, least.y) * (1.0 - smoothstep(0.50, 1.0, least.y)) * (0.72 + 0.28 * least.z);
             let core = exp(-least.x * least.x) * there;
-            let halo = exp(-least.x * 0.75) * there * 0.28;
+            let halo = exp(-least.x * 0.60) * there * 0.38;
             c = mix(c, vec3<f32>(0.01, 0.13, 0.55), halo);
-            c = mix(c, vec3<f32>(0.14, 0.52, 0.98), core * 0.9);
+            c = mix(c, vec3<f32>(0.22, 0.62, 1.0), core * 0.95);
             shown = max(shown, core);
         }
     }
@@ -7162,18 +7167,18 @@ fn water_sheet(p: vec2<f32>, way: vec2<f32>, turns: f32) -> vec4<f32> {
 }
 
 // A body of water that stands in the air and turns: the LoveStone. `uv` and blue are the place in
-// it, across, down from -1 to 1 and through, red and green the way it faces on the screen to the
-// right and down, alpha the seconds.
+// it, across and down from -1 to 1, blue through it and, whole, its turn in 4096ths, red and green
+// the way it faces on the screen to the right and down, alpha the seconds.
 @fragment
 fn fs_water(i: Out) -> @location(0) vec4<f32> {
     let t = i.color.a - 1.0;
     let side = i.color.rg * 2.0 - 1.0;
     let face = vec3<f32>(side, sqrt(max(1.0 - dot(side, side), 0.0)));
-    let p = vec3<f32>(i.uv, i.color.b * 2.0 - 1.0);
+    let p = vec3<f32>(i.uv, (fract(i.color.b) - 0.5) / 0.45);
 
-    // The far side, seen through it, by where this is on the screen: it turns in 24 seconds, as
-    // `online::LOVE_STONE_TURN_MS` says. By the way it faces, the model's edges would show.
-    let angle = t * 6.2831853 / 24.0;
+    // The far side, seen through it, by where this is on the screen. By the way it faces, the
+    // model's edges would show.
+    let angle = floor(i.color.b) * 6.2831853 / 4096.0;
     let far_at = vec2<f32>(-0.75 * (p.x * cos(angle) - p.z * sin(angle)), 0.8 * p.y);
     let far = water_sheet(
         mat2x2<f32>(0.34, 0.47, -0.47, 0.34) * far_at, water_way(far_at + 3.7, -t) * 0.16, t * 0.10);

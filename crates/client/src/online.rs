@@ -129,7 +129,13 @@ const NPC_FRAME_MS: f64 = 33.0;
 const LOVE_STONE: u32 = 160;
 /// The butterflies and petals, which its map lays flat and beside it.
 pub const LOVE_STONE_FLYING: &str = "flying";
-const LOVE_STONE_TURN_MS: f64 = 24_000.0;
+/// It floats up and down in this time, and the whirl in the pool under it turns round once. What
+/// flies goes round it twice, and it turns a third, all the same way.
+const LOVE_STONE_BEAT_MS: f64 = 8000.0;
+const LOVE_STONE_TURN_MS: f64 = 3.0 * LOVE_STONE_BEAT_MS;
+const LOVE_STONE_FLOAT: f32 = 5.0;
+/// How long what flies takes for its two rounds as made.
+const LOVE_STONE_FLYING_MS: f64 = 101.0 * 41.0;
 const LOVE_STONE_RISE: f32 = 9.0;
 /// From its cell's middle to its platform's, in world pixels.
 const LOVE_STONE_ASIDE: Vec2 = Vec2::new(6.0, 0.0);
@@ -300,12 +306,12 @@ impl Npc {
         (at, Vec2::splat(64.0))
     }
 
-    /// What plays round it.
-    pub fn effect(&self) -> Option<&str> {
+    /// What plays round it, and how fast.
+    pub fn effect(&self) -> Option<(&str, f64)> {
         if self.model.look() == LOVE_STONE {
-            return Some(LOVE_STONE_FLYING);
+            return Some((LOVE_STONE_FLYING, LOVE_STONE_FLYING_MS / LOVE_STONE_BEAT_MS));
         }
-        self.effect.as_deref()
+        Some((self.effect.as_deref()?, 1.0))
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
@@ -378,7 +384,9 @@ impl Npc {
                 turned += 0.5 * done * done * (3.0 - 2.0 * done);
                 rise = LOVE_STONE_RISE * (done * std::f64::consts::PI).sin() as f32;
             }
-            (turned * 360.0 % 360.0) as f32
+            let beat = now / LOVE_STONE_BEAT_MS % 1.0 * std::f64::consts::TAU;
+            rise += LOVE_STONE_FLOAT * beat.sin() as f32;
+            (-turned * 360.0 % 360.0) as f32
         } else {
             (self.greet_facing).unwrap_or(f32::from(self.dir) * 45.0)
         };
