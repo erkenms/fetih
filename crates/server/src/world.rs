@@ -2,9 +2,9 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
-use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, OnceLock, Weak};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -118,16 +118,21 @@ const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
 pub enum Event {
-    Roster {
-        heroes: Vec<Option<net::Brief>>,
-        reply: Sender<Vec<Option<net::Brief>>>,
+    /// A connection logged in, to choose a hero.
+    Lobby {
+        conn: u32,
+        account: i64,
+        out: Weak<Outbox>,
+    },
+    /// An account's heroes changed platforms.
+    Swapped {
+        account: i64,
     },
     /// Hero `name`, if not in the world, is to be deleted, or stays after all.
     Leave {
         account: i64,
         name: String,
         leaves: bool,
-        reply: Sender<()>,
     },
     Joined {
         account: i64,
@@ -135,7 +140,7 @@ pub enum Event {
         reply: Sender<Result<(), &'static str>>,
         conn: u32,
         name: String,
-        out: Outbox,
+        out: Arc<Outbox>,
         stream: TcpStream,
         browser: bool,
     },
@@ -644,7 +649,7 @@ struct Player {
     flower_suit: Option<data::Present>,
     gesture: u32,
     /// Its connection, gone once the client disconnects while the hero still lingers.
-    link: Option<(Outbox, TcpStream)>,
+    link: Option<(Arc<Outbox>, TcpStream)>,
     heroes: IdSet,
     /// Those of `heroes` that can't see it, invisible.
     unseen: IdSet,
@@ -706,7 +711,7 @@ impl Player {
     }
 
     pub(super) fn out(&self) -> Option<&Outbox> {
-        self.link.as_ref().map(|(out, _)| out)
+        self.link.as_ref().map(|(out, _)| &**out)
     }
 
     fn disconnect(&mut self) {
@@ -913,6 +918,8 @@ pub struct World {
     /// How heroes that went stood in their fights, until when their names are blue, and when
     /// they went, by name.
     away: HashMap<String, (fight::Fighter, f64, f64)>,
+    /// Connections that have yet to choose a hero, and their accounts.
+    lobbies: HashMap<u32, (i64, Weak<Outbox>)>,
     /// Who asked whom what of late, and when it may again: not at once if there was no yes. By
     /// name, or a new connection would ask anew.
     asked: Vec<(Ask, [String; 2], f64)>,
@@ -1026,6 +1033,7 @@ impl World {
             saddles: HashMap::new(),
             thieves: Vec::new(),
             away: HashMap::new(),
+            lobbies: HashMap::new(),
             asked: Vec::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
@@ -1230,17 +1238,15 @@ impl World {
 
     fn hear(&mut self, event: Event) {
         match event {
-            Event::Roster { mut heroes, reply } => {
-                for hero in heroes.iter_mut().flatten() {
-                    hero.online = self.playing(&hero.name, 0).is_some();
-                }
-                let _ = reply.send(heroes);
+            Event::Lobby { conn, account, out } => {
+                self.lobbies.insert(conn, (account, out));
+                self.tell_lobbies(account);
             }
+            Event::Swapped { account } => self.tell_lobbies(account),
             Event::Leave {
                 account,
                 name,
                 leaves,
-                reply,
             } => {
                 if self.playing(&name, 0).is_none() {
                     let done = match self.db.leave(&name, account, leaves) {
@@ -1256,7 +1262,7 @@ impl World {
                         done.account(account).hero(&name).send();
                     }
                 }
-                let _ = reply.send(());
+                self.tell_lobbies(account);
             }
             Event::Joined {
                 account,
@@ -1284,6 +1290,31 @@ impl World {
             Event::Up { conn, msg } => self.handle(conn, msg),
             Event::Left { conn } => self.left(conn),
         }
+    }
+
+    /// Tells who is choosing one of `account`'s heroes how they are now.
+    fn tell_lobbies(&mut self, account: i64) {
+        self.lobbies.retain(|_, (_, out)| out.strong_count() > 0);
+        let lobbies = self.lobbies.values().filter(|(a, _)| *a == account);
+        let outs: Vec<_> = lobbies.filter_map(|(_, out)| out.upgrade()).collect();
+        if outs.is_empty() {
+            return;
+        }
+        let (mut heroes, slots) = match self.db.roster(account) {
+            Ok(roster) => roster,
+            Err(e) => {
+                log::error("load_failed", format!("{e:#}"))
+                    .account(account)
+                    .with("what", "roster")
+                    .send();
+                return;
+            }
+        };
+        for hero in heroes.iter_mut().flatten() {
+            hero.online = self.playing(&hero.name, 0).is_some();
+        }
+        tell_all(outs.iter().map(|o| &**o), &Down::Roster { heroes, slots });
+        outs.iter().for_each(|out| out.flush());
     }
 
     /// Map `id`, loaded and peopled with its monsters the first time it's asked for.
@@ -1603,13 +1634,14 @@ impl World {
         conn: u32,
         account: i64,
         name: &str,
-        out: Outbox,
+        out: Arc<Outbox>,
         stream: TcpStream,
         browser: bool,
     ) {
         let fails = |error: log::Event, what: &str| {
             error.account(account).hero(name).with("what", what).send();
         };
+        self.lobbies.remove(&conn);
         let ip = stream.peer_addr().ok().map(|a| a.ip());
         let mut returned = false;
         let replaced = self.named(name, conn).is_some();
@@ -1855,6 +1887,7 @@ impl World {
         self.refresh(conn);
         self.show_marks(conn);
         self.enters_cave(conn);
+        self.tell_lobbies(account);
     }
 
     fn left(&mut self, conn: u32) {
@@ -1877,6 +1910,8 @@ impl World {
         p.editing = false;
         p.disconnect();
         p.logs(log::info("cut_off_in_fight")).send();
+        let account = p.account;
+        self.tell_lobbies(account);
     }
 
     fn depart(&mut self, conn: u32) {
@@ -1917,6 +1952,7 @@ impl World {
                 q.heroes.remove(&conn);
             }
         }
+        self.tell_lobbies(p.account);
     }
 
     fn save_all(&mut self) -> bool {
@@ -1953,6 +1989,7 @@ impl World {
                 .send();
             self.away.remove(name);
             self.arena.forget(name);
+            self.tell_lobbies(*account);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
                 self.wed(id, None);
             }
@@ -2051,7 +2088,7 @@ impl World {
         }
         let now = self.now();
         let p = self.players.get_mut(&id).unwrap();
-        let out = p.link.as_ref().map(|(out, _)| out);
+        let out = p.link.as_ref().map(|(out, _)| &**out);
         sync_seen(
             &mut p.monsters,
             &self.monster_blocks,
@@ -2094,7 +2131,7 @@ impl World {
         {
             Self::close_npc(&self.npcs, p);
         }
-        let out = p.link.as_ref().map(|(out, _)| out);
+        let out = p.link.as_ref().map(|(out, _)| &**out);
         sync_seen(
             &mut p.ground,
             &self.ground_blocks,

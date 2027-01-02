@@ -46,7 +46,7 @@ The silver and the item fall to the ground where you died. For 20 seconds, only 
 - Guards attack only blue names. If you escaped and your name is not blue any more, you can pass, also with a red or black name.
 - A guard speaks only after it kills a player.
 - Twin City and some other places are peaceful: nobody can hurt you there. In the arena and in jail, there are no PK points.
-- **You cannot save yourself by closing the game.** Your hero stays in the world while your name is blue, and for 10 seconds after a fight with another player or a guard.
+- **You cannot save yourself by closing the game.** Your hero stays in the world while your name is blue, and for 10 seconds after a fight with another player or a guard. If you come back during this time, also from another computer, you get this same hero: in the same place, with the same HP and the same blue name.
 
 ## Want
 

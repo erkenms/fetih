@@ -55,7 +55,7 @@ These are rules that you can notice in the game, but that the game does not expl
 | Your hero looks at others | At a player who comes within 6 cells or speaks within 10. Never at an invisible player |
 | Left hand | It cannot hold something alone. If you take off the item in the right hand, the left one goes to the bag too, in both sets |
 | After you stand up again | Nothing can hurt you for 5 seconds |
-| You leave the game during a fight | Your hero stays in the world for 10 seconds |
+| You leave the game during a fight with a player or a guard | Your hero stays in the world for 10 seconds, or until your name is not blue any more (`pk.md`) |
 | Another player kills you | You lose nothing below level 40. After a loss, you lose nothing more for 10 minutes (`pk.md`) |
 | <!-- icon menu_pk -->PK points | One goes away every 6 minutes, and three in jail. A pirate gets only half |
 | <!-- icon icon_skill7001 -->You are off the steed | You can ride again after 60 seconds if an enemy threw you off, and after 5 seconds if you attacked |

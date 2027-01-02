@@ -15,7 +15,7 @@ use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -278,14 +278,6 @@ impl Pace {
     }
 }
 
-/// `account`'s heroes, those in the world marked so, and how many it may have.
-fn roster(db: &Db, account: i64, world: &Sender<Event>) -> Result<(Vec<Option<net::Brief>>, u32)> {
-    let (heroes, slots) = db.roster(account)?;
-    let (reply, rx) = mpsc::channel();
-    world.send(Event::Roster { heroes, reply })?;
-    Ok((rx.recv()?, slots))
-}
-
 static CERTIFICATE: OnceLock<tls::Certificate> = OnceLock::new();
 
 /// What a connection is heard through: our encryption, or a browser's WebSocket over HTTPS, or for
@@ -400,8 +392,23 @@ fn serve(
         .send();
     reader.heard().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
-    let (heroes, slots) = roster(&db, account, world)?;
-    net::send(&mut writer, &Down::Roster { heroes, slots })?;
+    let (out, waiting) = outbox::outbox();
+    let out = Arc::new(out);
+    let writes = stream.try_clone()?;
+    thread::Builder::new().spawn(move || {
+        let mut frames = Vec::new();
+        while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
+        let _ = writes.shutdown(Shutdown::Both);
+    })?;
+    let refuse = |why: &str| {
+        out.tell(&Down::Refused(why.into()));
+        out.flush();
+    };
+    world.send(Event::Lobby {
+        conn,
+        account,
+        out: Arc::downgrade(&out),
+    })?;
     let mut pace = Pace::new();
     // Our client never says what can't be read; any other error is that it went.
     let unread = |e: io::Error, hero: Option<&str>| {
@@ -415,7 +422,7 @@ fn serve(
             row.with("error", e.to_string()).send();
         }
     };
-    let (waiting, name) = loop {
+    let name = loop {
         thread::sleep(pace.wait(Instant::now()));
         let msg = match net::recv(&mut reader) {
             Ok(msg) => msg,
@@ -448,19 +455,15 @@ fn serve(
             }
             Up::SwapPlatforms(a, b) => {
                 db.swap(account, a, b)?;
+                world.send(Event::Swapped { account })?;
                 continue;
             }
             Up::Leave { name, leaves } => {
-                let (reply, rx) = mpsc::channel();
                 world.send(Event::Leave {
                     account,
                     name,
                     leaves,
-                    reply,
                 })?;
-                rx.recv()?;
-                let (heroes, slots) = roster(&db, account, world)?;
-                net::send(&mut writer, &Down::Roster { heroes, slots })?;
                 continue;
             }
             _ => bail!("spoke before choosing a hero"),
@@ -468,11 +471,10 @@ fn serve(
         let name = match chosen {
             Ok(name) => name,
             Err(why) => {
-                net::send(&mut writer, &Down::Refused(why))?;
+                refuse(&why);
                 continue;
             }
         };
-        let (out, frames) = outbox::outbox();
         let (reply, rx) = mpsc::channel();
         world.send(Event::Joined {
             conn,
@@ -480,25 +482,19 @@ fn serve(
             name: name.clone(),
             replace,
             reply,
-            out,
+            out: out.clone(),
             stream: stream.try_clone()?,
             browser,
         })?;
         match rx.recv()? {
-            Ok(()) => break (frames, name),
-            Err(why) => net::send(&mut writer, &Down::Refused(why.into()))?,
+            Ok(()) => break name,
+            Err(why) => refuse(why),
         }
     };
     drop(db);
-    let started = stream.set_read_timeout(Some(PLAY_WAIT)).and_then(|()| {
-        let stream = stream.try_clone()?;
-        thread::Builder::new().spawn(move || {
-            let mut frames = Vec::new();
-            while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
-            let _ = stream.shutdown(Shutdown::Both);
-        })
-    });
-    if let Err(e) = started {
+    // The world's alone now: it cuts the hero off by dropping it.
+    drop(out);
+    if let Err(e) = stream.set_read_timeout(Some(PLAY_WAIT)) {
         world.send(Event::Left { conn })?;
         return Err(e.into());
     }
@@ -604,9 +600,15 @@ mod tests {
         (link, rx)
     }
 
-    fn login(client: &mut Link, ticket: String) -> Down {
+    fn login(client: &mut Link, world: &Receiver<Event>, ticket: String) -> Down {
         let build = net::build();
         client.send(&Up::Login { ticket, build });
+        if let Ok(Event::Lobby { out, .. }) = world.recv_timeout(LOGIN_WAIT) {
+            let (heroes, slots) = (vec![None; 3], 3);
+            let out = out.upgrade().unwrap();
+            out.tell(&Down::Roster { heroes, slots });
+            out.flush();
+        }
         client.recv().unwrap()
     }
 
@@ -623,7 +625,7 @@ mod tests {
         let ticket = kept.ticket();
         let (client, world) = handshake(&kept.file(), &ticket);
         let mut client = client.unwrap();
-        let Down::Roster { heroes, slots } = login(&mut client, ticket.clone()) else {
+        let Down::Roster { heroes, slots } = login(&mut client, &world, ticket.clone()) else {
             panic!("no roster");
         };
         assert_eq!((heroes.iter().flatten().count(), slots), (0, 3));
@@ -706,9 +708,9 @@ mod tests {
         client.send(&old);
         let answer = client.recv().unwrap();
         assert_eq!(refused(answer), "game_outdated");
-        let (client, _world) = handshake(&kept.file(), &ticket);
+        let (client, world) = handshake(&kept.file(), &ticket);
         assert!(matches!(
-            login(&mut client.unwrap(), ticket),
+            login(&mut client.unwrap(), &world, ticket),
             Down::Roster { .. }
         ));
 
@@ -722,8 +724,11 @@ mod tests {
         let c = store::connect(&kept.file()).unwrap();
         store::set_role(&c, "a@example.org", net::Role::Banned).unwrap();
         let ticket = kept.ticket();
-        let (client, _world) = handshake(&kept.file(), &ticket);
-        assert_eq!(refused(login(&mut client.unwrap(), ticket)), "banned");
+        let (client, world) = handshake(&kept.file(), &ticket);
+        assert_eq!(
+            refused(login(&mut client.unwrap(), &world, ticket)),
+            "banned"
+        );
     }
 
     #[test]

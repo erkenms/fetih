@@ -177,6 +177,14 @@ impl Inbox {
         }
     }
 
+    /// Waits for it, as long as the server may take.
+    pub fn recv(&mut self) -> Result<net::Down, TryRecvError> {
+        let _ = self.reader.get_mut().set_read_timeout(Some(PATIENCE));
+        let said = self.try_recv();
+        let _ = self.reader.get_mut().set_read_timeout(Some(Duration::ZERO));
+        said
+    }
+
     pub fn try_recv(&mut self) -> Result<net::Down, TryRecvError> {
         loop {
             let left = &self.heard[self.given..];

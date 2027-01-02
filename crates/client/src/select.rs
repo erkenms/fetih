@@ -914,20 +914,29 @@ impl Select {
         Outcome::Leave(self.hero(self.chosen).unwrap().name.clone(), leaves)
     }
 
-    /// The heroes as the server has them, one of them `asked` to be deleted or to stay.
-    pub fn renew(&mut self, mut heroes: Vec<Option<net::Brief>>, asked: &str) {
-        self.menu = None;
+    /// The heroes as the server has them now.
+    pub fn renew(&mut self, mut heroes: Vec<Option<net::Brief>>) {
         heroes.resize(self.slots, None);
+        let is = |h: Option<&net::Brief>| h.map(|h| (h.name.clone(), h.online, h.leaves));
+        let chosen = heroes.get(self.chosen).and_then(Option::as_ref);
+        // What the menu or the question is about is no more so.
+        if is(self.hero(self.chosen)) != is(chosen) {
+            (self.menu, self.question, self.answer) = (None, None, None);
+        }
+        let gone = (self.heroes.iter().flatten())
+            .any(|old| heroes.iter().flatten().all(|h| h.name != old.name));
         for (i, hero) in heroes.iter().enumerate() {
-            let name = |h: &net::Brief| h.name.clone();
-            if self.hero(i).map(name) != hero.as_ref().map(name) {
-                let look = hero.as_ref().map(|h| h.look);
+            let (old, look) = (self.hero(i), hero.as_ref().map(|h| h.look));
+            let moved = old.map(|h| &h.name) != hero.as_ref().map(|h| &h.name);
+            if moved || old.map(|h| h.look) != look {
                 self.models[i] = look.and_then(|look| crate::online::model(&self.db, look));
+            }
+            if moved {
                 self.hops[i] = None;
             }
         }
         self.heroes = heroes;
-        if self.heroes.iter().flatten().all(|h| h.name != asked) {
+        if gone {
             self.panel.refused("select_deleted");
         }
     }

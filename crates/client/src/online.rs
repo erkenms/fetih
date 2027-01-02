@@ -52,8 +52,18 @@ const SILENT: Duration = Duration::from_secs(15);
 #[cfg(not(target_arch = "wasm32"))]
 type Inbox = Receiver<Down>;
 
+/// Where the client speaks to the server; the connection closes with it.
+struct Line(net::link::Writer<TcpStream>);
+
+impl Drop for Line {
+    fn drop(&mut self) {
+        // The reader thread holds a clone of the socket.
+        let _ = self.0.get_ref().shutdown(std::net::Shutdown::Both);
+    }
+}
+
 pub struct Online {
-    stream: net::link::Writer<TcpStream>,
+    line: Line,
     inbox: Inbox,
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
@@ -82,13 +92,6 @@ pub struct Online {
     heard: Instant,
     /// The last round trip in ms.
     pub ping: Option<u32>,
-}
-
-impl Drop for Online {
-    fn drop(&mut self) {
-        // The reader thread holds a clone of the socket.
-        let _ = self.stream.get_ref().shutdown(std::net::Shutdown::Both);
-    }
 }
 
 /// What the server last heard of the hero.
@@ -359,10 +362,12 @@ pub type Entered = (Online, net::Hero, u64);
 
 /// A logged-in connection that has yet to choose or make a hero.
 pub struct Lobby {
-    stream: net::link::Writer<TcpStream>,
-    reader: net::link::Reader<TcpStream>,
+    line: Line,
+    inbox: Inbox,
     pub heroes: Vec<Option<net::Brief>>,
     pub slots: u32,
+    /// The server said anew how the heroes are.
+    renewed: bool,
 }
 
 impl Lobby {
@@ -405,35 +410,43 @@ impl Lobby {
     pub fn swap(&mut self, a: usize, b: usize) -> Result<()> {
         self.heroes.swap(a, b);
         Ok(net::send(
-            &mut self.stream,
+            &mut self.line.0,
             &Up::SwapPlatforms(a as u8, b as u8),
         )?)
     }
 
-    /// The hero is to be deleted, or stays after all; then the heroes are as the server says.
+    /// The hero is to be deleted, or stays after all.
     pub fn leave(&mut self, name: &str, leaves: bool) -> Result<()> {
         let name = name.into();
-        net::send(&mut self.stream, &Up::Leave { name, leaves })?;
-        self.reader.get_mut().set_read_timeout(Some(SILENT))?;
-        let reply = net::recv(&mut self.reader)?;
-        self.reader.get_mut().set_read_timeout(None)?;
-        match reply {
-            Down::Roster { heroes, .. } => self.heroes = heroes,
-            other => bail!("server said {other:?} to Leave"),
+        Ok(net::send(&mut self.line.0, &Up::Leave { name, leaves })?)
+    }
+
+    /// The heroes, if the server said anew how they are; an error once it's gone.
+    pub fn news(&mut self) -> Result<Option<Vec<Option<net::Brief>>>> {
+        loop {
+            match self.inbox.try_recv() {
+                Ok(Down::Roster { heroes, .. }) => (self.heroes, self.renewed) = (heroes, true),
+                Ok(other) => bail!("server said {other:?} before a hero was chosen"),
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => bail!("closed"),
+            }
         }
-        Ok(())
+        Ok(std::mem::take(&mut self.renewed).then(|| self.heroes.clone()))
     }
 
     fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {
-        net::send(&mut self.stream, &msg)?;
-        Ok(match net::recv(&mut self.reader)? {
-            Down::Welcome { id, hero, now_ms } => {
-                let online = Online::welcomed(self.stream, self.reader, id, &hero);
-                Ok((online, *hero, now_ms))
+        net::send(&mut self.line.0, &msg)?;
+        loop {
+            match self.inbox.recv()? {
+                Down::Welcome { id, hero, now_ms } => {
+                    let online = Online::welcomed(self.line, self.inbox, id, &hero);
+                    return Ok(Ok((online, *hero, now_ms)));
+                }
+                Down::Refused(why) => return Ok(Err((self, why))),
+                Down::Roster { heroes, .. } => (self.heroes, self.renewed) = (heroes, true),
+                other => bail!("server said {other:?} to {msg:?}"),
             }
-            Down::Refused(why) => Err((self, why)),
-            other => bail!("server said {other:?} to {msg:?}"),
-        })
+        }
     }
 }
 
@@ -609,34 +622,29 @@ impl Online {
         raw.set_read_timeout(None)?;
         Ok(match reply {
             Down::Roster { heroes, slots } => Lobby {
-                stream,
-                reader,
+                line: Line(stream),
+                #[cfg(target_arch = "wasm32")]
+                inbox: Inbox::new(reader),
+                #[cfg(not(target_arch = "wasm32"))]
+                inbox: heard(reader),
                 heroes,
                 slots,
+                renewed: false,
             },
             Down::Refused(why) => bail!("{why}"),
             other => bail!("{addr} said {other:?} before the roster"),
         })
     }
 
-    fn welcomed(
-        stream: net::link::Writer<TcpStream>,
-        reader: net::link::Reader<TcpStream>,
-        id: u32,
-        hero: &net::Hero,
-    ) -> Self {
+    fn welcomed(line: Line, inbox: Inbox, id: u32, hero: &net::Hero) -> Self {
         #[cfg(target_arch = "wasm32")]
-        stream.get_ref().keep();
-        #[cfg(target_arch = "wasm32")]
-        let inbox = Inbox::new(reader);
-        #[cfg(not(target_arch = "wasm32"))]
-        let inbox = heard(reader);
+        line.0.get_ref().keep();
         let sent = Sent {
             at: IVec2::from_array(hero.cell).as_vec2(),
             ..Sent::default()
         };
         Self {
-            stream,
+            line,
             inbox,
             id,
             role: hero.role,
@@ -661,7 +669,7 @@ impl Online {
 
     fn send(&mut self, msg: Up) {
         // A broken connection shows as the reader's end.
-        let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
+        let _ = net::send(&mut self.line.0, &msg).and_then(|()| self.line.0.flush());
     }
 
     /// A skill put the hero on `at`, as the server knows.

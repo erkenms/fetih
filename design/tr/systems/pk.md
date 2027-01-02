@@ -46,7 +46,7 @@ Kaybedilen, düştüğü yerde kalır: 20 saniye yalnızca öldürene, sonra her
 - Muhafızlar yalnızca mavi isimleri kovalar. Kaçıp mavisi biten, kırmızı ya da siyah olsa da geçebilir.
 - Yalnızca yere serdiklerinin başında konuşurlar.
 - İkiz Şehir ve bazı yerler barış bölgesidir: orada kimseye zarar verilemez. Arena ve kodes puan saymaz.
-- **Fişi çekmek kimseyi kurtarmaz:** karakter, ismi mavi kaldıkça ve başka bir oyuncuyla ya da muhafızla darbeleştikten sonra 10 saniye dünyada kalır.
+- **Fişi çekmek kimseyi kurtarmaz:** karakter, ismi mavi kaldıkça ve başka bir oyuncuyla ya da muhafızla darbeleştikten sonra 10 saniye dünyada kalır. Bu sırada, başka bir bilgisayardan bile olsa, geri dönen aynı karakteri bulur: aynı yerde, aynı canla, ismi hâlâ mavi.
 
 ## Hedef
 

@@ -1067,7 +1067,7 @@ pub enum Up {
     /// empty.
     SwapPlatforms(u8, u8),
     /// After `Down::Roster`: a hero not in the world is to be deleted in `LEAVE_DAYS`, or stays
-    /// after all. Answered by the roster as it is now.
+    /// after all.
     Leave {
         name: String,
         leaves: bool,
@@ -1375,7 +1375,8 @@ pub enum Down {
     },
     /// Why not, by its key in `text.toml`.
     Refused(String),
-    /// The account's heroes on their platforms, from the left, and how many it may have.
+    /// The account's heroes on their platforms, from the left, and how many it may have: once
+    /// logged in, and whenever that changes until a hero is chosen.
     Roster {
         heroes: Vec<Option<Brief>>,
         slots: u32,

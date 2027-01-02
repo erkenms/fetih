@@ -9377,9 +9377,7 @@ impl Front {
         self.select = Some(Box::new(select));
         self.show_music();
         if why == "lost_server" {
-            let again = self.login().map(|_| "reconnecting");
-            self.sign_out(again.unwrap_or("cant_connect"));
-            self.reconnect();
+            self.lost();
             return Ok(());
         }
         self.resume(0.);
@@ -9387,6 +9385,13 @@ impl Front {
             self.select().panel.refused(why);
         }
         Ok(())
+    }
+
+    /// The server went: the first screen waits for it.
+    fn lost(&mut self) {
+        let again = self.login().map(|_| "reconnecting");
+        self.sign_out(again.unwrap_or("cant_connect"));
+        self.reconnect();
     }
 
     fn login(&self) -> Option<String> {
@@ -9540,6 +9545,7 @@ impl Front {
             self.decide(decided, now)?;
         }
         self.reconnected(now);
+        self.hear_lobby();
         let came = self.browser.as_mut().and_then(|(_, task)| task.done());
         if let Some(came) = came {
             (self.browser, self.called) = (None, true);
@@ -9552,6 +9558,22 @@ impl Front {
             }
         }
         self.entered(now)
+    }
+
+    /// The heroes change as they come and go in another client; one held stays in the hand.
+    fn hear_lobby(&mut self) {
+        let held = self.select.as_ref().is_none_or(|s| s.holds());
+        let Some(lobby) = self.lobby.as_mut().filter(|_| !held) else {
+            return;
+        };
+        match lobby.news() {
+            Ok(Some(heroes)) => self.select().renew(heroes),
+            Ok(None) => {}
+            Err(e) => {
+                fault::tell("lost_server", format!("choosing a hero: {e:#}"));
+                self.lost();
+            }
+        }
     }
 
     fn mouse_move(&mut self, p: Vec2, now: f64) {
@@ -9702,12 +9724,8 @@ impl Front {
                 let Some(lobby) = &mut self.lobby else {
                     return Ok(());
                 };
-                match lobby.leave(&name, leaves) {
-                    Ok(()) => {
-                        let heroes = lobby.heroes.clone();
-                        self.select().renew(heroes, &name);
-                    }
-                    Err(e) => self.dropped(&e, now),
+                if let Err(e) = lobby.leave(&name, leaves) {
+                    self.dropped(&e, now);
                 }
             }
             Create(create::Outcome::Make {
