@@ -130,34 +130,6 @@ impl Nobility {
 }
 
 impl Ui {
-    /// Draws the nobility badge to the left of the player's name (`CPlayer::ShowInfo`), and
-    /// says how much room it took.
-    pub fn noble_badge(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        name: &str,
-        (i, woman): (usize, bool),
-        top: Vec2,
-        px: f32,
-        dpi: f32,
-    ) -> f32 {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        if i > 0 {
-            let (side, gap) = (24. * px / crate::text::PX, 4. * px / crate::text::PX);
-            let snap = |v: f32| pen.snap(v);
-            let half_w = snap(self.role_name_width(name, px) / 2.0);
-            let at = Vec2::new(
-                top.x - half_w - snap(side + gap),
-                top.y - snap((side - px) / 2.0),
-            );
-            badge(pen, at, side, i, woman);
-            side + gap
-        } else {
-            0.
-        }
-    }
-
     pub(super) fn noble_click(&mut self, key: &str) {
         let n = &mut self.nobility;
         match key {

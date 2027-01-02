@@ -485,10 +485,36 @@ impl Monster {
         self.key.starts_with(tower::KEY)
     }
 
+    pub fn might(&self) -> Might {
+        if self.boss {
+            return Might::Boss(match self.life {
+                0..10_000 => 0,
+                10_000..20_000 => 1,
+                _ => 2,
+            });
+        }
+        let strong = self.life as f32 >= 2.0 * tower::plain(self.level).0;
+        if strong && !self.guard && !self.passive {
+            Might::Leader
+        } else {
+            Might::Common
+        }
+    }
+
     /// Bosses, guards, thieves and practice targets never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
         self.boss || self.guard || self.passive || self.thief
     }
+}
+
+/// How grand a monster's life bar is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Might {
+    Common,
+    /// An aide or an elite, in a camp or the tower.
+    Leader,
+    /// Of three, by its life.
+    Boss(usize),
 }
 
 pub struct Spawn {

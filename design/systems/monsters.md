@@ -44,6 +44,18 @@ All levels use one curve (`plain` in `crates/data/src/tower.rs`), and `data/mons
 
 Each kind has its own king, up to three levels higher. There are also bosses that always stand in the world.
 
+## Life bars
+
+| | Its bar |
+|---|---|
+| Normal, messenger | A small bar with a dark edge |
+| Aide, elite: twice the HP of a normal one, or more | Longer, with a bronze edge. A line at each 1,000 HP |
+| King, boss below 10,000 HP | A bronze frame with cloud heads, and its HP in numbers |
+| From 10,000 HP | Beast heads bite the ends |
+| From 20,000 HP | Two dragons and a jade |
+
+The bar of an aide, an elite or a boss always shows: it moves up when it would lie on yours. In a crowd, the bar of a normal one can be hidden.
+
 ## How they behave
 
 | | |

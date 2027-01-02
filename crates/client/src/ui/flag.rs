@@ -13,7 +13,7 @@ pub(super) const SIZE: Vec2 = Vec2::new(
     ROWS as f32 * CELL.y + GRID_AT.y + 14.0,
 );
 
-fn draw(pen: &mut Pen, country: &str, at: Vec2, size: Vec2) {
+pub(super) fn draw(pen: &mut Pen, country: &str, at: Vec2, size: Vec2) {
     let path = ["data/interface/style01/national/", country, "pic.dds"].concat();
     if pen.gfx.texture_size(&path).is_some() {
         let uv = [0.0, 0.0, 1.0, FLAG.y / FLAG.x];
@@ -26,28 +26,6 @@ fn name(country: &str) -> &'static str {
 }
 
 impl Ui {
-    /// Draws `country`'s flag left of the hero's name, `left` further out, and says how much room
-    /// it took.
-    pub fn flag_mark(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        text: &str,
-        country: &str,
-        top: Vec2,
-        left: f32,
-        px: f32,
-        dpi: f32,
-    ) -> f32 {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        let half = pen.snap(self.role_name_width(text, px) / 2.0);
-        let size = Vec2::new(pen.snap(FLAG.x * px / PX), pen.snap(FLAG.y * px / PX));
-        let out = pen.snap(left + 4.0 * px / PX) + size.x;
-        let at = Vec2::new(top.x - half - out, top.y - pen.snap((size.y - px) / 2.0));
-        draw(pen, country, at, size);
-        out
-    }
-
     /// The character page's line: the flag, and the button to change it.
     pub(super) fn flag_line(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2, right: f32) {
         let button = Vec2::new(62.0, 20.0);

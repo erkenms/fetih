@@ -1269,9 +1269,11 @@ pub struct Effects {
     /// It prays for Lucky Time, or stands by one who does.
     pub prays: bool,
     pub blessed: bool,
-    /// Percentages of its full life.
+    /// Percentages of its full life, and of its full mana.
     pub life: u8,
     pub shield: u8,
+    pub mana: u8,
+    pub max_life: u32,
 }
 
 impl Effects {
@@ -1296,6 +1298,8 @@ impl Effects {
             blessed: st.luck.near(),
             life: 0,
             shield: 0,
+            mana: 0,
+            max_life: 0,
         }
     }
 }

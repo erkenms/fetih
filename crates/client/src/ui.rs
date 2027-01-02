@@ -46,6 +46,7 @@ mod pm;
 pub mod profile;
 mod quest;
 mod subclass;
+pub mod tag;
 mod tree;
 mod view;
 pub use view::PeerEquipView;
@@ -7561,21 +7562,16 @@ impl Ui {
         self.font.width(text, PX) * px / PX
     }
 
-    /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
+    /// A role's name (`CPlayer::ShowName`), shadowed 1 px down right.
     pub fn role_name(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         text: &str,
         color: [f32; 4],
         shadow: [f32; 4],
-        top: Vec2,
+        at: Vec2,
         px: f32,
-        dpi: f32,
     ) {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        let half = pen.snap(self.role_name_width(text, px) / 2.0);
-        let at = Vec2::new(top.x - half, top.y);
         if color[..3] == BLACK[..3] {
             // A light edge all round, or a dark wall would hide it.
             pen.ringed(&self.font, text, at, px, color, shadow);
@@ -7584,36 +7580,6 @@ impl Ui {
         let drop = Vec2::splat(pen.f.hairline());
         pen.text(&self.font, text, at + drop, px, shadow);
         pen.text(&self.font, text, at, px, color);
-    }
-
-    /// `CPlayer::ShowInfo`: player avatar to the left of the name when hovered (never NPCs),
-    /// `left` further for its nobility, and clear of the bar, whose half width and foot are
-    /// `under`. Returns the width it took.
-    pub fn role_face(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        text: &str,
-        (body, face): (u32, u16),
-        top: Vec2,
-        under: Vec2,
-        left: f32,
-        px: f32,
-        dpi: f32,
-    ) -> f32 {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        let path = profile::face(body, face);
-        if pen.gfx.texture_size(&path).is_none() {
-            return 0.0;
-        }
-        let half = pen.snap(self.role_name_width(text, px) / 2.0);
-        let side = pen.snap(32.0 * px / PX);
-        let gap = pen.snap(4.0 * px / PX);
-        let out = (half + left).max(pen.snap(under.x)) + gap + side;
-        let y = pen.snap((top.y + under.y - side) / 2.0);
-        pen.f
-            .sprite(&path, Vec2::new(top.x - out, y), Vec2::splat(side));
-        out - half - left
     }
 
     /// `C2DMapItem::Show`: each item's name centred on its `top` in quality colour

@@ -44,6 +44,18 @@ Tüm seviyeler için tek bir eğri (`crates/data/src/tower.rs` içinde `plain`);
 
 Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanında dünyada duran bosslar da vardır.
 
+## Can barları
+
+| | Barı |
+|---|---|
+| Sıradan, ulak | Koyu kenarlı küçük bir bar |
+| Yaver, elit: canı sıradanın iki katı ve üstü | Daha uzun, tunç kenarlı. Her 1.000 canda bir çizgi |
+| Kral, canı 10.000'in altındaki boss | Bulut başlı tunç çerçeve, içinde canı rakamla |
+| 10.000 candan itibaren | Uçlarını canavar başları ısırır |
+| 20.000 candan itibaren | İki ejderha ve bir yeşim |
+
+Yaverin, elitin ve bossun barı hep görünür: seninkinin üstüne gelecekse yukarı kayar. Kalabalıkta sıradan bir canavarın barı gizlenebilir.
+
 ## Nasıl davranırlar
 
 | | |

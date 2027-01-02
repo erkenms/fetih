@@ -551,10 +551,16 @@ impl Player {
         if effects.mounted {
             effects.mount_speed = self.worn().mount_speed(&self.hero.subclasses);
         }
-        let max_hp = u64::from(self.stats().max_hp.max(1));
-        let percent = |of: u32| (u64::from(of) * 100).div_ceil(max_hp).min(100) as u8;
-        effects.life = percent(self.hero.hp);
-        effects.shield = percent(self.fight.status.barrier(now).unwrap_or(0));
+        let stats = self.stats();
+        let percent = |of: u32, full: u32| {
+            (u64::from(of) * 100)
+                .div_ceil(u64::from(full.max(1)))
+                .min(100) as u8
+        };
+        effects.life = percent(self.hero.hp, stats.max_hp);
+        effects.shield = percent(self.fight.status.barrier(now).unwrap_or(0), stats.max_hp);
+        effects.mana = percent(self.hero.mp, stats.max_mp);
+        effects.max_life = stats.max_hp;
         effects
     }
 

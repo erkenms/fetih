@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: New life bars
+
+A hero's bar has a line at each 100 HP and a strong one at each 1,000, and its mana below. Everybody sees the mana of others now. Bosses have a bronze frame, in three ranks by their HP. What hangs over a head has one layout that is the same at every zoom: the flag and the name over the bar, the nobility left of them, the flower right.
+
+From the owner, after League of Legends. Before, the bar followed the window's height and the name did not, so they ran into each other.
+
 ## 2027-01-02: A shop for looks
 
 The GarmentMerchant in the market sells every garment and weapon look for 1,000,000 silver each, the arena's 13 too. You choose one, try it on and buy it. The original has 461, but 290 of them look exactly like another: each look is there once.

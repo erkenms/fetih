@@ -174,7 +174,7 @@ pub fn is_room(map: MapId) -> bool {
 
 /// A plain monster's life and least attack in the world at `level`. `monsters.toml` follows the
 /// same curve: what a hero of that level fells in five and a half seconds, quicker at first.
-fn plain(level: u32) -> (f32, f32) {
+pub(crate) fn plain(level: u32) -> (f32, f32) {
     let level = level as f32;
     let early = (level / 40.0).min(1.0);
     let harm = 62.0 + 0.62 * level + 0.0057 * level * level;

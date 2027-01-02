@@ -154,6 +154,19 @@ impl Gifts {
     }
 }
 
+/// A hero's flower mark, beside its name.
+pub(super) fn flower_mark(pen: &mut Pen, mark: net::FlowerMark, at: Vec2, side: f32, now: f64) {
+    // Only the first's glitters, a second a frame.
+    let frame = if mark.tier == 1 {
+        (now / 1000.0) as u64 % 4 + 1
+    } else {
+        1
+    };
+    let kind = art(mark.flower).1;
+    let path = format!("data/interface/flower/{kind}{}{frame}.dds", mark.tier);
+    draw_part(pen, &path, at, Vec2::splat(side), (0.0, 32.0));
+}
+
 impl Ui {
     /// Whether the heart may show: it waits for the end of a fight.
     fn heart_shows(&self) -> bool {
@@ -308,44 +321,6 @@ impl Ui {
                 }
             }
         }
-    }
-
-    /// Draws a hero's flower mark left of its name, `left` further for what is
-    /// between them, and clear of the bar, whose half width and foot are `under`.
-    pub fn flower_mark(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        name: &str,
-        mark: net::FlowerMark,
-        top: Vec2,
-        under: Vec2,
-        left: f32,
-        px: f32,
-        dpi: f32,
-        now: f64,
-    ) {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        let kind = art(mark.flower).1;
-        // Only the first's glitters, a second a frame.
-        let frame = if mark.tier == 1 {
-            (now / 1000.0) as u64 % 4 + 1
-        } else {
-            1
-        };
-        let snap = |v: f32| pen.snap(v);
-        let half_w = snap(self.role_name_width(name, px) / 2.0);
-        let side = snap(32.0 * px / PX);
-        let gap = snap(6.0 * px / PX);
-        let out = (half_w + left).max(snap(under.x)) + gap + side;
-        let at = Vec2::new(top.x - out, snap((top.y + under.y - side) / 2.0));
-        draw_part(
-            pen,
-            &format!("data/interface/flower/{kind}{}{frame}.dds", mark.tier),
-            at,
-            Vec2::splat(side),
-            (0.0, 32.0),
-        );
     }
 
     fn gift_text(&self, pen: &mut Pen, s: &str, at: Vec2, w: f32, ink: Ink) {
