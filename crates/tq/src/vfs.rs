@@ -360,18 +360,24 @@ impl Vfs {
             if let Some(copy) = self.hd(path) {
                 return copy.shrunk();
             }
-        } else if let Some(e) = self.copy(&normalize(path)) {
-            // Only that level is read: the finer ones are most of the copy.
-            let level = Hd::original_level(e.width, e.border, e.original);
-            let finer = (0..level).map(|l| Hd::level_len(e.width, e.height, l));
-            let mut data = vec![0; Hd::level_len(e.width, e.height, level)];
-            let at = e.at + finer.sum::<usize>() as u64;
-            self.blobs[e.file as usize].read_exact_at(&mut data, at)?;
-            let size = |n: u32| (n >> level).max(1);
-            let whole = unpack((size(e.width), size(e.height)), &data);
-            return Some(within(whole, size(e.width), e.border >> level, e.original));
+        } else if let Some(picture) = self.original(path) {
+            return Some(picture);
         }
         crate::tex::decode(&self.read(path)?).ok()
+    }
+
+    /// The level of a picture's copy that is as big as the original. Only that one is read: the
+    /// finer ones are most of the copy.
+    fn original(&self, path: &str) -> Option<crate::tex::Rgba> {
+        let e = self.copy(&normalize(path))?;
+        let level = Hd::original_level(e.width, e.border, e.original);
+        let finer = (0..level).map(|l| Hd::level_len(e.width, e.height, l));
+        let mut data = vec![0; Hd::level_len(e.width, e.height, level)];
+        let at = e.at + finer.sum::<usize>() as u64;
+        self.blobs[e.file as usize].read_exact_at(&mut data, at)?;
+        let size = |n: u32| (n >> level).max(1);
+        let whole = unpack((size(e.width), size(e.height)), &data);
+        Some(within(whole, size(e.width), e.border >> level, e.original))
     }
 
     /// A picture for who needs few of its texels: over the Internet, one much smaller.
