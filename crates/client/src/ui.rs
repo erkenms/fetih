@@ -6812,12 +6812,12 @@ impl Ui {
             ("role_tower", &floor),
         ];
         for (i, (label, value)) in lines.into_iter().enumerate() {
-            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 23.0);
+            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 26.0);
             kit::line(pen, &self.font, at, right, data::text(label), value);
         }
-        self.flag_line(pen, hero, at + Vec2::new(12.0, 14.0 + 8.0 * 23.0), right);
+        self.flag_line(pen, hero, at + Vec2::new(12.0, 14.0 + 8.0 * 26.0), right);
         // Where the attribute points were: the passive tree's.
-        let (box_at, room) = (at + Vec2::new(8.0, 222.0), right - at.x - 4.0);
+        let (box_at, room) = (at + Vec2::new(8.0, 248.0), right - at.x - 4.0);
         pen.inset(box_at, Vec2::new(room, 36.0));
         let left = hero.tree.left(hero.profession.0, hero.level).to_string();
         let (p, right) = (box_at + Vec2::new(10.0, 12.0), box_at.x + room - 10.0);
