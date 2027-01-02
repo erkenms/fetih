@@ -2335,7 +2335,10 @@ impl Model {
                 for p in world.iter().map(corner) {
                     (lo, hi) = (lo.min(p), hi.max(p));
                 }
-                out.hidden = out.views.iter().all(|&view| off_view(view, lo, hi));
+                out.hidden = out
+                    .views
+                    .iter()
+                    .all(|&view| off_view(view, lo, hi, pose.feet.y));
                 out.around = (lo, hi);
             }
             let mut rest = &world[..];
@@ -2427,6 +2430,7 @@ impl Model {
                 out.around = around(&out.vertices[first_vertex..]);
             }
         }
+        out.feet = pose.feet.y;
         (self.marks, self.held_marks) = (marks, held_marks);
         self.bend_legs = bend_legs;
         self.last_rider_lift = pose.ground + rider_lift;

@@ -6414,8 +6414,7 @@ impl Game {
         let reflect = gfx.water_in_view && look.water > 0.0;
         let reflect_role = |f: &mut gfx::Frame, first, feet: Vec2| {
             if reflect && w.has_water_in(feet - Vec2::X * 48.0, feet + Vec2::new(48.0, 250.0)) {
-                // Painted banks have no altitude. Allow one tile of drop to the surface.
-                f.reflect_role(first, feet.y + 32.0);
+                f.reflect_role(first, feet.y + gfx::BANK);
             }
         };
         // Draw occupied booth carpets underneath heroes and NPC flags.
@@ -6724,7 +6723,9 @@ impl Game {
                                 let alpha =
                                     (0.42 * (1.0 - (now - *at_t) / 650.0)).clamp(0.0, 0.42) as f32;
                                 if alpha > 0.01 {
-                                    draw_model_alpha(model, pose, gfx, f, alpha, false);
+                                    let tint = [1.0, 1.0, 1.0, alpha];
+                                    let depth = ready_model(model, pose, gfx, tint, false);
+                                    f.figure(&model.mesh, depth);
                                 }
                             }
                         }

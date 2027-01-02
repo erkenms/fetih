@@ -210,6 +210,8 @@ pub struct RoleMesh {
     pub shadow_bounds: Option<(Vec2, Vec2)>,
     /// A box round all its vertices but the shadow's, also those of no triangle.
     pub around: (Vec2, Vec2),
+    /// How far down the ground it stands on or is over is.
+    pub feet: f32,
     /// The parts of the world that show, seen from where it is to be drawn, if it need not be
     /// built for others.
     pub views: Vec<(Vec2, Vec2)>,
@@ -300,14 +302,14 @@ pub struct MonsterMesh {
 
 pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
-/// Whether what fills the box from `lo` to `hi` is too far off `view` for it, its shadow or its
-/// reflection to show, or for the mouse to be near it.
-pub fn off_view((min, max): (Vec2, Vec2), lo: Vec2, mut hi: Vec2) -> bool {
+/// How far below a role's feet the water that mirrors it may be: painted banks have no altitude.
+pub const BANK: f32 = 32.0;
+
+/// Whether what fills the box from `lo` to `hi` and stands at `feet` is too far off `view` for it,
+/// its shadow or its reflection to show, or for the mouse to be near it.
+pub fn off_view((min, max): (Vec2, Vec2), lo: Vec2, mut hi: Vec2, feet: f32) -> bool {
     const MARGIN: f32 = 160.0;
-    /// How high one may be over the ground that mirrors it.
-    const LIFT: f32 = 400.0;
-    // Water shows it upside down below its feet.
-    hi.y += hi.y - lo.y + LIFT;
+    hi.y = hi.y.max(2.0 * (feet + BANK) - lo.y);
     !((lo - MARGIN).cmple(max).all() && (hi + MARGIN).cmpge(min).all())
 }
 
@@ -421,6 +423,7 @@ impl Frame {
         self.places.clear();
         self.figures.clear();
         self.figure_room = [0; 2];
+        self.view = None;
         self.cut = 0;
         self.reflections.clear();
         self.reused_indices = 0;
@@ -1008,7 +1011,7 @@ impl Frame {
         if let Some((a, b)) = mesh.shadow_bounds {
             (lo, hi) = (lo.min(a), hi.max(b));
         }
-        if !mesh.hidden && !off_view(view, lo + at, hi + at) {
+        if !mesh.hidden && !off_view(view, lo + at, hi + at, mesh.feet + at.y) {
             return false;
         }
         self.cast(mesh, at);
@@ -2426,7 +2429,7 @@ fn room(device: &wgpu::Device, to: &mut wgpu::Buffer, size: usize) {
 }
 
 /// Buffers that the frames' geometry goes through, written by the CPU and read by the GPU in turn.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Belt(Arc<Mutex<Vec<wgpu::Buffer>>>);
 
 impl Belt {
@@ -2445,14 +2448,22 @@ impl Belt {
         })
     }
 
-    /// Takes `buffer` back once the GPU has read it.
-    fn give(&self, buffer: wgpu::Buffer) {
-        let (free, back) = (Arc::clone(&self.0), buffer.clone());
-        buffer.map_async(wgpu::MapMode::Write, .., move |mapped| {
-            if mapped.is_ok() {
-                free.lock().unwrap().push(back);
-            }
-        });
+    /// Takes a frame's buffers back once the GPU has read them, and lets one go if another frame
+    /// like it would leave some over.
+    fn give(&self, lent: Vec<wgpu::Buffer>) {
+        let mut free = self.0.lock().unwrap();
+        if free.len() > lent.len() {
+            free.pop();
+        }
+        drop(free);
+        for buffer in lent {
+            let (free, back) = (Arc::clone(&self.0), buffer.clone());
+            buffer.map_async(wgpu::MapMode::Write, .., move |mapped| {
+                if mapped.is_ok() {
+                    free.lock().unwrap().push(back);
+                }
+            });
+        }
     }
 }
 
@@ -2462,7 +2473,7 @@ struct Writer<'a> {
     device: &'a wgpu::Device,
     queue: &'a wgpu::Queue,
     commands: &'a mut wgpu::CommandEncoder,
-    lent: &'a mut Vec<wgpu::Buffer>,
+    lent: Vec<wgpu::Buffer>,
     /// What is written into now, and how much of it is, and is on its way.
     now: Option<(wgpu::Buffer, wgpu::BufferViewMut, usize, usize)>,
 }
@@ -2471,18 +2482,20 @@ impl Writer<'_> {
     /// Writes `piece` for `to` from its byte `at` on.
     fn piece(&mut self, to: &wgpu::Buffer, at: &mut usize, piece: &[u8]) {
         let size = piece.len();
+        if size == 0 {
+            return;
+        }
         if cfg!(target_arch = "wasm32") {
             // A browser's mapped buffer is copied whole, there and back.
-            if size > 0 {
-                self.queue.write_buffer(to, *at as u64, piece);
-            }
+            self.queue.write_buffer(to, *at as u64, piece);
             *at += size;
             return;
         }
         if (self.now.as_ref())
             .is_none_or(|(buffer, _, used, _)| used + size > buffer.size() as usize)
         {
-            self.end(to, *at);
+            self.send(to, *at);
+            self.end();
             let buffer = self.belt.take(self.device, size as u64);
             let view = buffer.get_mapped_range_mut(..);
             self.now = Some((buffer, view, 0, 0));
@@ -2505,8 +2518,7 @@ impl Writer<'_> {
         }
     }
 
-    fn end(&mut self, to: &wgpu::Buffer, at: usize) {
-        self.send(to, at);
+    fn end(&mut self) {
         if let Some((buffer, view, ..)) = self.now.take() {
             drop(view);
             buffer.unmap();
@@ -3392,24 +3404,31 @@ impl Gfx {
             [to, [filter, radius, mask_scale.x, mask_scale.y]]
         };
         let mut commands = self.device.create_command_encoder(&Default::default());
-        let mut lent = Vec::new();
+        // Takes back what the last frame gave, if the GPU has read it.
+        let _ = self.device.poll(wgpu::PollType::Poll);
+        let belt = self.belt.clone();
+        let (device, queue) = (self.device.clone(), self.queue.clone());
+        let mut writer = Writer {
+            belt: &belt,
+            device: &device,
+            queue: &queue,
+            commands: &mut commands,
+            lent: Vec::new(),
+            now: None,
+        };
         for (n, (camera, frame)) in layers.iter().enumerate() {
             self.places_scratch.clear();
             self.places_scratch.push(Place::STILL);
             self.places_scratch.extend_from_slice(&frame.places);
             let places = std::mem::take(&mut self.places_scratch);
-            self.upload_layer(
-                &mut commands,
-                &mut lent,
-                n,
-                frame,
-                bytemuck::cast_slice(&places),
-            );
+            self.upload_layer(&mut writer, n, frame, bytemuck::cast_slice(&places));
             self.places_scratch = places;
             let cam = camera_uniform(camera.origin, camera.scale);
             let to = &self.layers[n].eye.camera;
             self.queue.write_buffer(to, 0, bytemuck::cast_slice(&cam));
         }
+        writer.end();
+        let lent = writer.lent;
 
         let mut front = self.front;
         if front.is_none_or(|(gust, [gathered, passed])| match gust {
@@ -3697,21 +3716,11 @@ impl Gfx {
         }
         self.queue.submit([commands.finish()]);
         self.targets = Some(targets);
-        for buffer in lent {
-            self.belt.give(buffer);
-        }
+        self.belt.give(lent);
     }
 
-    /// Puts frame `n`'s vertices, indices and places where the GPU reads them, through buffers
-    /// it adds to `lent`.
-    fn upload_layer(
-        &mut self,
-        commands: &mut wgpu::CommandEncoder,
-        lent: &mut Vec<wgpu::Buffer>,
-        n: usize,
-        frame: &Frame,
-        places: &[u8],
-    ) {
+    /// Puts frame `n`'s vertices, indices and places where the GPU reads them.
+    fn upload_layer(&mut self, writer: &mut Writer, n: usize, frame: &Frame, places: &[u8]) {
         let (device, queue) = (&self.device, &self.queue);
         let layout = &self.layouts.camera;
         if n == self.layers.len() {
@@ -3733,14 +3742,6 @@ impl Gfx {
         let indices = (frame.indices.len() + frame.figure_room[1] as usize) * size_of::<u32>();
         room(device, &mut layer.vertices, size);
         room(device, &mut layer.indices, indices);
-        let mut writer = Writer {
-            belt: &self.belt,
-            device,
-            queue,
-            commands,
-            lent,
-            now: None,
-        };
         let figures = || frame.figures.iter();
         let mut at = 0;
         for v in std::iter::once(&frame.vertices).chain(figures().map(|(m, _)| &m.vertices)) {
@@ -3760,7 +3761,7 @@ impl Gfx {
             moved.extend(i.iter().map(|i| i + base));
             writer.piece(&layer.indices, &mut at, bytemuck::cast_slice(&moved));
         }
-        writer.end(&layer.indices, at);
+        writer.send(&layer.indices, at);
     }
 
     fn new_prepared(&self, targets: &Targets, step: u32) -> Prepared {
