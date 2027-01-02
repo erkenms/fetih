@@ -3398,6 +3398,7 @@ dependencies = [
  "net",
  "password-hash",
  "postcard",
+ "rules",
  "rusqlite",
  "serde_json",
  "sha2",

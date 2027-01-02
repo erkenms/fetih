@@ -13,6 +13,7 @@ use glam::{IVec2, Vec2};
 pub(crate) use quest::promotion_ready;
 use rules::gear::is_arrow;
 pub use rules::gear::{Gear, Inventory, Spot, Stack};
+use rules::looks;
 use tq::Vfs;
 use winit::keyboard::KeyCode;
 use winit::window::UserAttentionType;
@@ -138,15 +139,14 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Head, [129.0, 16.0, 2.0, 2.0]),
     (Gear::Left, [9.0, 100.0, 2.0, 4.0]),
     (Gear::Right, [129.0, 100.0, 2.0, 4.0]),
-    (Gear::LeftAccessory, [26.0, 254.0, 1.0, 1.0]),
-    (Gear::RightAccessory, [146.0, 254.0, 1.0, 1.0]),
     (Gear::Boots, [9.0, 303.0, 2.0, 2.0]),
     (Gear::Body, [129.0, 303.0, 2.0, 3.0]),
     (Gear::Steed, [9.0, 387.0, 1.0, 1.0]),
     (Gear::Crop, [44.0, 387.0, 1.0, 1.0]),
-    (Gear::Garment, [79.0, 352.0, 1.0, 1.0]),
-    (Gear::MountArmor, [79.0, 387.0, 1.0, 1.0]),
 ];
+
+/// The button of the wardrobe, on the equipment page.
+const CLOSET: Vec2 = Vec2::new(91.0, 412.0);
 
 /// A floor of the tower, as the player reads it.
 fn floor_name(floor: u32) -> String {
@@ -1563,7 +1563,9 @@ pub enum ItemAct {
 }
 
 pub enum ShopAct {
-    Buy { npc: u32, item: u32, lent: bool },
+    Buy { npc: u32, item: u32 },
+    Look { item: u32, lent: bool },
+    Wear(looks::Part, Option<u32>),
     Sell { npc: u32, slot: usize },
 }
 
@@ -1601,8 +1603,8 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
-        Some(_) if rules::gear::is_look(id) => "shop_looks",
         _ => match item {
+            _ if rules::gear::is_look(id) => "shop_looks",
             Some(i) if i.teleport.is_some() => "shop_scroll",
             Some(i) if !i.firework.is_empty() => "shop_fireworks",
             _ if rules::hero::Look::dye_color(id).is_some() => "shop_dyes",
@@ -1628,6 +1630,9 @@ struct ShopUi {
     mall: bool,
     chosen: Option<u32>,
     trying: Option<u32>,
+    /// Whether it is the wardrobe, and the looks there.
+    closet: bool,
+    owned: Vec<u32>,
     /// To have what is chosen for some days, rather than for good.
     lent: bool,
     /// Its visitor's.
@@ -1676,6 +1681,8 @@ impl ShopUi {
             mall,
             chosen: None,
             trying: None,
+            closet: false,
+            owned: Vec::new(),
             lent: false,
             body,
         };
@@ -1689,7 +1696,7 @@ impl ShopUi {
         self.wheel = 0.0;
         self.chosen = None;
         if self.mall {
-            self.pages = mall::pages(&self.items, tab, self.body);
+            self.pages = mall::pages(&self.items, tab, self.body, &self.owned);
             let first = self.pages.first().and_then(|page| page.first());
             self.chosen = first.map(|&(_, idx)| self.items[idx]);
             self.lent = false;
@@ -2572,6 +2579,8 @@ pub struct Ui {
     /// The shop, bank, booth or trade opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
+    /// The looks of the hero's account.
+    pub wardrobe: looks::Wardrobe,
     /// Something waits for the player, who may be in another program.
     pub calls: Option<UserAttentionType>,
     /// What the last frame drew, bottom first; each is one window or part of the screen.
@@ -2917,6 +2926,7 @@ impl Ui {
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
+            wardrobe: looks::Wardrobe::default(),
             calls: None,
             layers: Vec::new(),
             stack: Vec::new(),
@@ -3157,23 +3167,6 @@ impl Ui {
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
         self.swap_as((hero.profession, hero.level, hero.body), from, to)
-    }
-
-    /// Asks before a lent look is first worn, if it can be: its time begins then.
-    fn ask_begin(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
-        let (Spot::Bag(slot), Spot::Worn(_) | Spot::Alt(_)) = (from, to) else {
-            return false;
-        };
-        let waits = |s: &Stack| matches!(s.lease, Some(rules::looks::Lease::Days(_)));
-        let Some(stack) = self.inv.bag[slot].filter(waits) else {
-            return false;
-        };
-        let fits = { self.inv }.swap(hero.profession, hero.level, hero.body, from, to);
-        if fits && !self.spot_reserved(from) {
-            self.dyeing = Some((slot, stack));
-            return true;
-        }
-        false
     }
 
     fn swap_as(&mut self, who: (Profession, u32, u32), from: Spot, to: Spot) -> bool {
@@ -5822,7 +5815,7 @@ impl Ui {
 
     fn affords(&self, item: u32) -> bool {
         if let Some(shop) = self.shop.as_ref().filter(|s| s.mall) {
-            let price = (data::get().item(item)).and_then(|i| rules::looks::cost(i, shop.lent));
+            let price = (data::get().item(item)).and_then(|i| looks::cost(i, shop.lent));
             return price.is_some_and(|price| self.silver >= price.silver());
         }
         (data::get().item(item)).is_some_and(|i| match self.honor_price(i) {
@@ -5832,13 +5825,14 @@ impl Ui {
     }
 
     /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
-    pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
+    pub fn tried_look(&self, body: u32) -> Option<(looks::Part, u32)> {
         let asked = self.buying.map(|(item, ..)| item);
         let id = asked.or_else(|| match &self.shop {
             Some(shop) if shop.mall => shop.trying,
             _ => self.hovered_goods(),
         })?;
-        (rules::gear::is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
+        let part = looks::Part::of(id)?;
+        rules::gear::cut_for(id, body).then_some((part, id))
     }
 
     /// A dye awaiting confirmation takes precedence over what the mouse passes over.
@@ -6187,7 +6181,8 @@ impl Ui {
             Some((stack_name(*stack), ask))
         } else if let Some((_, stack)) = &self.dyeing {
             let ask = match stack.lease {
-                Some(_) => "ask_begin",
+                Some(_) => "ask_keep_lent",
+                None if rules::gear::is_look(stack.id) => "ask_keep",
                 None => "ask_dye",
             };
             Some((stack_name(*stack), ask))
@@ -6219,7 +6214,7 @@ impl Ui {
             let of = if let Some((_, Stack { lease, .. })) = self.dyeing {
                 lease.map_or(String::new(), mall::lease_left)
             } else if let Some((item, _, lent)) = self.buying.filter(|_| mall) {
-                let price = (data::get().item(item)).and_then(|i| rules::looks::cost(i, lent));
+                let price = (data::get().item(item)).and_then(|i| looks::cost(i, lent));
                 price.map_or(String::new(), |price| data::number(price.silver()))
             } else {
                 let cost = self.buying.and_then(|(item, ..)| data::get().item(item));
@@ -7065,8 +7060,8 @@ impl Ui {
             .collect();
         for id in ids {
             // A garment shows its own icon; only one the client has none for, its model.
-            let iconed =
-                Gear::of(id) == Some(Gear::Garment) && self.icons.len_of(&format!("item{id}")) > 0;
+            let iconed = looks::Part::of(id) == Some(looks::Part::Garment)
+                && self.icons.len_of(&format!("item{id}")) > 0;
             let mesh = (!iconed).then(|| ItemMesh::load(models.0, models.1, id));
             let mesh = mesh.flatten();
             if mesh.is_none()
@@ -7218,6 +7213,11 @@ impl Ui {
                     Self::drop_preview(pen, pos, size, FITS);
                 }
             }
+        }
+        if !alt {
+            let place = (page + CLOSET, Vec2::new(106.0, kit::PILL_H));
+            let word = data::text("wardrobe");
+            self.word_button(pen, "wardrobe", place, word, Look::Up);
         }
         if alt {
             // `CDlgSubWeapon::OnRefreshWindow`: the picture by the set worn.
@@ -7979,7 +7979,7 @@ impl Ui {
             };
             let worth = rules::gear::sale(stack);
             let sellable = matches!(spot, Spot::Bag(_)) && worth > 0 && !stack.bound;
-            let sell = (self.shop.is_some() && sellable)
+            let sell = (self.shop.as_ref().is_some_and(|s| !s.closet) && sellable)
                 .then(|| data::text("tip_sell").replace("%s", &data::number(worth)))
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
@@ -8042,8 +8042,8 @@ impl Ui {
         }
         if let Some(lease) = stack.lease {
             let (key, color) = match lease {
-                rules::looks::Lease::Days(_) => ("tip_lease", kit::BRASS),
-                rules::looks::Lease::Until(_) => ("tip_lease_runs", RED),
+                looks::Lease::Days(_) => ("tip_lease", kit::BRASS),
+                looks::Lease::Until(_) => ("tip_lease_runs", RED),
             };
             lines.push((says(key, &mall::lease_left(lease)), color, 0));
         }
@@ -8482,9 +8482,6 @@ impl Ui {
                 .zip(self.inv.get(from))
                 .and_then(|(i, stack)| self.gear_drop_cell(i, stack.id));
             let moved = from != to;
-            if self.ask_begin(hero, from, to) {
-                return Hit::Handled;
-            }
             if moved && !self.swap(hero, from, to) {
                 if let Some(line) = self.hands_refusal(hero, from, to) {
                     self.refuse(line);
@@ -8514,6 +8511,12 @@ impl Ui {
     }
 
     fn sell(&mut self, slot: usize, npc: u32) {
+        if self.shop.as_ref().is_some_and(|s| s.closet) {
+            if self.inv.bag[slot].is_some_and(|s| rules::gear::is_look(s.id)) {
+                self.keep_look(slot);
+            }
+            return;
+        }
         if self.losing.is_some() {
             return;
         }
@@ -8625,11 +8628,7 @@ impl Ui {
             Some(item) if rules::gear::is_look(item) && self.affords(item) => {
                 self.buying = Some((item, npc, false));
             }
-            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy {
-                npc,
-                item,
-                lent: false,
-            })),
+            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy { npc, item })),
         }
         item.is_some()
     }
@@ -8645,6 +8644,10 @@ impl Ui {
             self.picking_view = false;
             self.picking_team = None;
             self.gifts.picking = Some(Some(id));
+            return Some(Hit::Click);
+        }
+        if rules::gear::is_look(id) {
+            self.keep_look(slot);
             return Some(Hit::Click);
         }
         if rules::hero::Look::dye_color(id).is_some() {
@@ -8716,7 +8719,6 @@ impl Ui {
         let alt = self.sheet == Some(Page::Alternate);
         let to = self.inv.use_spot(hero.profession, spot, alt);
         match to {
-            Some(to) if self.ask_begin(hero, spot, to) => Hit::Click,
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
                 self.sounds.push("sound/error.wav");
@@ -8898,19 +8900,15 @@ impl Ui {
                     }
                 } else if let Some((slot, stack)) = self.dyeing.take() {
                     let from = Spot::Bag(slot);
-                    if !yes || self.inv.bag[slot] != Some(stack) {
-                    } else if stack.lease.is_some() {
-                        let to = self.inv.use_spot(self.wearer.0, from, false);
-                        if to.is_some_and(|to| self.swap_as(self.wearer, from, to)) {
-                            return Hit::Gear;
-                        }
-                    } else {
-                        self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
+                    if yes && self.inv.bag[slot] == Some(stack) {
+                        self.item_acts.push(ItemAct::Use(from));
                     }
                 } else if let Some((item, npc, lent)) = self.buying.take() {
-                    if yes {
-                        self.shop_acts.push(ShopAct::Buy { npc, item, lent });
-                    }
+                    let mall = self.shop.as_ref().is_some_and(|s| s.mall);
+                    self.shop_acts.extend(yes.then_some(match mall {
+                        true => ShopAct::Look { item, lent },
+                        false => ShopAct::Buy { npc, item },
+                    }));
                 } else if !self.marry_requests.is_empty() {
                     let (id, _) = self.marry_requests.remove(0);
                     self.marry_acts.push((id, yes));
@@ -8954,6 +8952,7 @@ impl Ui {
                 return Hit::Gesture(n);
             }
             "367-2476" => self.action_panel = Some(ActionPanel::Emoticons),
+            "wardrobe" => self.toggle_wardrobe(),
             "131-1504" => self.sheet = Some(Page::Role),
             "131-3009" => self.toggle_subclass(),
             "130-1009" => self.quest = !self.quest,

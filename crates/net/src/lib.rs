@@ -32,8 +32,11 @@ pub struct Character {
     pub worn: Vec<Option<Stack>>,
     pub alt: Vec<Option<Stack>>,
     pub alt_on: bool,
+    #[serde(default)]
+    pub outfit: Outfit,
 }
 pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
+pub use rules::looks::{Outfit, Part, Wardrobe};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
 /// In the tower one tries again soon.
@@ -450,6 +453,9 @@ pub struct Hero {
     pub alt_pos: Vec<[u8; 2]>,
     /// Whether it wears the alternate set.
     pub alt_on: bool,
+    /// Its account's, shared by all its heroes.
+    pub wardrobe: Wardrobe,
+    pub outfit: Outfit,
     /// The skills it knows, by magic type, at their levels; none for a hero yet to play.
     pub skills: Vec<(u32, usize)>,
     pub subclasses: Subclasses,
@@ -1217,12 +1223,18 @@ pub enum Up {
         from: u32,
         accept: bool,
     },
-    /// Buy one stack of `item` from shop NPC `npc`; a look may be `lent`.
+    /// Buy one stack of `item` from shop NPC `npc`.
     ShopBuy {
         npc: u32,
         item: u32,
+    },
+    /// Buy a look from wherever the hero is, for good or `lent`.
+    LookBuy {
+        item: u32,
         lent: bool,
     },
+    /// What of the wardrobe the hero wears there.
+    Wear(Part, Option<u32>),
     /// Sell bag slot `slot` to shop NPC `npc`.
     ShopSell {
         npc: u32,
@@ -1347,6 +1359,7 @@ pub struct PeerEquip {
     pub floor: u32,
     pub worn: Vec<Option<Stack>>,
     pub worn_pos: Vec<[u8; 2]>,
+    pub outfit: Outfit,
 }
 
 /// Another hero's details for a private message window (`MsgName` action 26).
@@ -1624,6 +1637,8 @@ pub enum Down {
     GroundGone(u32),
     Dropped(u32),
     PickedUp,
+    /// The account's looks, and those the hero wears.
+    Wardrobe(Wardrobe, Outfit),
     Inventory {
         bag: Vec<Option<Stack>>,
         worn: Vec<Option<Stack>>,

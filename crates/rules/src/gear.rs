@@ -3,44 +3,44 @@
 use serde::{Deserialize, Serialize};
 
 use crate::hero::{Look, Profession};
-use crate::looks::Lease;
+use crate::looks::{Lease, Outfit, Part};
 
 /// The bag is a grid of cells, `BAG_COLUMNS` wide; an item takes the cells of its `size` from
 /// the cell its stack is kept at, its top left.
 pub const BAG_COLUMNS: usize = 6;
 pub const BAG_ROWS: usize = 12;
 pub const BAG_SLOTS: usize = BAG_COLUMNS * BAG_ROWS;
-pub const WORN_SLOTS: usize = 13;
+pub const WORN_SLOTS: usize = 9;
 
 /// Arrows, by item number.
 pub fn is_arrow(id: u32) -> bool {
     id / 10_000 == 105
 }
 
-/// What shows for weapon `weapon` under `accessory`: the accessory if it dresses that kind
-/// (two-handed, one-handed, bow, shield), else the weapon.
-pub fn dressed(accessory: Option<u32>, weapon: u32) -> u32 {
-    let fits = |a: u32| match a / 1000 {
-        350 => (510..=599).contains(&(weapon / 1000)),
-        360 => matches!(weapon / 1000, 400..=499 | 601..=699),
-        370 => is_bow(weapon),
-        380 => weapon / 1000 == SHIELD,
-        _ => false,
+/// What shows for `weapon` with `looks` chosen.
+pub fn dressed(looks: &Outfit, weapon: u32) -> u32 {
+    let part = match weapon / 1000 {
+        510..=599 => Part::TwoHanded,
+        400..=499 | 601..=699 => Part::OneHanded,
+        500 => Part::Bow,
+        SHIELD => Part::Shield,
+        _ => return weapon,
     };
-    accessory.filter(|&a| fits(a)).unwrap_or(weapon)
+    looks[part as usize].unwrap_or(weapon)
 }
 
-/// Where and on which plain weapon `accessory` shows, if `inv` holds none of its kind.
-pub fn weapon_under(accessory: u32, inv: &Inventory) -> Option<(Gear, u32)> {
-    let (hand, weapon) = match accessory / 1000 {
-        350 => (Gear::Right, "wood_glaive"),
-        360 => (Gear::Right, "steel_blade"),
-        370 => (Gear::Right, "bamboo_bow"),
-        380 => (Gear::Left, "soft_shield"),
-        _ => return None,
+/// Where and on which plain weapon the look for `part` shows, if `inv` holds none of its kind.
+pub fn weapon_under(part: Part, inv: &Inventory) -> Option<(Gear, u32)> {
+    let (hand, weapon) = match part {
+        Part::TwoHanded => (Gear::Right, "wood_glaive"),
+        Part::OneHanded => (Gear::Right, "steel_blade"),
+        Part::Bow => (Gear::Right, "bamboo_bow"),
+        Part::Shield => (Gear::Left, "soft_shield"),
+        Part::Garment | Part::Mount => return None,
     };
-    let held = inv.in_hand(hand);
-    let shown = held.is_some_and(|held| dressed(Some(accessory), held) != held);
+    let mut looks = Outfit::default();
+    looks[part as usize] = Some(0);
+    let shown = inv.in_hand(hand).is_some_and(|w| dressed(&looks, w) == 0);
     (!shown).then(|| (hand, data::get().items[weapon]))
 }
 
@@ -234,14 +234,8 @@ pub enum Gear {
     Left,
     Body,
     Boots,
-    RightAccessory,
-    LeftAccessory,
     Steed,
     Crop,
-    /// Worn over the armor, for its look only.
-    Garment,
-    /// What the steed looks like under its rider.
-    MountArmor,
 }
 
 /// What the alternate set has places for (`CDlgSubWeapon`).
@@ -264,12 +258,8 @@ impl Gear {
         Gear::Left,
         Gear::Body,
         Gear::Boots,
-        Gear::RightAccessory,
-        Gear::LeftAccessory,
         Gear::Steed,
         Gear::Crop,
-        Gear::Garment,
-        Gear::MountArmor,
     ];
 
     /// Where an item goes, by the thousands of its id.
@@ -280,14 +270,9 @@ impl Gear {
             150..=152 => Gear::Ring,
             130..=139 => Gear::Body,
             160 => Gear::Boots,
-            200 => Gear::MountArmor,
             203 => Gear::Crop,
-            // 899 is our own: the Performer's suit.
-            181..=194 | 899 => Gear::Garment,
             300 => Gear::Steed,
             900 | 1050..=1059 => Gear::Left,
-            350..=370 => Gear::RightAccessory,
-            380 => Gear::LeftAccessory,
             400..=699 => Gear::Right,
             _ => return None,
         })
@@ -412,10 +397,7 @@ impl Stack {
 
 /// Whether an item changes only how its hero looks.
 pub fn is_look(id: u32) -> bool {
-    matches!(
-        Gear::of(id),
-        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory | Gear::MountArmor)
-    )
+    Part::of(id).is_some()
 }
 
 /// Added to the blessing of a bound stack as it is sent and stored.
@@ -491,6 +473,8 @@ pub struct Inventory {
     pub epic: Option<u32>,
     /// The daggers thrown out of the right and the left hand, not yet taken up.
     pub away: [bool; 2],
+    /// The looks its hero chose from the wardrobe.
+    pub looks: Outfit,
 }
 
 impl Default for Inventory {
@@ -503,6 +487,7 @@ impl Default for Inventory {
             perseveres: false,
             epic: None,
             away: [false; 2],
+            looks: Outfit::default(),
         }
     }
 }
@@ -600,6 +585,7 @@ impl Inventory {
             *self = Self {
                 perseveres: self.perseveres,
                 away: self.away,
+                looks: self.looks,
                 ..Self::from_stacks(bag, main, alt, alt_on)
             };
         }
@@ -609,6 +595,7 @@ impl Inventory {
     pub fn alternate(&self) -> Self {
         Self {
             worn: self.alt,
+            looks: self.looks,
             ..Self::default()
         }
     }
@@ -751,9 +738,7 @@ impl Inventory {
     /// `mount.dbc` key of what the hero rides: its steed, or the look worn over it.
     pub fn mount(&self) -> Option<u32> {
         let steed = self.steed()?;
-        let look = self
-            .worn(Gear::MountArmor)
-            .and_then(|id| data::get().item(id)?.mount);
+        let look = self.looks[Part::Mount as usize].and_then(|id| data::get().item(id)?.mount);
         Some(look.map_or_else(|| steed_mount_id(steed), |m| m * 100 + steed_lineage(steed)))
     }
 
@@ -1215,7 +1200,7 @@ pub fn can_equip(profession: Profession, level: u32, id: u32, slot: Gear) -> boo
         .is_some_and(|item| profession.meets(item.profession) && level >= item.level)
         && match slot {
             Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
-            Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
+            Gear::Left => profession.offhand_open(),
             _ => true,
         }
 }
@@ -1426,14 +1411,24 @@ mod tests {
     #[test]
     fn accessories_dress_only_their_kind_of_weapon() {
         // Broom (two-handed), wrench (one-handed), slingshot (bow), deep pan (shield).
-        assert_eq!(dressed(Some(350001), 560000), 350001);
-        assert_eq!(dressed(Some(350001), 410000), 410000);
-        assert_eq!(dressed(Some(360001), 410000), 360001);
-        assert_eq!(dressed(Some(360001), 500000), 500000);
-        assert_eq!(dressed(Some(370001), 500000), 370001);
-        assert_eq!(dressed(Some(380001), 900000), 380001);
-        assert_eq!(dressed(Some(380001), 560000), 560000);
-        assert_eq!(dressed(None, 560000), 560000);
+        let looks = [
+            None,
+            None,
+            Some(360001),
+            Some(350001),
+            Some(370001),
+            Some(380001),
+        ];
+        for (weapon, shown) in [
+            (560000, 350001),
+            (410000, 360001),
+            (500000, 370001),
+            (900000, 380001),
+            (1050000, 1050000),
+        ] {
+            assert_eq!(dressed(&looks, weapon), shown);
+            assert_eq!(dressed(&Outfit::default(), weapon), weapon);
+        }
     }
 
     #[test]
@@ -1880,14 +1875,5 @@ mod tests {
         assert_eq!(inv.blessing(), 8, "the alternate ring is worn instead");
         let (bag, worn, alt) = inv.stacks();
         assert_eq!(Inventory::from_stacks(&bag, &worn, &alt, true), inv);
-    }
-
-    #[test]
-    fn garments_are_worn_by_whom_they_are_cut_for() {
-        let mut inv = Inventory::default();
-        inv.bag[0] = stack(182_335);
-        let worn = Spot::Worn(Gear::Garment);
-        assert!(!inv.swap(Profession(10), 1, 3, Spot::Bag(0), worn));
-        assert!(inv.swap(Profession(10), 1, 1, Spot::Bag(0), worn));
     }
 }

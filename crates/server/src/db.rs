@@ -274,7 +274,10 @@ impl Db {
             let Some(hero) = self.hero(&name)? else {
                 continue;
             };
-            let worn = rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
+            let worn = rules::gear::Inventory {
+                looks: hero.outfit,
+                ..rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on)
+            };
             heroes[platform] = Some(net::Brief {
                 online: false,
                 look: rules::hero::effective_look(
@@ -511,7 +514,8 @@ impl Db {
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
                     tower, tower_left, tower_day, tower_at, honor_spent,
-                    horses, jar_prey, jar_souls, jar_holds, errand, shows_role, flag
+                    horses, jar_prey, jar_souls, jar_holds, errand, shows_role, flag,
+                    (SELECT wardrobe FROM account WHERE id = hero.account), outfit
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -571,6 +575,8 @@ impl Db {
                         worn_pos: Vec::new(),
                         alt_pos: Vec::new(),
                         alt_on: r.get(17)?,
+                        wardrobe: packed(r, 42, |b| postcard::from_bytes(b))?,
+                        outfit: store::outfit(&r.get::<_, String>(43)?),
                         skills: Vec::new(),
                         subclasses: store::subclasses(
                             &r.get::<_, String>(18)?,
@@ -578,6 +584,7 @@ impl Db {
                         ),
                         tree: store::tree(&r.get::<_, String>(22)?),
                     };
+                    hero.outfit = hero.wardrobe.allows(hero.outfit);
                     // A tree changed since keeps what still joins the start.
                     let had = std::mem::take(&mut hero.tree);
                     hero.tree = had.joined(hero.profession, hero.level);
@@ -687,6 +694,18 @@ impl Db {
         Ok(())
     }
 
+    /// Saves `hero` and the wardrobe of its `account` together.
+    pub fn save_wardrobe(&mut self, account: i64, hero: &net::Hero) -> Result<()> {
+        let tx = self.0.transaction()?;
+        let sql = "UPDATE account SET wardrobe = ? WHERE id = ?";
+        if tx.execute(sql, params![postcard::to_stdvec(&hero.wardrobe)?, account])? != 1 {
+            bail!("missing account {account}");
+        }
+        Self::write_hero(&tx, hero)?;
+        tx.commit()?;
+        Ok(())
+    }
+
     /// Saves `hero` and clears `ex`'s spouse in one transaction (for divorcing an offline spouse).
     pub fn save_divorce(&mut self, hero: &net::Hero, ex: &str) -> Result<()> {
         let tx = self.0.transaction()?;
@@ -715,7 +734,7 @@ impl Db {
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
                 horses = ?33,
-                jar_prey = ?34, jar_souls = ?35, jar_holds = ?36, errand = ?37, shows_role = ?38, flag = ?39 WHERE name = ?1",
+                jar_prey = ?34, jar_souls = ?35, jar_holds = ?36, errand = ?37, shows_role = ?38, flag = ?39, outfit = ?40 WHERE name = ?1",
         )?;
         let saved = update.execute(params![
             hero.name,
@@ -756,7 +775,8 @@ impl Db {
             hero.jar.holds,
             hero.errand,
             hero.shows_role,
-            hero.flag.as_deref().unwrap_or("")
+            hero.flag.as_deref().unwrap_or(""),
+            store::outfit_list(&hero.outfit)
         ])?;
         if saved != 1 {
             bail!("missing hero {}", hero.name);

@@ -67,6 +67,7 @@ impl Page {
         // The slots show what it wears, of either set.
         ui.inv = Inventory {
             worn: Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on).outfit(),
+            looks: ch.outfit,
             ..Default::default()
         };
         let db = RoleDb::load(&vfs)?;

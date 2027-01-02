@@ -1,17 +1,24 @@
 //! Where every look is sold: each worn by the hero, those that differ by colour together, and the
-//! chosen one large (the client's Garment Shop, window 502 in `GUI.ini`, sells icons).
+//! chosen one large (the client's Garment Shop, window 502 in `GUI.ini`, sells icons). The
+//! wardrobe is the same window the other way round, with what the hero wears beside it.
 use super::*;
-use rules::looks;
+use rules::looks::Part;
+
+use super::subclass::GREY;
 
 const SIZE: Vec2 = Vec2::new(700.0, 450.0);
 const COLS: usize = 5;
 const ROWS: usize = 3;
-const CARDS_AT: Vec2 = Vec2::new(18.0, 66.0);
+/// Where the cards and the stage begin: on the left and the right, or in the wardrobe the
+/// other way round.
+const CARDS_LEFT: [f32; 2] = [18.0, 281.0];
+const STAGE_LEFT: [f32; 2] = [433.0, 18.0];
+const CARDS_TOP: f32 = 66.0;
 const CARD: Vec2 = Vec2::new(77.0, 102.0);
 const CARD_STEP: Vec2 = Vec2::new(81.0, 107.0);
 /// The strip under a card's figure, with its price.
 const STRIP: f32 = 19.0;
-const STAGE_AT: Vec2 = Vec2::new(433.0, 37.0);
+const STAGE_TOP: f32 = 37.0;
 const STAGE: Vec2 = Vec2::new(249.0, 225.0);
 /// The colours under the stage.
 const COLOURS: f32 = 287.0;
@@ -24,6 +31,11 @@ const ARROW: Vec2 = Vec2::new(30.0, 22.0);
 /// What a tab has beside its word.
 const TAB_PAD: f32 = 14.0;
 const PRICE: f32 = 15.0;
+/// The boxes of what the hero wears, down both sides of the wardrobe's stage.
+const WEARS: f32 = 38.0;
+const WEARS_STEP: f32 = 87.0;
+const DIM: [f32; 4] = [0.03, 0.07, 0.1, 0.72];
+const WEAR: &str = "mall-wear";
 const TRY: &str = "mall-try";
 const BUY: &str = "mall-buy";
 const EDGE: [[f32; 4]; 3] = [
@@ -40,6 +52,8 @@ pub struct Worn {
     pub size: Vec2,
     /// The chosen one, which moves.
     pub large: bool,
+    /// Not in the wardrobe.
+    pub dim: bool,
 }
 
 /// Whether `items` are looks to buy with silver. The arena has looks for honor alone.
@@ -61,7 +75,19 @@ pub(super) fn category(id: u32) -> ShopTab {
 
 /// Worn whole, rather than held.
 fn dresses(id: u32) -> bool {
-    matches!(Gear::of(id), Some(Gear::Garment | Gear::MountArmor))
+    matches!(Part::of(id), Some(Part::Garment | Part::Mount))
+}
+
+/// What an empty box of the wardrobe shows, darkened.
+fn plain(part: Part) -> u32 {
+    data::get().items[match part {
+        Part::Garment => "dress",
+        Part::Mount => "maroon_steed",
+        Part::OneHanded => "steel_blade",
+        Part::TwoHanded => "wood_glaive",
+        Part::Bow => "bamboo_bow",
+        Part::Shield => "soft_shield",
+    }]
 }
 
 fn alike(a: u32, b: u32) -> bool {
@@ -69,14 +95,22 @@ fn alike(a: u32, b: u32) -> bool {
     a == b || family(a).is_some() && family(a) == family(b) && category(a) == category(b)
 }
 
-/// The cards of `tab`, by page: one of each family, those that `body` can wear first, and the
-/// dearest of them first.
-pub(super) fn pages(items: &[u32], tab: ShopTab, body: u32) -> Vec<Vec<(usize, usize)>> {
+/// The cards of `tab`, by page: one of each family, those `owned` first, then those that `body`
+/// can wear, and the dearest of them first.
+pub(super) fn pages(
+    items: &[u32],
+    tab: ShopTab,
+    body: u32,
+    owned: &[u32],
+) -> Vec<Vec<(usize, usize)>> {
     let tier = |id: u32| data::get().item(id).map_or(0, |i| i.tier);
     let mut all: Vec<_> = (items.iter().copied().enumerate())
         .filter(|&(_, id)| category(id) == tab)
         .collect();
-    all.sort_by_key(|&(_, id)| (!rules::gear::cut_for(id, body), 4 - tier(id), id));
+    all.sort_by_key(|&(_, id)| {
+        let unfit = !rules::gear::cut_for(id, body);
+        (!owned.contains(&id), unfit, 4 - tier(id), id)
+    });
     let mut first: Vec<(usize, u32)> = Vec::new();
     for one in all {
         if first.iter().all(|&(_, id)| !alike(id, one.1)) {
@@ -110,13 +144,103 @@ impl ShopUi {
     pub(super) fn mall_goods(&self) -> Vec<u32> {
         let chosen = self.chosen.filter(|_| self.mall);
         let all = chosen.map(|id| self.family(id).map(|(_, id)| id).collect());
-        all.unwrap_or_default()
+        let mut all: Vec<u32> = all.unwrap_or_default();
+        if self.closet {
+            all.extend(Part::ALL.map(plain));
+        }
+        all
+    }
+
+    /// The tab, page and choice stay as they were where they can.
+    fn refill(&mut self, wardrobe: &looks::Wardrobe) {
+        self.owned = wardrobe.0.iter().map(|look| look.0).collect();
+        let on_sale = data::get().all_items().filter(|item| item.tier > 0);
+        self.items = on_sale.map(|item| item.id).collect();
+        self.items.retain(|&id| rules::gear::is_look(id));
+        self.items.extend(&self.owned);
+        self.items.sort_unstable();
+        self.items.dedup();
+        self.pages = pages(&self.items, self.tab, self.body, &self.owned);
+        self.page = self.page.min(self.pages.len().saturating_sub(1));
+    }
+
+    fn cards_at(&self) -> Vec2 {
+        Vec2::new(CARDS_LEFT[usize::from(self.closet)], CARDS_TOP)
+    }
+
+    fn stage_at(&self) -> Vec2 {
+        Vec2::new(STAGE_LEFT[usize::from(self.closet)], STAGE_TOP)
     }
 }
 
 impl Ui {
     fn cut(&self, id: u32) -> bool {
         rules::gear::cut_for(id, self.wearer.2)
+    }
+
+    /// Asks before the look in bag slot `slot` goes into the wardrobe for good.
+    pub(super) fn keep_look(&mut self, slot: usize) {
+        let Some(stack) = self.inv.bag[slot] else {
+            return;
+        };
+        if self.wardrobe.get(stack.id) == Some(None) {
+            self.refuse("look_owned");
+        } else if self.spot_reserved(Spot::Bag(slot)) {
+            self.refuse("item_reserved");
+        } else {
+            self.dyeing = Some((slot, stack));
+        }
+    }
+
+    pub fn know_wardrobe(&mut self, wardrobe: looks::Wardrobe) {
+        self.wardrobe = wardrobe;
+        if let Some(shop) = self.shop.as_mut().filter(|s| s.closet) {
+            shop.refill(&self.wardrobe);
+        }
+    }
+
+    pub(super) fn toggle_wardrobe(&mut self) {
+        let open = self.shop.as_ref().is_some_and(|s| s.closet);
+        self.close_shop();
+        if open {
+            return;
+        }
+        let mut shop = ShopUi::new(0, Vec::new(), self.wearer.0, self.wearer.2);
+        (shop.mall, shop.closet) = (true, true);
+        shop.refill(&self.wardrobe);
+        for &id in &shop.items {
+            let tab = category(id);
+            if !shop.tabs.contains(&tab) {
+                shop.tabs.push(tab);
+            }
+        }
+        self.shop = Some(shop);
+        self.closet_part(Part::Garment);
+        if let Some(window) = self.controls.get_mut("0-152") {
+            window.size = SIZE;
+        }
+    }
+
+    /// Opens the wardrobe at `part`, at what the hero wears there.
+    fn closet_part(&mut self, part: Part) {
+        let worn = self.inv.looks[part as usize];
+        let Some(shop) = &mut self.shop else { return };
+        let kind = |&&id: &&u32| Part::of(id) == Some(part);
+        let Some(&first) = shop.items.iter().find(kind) else {
+            return;
+        };
+        shop.filter(category(first));
+        let Some(worn) = worn else { return };
+        let holds = |page: &Vec<(usize, usize)>| {
+            (page.iter()).any(|&(_, idx)| alike(shop.items[idx], worn))
+        };
+        shop.page = shop.pages.iter().position(holds).unwrap_or(0);
+        shop.chosen = Some(worn);
+    }
+
+    fn bagged_look(&self, id: u32) -> Option<usize> {
+        let of = |slot: &Option<Stack>| slot.is_some_and(|s| s.id == id);
+        self.inv.bag.iter().position(of)
     }
 
     /// Chooses an item; one who tries looks on goes on to this one.
@@ -135,7 +259,29 @@ impl Ui {
         let Some(shop) = self.shop.as_mut().filter(|s| s.mall) else {
             return false;
         };
+        if let Some(i) = index::<usize>(key, "mall-part ") {
+            self.closet_part(Part::ALL[i]);
+            return true;
+        }
         match key {
+            WEAR => {
+                let Some((id, part)) = shop.chosen.and_then(|id| Some((id, Part::of(id)?))) else {
+                    return true;
+                };
+                let worn = &mut self.inv.looks[part as usize];
+                *worn = Some(id).filter(|_| *worn != Some(id));
+                let (to, sound) = match *worn {
+                    Some(_) => (*worn, "sound/Equip.wav"),
+                    None => (None, "sound/Unequip.wav"),
+                };
+                self.shop_acts.push(ShopAct::Wear(part, to));
+                self.sounds.push(sound);
+            }
+            "mall-keep" => {
+                if let Some(slot) = shop.chosen.and_then(|id| self.bagged_look(id)) {
+                    self.keep_look(slot);
+                }
+            }
             TRY => {
                 let chosen = shop.chosen;
                 let on = shop.trying.take().is_some();
@@ -150,7 +296,7 @@ impl Ui {
                 if self.affords(item) {
                     self.buying = Some((item, npc, lent));
                 } else {
-                    self.shop_acts.push(ShopAct::Buy { npc, item, lent });
+                    self.shop_acts.push(ShopAct::Look { item, lent });
                 }
             }
             "mall-kept" => shop.lent = false,
@@ -166,11 +312,13 @@ impl Ui {
         else {
             return Vec::new();
         };
+        let side = if shop.closet { WEARS } else { 0.0 };
         let large = shop.chosen.map(|id| Worn {
             id,
-            at: at + STAGE_AT + 8.0,
-            size: STAGE - 16.0,
+            at: at + shop.stage_at() + Vec2::new(8.0 + side, 8.0),
+            size: STAGE - Vec2::new(16.0 + 2.0 * side, 16.0),
             large: true,
+            dim: false,
         });
         let cards = self
             .mall_cards()
@@ -181,6 +329,7 @@ impl Ui {
             at: at + 3.0,
             size: CARD - Vec2::new(6.0, 6.0 + STRIP),
             large: false,
+            dim: shop.closet && !self.wardrobe.has(id),
         });
         large.into_iter().chain(cards).collect()
     }
@@ -203,7 +352,7 @@ impl Ui {
         };
         let page = shop.pages.get(shop.page).into_iter().flatten();
         page.map(|&(cell, idx)| {
-            let at = at + CARDS_AT + cell_pos(cell, COLS) * CARD_STEP;
+            let at = at + shop.cards_at() + cell_pos(cell, COLS) * CARD_STEP;
             let chosen = shop.chosen.filter(|&id| alike(id, shop.items[idx]));
             let own = chosen.and_then(|id| shop.items.iter().position(|&i| i == id));
             let idx = own.unwrap_or(idx);
@@ -219,13 +368,15 @@ impl Ui {
         let (page, count) = (shop.page, shop.pages.len());
         let (tabs, tab) = (shop.tabs.clone(), shop.tab);
         let (chosen, trying, lent) = (shop.chosen, shop.trying, shop.lent);
+        let (closet, cards_at, stage_at) = (shop.closet, shop.cards_at(), shop.stage_at());
         let cards: Vec<_> = (self.mall_cards().into_iter())
             .map(|(idx, id, at)| (idx, id, at, shop.family(id).count()))
             .collect();
         let colours: Vec<_> = chosen.map_or(Vec::new(), |id| shop.family(id).collect());
-        self.titled_panel(pen, "0-152", (at, SIZE), data::text("mall_title"), false);
+        let title = if closet { "wardrobe" } else { "mall_title" };
+        self.titled_panel(pen, "0-152", (at, SIZE), data::text(title), false);
 
-        let left = at.x + CARDS_AT.x;
+        let left = at.x + cards_at.x;
         let wide = (COLS - 1) as f32 * CARD_STEP.x + CARD.x;
         // Each as wide as its word needs, for all words to be of one size.
         let words: Vec<f32> = (tabs.iter())
@@ -237,7 +388,7 @@ impl Ui {
             let key = format!("shop_tab {i}");
             let look = if kind == tab { Look::On } else { Look::Up };
             let end = x + word * share;
-            let place = Vec2::new(x.round(), at.y + STAGE_AT.y);
+            let place = Vec2::new(x.round(), at.y + STAGE_TOP);
             let size = Vec2::new(end.round() - place.x - 2.0, kit::PILL_H);
             self.word_button(pen, &key, (place, size), kind.label(), look);
             x = end;
@@ -256,10 +407,26 @@ impl Ui {
                 let room = Vec2::new(CARD.x, CARD.y - STRIP) - 12.0;
                 self.item_picture(pen, id, pos + 6.0, room, 0.0);
             }
-            if let Some(price) = data::get().item(id).and_then(|i| looks::cost(i, false)) {
-                let price = price.shown();
-                let end = pos.x + CARD.x - 6.0 - self.font.width(&price, PX);
-                pen.text(&self.font, &price, Vec2::new(end, strip.y + 3.0), PX, WHITE);
+            let owned = self.wardrobe.get(id);
+            if closet && owned.is_none() {
+                pen.fill(pos, CARD, DIM);
+            }
+            let worn = Part::of(id).is_some_and(|part| self.inv.looks[part as usize] == Some(id));
+            let (word, color) = match owned {
+                Some(Some(lease)) => (lease_left(lease), RED),
+                _ if closet && worn => (data::text("wardrobe_worn").into(), arena::GOLD),
+                Some(None) if closet => (String::new(), WHITE),
+                Some(None) => (data::text("mall_owned").into(), arena::GOLD),
+                None => {
+                    let price = (data::get().item(id)).and_then(|i| looks::cost(i, false));
+                    let shown = price.map_or(String::new(), looks::Price::shown);
+                    (shown, if closet { GREY } else { WHITE })
+                }
+            };
+            let end = pos.x + CARD.x - 6.0 - self.font.width(&word, PX);
+            pen.text(&self.font, &word, Vec2::new(end, strip.y + 3.0), PX, color);
+            if closet && worn {
+                pen.outline(pos + 2.0, CARD - 4.0, arena::GOLD);
             }
             if colours > 1 {
                 let dots = [
@@ -309,10 +476,31 @@ impl Ui {
             }
         }
 
-        let stage = at + STAGE_AT;
+        let stage = at + stage_at;
         let item = chosen.and_then(|id| data::get().item(id));
         ground(pen, item.map_or(1, |i| i.tier), stage, STAGE);
         frame(pen, stage, STAGE, false);
+        if closet {
+            for (i, part) in Part::ALL.into_iter().enumerate() {
+                let side = Vec2::splat(WEARS);
+                let x = [6.0, STAGE.x - WEARS - 6.0][i / 3];
+                let pos = stage + Vec2::new(x, 6.0 + (i % 3) as f32 * WEARS_STEP);
+                self.touch(format!("mall-part {i}"), pos, side, false);
+                pen.picture("art/item_box.png", pos, side);
+                let worn = self.inv.looks[i];
+                self.item_picture(pen, worn.unwrap_or(plain(part)), pos + 3.0, side - 6.0, 0.0);
+                if worn.is_none() {
+                    pen.fill(pos + 2.0, side - 4.0, DIM);
+                }
+                if self.over(pos, side) {
+                    pen.outline(pos, side, WHITE);
+                }
+            }
+        }
+        // In the wardrobe for good, or in the bag to be put there.
+        let put = chosen.is_some_and(|id| {
+            self.wardrobe.get(id) == Some(None) || self.bagged_look(id).is_some()
+        });
         if let Some(item) = item {
             let px = self.title.fit(&item.name, STAGE.x, 15.0);
             let name = Vec2::new(stage.x, stage.y + STAGE.y + 5.0);
@@ -338,7 +526,7 @@ impl Ui {
             .into_iter()
             .enumerate()
             {
-                let Some(price) = looks::cost(item, way) else {
+                let Some(price) = looks::cost(item, way).filter(|_| !closet || !put) else {
                     continue;
                 };
                 let pos = Vec2::new(stage.x + i as f32 * (STAGE.x - WAY.x), at.y + WAYS);
@@ -368,11 +556,33 @@ impl Ui {
         } else {
             Look::Off
         };
-        for (key, word, x, wide, look) in [
+        let close = ("152-1104", "shop_close", 170.0, 79.0, Look::Up);
+        let mut buttons = vec![
             (TRY, "mall_try", 0.0, 79.0, try_on),
             (BUY, "mall_buy", 85.0, 79.0, buy),
-            ("152-1104", "shop_close", 170.0, 79.0, Look::Up),
-        ] {
+            close,
+        ];
+        if closet {
+            let owned = chosen.is_some_and(|id| self.wardrobe.has(id));
+            let bagged = chosen.is_some_and(|id| self.bagged_look(id).is_some());
+            let worn = owned && self.inv.looks.contains(&chosen);
+            let wear = match worn {
+                true => "wardrobe_off",
+                false => "wardrobe_wear",
+            };
+            let fits = if fits { Look::Up } else { Look::Off };
+            buttons = match (owned, bagged, put) {
+                (true, _, true) => vec![(WEAR, wear, 0.0, 164.0, fits), close],
+                (true, ..) => vec![
+                    (WEAR, wear, 0.0, 79.0, fits),
+                    (BUY, "mall_buy", 85.0, 79.0, buy),
+                    close,
+                ],
+                (_, true, _) => vec![("mall-keep", "wardrobe_put", 0.0, 164.0, Look::Up), close],
+                _ => vec![(BUY, "mall_buy", 0.0, 164.0, buy), close],
+            };
+        }
+        for (key, word, x, wide, look) in buttons {
             let place = (Vec2::new(stage.x + x, foot), Vec2::new(wide, kit::PILL_H));
             self.word_button(pen, key, place, data::text(word), look);
         }

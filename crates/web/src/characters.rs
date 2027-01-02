@@ -145,7 +145,7 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
         .query_row(
             &format!(
                 "{}
-        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body,h.face,h.hair,h.tree,h.tower
+        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body,h.face,h.hair,h.tree,h.tower,h.outfit
         FROM hero h LEFT JOIN ranked r ON r.name=h.name
         WHERE h.name=?2",
                 ranked(false)
@@ -172,6 +172,7 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
                         alt_on: row.get(5)?,
                         worn: vec![None; net::WORN_SLOTS],
                         alt: vec![None; net::WORN_SLOTS],
+                        outfit: store::outfit(&row.get::<_, String>(11)?),
                     },
                     Look::resolved_face(row.get(6)?, row.get(7)?),
                 ))

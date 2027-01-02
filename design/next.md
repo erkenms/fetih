@@ -32,6 +32,6 @@
 
 - Two sides and their three-lane battle, `systems/sides.md`. Only once enough people play in the same evening.
 - Camps for the other grounds, `systems/camps.md`. Not before: loose packs feed far more players at once, and that is how the original was.
-- The GarmentMerchant's looks for real money, through Shopier: the only thing ever sold. Until then they cost silver. Shopier sells in lira and dollars and tells our server of each payment; the price table is `rules::looks`.
+- The GarmentMerchant's looks for real money, through a service that takes credit cards, not chosen yet: the only thing ever sold. Until then they cost silver. The price table is `rules::looks`.
 - Houses (`systems/friends.md`).
 - What the shops sell: `systems/shops.md`, "Weak".

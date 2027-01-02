@@ -28,7 +28,10 @@ pub struct PeerEquipView {
 
 impl PeerEquipView {
     pub fn new(info: net::PeerEquip) -> Self {
-        let inv = Inventory::from_stacks(&[], &info.worn, &[], false);
+        let inv = Inventory {
+            looks: info.outfit,
+            ..Inventory::from_stacks(&[], &info.worn, &[], false)
+        };
         let mut worn_pos = [[0, 0]; net::WORN_SLOTS];
         for (dst, src) in worn_pos.iter_mut().zip(&info.worn_pos) {
             *dst = *src;

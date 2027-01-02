@@ -506,6 +506,7 @@ impl Fit {
     pub(super) fn of(hero: &net::Hero, away: [bool; 2]) -> Self {
         let worn = Inventory {
             away,
+            looks: hero.outfit,
             ..Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on)
         };
         let (stats, gifts) = hero::stats_and_gifts(
@@ -569,6 +570,7 @@ impl Player {
             perseveres: self.known(PERSEVERANCE_ID).is_some(),
             epic: self.fight.status.epic,
             away: self.fight.status.away(),
+            looks: self.hero.outfit,
             ..Inventory::from_stacks(
                 &self.hero.bag,
                 &self.hero.worn,
@@ -909,7 +911,9 @@ impl World {
             let loose: Vec<_> = bag
                 .filter_map(|(slot, stack)| Some((slot, (*stack)?)))
                 .filter(|&(_, stack)| !rules::gear::is_bound(stack))
-                .filter(|&(_, [id, ..])| rules::gear::Gear::of(id).is_none())
+                .filter(|&(_, [id, ..])| {
+                    rules::gear::Gear::of(id).is_none() && !rules::gear::is_look(id)
+                })
                 .collect();
             if !loose.is_empty() {
                 let (slot, [id, _, blessing]) = loose[self.below(loose.len() as u32) as usize];

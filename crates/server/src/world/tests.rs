@@ -3278,16 +3278,7 @@ fn shop_npcs_open_buy_sell_and_complete_counterparts() {
     };
     assert!(at == npc && items.contains(&blade) && items.contains(&arrows));
 
-    let buy = |world: &mut World, item| {
-        world.handle(
-            1,
-            Up::ShopBuy {
-                npc,
-                item,
-                lent: false,
-            },
-        )
-    };
+    let buy = |world: &mut World, item| world.handle(1, Up::ShopBuy { npc, item });
     buy(&mut world, arrows);
     assert!(matches!(hear(), Down::Refuse(line) if line.key == NO_SILVER));
     let price = |item| data::get().item(item).unwrap().price;

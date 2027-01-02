@@ -1,4 +1,5 @@
-//! What looks cost, and how long one that is not bought for good lasts.
+//! What looks cost, how long one that is not bought for good lasts, and the wardrobe that holds
+//! those of an account.
 
 use data::Item;
 use serde::{Deserialize, Serialize};
@@ -14,7 +15,7 @@ const EPOCH_MS: f64 = 1_767_225_600_000.0;
 /// How long a look that its hero has not for good still lasts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Lease {
-    /// So many days from when it is first worn.
+    /// So many days from when it goes into the wardrobe.
     Days(u32),
     /// To the end of this minute.
     Until(u32),
@@ -58,6 +59,83 @@ impl Lease {
             days if days <= Self::MOST_DAYS => Some(Self::Days(days)),
             minute => Some(Self::Until(minute - Self::MOST_DAYS - 1)),
         }
+    }
+}
+
+/// What a look changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Part {
+    Garment,
+    Mount,
+    OneHanded,
+    TwoHanded,
+    Bow,
+    Shield,
+}
+
+/// The look a hero chose for each [`Part`].
+pub type Outfit = [Option<u32>; 6];
+
+impl Part {
+    pub const ALL: [Self; 6] = [
+        Self::Garment,
+        Self::Mount,
+        Self::OneHanded,
+        Self::TwoHanded,
+        Self::Bow,
+        Self::Shield,
+    ];
+
+    pub fn of(id: u32) -> Option<Self> {
+        Some(match id / 1000 {
+            // 899 is our own: the Performer's suit.
+            181..=194 | 899 => Self::Garment,
+            200 => Self::Mount,
+            360 => Self::OneHanded,
+            350 => Self::TwoHanded,
+            370 => Self::Bow,
+            380 => Self::Shield,
+            _ => return None,
+        })
+    }
+}
+
+/// The looks of an account, which all its heroes wear: each for good, or until its lease ends.
+/// None ever comes out again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wardrobe(pub Vec<(u32, Option<Lease>)>);
+
+impl Wardrobe {
+    pub fn get(&self, id: u32) -> Option<Option<Lease>> {
+        let look = self.0.iter().find(|look| look.0 == id)?;
+        Some(look.1)
+    }
+
+    pub fn has(&self, id: u32) -> bool {
+        self.get(id).is_some()
+    }
+
+    /// Puts look `id` in; not if it is there for good. Days come on top of those left.
+    pub fn add(&mut self, id: u32, lease: Option<Lease>, now_ms: f64) -> bool {
+        let Some(look) = self.0.iter_mut().find(|look| look.0 == id) else {
+            self.0.push((id, lease.map(|lease| lease.begun(now_ms))));
+            return true;
+        };
+        let Some(had) = look.1 else { return false };
+        let left = f64::from(had.left(now_ms)) * MINUTE_MS;
+        look.1 = lease.map(|lease| lease.begun(now_ms + left));
+        true
+    }
+
+    /// Takes out the looks whose time is over.
+    pub fn expire(&mut self, now_ms: f64) -> Vec<u32> {
+        let over = |look: &mut (u32, Option<Lease>)| look.1.is_some_and(|l| l.left(now_ms) == 0);
+        self.0.extract_if(.., over).map(|look| look.0).collect()
+    }
+
+    /// Keeps of `outfit` what is here.
+    pub fn allows(&self, outfit: Outfit) -> Outfit {
+        outfit.map(|id| id.filter(|&id| self.has(id)))
     }
 }
 

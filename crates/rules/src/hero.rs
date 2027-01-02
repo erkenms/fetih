@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use data::Gift;
 
 use crate::gear::{Gear, Inventory, dressed, is_arrow};
+use crate::looks::Part;
 use crate::tower::Tower;
 use crate::tree::{Gifts, Tree};
 
@@ -438,12 +439,11 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     };
     let right = weapon(Gear::Right);
     let left = weapon(Gear::Left);
-    let show = |id, hand| match (inv.epic, inv.held_from(hand)) {
-        (None, Some(Gear::Right)) => dressed(inv.worn(Gear::RightAccessory), id),
-        (None, Some(_)) => dressed(inv.worn(Gear::LeftAccessory), id),
-        _ => id,
+    let show = |id| match inv.epic {
+        None => dressed(&inv.looks, id),
+        Some(_) => id,
     };
-    let garment = inv.worn(Gear::Garment);
+    let garment = inv.looks[Part::Garment as usize];
     let garment_hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
         body,
@@ -456,8 +456,8 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
                 .map_or(119_000 + Look::resolved_hair(hair), round),
         },
         stance: stance(right, left),
-        right: right.map(|w| show(w, Gear::Right)),
-        left: left.map(|w| show(w, Gear::Left)),
+        right: right.map(show),
+        left: left.map(show),
         mount: None,
     }
 }

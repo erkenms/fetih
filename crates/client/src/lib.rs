@@ -52,6 +52,7 @@ use anyhow::{Context, Result, bail};
 use data::{keep_lang, saved_lang, support_dir};
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use rules::gear::{is_arrow, is_bow};
+use rules::looks::{Outfit, Part};
 use tq::{Vfs, cursor::CursorArt};
 use winit::event::{ElementState, MouseButton, MouseScrollDelta};
 use winit::keyboard::{KeyCode, ModifiersState};
@@ -878,7 +879,9 @@ struct Game {
     /// The hair the hero tries on, a style of the barber's or a dye.
     tried_hair: Option<u32>,
     /// What a shop sells to be seen in, as it tries that on.
-    tried_look: Option<(Gear, u32)>,
+    tried_look: Option<(Part, u32)>,
+    /// What of the wardrobe its model wears.
+    outfit: Outfit,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
@@ -1202,6 +1205,8 @@ impl Game {
         ui.scale = ui_scale(args.size, ui.prefs.interface);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
+        ui.inv.looks = saved.outfit;
+        ui.wardrobe = saved.wardrobe.clone();
         ui.silver = saved.silver;
         let cell = IVec2::from_array(saved.cell);
         let profession = hero::Profession(saved.profession);
@@ -1325,6 +1330,7 @@ impl Game {
             shake_blur: 0.0,
             tried_hair: None,
             tried_look: None,
+            outfit: saved.outfit,
             pale: (0.0, 0.0),
             hit_fx: Vec::new(),
             trip: None,
@@ -2181,12 +2187,12 @@ impl Game {
     }
 
     /// The hero of `body` with the look `id`, on a steed if that is what it is for.
-    fn look_with(&self, gear: Gear, id: u32, body: u32, mounted: bool) -> Look {
+    fn look_with(&self, part: Part, id: u32, body: u32, mounted: bool) -> Look {
         let mut tmp = self.ui.inv;
         {
-            tmp.worn[gear as usize] = Some(Stack::new(id, 1));
+            tmp.looks[part as usize] = Some(id);
             // A look for a weapon that the hero doesn't hold shows on one of its kind.
-            if let Some((hand, weapon)) = rules::gear::weapon_under(id, &tmp) {
+            if let Some((hand, weapon)) = rules::gear::weapon_under(part, &tmp) {
                 tmp.alt_on = false;
                 (
                     tmp.worn[Gear::Right as usize],
@@ -2195,19 +2201,19 @@ impl Game {
                 tmp.worn[hand as usize] = Some(Stack::new(weapon, 1));
             }
             // And one for a steed, on any.
-            if gear == Gear::MountArmor && tmp.steed().is_none() {
+            if part == Part::Mount && tmp.steed().is_none() {
                 let steed = data::get().items["maroon_steed"];
                 tmp.worn[Gear::Steed as usize] = Some(Stack::new(steed, 1));
             }
         }
-        let mounted = mounted || gear == Gear::MountArmor;
+        let mounted = mounted || part == Part::Mount;
         rules::hero::effective_look(&tmp, body, self.hero.hair, false, mounted, None)
     }
 
     fn hero_look(&self) -> Look {
         let (body, mounted) = (self.hero.body, self.hero.mounted);
         let mut look = match self.tried_look {
-            Some((gear, id)) => self.look_with(gear, id, body, mounted),
+            Some((part, id)) => self.look_with(part, id, body, mounted),
             None => rules::hero::effective_look(
                 &self.ui.inv,
                 body,
@@ -2231,7 +2237,7 @@ impl Game {
             body if body > 2 => body - 2,
             body => body + 2,
         };
-        Some(self.look_with(Gear::of(id)?, id, body, false))
+        Some(self.look_with(Part::of(id)?, id, body, false))
     }
 
     /// Dresses the figures of the looks' shop, one a frame, for the game not to stop.
@@ -2254,8 +2260,8 @@ impl Game {
                 return;
             }
         };
-        let facing = match Gear::of(next.id) {
-            Some(Gear::MountArmor) => 45.0,
+        let facing = match Part::of(next.id) {
+            Some(Part::Mount) => 45.0,
             _ => 0.0,
         };
         let frames = model.frames(&self.vfs, &self.db, SHEET_ACTION);
@@ -2286,7 +2292,7 @@ impl Game {
 
     /// Where the hero's name stands: higher if it tries on what a steed looks like.
     fn hero_top(&self) -> Vec2 {
-        let tries = matches!(self.tried_look, Some((Gear::MountArmor, _))) && !self.hero.mounted;
+        let tries = matches!(self.tried_look, Some((Part::Mount, _))) && !self.hero.mounted;
         self.hero.bubble_world_pos() - Vec2::new(0.0, if tries { 52.0 } else { 0.0 })
     }
 
@@ -4701,7 +4707,15 @@ impl Game {
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         let look = (self.ui.tried_look(self.hero.body)).filter(|_| !self.hero.dead());
-        if (hair, look) != (self.tried_hair, self.tried_look) {
+        let outfit = self.ui.inv.looks;
+        if outfit != self.outfit {
+            // Figures with a look of the part that changed show it all the same.
+            let same =
+                |id| Part::of(id).is_some_and(|p| outfit[p as usize] != self.outfit[p as usize]);
+            self.dressed.retain(|&id, _| same(id));
+        }
+        if (hair, look, outfit) != (self.tried_hair, self.tried_look, self.outfit) {
+            self.outfit = outfit;
             (self.tried_hair, self.tried_look) = (hair, look);
             self.refresh_model();
         }
@@ -9202,7 +9216,11 @@ impl Dressed {
             },
             ..self.pose
         };
-        let layer = draw_model_alpha(&mut self.model, &pose, gfx, f, 1.0, false);
+        let alpha = if worn.dim { 0.4 } else { 1.0 };
+        let layer = draw_model_alpha(&mut self.model, &pose, gfx, f, alpha, false);
+        if worn.dim {
+            return;
+        }
         draw_role_effects(&self.model, &pose, effects, vfs, gfx, f, layer, now);
     }
 }
@@ -11600,6 +11618,8 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             worn: Vec::new(),
             alt: Vec::new(),
             alt_on: false,
+            wardrobe: Default::default(),
+            outfit: Default::default(),
             skills: skill::class_skills(100)
                 .into_iter()
                 .map(|id| (id, 0))

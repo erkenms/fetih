@@ -2154,6 +2154,10 @@ impl Game {
                     self.refresh_model();
                 }
             }
+            Down::Wardrobe(wardrobe, outfit) => {
+                self.ui.know_wardrobe(wardrobe);
+                self.ui.inv.looks = outfit;
+            }
             Down::FatalStrike { id, at, facing } => {
                 if id == o.id {
                     o.send(Up::Flashed);
@@ -2989,7 +2993,9 @@ impl Game {
             new,
         }));
         out.extend(ui.shop_acts.drain(..).map(|act| match act {
-            ShopAct::Buy { npc, item, lent } => Up::ShopBuy { npc, item, lent },
+            ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
+            ShopAct::Look { item, lent } => Up::LookBuy { item, lent },
+            ShopAct::Wear(part, look) => Up::Wear(part, look),
             ShopAct::Sell { npc, slot } => Up::ShopSell { npc, slot },
         }));
         for msg in out {

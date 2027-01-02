@@ -119,6 +119,8 @@ pub(super) fn order(msg: &Up) -> &'static str {
         Up::Breed { .. } => "breed",
         Up::MarryReply { .. } => "marry_reply",
         Up::ShopBuy { .. } => "shop_buy",
+        Up::LookBuy { .. } => "look_buy",
+        Up::Wear(..) => "wear",
         Up::ShopSell { .. } => "shop_sell",
         Up::PkMode(_) => "pk_mode",
         Up::Subclass(_) => "subclass",

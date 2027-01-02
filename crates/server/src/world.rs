@@ -4251,7 +4251,7 @@ impl World {
         self.tell_everyone(Down::Notice(line.with(Arg::Name(b.name))));
     }
 
-    fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32, lent: bool) {
+    fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
         let Some(npc) = self.npcs.get(&npc_id) else {
             return;
         };
@@ -4267,7 +4267,7 @@ impl World {
             return;
         };
         if matches!(npc.job, Some(Job::Looks(_))) {
-            return self.look_buy(conn, item, lent);
+            return;
         }
         let honor = item.honor;
         let price = if honor > 0 { 0 } else { item.price };
@@ -4298,62 +4298,119 @@ impl World {
     }
 
     /// A look for good, or `lent` for `looks::DAYS`.
-    fn look_buy(&mut self, conn: u32, item: &data::Item, lent: bool) {
+    fn look_buy(&mut self, conn: u32, id: u32, lent: bool) {
         use rules::looks::{self, Lease};
         let p = &self.players[&conn];
         let mut inv = p.inv();
-        let Some(price) = looks::cost(item, lent).map(looks::Price::silver) else {
+        let item = data::get().item(id).filter(|_| !p.dead());
+        let price = item.and_then(|item| looks::cost(item, lent));
+        let Some(price) = price.map(looks::Price::silver) else {
             return;
         };
         if p.purse() < price {
             p.refuse(NO_SILVER);
             return;
         }
-        let Some(slot) = inv.free_spot(item.id) else {
-            p.bag_full(item.id);
+        let Some(slot) = inv.free_spot(id) else {
+            p.bag_full(id);
             return;
         };
         inv.bag[slot] = Some(rules::gear::Stack {
             lease: lent.then_some(Lease::Days(looks::DAYS)),
-            ..rules::gear::Stack::new(item.id, 1)
+            ..rules::gear::Stack::new(id, 1)
         });
         self.pay(conn, price, |hero| {
             hero.bag = inv.stacks().0;
         });
     }
 
-    /// Lent looks begin to run once they are worn, and go when their time is over.
+    /// Look `stack` goes into the wardrobe of hero `id`'s account, which leaves `inv`, and the
+    /// hero wears it if it is cut for it.
+    fn keep_look(&mut self, id: u32, stack: rules::gear::Stack, inv: &rules::gear::Inventory) {
+        let (p, now) = (&self.players[&id], self.now());
+        let Some(part) = net::Part::of(stack.id) else {
+            return;
+        };
+        let mut hero = p.hero.clone();
+        if !hero.wardrobe.add(stack.id, stack.lease, now) {
+            p.inventory();
+            p.refuse("look_owned");
+            return;
+        }
+        hero.bag = inv.stacks().0;
+        if rules::gear::cut_for(stack.id, hero.body) {
+            hero.outfit[part as usize] = Some(stack.id);
+        }
+        if !self.save_wardrobe(id, &hero) {
+            self.players[&id].inventory();
+            return;
+        }
+        self.players[&id]
+            .logs(log::info("look_kept"))
+            .with("item", stack.id)
+            .with("lent", stack.lease.is_some())
+            .send();
+        self.set_items(id, hero);
+        self.sync_wardrobe(id);
+    }
+
+    fn save_wardrobe(&mut self, id: u32, hero: &net::Hero) -> bool {
+        let account = self.players[&id].account;
+        let Err(e) = self.db.save_wardrobe(account, hero) else {
+            return true;
+        };
+        self.players[&id]
+            .logs(log::error("save_failed", format!("{e:#}")))
+            .with("what", "wardrobe")
+            .send();
+        false
+    }
+
+    /// The other heroes of `id`'s account have its wardrobe, and all wear only what is there.
+    fn sync_wardrobe(&mut self, id: u32) {
+        let owner = &self.players[&id];
+        let (account, wardrobe) = (owner.account, owner.hero.wardrobe.clone());
+        for hero in self.heroes_where(|p| p.account == account) {
+            let outfit = wardrobe.allows(self.players[&hero].hero.outfit);
+            self.player(hero).hero.wardrobe.clone_from(&wardrobe);
+            self.wear(hero, outfit);
+        }
+    }
+
+    fn wear(&mut self, id: u32, outfit: net::Outfit) {
+        let p = self.player(id);
+        (p.hero.outfit, p.dirty) = (outfit, true);
+        p.refit();
+        p.tell(Down::Wardrobe(p.hero.wardrobe.clone(), outfit));
+        self.refresh_look(id);
+    }
+
+    /// Lent looks leave the wardrobe when their time is over.
     fn tick_leases(&mut self) {
         let now = self.now();
         for id in self.heroes_where(|_| true) {
             let p = &self.players[&id];
-            let (was, mut inv) = (p.inv(), p.inv());
-            let mut over = Vec::new();
-            let worn = (inv.worn.iter_mut().chain(&mut inv.alt)).map(|slot| (slot, true));
-            let bag = (inv.bag.iter_mut().enumerate())
-                .filter(|&(slot, _)| !p.is_offered(slot))
-                .map(|(_, slot)| (slot, false));
-            for (slot, worn) in worn.chain(bag) {
-                let Some(stack) = slot else { continue };
-                let Some(lease) = &mut stack.lease else {
-                    continue;
-                };
-                if worn {
-                    *lease = lease.begun(now);
-                }
-                if lease.left(now) == 0 {
-                    over.push(stack.id);
-                    *slot = None;
-                }
-            }
-            if inv == was {
+            let mut wardrobe = p.hero.wardrobe.clone();
+            let over = wardrobe.expire(now);
+            if over.is_empty() {
                 continue;
             }
-            record::cause("lease", None);
-            self.dressed(id, &inv);
+            let outfit = wardrobe.allows(p.hero.outfit);
+            let hero = net::Hero {
+                wardrobe,
+                outfit,
+                ..p.hero.clone()
+            };
+            if !self.save_wardrobe(id, &hero) {
+                continue;
+            }
+            self.player(id).hero = hero;
+            self.sync_wardrobe(id);
             for item in over {
+                let p = &self.players[&id];
+                p.logs(log::info("look_over")).with("item", item).send();
                 let line = Line::new("look_over").with(Arg::Item(item));
-                self.players[&id].tell(Down::Notice(line));
+                p.tell(Down::Notice(line));
             }
         }
     }
@@ -4939,8 +4996,18 @@ impl World {
             Up::ShopBuy {
                 npc: npc_id,
                 item: type_id,
-                lent,
-            } => self.shop_buy(conn, npc_id, type_id, lent),
+            } => self.shop_buy(conn, npc_id, type_id),
+            Up::LookBuy { item, lent } => self.look_buy(conn, item, lent),
+            Up::Wear(part, look) => {
+                let hero = &self.players[&conn].hero;
+                let fits = |id| hero.wardrobe.has(id) && rules::gear::cut_for(id, hero.body);
+                let goes = |id| net::Part::of(id) == Some(part) && fits(id);
+                if look.is_none_or(goes) {
+                    let mut outfit = hero.outfit;
+                    outfit[part as usize] = look;
+                    self.wear(conn, outfit);
+                }
+            }
             Up::ShopSell { npc: npc_id, slot } => self.shop_sell(conn, npc_id, slot),
             Up::Revive => {
                 let now = self.now();
@@ -5022,6 +5089,7 @@ impl World {
                     floor: q.hero.tower.won,
                     worn,
                     worn_pos,
+                    outfit: q.hero.outfit,
                 }));
             }
             Up::TradeAsk { hero } | Up::TradeReply { from: hero, .. } => {
@@ -5269,6 +5337,9 @@ impl World {
             return self.put_on(id, spot);
         };
         inv.spend(slot);
+        if rules::gear::is_look(stack.id) {
+            return self.keep_look(id, stack, &inv);
+        }
         let item = data::get().item(stack.id);
         if let Some(city) = item.and_then(|item| item.teleport) {
             if p.jailed() || p.bout.is_some() || p.fight.status.stunned(now) {
@@ -5342,11 +5413,6 @@ impl World {
 
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
-        let (now, mut inv) = (self.now(), *inv);
-        for stack in inv.worn.iter_mut().chain(&mut inv.alt).flatten() {
-            stack.lease = stack.lease.map(|lease| lease.begun(now));
-        }
-        let inv = &inv;
         self.sync_gear_pos(id, inv);
         let p = self.player(id);
         let before = p.hero.clone();

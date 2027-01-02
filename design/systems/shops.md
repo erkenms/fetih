@@ -71,8 +71,12 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 | Weapon look, permanent | ₺99, $1.99 | ₺149, $2.99 | ₺249, $4.99 |
 
 - Until you can pay with money, one lira is 10,000 silver.
-- Looks are items: you can wear them, trade them and put them in a stall. A shop does not buy them back.
-- A look for 14 days starts its time when you first wear it, and the game asks you before. Then the time runs, also while you do not play. At the end, the look is gone.
+- You buy a look as an item. You can trade it, give it away or put it in a stall. A shop does not buy it back.
+- Right-click it, and the game asks you before it goes into your **wardrobe**. It never comes out again, so nobody can sell a look that was used.
+- All your heroes share the wardrobe and can wear the same look at the same time. Each hero chooses its own garment, mount look, and a look for one-handed weapons, two-handed weapons, bows and shields. A weapon look shows each time you hold a weapon of its kind, in both hands.
+- The wardrobe opens from the Equipment window. Your looks come first, and the others are dark. You can buy those there, from any place.
+- A look for 14 days starts its time when it goes into the wardrobe. Then the time runs, also while you do not play. A second one adds 14 days. At the end, the look is gone.
+- You cannot put in a look that you already have permanently, but you can still give it away.
 - Looks that differ only in colour share one card. You buy each colour alone.
 - You can also buy a look that is cut for the other sex, as a gift. You cannot try it on.
 - Silver buys looks only for now. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
@@ -88,5 +92,4 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 
 ## Weak
 
-- When you wear a weapon look, you see it only on the same kind of weapon.
 - No shop has something new every day.

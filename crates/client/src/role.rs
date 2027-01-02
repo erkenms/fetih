@@ -2560,16 +2560,15 @@ const GARMENT_REACH: f32 = 0.4;
 
 impl ItemMesh {
     pub fn load(vfs: &Vfs, db: &RoleDb, id: u32) -> Option<Self> {
-        use rules::gear::Gear;
-        let gear = Gear::of(id)?;
-        let garment = match gear {
+        use rules::{gear::Gear, looks};
+        let garment = match Gear::of(id) {
             // Every arrow shares one plain model; the icon tells them apart.
             _ if rules::gear::is_arrow(id) => return None,
-            Gear::Right | Gear::Left => false,
-            Gear::Garment => true,
+            Some(Gear::Right | Gear::Left) => false,
+            _ if looks::Part::of(id) == Some(looks::Part::Garment) => true,
             _ => return None,
         };
-        let shield = gear == Gear::Left;
+        let shield = Gear::of(id) == Some(Gear::Left);
         let plain = id / 10 * 10;
         let parts = if garment {
             let worn = GARMENT_BODY * 1_000_000 + plain;

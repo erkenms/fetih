@@ -71,8 +71,12 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 | Silah görünümü, kalıcı | ₺99, $1,99 | ₺149, $2,99 | ₺249, $4,99 |
 
 - Parayla ödeme gelene kadar bir lira 10.000 gümüştür.
-- Görünümler eşyadır: giyersin, takas edersin, tezgâha koyarsın. Dükkânlar geri almaz.
-- 14 günlük görünümün süresi ilk giydiğinde başlar; oyun önce sorar. Süre sen oynamazken de işler, bitince görünüm gider.
+- Görünüm eşya olarak alınır: takas edersin, hediye edersin, tezgâha koyarsın. Dükkânlar geri almaz.
+- Sağ tıklayınca oyun sorar, sonra görünüm **gardırobuna** girer. Bir daha çıkmaz; böylece kullanılmış görünümü kimse satamaz.
+- Gardırop bütün karakterlerinin ortağıdır, aynı görünümü aynı anda giyebilirler. Her karakter kendi giysisini, binek görünümünü ve tek elli, çift elli, yay ve kalkan görünümünü seçer. Silah görünümü, o türden silah tuttukça iki elde de görünür.
+- Gardırop Ekipman penceresinden açılır. Önce seninkiler gelir, diğerleri karanlıktır. Onları oradan, nerede olursan ol alabilirsin.
+- 14 günlük görünümün süresi gardıroba girince başlar. Süre sen oynamazken de işler. İkincisi 14 gün ekler. Bitince görünüm gider.
+- Kalıcı olarak sende olan görünüm bir daha konmaz, ama hediye edebilirsin.
 - Yalnızca rengi farklı olanlar tek kartta durur. Her renk ayrı alınır.
 - Karşı cinsiyetin görünümünü de hediye için alabilirsin, ama deneyemezsin.
 - Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
@@ -88,5 +92,4 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 
 ## İçimize sinmeyenler
 
-- Giydiğin silah görünümü yalnızca kendi türünden silahın üstünde görünür.
 - Hiçbir dükkânda her gün yeni bir şey yok.

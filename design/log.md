@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: A wardrobe for all your heroes
+
+A look that is used goes into the account's wardrobe and never comes out. All heroes of the account can wear it at once, each in its own choice of six. Dark looks can be bought there. Weapon looks are chosen once for each kind of weapon, and show in both hands. Looks left the Equipment window; those that heroes wore are in their wardrobes.
+
+From the owner: old looks sold again and again would leave nobody to buy new ones, and nobody should carry them through the warehouse. Conquer has had a wardrobe since 2015, but there a look comes out again.
+
 ## 2027-01-02: Green for your own, and finer bars
 
 Your own bar and those of your team are green, all others red. The bars of heroes, aides and normal monsters have a metal rim or a dark edge in a soft shadow, and go from light to dark. Kings and bosses have the liquid of the life orb again, the very same one.

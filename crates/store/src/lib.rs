@@ -1,5 +1,6 @@
 pub mod log;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
@@ -14,7 +15,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 37;
+const SCHEMA: i64 = 38;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -92,7 +93,53 @@ const STEPS: &[&str] = &[
     // A worn slot more: the alternate set's stand one further. Around zero, as no two may meet.
     "UPDATE item SET slot = -slot - 1 WHERE worn AND slot >= 12;
      UPDATE item SET slot = -slot WHERE slot < 0",
+    WARDROBES,
 ];
+const WARDROBES: &str = "ALTER TABLE account ADD COLUMN wardrobe BLOB;
+     ALTER TABLE hero ADD COLUMN outfit TEXT NOT NULL DEFAULT ''";
+
+/// The looks that heroes wore go into their accounts' wardrobes, and the slots after theirs move
+/// up, around zero, as no two may meet.
+fn fill_wardrobes(t: &Connection) -> Result<()> {
+    let now = t.query_row("SELECT unixepoch() * 1000.0", [], |r| r.get(0))?;
+    let mut worn = t.prepare(
+        "SELECT h.account, h.name, i.type, i.amount, i.bless FROM item i JOIN hero h ON i.hero = h.name
+         WHERE i.worn AND i.slot IN (7, 8, 11, 12) ORDER BY h.account, h.name",
+    )?;
+    let rows = worn.query_map([], |r| {
+        let stack = [item_id(r.get(2)?), r.get(3)?, r.get(4)?];
+        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, stack))
+    })?;
+    let mut wardrobes = BTreeMap::<i64, rules::looks::Wardrobe>::new();
+    let mut outfits = BTreeMap::<String, net::Outfit>::new();
+    for row in rows {
+        let (account, hero, stack) = row?;
+        let stack = rules::gear::Stack::from(stack);
+        if let Some(part) = rules::looks::Part::of(stack.id) {
+            let wardrobe = wardrobes.entry(account).or_default();
+            wardrobe.add(stack.id, stack.lease, now);
+            outfits.entry(hero).or_default()[part as usize] = Some(stack.id);
+        }
+    }
+    for (account, wardrobe) in wardrobes {
+        t.execute(
+            "UPDATE account SET wardrobe = ? WHERE id = ?",
+            params![postcard::to_stdvec(&wardrobe)?, account],
+        )?;
+    }
+    for (hero, looks) in outfits {
+        t.execute(
+            "UPDATE hero SET outfit = ? WHERE name = ?",
+            params![outfit_list(&looks), hero],
+        )?;
+    }
+    t.execute_batch(
+        "DELETE FROM item WHERE worn AND slot IN (7, 8, 11, 12);
+         UPDATE item SET slot = -(slot - iif(slot < 13, 2, 4)) WHERE worn AND slot > 8;
+         UPDATE item SET slot = -slot WHERE slot < 0",
+    )?;
+    Ok(())
+}
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
 fn share_banks(t: &Connection) -> Result<()> {
@@ -177,7 +224,9 @@ CREATE TABLE account (
     -- In Unix milliseconds.
     muted_until INTEGER NOT NULL DEFAULT 0,
     -- When the game next asks to confirm the e-mail address, in Unix seconds; 0 once confirmed.
-    remind_at INTEGER NOT NULL DEFAULT 1
+    remind_at INTEGER NOT NULL DEFAULT 1,
+    -- rules::looks::Wardrobe.
+    wardrobe BLOB
 );
 -- Links sent by e-mail, kept by their keys' SHA-256. They work while the account has `email`.
 CREATE TABLE link (
@@ -265,7 +314,9 @@ CREATE TABLE hero (
     -- Whether others are told that it is a game master's.
     shows_role INTEGER NOT NULL DEFAULT 0,
     -- Of rules::hero::COUNTRIES; empty for none.
-    flag TEXT NOT NULL DEFAULT ''
+    flag TEXT NOT NULL DEFAULT '',
+    -- rules::looks::Outfit: an item type for each part, 0 for none, comma separated.
+    outfit TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
@@ -353,6 +404,15 @@ pub fn tree(list: &str) -> net::Tree {
     net::Tree(held.collect())
 }
 
+pub fn outfit(list: &str) -> net::Outfit {
+    let mut ids = list.split(',').map(|id| id.parse().ok());
+    std::array::from_fn(|_| ids.next().flatten().filter(|&id| id != 0).map(item_id))
+}
+
+pub fn outfit_list(outfit: &net::Outfit) -> String {
+    outfit.map(|id| id.unwrap_or(0).to_string()).join(",")
+}
+
 /// A subclass no longer in the data is gone.
 pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
     let joined: Vec<net::Subclass> = list
@@ -432,6 +492,9 @@ fn upgrade(c: &mut Connection, steps: &[&str]) -> Result<()> {
             if *step == SHARE_BANKS {
                 share_banks(&t)?;
                 t.execute_batch("ALTER TABLE hero DROP COLUMN bank")?;
+            }
+            if *step == WARDROBES {
+                fill_wardrobes(&t)?;
             }
         }
         if version < newest {
