@@ -1954,6 +1954,8 @@ impl Game {
                 let name = keeper.map_or(String::new(), |n| n.name.clone());
                 self.ui.open_shop(npc, name, items, self.hero.profession);
             }
+            // One who tries a look on may walk about.
+            Down::ShopClose if self.ui.trying() => {}
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
                 id,

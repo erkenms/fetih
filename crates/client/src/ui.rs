@@ -126,6 +126,8 @@ const MAGIC_TIP_LINE: f32 = 14.0;
 const MAGIC_TIP_WRAP: f32 = 220.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
+/// How long after a swipe turned a page the rest of it is let run out.
+const SWIPE_MS: f64 = 450.0;
 const GRID: f32 = 41.0;
 const GRID_AT: Vec2 = Vec2::new(18.0, 37.0);
 const BAG_FOOT: f32 = 44.0;
@@ -1630,6 +1632,9 @@ struct ShopUi {
     mall: bool,
     chosen: Option<u32>,
     trying: Option<u32>,
+    tried_at: f64,
+    /// When a swipe last turned the page.
+    swiped: f64,
     /// Whether it is the wardrobe, and the looks there.
     closet: bool,
     owned: Vec<u32>,
@@ -1681,6 +1686,8 @@ impl ShopUi {
             mall,
             chosen: None,
             trying: None,
+            tried_at: 0.0,
+            swiped: 0.0,
             closet: false,
             owned: Vec::new(),
             lent: false,
@@ -4461,6 +4468,10 @@ impl Ui {
     }
 
     fn leave_shop(&mut self) -> bool {
+        if self.trying() {
+            self.end_trial();
+            return true;
+        }
         let open = self.shop_open();
         self.close_shop();
         open
@@ -5691,6 +5702,24 @@ impl Ui {
         self.bank.is_some() || self.shop.is_some() || self.bless.is_some() || self.breed.is_some()
     }
 
+    /// One swipe to the side turns one page, however long it runs on.
+    pub fn swipe_shop(&mut self, steps: f32) -> bool {
+        let now = self.clock;
+        if let Some(shop) = self.shop.as_mut().filter(|s| now - s.swiped < SWIPE_MS) {
+            shop.wheel = 0.0;
+            return self.layer_at(self.mouse) == Some("0-152");
+        }
+        let page = |ui: &Self| ui.shop.as_ref().map(|s| (s.page, s.trying));
+        let was = page(self);
+        let over = self.scroll_shop(steps);
+        if page(self) != was
+            && let Some(shop) = &mut self.shop
+        {
+            shop.swiped = now;
+        }
+        over
+    }
+
     pub fn scroll_shop(&mut self, steps: f32) -> bool {
         if self.layer_at(self.mouse) != Some("0-152") {
             return false;
@@ -5710,7 +5739,12 @@ impl Ui {
                     "152-1551"
                 };
                 shop.wheel = 0.0;
-                self.activate(key);
+                match shop.trying {
+                    Some(_) => self.try_beside(if key == "152-1551" { 1 } else { -1 }),
+                    None => {
+                        self.activate(key);
+                    }
+                }
             }
         }
         true

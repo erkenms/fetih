@@ -53,6 +53,7 @@ These are rules that you can notice in the game, but that the game does not expl
 | Rule | Number |
 |---|---|
 | <!-- icon kind/garment -->A look for 14 days | Its time starts when it goes into the wardrobe, and runs also while you are away (`shops.md`) |
+| <!-- icon kind/garment -->A look you try on | Shows for 60 seconds, only to you (`shops.md`) |
 | <!-- icon kind/garment -->A look in the wardrobe | Never comes out again, and is worn at once if it is cut for your hero (`shops.md`) |
 | Your hero looks at others | At a player who comes within 6 cells or speaks within 10. Never at an invisible player |
 | Left hand | It cannot hold something alone. If you take off the item in the right hand, the left one goes to the bag too, in both sets |

@@ -14907,6 +14907,7 @@ sex = "female"
 type = 183425
 kind = "garment"
 tier = 2
+family = "azure"
 
 [flame_robe]
 type = 183475
@@ -15133,6 +15134,7 @@ kind = "garment"
 type = 187405
 kind = "garment"
 tier = 3
+family = "holy"
 honor = 120000
 
 [warrior_armor]
@@ -15185,6 +15187,7 @@ sex = "female"
 type = 187665
 kind = "garment"
 tier = 2
+family = "azure"
 honor = 60000
 
 [cherry_rose]
@@ -15313,6 +15316,7 @@ kind = "garment"
 type = 188085
 kind = "garment"
 tier = 3
+family = "holy"
 honor = 120000
 
 [warrior_armor_2]

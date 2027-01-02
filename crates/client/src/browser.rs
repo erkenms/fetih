@@ -447,7 +447,7 @@ impl Player {
         let game = &app.game;
         let worn = game.ui.mall_ahead();
         if self.worn != worn {
-            let looks: Vec<_> = worn.iter().filter_map(|&id| game.shop_look(id)).collect();
+            let looks: Vec<_> = worn.iter().filter_map(|&id| game.shop_look(id, false)).collect();
             self.worn = worn;
             return game.db.files(&looks, &[]);
         }

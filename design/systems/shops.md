@@ -81,7 +81,7 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 - You can also buy a look that is cut for the other sex, as a gift. You cannot try it on.
 - Silver buys looks only for now. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
 - The GarmentMerchant has the arena's 13 looks too. There they cost honor.
-- Choose a look and press Try On to see your own hero with it. If you do not hold the right kind of weapon, you see the look on a plain one. To try a mount look, you need no steed. For a dye, put the mouse on it.
+- Choose a look and press Try On to see your own hero with it for 60 seconds. The window makes room, and a small bar stays, where you can go on to the next look, change the colour or buy. You can walk about meanwhile. If you do not hold the right kind of weapon, you see the look on a plain one. To try a mount look, you need no steed. For a dye, put the mouse on it.
 - A mount look makes your steed look like a tiger, a deer, a dragon or another animal. The steed keeps its own speed and vigor.
 
 ## Want

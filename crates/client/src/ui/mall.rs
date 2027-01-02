@@ -20,10 +20,13 @@ const CARD_STEP: Vec2 = Vec2::new(81.0, 107.0);
 const STRIP: f32 = 19.0;
 const STAGE_TOP: f32 = 37.0;
 const STAGE: Vec2 = Vec2::new(249.0, 225.0);
-/// The colours under the stage.
-const COLOURS: f32 = 287.0;
-const COLOUR: f32 = 24.0;
-const COLOUR_STEP: f32 = 25.0;
+/// The colours under the stage's name, which make it lower where they are many.
+const COLOUR: f32 = 33.0;
+const COLOUR_STEP: f32 = 36.0;
+const COLOUR_COLS: usize = 7;
+/// From the stage's foot to the colours, and the room there is for both.
+const NAMED: f32 = 25.0;
+const STAGE_ROOM: f32 = 303.0;
 const WAYS: f32 = 347.0;
 const WAY: Vec2 = Vec2::new(122.0, 46.0);
 const FOOT: f32 = 407.0;
@@ -33,7 +36,11 @@ const TAB_PAD: f32 = 14.0;
 const PRICE: f32 = 15.0;
 /// The boxes of what the hero wears, down both sides of the wardrobe's stage.
 const WEARS: f32 = 38.0;
-const WEARS_STEP: f32 = 87.0;
+/// How long a look is tried on, as in the original.
+const TRY_MS: f64 = 60_000.0;
+/// What is left of the window meanwhile, over the menu, for the hero to be seen.
+const BAR: Vec2 = Vec2::new(480.0, 66.0);
+const BAR_FOOT: f32 = 110.0;
 const DIM: [f32; 4] = [0.03, 0.07, 0.1, 0.72];
 const WEAR: &str = "mall-wear";
 const TRY: &str = "mall-try";
@@ -54,6 +61,8 @@ pub struct Worn {
     pub large: bool,
     /// Not in the wardrobe.
     pub dim: bool,
+    /// With its weapons, rather than what it wears alone.
+    pub armed: bool,
 }
 
 /// Whether `items` are looks to buy with silver. The arena has looks for honor alone.
@@ -168,6 +177,29 @@ impl ShopUi {
         Vec2::new(CARDS_LEFT[usize::from(self.closet)], CARDS_TOP)
     }
 
+    /// As wide as `STAGE`, and as high as the chosen look's colours leave it.
+    fn stage(&self) -> Vec2 {
+        let colours = self.chosen.map_or(0, |id| self.family(id).count());
+        let rows = if colours > 1 {
+            colours.div_ceil(COLOUR_COLS)
+        } else {
+            0
+        };
+        let high = STAGE_ROOM - NAMED - rows as f32 * COLOUR_STEP;
+        Vec2::new(STAGE.x, high.min(STAGE.y))
+    }
+
+    /// The tab's look `by` cards on from the one tried that fits its visitor.
+    fn beside(&self, by: isize) -> Option<u32> {
+        let trying = self.trying?;
+        let all = self.pages.iter().flatten().map(|&(_, idx)| self.items[idx]);
+        let fits = |&id: &u32| alike(id, trying) || rules::gear::cut_for(id, self.body);
+        let all: Vec<u32> = all.filter(fits).collect();
+        let now = all.iter().position(|&id| alike(id, trying))?;
+        let next = (now as isize + by).rem_euclid(all.len() as isize);
+        Some(all[next as usize])
+    }
+
     fn stage_at(&self) -> Vec2 {
         Vec2::new(STAGE_LEFT[usize::from(self.closet)], STAGE_TOP)
     }
@@ -250,7 +282,7 @@ impl Ui {
             shop.chosen = Some(id);
             shop.lent &= dresses(id);
             if shop.trying.is_some() && fits {
-                shop.trying = Some(id);
+                (shop.trying, shop.tried_at) = (Some(id), self.clock);
             }
         }
     }
@@ -282,13 +314,12 @@ impl Ui {
                     self.keep_look(slot);
                 }
             }
+            "mall-back" => self.end_trial(),
+            "mall-last" | "mall-next" => self.try_beside(if key == "mall-next" { 1 } else { -1 }),
             TRY => {
-                let chosen = shop.chosen;
-                let on = shop.trying.take().is_some();
-                let fits = chosen.filter(|&id| !on && self.cut(id));
-                if let Some(shop) = &mut self.shop {
-                    shop.trying = fits;
-                }
+                let fits = |&id: &u32| rules::gear::cut_for(id, shop.body);
+                shop.trying = shop.chosen.filter(fits);
+                shop.tried_at = self.clock;
             }
             BUY => {
                 let (npc, lent) = (shop.npc, shop.lent);
@@ -306,19 +337,42 @@ impl Ui {
         true
     }
 
+    pub fn trying(&self) -> bool {
+        self.shop.as_ref().is_some_and(|s| s.trying.is_some())
+    }
+
+    /// The window comes back, at the page of the look last tried.
+    pub(super) fn end_trial(&mut self) {
+        let Some(shop) = &mut self.shop else { return };
+        let Some(tried) = shop.trying.take() else {
+            return;
+        };
+        let holds = |page: &Vec<(usize, usize)>| {
+            (page.iter()).any(|&(_, idx)| alike(shop.items[idx], tried))
+        };
+        shop.page = shop.pages.iter().position(holds).unwrap_or(shop.page);
+    }
+
+    pub(super) fn try_beside(&mut self, by: isize) {
+        if let Some(id) = self.shop.as_ref().and_then(|s| s.beside(by)) {
+            self.mall_choose(id);
+        }
+    }
+
     /// The figures of the open page, the chosen look's first.
     pub fn mall_figures(&self) -> Vec<Worn> {
-        let (Some(shop), Some(at)) = (self.shop.as_ref().filter(|s| s.mall), self.at("0-152"))
-        else {
+        let open = |s: &&ShopUi| s.mall && s.trying.is_none();
+        let (Some(shop), Some(at)) = (self.shop.as_ref().filter(open), self.at("0-152")) else {
             return Vec::new();
         };
         let side = if shop.closet { WEARS } else { 0.0 };
         let large = shop.chosen.map(|id| Worn {
             id,
             at: at + shop.stage_at() + Vec2::new(8.0 + side, 8.0),
-            size: STAGE - Vec2::new(16.0 + 2.0 * side, 16.0),
+            size: shop.stage() - Vec2::new(16.0 + 2.0 * side, 16.0),
             large: true,
             dim: false,
+            armed: shop.closet,
         });
         let cards = self
             .mall_cards()
@@ -330,6 +384,7 @@ impl Ui {
             size: CARD - Vec2::new(6.0, 6.0 + STRIP),
             large: false,
             dim: shop.closet && !self.wardrobe.has(id),
+            armed: false,
         });
         large.into_iter().chain(cards).collect()
     }
@@ -361,13 +416,99 @@ impl Ui {
         .collect()
     }
 
+    /// The colours of a look beside each other, the chosen one marked.
+    fn colours(&mut self, pen: &mut Pen, at: Vec2, cols: usize, colours: Vec<(usize, u32)>) {
+        let chosen = self.shop.as_ref().and_then(|s| s.chosen);
+        for (i, (idx, id)) in colours.into_iter().enumerate() {
+            let pos = at + cell_pos(i, cols) * COLOUR_STEP;
+            let side = Vec2::splat(COLOUR);
+            self.touch(format!("shop {idx}"), pos, side, false);
+            pen.picture("art/item_box.png", pos, side);
+            self.item_picture(pen, id, pos + 2.0, side - 4.0, 0.0);
+            if chosen == Some(id) {
+                pen.outline(pos, side, WHITE);
+                pen.outline(pos + 0.5, side - 1.0, WHITE);
+            }
+        }
+    }
+
+    fn mall_arrow(&mut self, pen: &mut Pen, key: &str, at: Vec2, shown: bool, on: bool) {
+        let tint = match (shown, self.held(key)) {
+            (false, _) => [1.0, 1.0, 1.0, 0.35],
+            (true, true) => MENU_HELD,
+            (true, false) => WHITE,
+        };
+        let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
+        let path = "art/button_back.png";
+        if pen.gfx.texture_size(path).is_some() {
+            pen.f.quad(path, at, ARROW, [u0, 0.0, u1, 1.0], tint);
+        }
+        if shown {
+            self.touch_icon(key, at, ARROW);
+        }
+    }
+
+    /// While a look is tried on: its name and price, its colours, and the looks beside it.
+    fn trial(&mut self, pen: &mut Pen, id: u32, left: f64) {
+        let Some(shop) = &self.shop else { return };
+        let (lent, colours) = (shop.lent, shop.family(id).collect::<Vec<_>>());
+        let Some(item) = data::get().item(id) else {
+            return;
+        };
+        let (mut size, row) = (BAR, colours.len() as f32 * COLOUR_STEP);
+        if colours.len() > 1 {
+            size = Vec2::new(size.x.max(row + 28.0), size.y + COLOUR_STEP + 2.0);
+        }
+        let screen = self.screen;
+        let at = Vec2::new((screen.x - size.x) / 2.0, screen.y - BAR_FOOT - size.y).floor();
+        self.window(pen, at, size);
+        self.touch("mall-bar", at, size, false);
+        let mid = at.x + size.x / 2.0;
+        if colours.len() > 1 {
+            let at = Vec2::new((mid - (row - 3.0) / 2.0).round(), at.y + 12.0);
+            self.colours(pen, at, usize::MAX, colours);
+        }
+        let top = at.y + size.y - BAR.y;
+        let left_edge = mid - BAR.x / 2.0;
+        let middle = top + BAR.y / 2.0;
+        let arrow = middle - ARROW.y / 2.0;
+        let (first, last) = (left_edge + 14.0, left_edge + 250.0);
+        self.mall_arrow(pen, "mall-last", Vec2::new(first, arrow), true, false);
+        self.mall_arrow(pen, "mall-next", Vec2::new(last, arrow), true, true);
+        let center = (first + last + ARROW.x) / 2.0;
+        let room = last - first - ARROW.x - 12.0;
+        let head = Vec2::new(center, middle - 9.0);
+        self.heading(pen, &item.name, head, (room, 15.0), arena::GOLD);
+        let price = looks::cost(item, lent).map_or(String::new(), looks::Price::shown);
+        let seconds = (left / 1000.0).ceil();
+        let line = format!("{price}   {seconds} {}", data::text("mall_seconds"));
+        let x = center - self.font.width(&line, PX) / 2.0;
+        pen.text(&self.font, &line, Vec2::new(x, middle + 4.0), PX, WHITE);
+        for (key, word, x) in [(BUY, "mall_buy", 292.0), ("mall-back", "mall_back", 382.0)] {
+            let place = Vec2::new(left_edge + x, middle - kit::PILL_H / 2.0);
+            let size = Vec2::new(84.0, kit::PILL_H);
+            self.word_button(pen, key, (place, size), data::text(word), Look::Up);
+        }
+    }
+
     pub(super) fn mall_window(&mut self, pen: &mut Pen) {
+        let tried = self
+            .shop
+            .as_ref()
+            .and_then(|s| Some((s.trying?, s.tried_at)));
+        if let Some((id, since)) = tried {
+            let left = TRY_MS - (self.clock - since);
+            if left > 0.0 {
+                return self.trial(pen, id, left);
+            }
+            self.end_trial();
+        }
         let (Some(shop), Some(at)) = (&self.shop, self.at("0-152")) else {
             return;
         };
         let (page, count) = (shop.page, shop.pages.len());
         let (tabs, tab) = (shop.tabs.clone(), shop.tab);
-        let (chosen, trying, lent) = (shop.chosen, shop.trying, shop.lent);
+        let (chosen, lent, size) = (shop.chosen, shop.lent, shop.stage());
         let (closet, cards_at, stage_at) = (shop.closet, shop.cards_at(), shop.stage_at());
         let cards: Vec<_> = (self.mall_cards().into_iter())
             .map(|(idx, id, at)| (idx, id, at, shop.family(id).count()))
@@ -429,15 +570,18 @@ impl Ui {
                 pen.outline(pos + 2.0, CARD - 4.0, arena::GOLD);
             }
             if colours > 1 {
+                if !pen.gfx.has(tree::DISC) {
+                    pen.gfx.upload(tree::DISC, &tree::disc_picture());
+                }
                 let dots = [
-                    [0.78, 0.24, 0.2, 1.0],
-                    [0.27, 0.47, 0.82, 1.0],
-                    [0.88, 0.78, 0.35, 1.0],
+                    kit::rgb(214, 30, 30),
+                    kit::rgb(40, 110, 230),
+                    kit::rgb(245, 200, 40),
                 ];
                 for (i, color) in dots.into_iter().enumerate() {
-                    let at = pos + Vec2::new(5.0 + i as f32 * 5.0, 5.0);
-                    pen.fill(at, Vec2::splat(7.0), BLACK);
-                    pen.fill(at + 0.5, Vec2::splat(6.0), color);
+                    let at = pos + Vec2::new(4.0 + i as f32 * 8.0, 4.0);
+                    pen.tinted(tree::DISC, at, Vec2::splat(14.0), BLACK);
+                    pen.tinted(tree::DISC, at + 2.0, Vec2::splat(10.0), color);
                 }
             }
             frame(pen, pos, CARD, chosen == Some(id));
@@ -459,32 +603,21 @@ impl Ui {
                 ("152-1550", 0.0, page > 0, false),
                 ("152-1551", 90.0, page + 1 < count, true),
             ] {
-                let tint = match (shown, self.held(key)) {
-                    (false, _) => [1.0, 1.0, 1.0, 0.35],
-                    (true, true) => MENU_HELD,
-                    (true, false) => WHITE,
-                };
                 let place = Vec2::new(left + x, foot + (kit::PILL_H - ARROW.y) / 2.0);
-                let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
-                let path = "art/button_back.png";
-                if pen.gfx.texture_size(path).is_some() {
-                    pen.f.quad(path, place, ARROW, [u0, 0.0, u1, 1.0], tint);
-                }
-                if shown {
-                    self.touch_icon(key, place, ARROW);
-                }
+                self.mall_arrow(pen, key, place, shown, on);
             }
         }
 
         let stage = at + stage_at;
         let item = chosen.and_then(|id| data::get().item(id));
-        ground(pen, item.map_or(1, |i| i.tier), stage, STAGE);
-        frame(pen, stage, STAGE, false);
+        ground(pen, item.map_or(1, |i| i.tier), stage, size);
+        frame(pen, stage, size, false);
         if closet {
             for (i, part) in Part::ALL.into_iter().enumerate() {
                 let side = Vec2::splat(WEARS);
                 let x = [6.0, STAGE.x - WEARS - 6.0][i / 3];
-                let pos = stage + Vec2::new(x, 6.0 + (i % 3) as f32 * WEARS_STEP);
+                let pos =
+                    stage + Vec2::new(x, 6.0 + (i % 3) as f32 * (size.y - WEARS - 12.0) / 2.0);
                 self.touch(format!("mall-part {i}"), pos, side, false);
                 pen.picture("art/item_box.png", pos, side);
                 let worn = self.inv.looks[i];
@@ -503,20 +636,11 @@ impl Ui {
         });
         if let Some(item) = item {
             let px = self.title.fit(&item.name, STAGE.x, 15.0);
-            let name = Vec2::new(stage.x, stage.y + STAGE.y + 5.0);
+            let name = Vec2::new(stage.x, stage.y + size.y + 5.0);
             pen.shaded(&self.title, &item.name, name, 1.0, px, arena::GOLD);
             if colours.len() > 1 {
-                for (i, (idx, id)) in colours.into_iter().enumerate() {
-                    let pos = Vec2::new(stage.x, at.y + COLOURS) + cell_pos(i, 10) * COLOUR_STEP;
-                    let side = Vec2::splat(COLOUR);
-                    self.touch(format!("shop {idx}"), pos, side, false);
-                    pen.picture("art/item_box.png", pos, side);
-                    self.item_picture(pen, id, pos + 1.5, side - 3.0, 0.0);
-                    if chosen == Some(id) {
-                        pen.outline(pos, side, WHITE);
-                        pen.outline(pos + 0.5, side - 1.0, WHITE);
-                    }
-                }
+                let at = stage + Vec2::new(0.0, size.y + NAMED);
+                self.colours(pen, at, COLOUR_COLS, colours);
             }
             let days = data::text("lease_days").replace("%s", &looks::DAYS.to_string());
             for (i, (key, word, way)) in [
@@ -546,11 +670,7 @@ impl Ui {
         }
 
         let fits = chosen.is_some_and(|id| self.cut(id));
-        let try_on = match trying {
-            Some(_) => Look::On,
-            None if fits => Look::Up,
-            None => Look::Off,
-        };
+        let try_on = if fits { Look::Up } else { Look::Off };
         let buy = if chosen.is_some() {
             Look::Up
         } else {
@@ -579,7 +699,7 @@ impl Ui {
                     close,
                 ],
                 (_, true, _) => vec![("mall-keep", "wardrobe_put", 0.0, 164.0, Look::Up), close],
-                _ => vec![(BUY, "mall_buy", 0.0, 164.0, buy), close],
+                _ => buttons,
             };
         }
         for (key, word, x, wide, look) in buttons {

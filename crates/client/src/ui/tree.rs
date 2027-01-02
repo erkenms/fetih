@@ -51,7 +51,7 @@ const FOUND: [f32; 4] = [1.0, 0.86, 0.35, 1.0];
 /// The light of what is another class's or path's alone.
 const FOREIGN: f32 = 0.09;
 const GLOW: &str = "tree glow";
-const DISC: &str = "tree disc";
+pub(super) const DISC: &str = "tree disc";
 
 /// Where the window looks: the tree point at its middle and pixels a tree unit.
 #[derive(Clone, Copy)]
@@ -254,7 +254,7 @@ fn glow_picture() -> tq::tex::Rgba {
 }
 
 /// A solid white disc, its rim smoothed.
-fn disc_picture() -> tq::tex::Rgba {
+pub(super) fn disc_picture() -> tq::tex::Rgba {
     let n = 128u32;
     let pixels = (0..n * n)
         .flat_map(|i| {

@@ -830,7 +830,7 @@ struct Game {
     /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
     peer_model: Option<Model>,
     /// The figures of the looks' shop, by what they wear, while it is open.
-    dressed: HashMap<u32, Option<Dressed>>,
+    dressed: HashMap<(u32, bool), Option<Dressed>>,
     ui: Ui,
     settings: settings::Window,
     held: Option<Button>,
@@ -2237,32 +2237,45 @@ impl Game {
     }
 
     /// How a figure of the looks' shop looks: the hero, or its like of the sex a look is cut for.
-    fn shop_look(&self, id: u32) -> Option<Look> {
+    /// What is worn rather than held it shows with empty hands, if it isn't to be `armed`.
+    fn shop_look(&self, id: u32, armed: bool) -> Option<Look> {
         let body = match self.hero.body {
             body if rules::gear::cut_for(id, body) => body,
             body if body > 2 => body - 2,
             body => body + 2,
         };
-        Some(self.look_with(Part::of(id)?, id, body, false))
+        let part = Part::of(id)?;
+        let look = self.look_with(part, id, body, false);
+        if armed || !matches!(part, Part::Garment | Part::Mount) {
+            return Some(look);
+        }
+        Some(Look {
+            right: None,
+            left: None,
+            stance: 0,
+            ..look
+        })
     }
 
     /// Dresses the figures of the looks' shop, one a frame, for the game not to stop.
     fn dress_shop(&mut self, gfx: &mut Gfx) {
         let shown = self.ui.mall_figures();
         if shown.is_empty() {
-            self.dressed.clear();
+            if !self.ui.trying() {
+                self.dressed.clear();
+            }
             return;
         }
-        let Some(next) = shown.iter().find(|w| !self.dressed.contains_key(&w.id)) else {
+        let Some(next) = shown.iter().find(|w| !self.dressed.contains_key(&(w.id, w.armed))) else {
             return;
         };
-        let model = (self.shop_look(next.id)).context("no such gear");
+        let model = (self.shop_look(next.id, next.armed)).context("no such gear");
         let model = model.and_then(|look| Model::load(&self.vfs, &self.db, &look));
         let mut model = match model {
             Ok(model) => model,
             Err(err) => {
                 fault::tell("art_missing", format!("look {}: {err:#}", next.id));
-                self.dressed.insert(next.id, None);
+                self.dressed.insert((next.id, next.armed), None);
                 return;
             }
         };
@@ -2293,7 +2306,7 @@ impl Game {
             middle: (min + max) / 2.0,
             size: max - min,
         };
-        self.dressed.insert(next.id, Some(dressed));
+        self.dressed.insert((next.id, next.armed), Some(dressed));
     }
 
     /// Where the hero's name stands: higher if it tries on what a steed looks like.
@@ -4718,7 +4731,7 @@ impl Game {
             // Figures with a look of the part that changed show it all the same.
             let same =
                 |id| Part::of(id).is_some_and(|p| outfit[p as usize] != self.outfit[p as usize]);
-            self.dressed.retain(|&id, _| same(id));
+            self.dressed.retain(|&(id, _), _| same(id));
         }
         if (hair, look, outfit) != (self.tried_hair, self.tried_look, self.outfit) {
             self.outfit = outfit;
@@ -7303,7 +7316,7 @@ impl Game {
         let all = &mut self.dressed;
         let dressed =
             |gfx: &mut Gfx, f: &mut Frame, effects: &mut effect::EffectDb, worn: &ui::Worn| {
-                if let Some(Some(figure)) = all.get_mut(&worn.id) {
+                if let Some(Some(figure)) = all.get_mut(&(worn.id, worn.armed)) {
                     figure.draw(worn, vfs, effects, gfx, f, now);
                 }
             };
@@ -10726,6 +10739,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         game.build_view(&mut gfx, &camera, args.size, now);
                     }
                 }
+                "swipe" => {
+                    game.ui.swipe_shop(target.x as f32);
+                }
                 // Wheel movement in lines (up is positive).
                 "scroll" => {
                     let lines = target.x as f32;
@@ -11386,9 +11402,15 @@ impl App {
                         (y / 20.0, Some(by), (y / 20.0).round(), y / 40.0, y * 0.002)
                     }
                 };
+                let side = match delta {
+                    MouseScrollDelta::LineDelta(x, _) => x,
+                    MouseScrollDelta::PixelDelta(p) => p.x as f32 / 40.0,
+                };
+                let sideways = side.abs() > steps.abs();
                 let zoom = self.mods.super_key() || self.mods.control_key();
                 if self.game.gm_scroll(notches, pixels, zoom)
                     || self.cursor_world().is_none()
+                    || sideways && self.game.ui.swipe_shop(side)
                     || self.game.ui.scroll_shop(steps)
                     || self.game.ui.scroll_tree(steps)
                     || lines != 0.0 && self.game.ui.scroll_chat(lines as i32)

@@ -81,7 +81,7 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 - Karşı cinsiyetin görünümünü de hediye için alabilirsin, ama deneyemezsin.
 - Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
 - Arenanın 13 görünümü GiysiSatıcısı'nda da var. Arenada onurla alınırlar.
-- Bir görünüm seçip Dene'ye basınca onu kendi karakterinde görürsün. Elinde o türden silah yoksa görünüm sade bir silahın üstünde durur. Binek görünümünü denemek için binek gerekmez. Boya için fareyi üstüne getir.
+- Bir görünüm seçip Dene'ye basınca onu 60 saniye kendi karakterinde görürsün. Pencere çekilir, yerine küçük bir çubuk kalır: oradan sıradaki görünüme geçebilir, rengi değiştirebilir ya da satın alabilirsin. Bu sırada yürüyebilirsin. Elinde o türden silah yoksa görünüm sade bir silahın üstünde durur. Binek görünümünü denemek için binek gerekmez. Boya için fareyi üstüne getir.
 - Binek görünümü bineğini kaplan, geyik, ejder ya da başka bir hayvan gibi gösterir. Hızı ve dinçliği kendisininki kalır.
 
 ## Hedef

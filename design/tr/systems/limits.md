@@ -53,6 +53,7 @@ Oyuncunun karşılaşabileceği ama hiçbir yerde okumadığı kurallar. Kendi s
 | Kural | Sayı |
 |---|---|
 | <!-- icon kind/garment -->14 günlük görünüm | Süresi gardıroba girince başlar, sen yokken de işler (`shops.md`) |
+| <!-- icon kind/garment -->Denediğin görünüm | 60 saniye, yalnızca sana görünür (`shops.md`) |
 | <!-- icon kind/garment -->Gardıroptaki görünüm | Bir daha çıkmaz; karakterine uyuyorsa hemen giyilir (`shops.md`) |
 | Karakterin kime bakar | 6 kareden yakına gelen ya da 10 kare içinde konuşan oyuncuya; görünmez olana asla |
 | Sol el | Tek başına bir şey tutmaz: sağ eldeki çantaya giderken onu da götürür, iki takımda da |

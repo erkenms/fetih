@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Trying a look on without the window in the way
+
+Try On takes the window away for 60 seconds and leaves a small bar over the menu, with the looks before and after, the colours, Buy and Back. The wardrobe has Try On too. Garments stand in their cards without weapons, which made them tiny. Colours are larger, and their mark is three circles with black rims. A swipe to the side turns the page.
+
+From the owner: the window hid the hero, so Try On seemed to do nothing.
+
 ## 2027-01-02: Bars keep their size, and damage passes over them
 
 Names and bars have one size at every zoom; they grew when near, and flickered on the way. Who strikes you lies over the rest too, after the one you struck last. The numbers of blows are no longer hidden by a bar. A bar begins in a dark of its own colour, and the foot of a boss's is a dark red, not black. The steed's vigor is gold and comes out from behind the bar: there is the place for whatever else lasts a while.
