@@ -127,6 +127,8 @@ pub struct Peer {
 const NPC_FRAME_MS: f64 = 33.0;
 /// It always turns about itself: standing still it could be a hole in the ground as well.
 const LOVE_STONE: u32 = 160;
+/// The butterflies and petals, which its map lays flat and beside it.
+pub const LOVE_STONE_FLYING: &str = "flying";
 const LOVE_STONE_TURN_MS: f64 = 24_000.0;
 const LOVE_STONE_RISE: f32 = 9.0;
 /// From its cell's middle to its platform's, in world pixels.
@@ -158,6 +160,8 @@ pub struct Npc {
     turning: Option<Box<Npc>>,
     greet_facing: Option<f32>,
     greet_hold_until: f64,
+    /// Whether it was spoken to an odd number of times, each of which turns the LoveStone half.
+    turned: bool,
     rng: u64,
     /// The world editor put it there; the hero is too far off for the server to show it.
     pub editor: bool,
@@ -257,6 +261,7 @@ impl Npc {
             turning: None,
             greet_facing: None,
             greet_hold_until: 0.0,
+            turned: false,
             rng: u64::from(id) ^ 0x9e37_79b9_7f4a_7c15,
             editor: false,
             booth: None,
@@ -293,6 +298,14 @@ impl Npc {
     pub fn board(&self) -> (Vec2, Vec2) {
         let at = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
         (at, Vec2::splat(64.0))
+    }
+
+    /// What plays round it.
+    pub fn effect(&self) -> Option<&str> {
+        if self.model.look() == LOVE_STONE {
+            return Some(LOVE_STONE_FLYING);
+        }
+        self.effect.as_deref()
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {
@@ -342,6 +355,7 @@ impl Npc {
                 }
             } else {
                 if self.action == role::NPC_BLAZE {
+                    self.turned ^= true;
                     self.greet_hold_until = now + NPC_GREET_HOLD_MS;
                 }
                 self.action = role::NPC_STANDBY;
@@ -356,12 +370,12 @@ impl Npc {
         let (mut pos, mut rise) = (self.pos, 0.0);
         let facing_deg = if self.model.look() == LOVE_STONE {
             pos += LOVE_STONE_ASIDE;
-            let mut turned = now / LOVE_STONE_TURN_MS % 1.0;
-            // Spoken to, it rises a little and turns once more, quick at first.
+            let mut turned = now / LOVE_STONE_TURN_MS % 1.0 + if self.turned { 0.5 } else { 0.0 };
+            // Spoken to, it rises a little and turns half round.
             if self.action == role::NPC_BLAZE {
                 let left = 1.0 - f64::from(frame) / f64::from(frames);
                 let done = 1.0 - left * left;
-                turned += done * done * (3.0 - 2.0 * done);
+                turned += 0.5 * done * done * (3.0 - 2.0 * done);
                 rise = LOVE_STONE_RISE * (done * std::f64::consts::PI).sin() as f32;
             }
             (turned * 360.0 % 360.0) as f32

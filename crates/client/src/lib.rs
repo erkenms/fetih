@@ -6606,6 +6606,10 @@ impl Game {
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
+                // The LoveStone draws it, round itself.
+                if e.name == online::LOVE_STONE_FLYING {
+                    continue;
+                }
                 let first = f.cut();
                 fx.draw(vfs, gfx, f, &e.name, e.pos, None, now);
                 // The Job Center pillar is painted into the ground. Its left edge
@@ -6978,7 +6982,7 @@ impl Game {
                         }
                         reflect_role(f, first, n.pos);
                         n.hull = h;
-                        if let Some(name) = &n.effect {
+                        if let Some(name) = n.effect() {
                             let at = n.pos - Vec2::new(0.0, n.ground);
                             fx.draw(vfs, gfx, f, name, at, Some(layer), now);
                         }
