@@ -13,14 +13,16 @@ Her sayı bir resmin adıdır: 134 numaralı avatar `assets/game/data/playerface
 
 | | Erkek | Kaç tane | Kadın | Kaç tane |
 |---|---|---:|---|---:|
-| Herkese açık | 1-102, 134-153 | 122 | 201-290, 325-344 | 110 |
+| Herkese açık | 1-102, 134-153, 360, 362 | 124 | 201-290, 325-344, 361 | 111 |
 | <!-- icon kind/katana -->Ninja | 103-107 | 5 | 291-295 | 5 |
-| <!-- icon kind/prayer_beads -->Rahip | 109-113, 129-133 | 10 | 300-304, 320-324 | 10 |
+| <!-- icon kind/prayer_beads -->Rahip | 109-113, 129-133, 363 | 11 | 300-304, 320-324 | 10 |
 | <!-- icon kind/pistol -->Korsan | 154-163 | 10 | 345-354 | 10 |
 
 Orijinalde de rahibin ve korsanın kendi avatarları vardır (`ini/Common.ini`, `Playerface`). Ninja maskeli avatarlar orada herkese açıktır.
 
-Kullanılmayanlar: 296, 305, 355 ve 360-363. Orijinal de bunları sunmaz. Bazıları kadın değildir, biri de bir dükkân tabelasıdır.
+360-363 orijinalin dosyalarında vardır, ama orijinal onları sunmaz.
+
+Kullanılmayanlar: 296 bir dükkân tabelasıdır. 305 ve 355 bozuk resimlerdir.
 
 ## Herkese açık
 

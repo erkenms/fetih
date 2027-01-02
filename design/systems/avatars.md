@@ -13,14 +13,16 @@ Each number is the name of a picture: avatar 134 is `assets/game/data/playerface
 
 | | Men | How many | Women | How many |
 |---|---|---:|---|---:|
-| Open to all | 1-102, 134-153 | 122 | 201-290, 325-344 | 110 |
+| Open to all | 1-102, 134-153, 360, 362 | 124 | 201-290, 325-344, 361 | 111 |
 | <!-- icon kind/katana -->Ninja | 103-107 | 5 | 291-295 | 5 |
-| <!-- icon kind/prayer_beads -->Monk | 109-113, 129-133 | 10 | 300-304, 320-324 | 10 |
+| <!-- icon kind/prayer_beads -->Monk | 109-113, 129-133, 363 | 11 | 300-304, 320-324 | 10 |
 | <!-- icon kind/pistol -->Pirate | 154-163 | 10 | 345-354 | 10 |
 
 In the original, the monk and the pirate also have their own avatars (`ini/Common.ini`, `Playerface`). There, the avatars with a ninja's mask are open to all.
 
-Not used: 296, 305, 355 and 360-363. The original does not offer them. Some are not women, and one is the sign of a shop.
+The original has 360-363 in its files but does not offer them.
+
+Not used: 296 is the sign of a shop. 305 and 355 are damaged pictures.
 
 ## Open to all
 

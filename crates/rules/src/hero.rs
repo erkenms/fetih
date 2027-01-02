@@ -343,11 +343,18 @@ impl Look {
 
     /// The avatars (`playerface` IDs) of men and of women that only one class has, by the tens of
     /// its professions, or at 0 those open to all. The monk's and the pirate's are so in the
-    /// original's `Common.ini`; the ninja's masks are open to all there.
+    /// original's `Common.ini`; the ninja's masks are open to all there,
+    /// and it never offers 360 to 363.
     const FACES: [(u8, [&[RangeInclusive<u16>]; 2]); 4] = [
-        (0, [&[1..=102, 134..=153], &[201..=290, 325..=344]]),
+        (
+            0,
+            [
+                &[1..=102, 134..=153, 360..=360, 362..=362],
+                &[201..=290, 325..=344, 361..=361],
+            ],
+        ),
         (5, [&[103..=107], &[291..=295]]),
-        (6, [&[109..=113, 129..=133], &[300..=304, 320..=324]]),
+        (6, [&[109..=113, 129..=133, 363..=363], &[300..=304, 320..=324]]),
         (7, [&[154..=163], &[345..=354]]),
     ];
 
