@@ -7326,10 +7326,10 @@ impl Game {
         };
         let pad = |a: Vec2, b: Vec2| (a - Vec2::new(4.0, 2.0), b + Vec2::new(4.0, 2.0));
         let join = |a: Rect2, b: Rect2| (a.0.min(b.0), a.1.max(b.1));
-        let monster_tag = |m: &Monster, lift_y: f32| {
+        let monster_tag = |m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones.
-            let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())) + Vec2::Y * lift_y;
+            let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
             let tag = self.ui.monster_tag(hang, m.kind.might(), head);
             let half = snap(self.ui.role_name_width(&m.kind.name, hang.px(text::PX)) * dpi / 2.0);
             let name = (
@@ -7352,8 +7352,8 @@ impl Game {
                                 tag: &ui::tag::MonsterTag,
                                 show_name: bool| {
             let life = [m.hp as f32, m.life_shown, m.kind.life as f32];
-            (self.ui).monster_life(gfx, ui_frame, hang, m.kind.might(), tag, life);
-            if !show_name {
+            (self.ui).monster_life(gfx, ui_frame, hang, &m.kind, tag, life, now);
+            if !show_name || m.kind.boss {
                 return;
             }
             // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
@@ -7454,25 +7454,9 @@ impl Game {
         if !hide_tags {
             let own_box = hero_box(Unit::Hero);
             let mut protected: Vec<Rect2> = own_box.into_iter().collect();
-            // How far up a tag that must show goes, clear of `boxes` but not off the screen.
-            let lift_of = |m: &Monster, boxes: &[Rect2]| {
-                let (_, tag, name) = monster_tag(m, 0.0);
-                let (a, b) = join(tag.frame, name);
-                let mut lift = 0.0;
-                for _ in 0..boxes.len() {
-                    let up = Vec2::Y * lift;
-                    let under = boxes.iter().find(|&&r| hits((a + up, b + up), &[r]));
-                    let Some(under) = under else { break };
-                    lift = under.0.y - b.y - snap(2.0 * dpi);
-                }
-                lift.max(snap(4.0 * dpi) - a.y)
-            };
-            let mut hovered_lift = 0.0;
             match hovered_role {
                 Some(Unit::Monster(i)) if self.monsters[i].alive() => {
-                    let m = &self.monsters[i];
-                    hovered_lift = lift_of(m, &protected);
-                    let (head, tag, name) = monster_tag(m, hovered_lift);
+                    let (head, tag, name) = monster_tag(&self.monsters[i]);
                     if on_screen(head) {
                         let (a, b) = join(tag.frame, name);
                         protected.push(pad(a, b));
@@ -7498,12 +7482,7 @@ impl Game {
             });
             for i in order {
                 let m = &self.monsters[i];
-                let lift = if grand(i) {
-                    lift_of(m, &placed_names)
-                } else {
-                    0.0
-                };
-                let (_, tag, name) = monster_tag(m, lift);
+                let (_, tag, name) = monster_tag(m);
                 if !grand(i) && hits(tag.frame, &placed_names) {
                     continue;
                 }
@@ -7594,7 +7573,7 @@ impl Game {
             match hovered_role {
                 Some(Unit::Monster(i)) if self.monsters[i].alive() => {
                     let m = &self.monsters[i];
-                    let (head, tag, _) = monster_tag(m, hovered_lift);
+                    let (head, tag, _) = monster_tag(m);
                     if on_screen(head) {
                         draw_monster_tag(gfx, &mut self.ui_frame, m, &tag, self.ui.prefs.monsters);
                     }
@@ -7611,7 +7590,7 @@ impl Game {
                 .map(|p| (&p.bubble, hero_top(&p.hero), p.hero.dir()));
             let monsters = (self.monsters.iter())
                 .filter(|m| m.alive())
-                .map(|m| (&m.bubble, monster_tag(m, 0.0).1.top, m.dir()));
+                .map(|m| (&m.bubble, monster_tag(m).1.top, m.dir()));
             let speakers = hero.into_iter().chain(peers).chain(monsters);
             for (bubble, top, dir) in speakers {
                 self.ui.speech_bubble(
