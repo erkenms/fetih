@@ -628,8 +628,9 @@ enum MountAnim {
     },
 }
 
-/// How long the vigor bar over the hero takes to fade once it no longer means to charge.
-const VIGOR_FADE_MS: f64 = 900.0;
+/// How long the vigor bar over the hero stays once the steed is rested, and then takes to fade.
+const VIGOR_STAYS_MS: f64 = 2500.0;
+const VIGOR_FADES_MS: f64 = 250.0;
 
 #[derive(Default)]
 pub struct Hero {
@@ -683,7 +684,7 @@ pub struct Hero {
     pub winded: bool,
     pub vigor_at: f64,
     pub vigor_shown: f32,
-    charge_at: f64,
+    vigor_told_at: f64,
     pub max_vigor: u32,
     pub mount_speed: f32,
     pub(crate) movement: Movement,
@@ -814,7 +815,7 @@ impl Hero {
             pace: 1.0,
             vigor: rules::gear::BASE_VIGOR,
             vigor_shown: rules::gear::BASE_VIGOR as f32,
-            charge_at: f64::NEG_INFINITY,
+            vigor_told_at: f64::NEG_INFINITY,
             max_vigor: rules::gear::BASE_VIGOR,
             mount_speed: 1.0,
             tip: None,
@@ -2390,8 +2391,8 @@ impl Hero {
             self.fly_height += delta;
             self.lift += delta;
         }
-        if self.charge && self.mounted {
-            self.charge_at = now;
+        if self.mounted && (self.charge || self.vigor_shown < self.max_vigor as f32 - 0.5) {
+            self.vigor_told_at = now;
         }
         if self.vigor < self.max_vigor || self.vigor_shown != self.max_vigor as f32 {
             let vigor = self.vigor_now(now);
@@ -2949,12 +2950,14 @@ impl Hero {
         self.vigor_at = self.last_update;
     }
 
-    /// How much the vigor bar over the hero shows: while it means to charge, and a while after.
+    /// How much the vigor bar over the hero shows: while it means to charge or the steed isn't
+    /// rested, and a while after, so that it doesn't come and go between two charges.
     pub fn vigor_bar(&self, now: f64) -> f32 {
         if !self.mounted {
             return 0.0;
         }
-        1.0 - ((now - self.charge_at) / VIGOR_FADE_MS).clamp(0.0, 1.0) as f32
+        let past = now - self.vigor_told_at - VIGOR_STAYS_MS;
+        1.0 - (past / VIGOR_FADES_MS).clamp(0.0, 1.0) as f32
     }
 
     /// Mounted on a steed not too winded, and charging.

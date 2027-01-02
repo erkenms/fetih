@@ -11,6 +11,8 @@ pub type Rect = (Vec2, Vec2);
 
 const LIFE: Vec2 = Vec2::new(90.0, 9.0);
 const MANA: f32 = 3.0;
+/// What comes out from behind the rim: thinner than what is in it.
+const BELOW: f32 = 2.5;
 /// The rim round a bar, and the dark line in it.
 const RIM: f32 = 2.0;
 /// How far the bar reaches down over the head, and the name keeps from the bar.
@@ -438,7 +440,7 @@ fn below(pen: &mut Pen, s: Scale, (from, to): Rect, share: f32, of: Fill, shown:
     let faded = |c: u32| c & 0xffffff | ((shown * 255.0) as u32) << 24;
     let line = s.px(1.0);
     let at = Vec2::new(from.x + 3.0 * line, to.y);
-    let size = Vec2::new(to.x - from.x - 6.0 * line, line + s.px(MANA));
+    let size = Vec2::new(to.x - from.x - 6.0 * line, s.px(BELOW));
     let dark = ink(faded(DARK));
     pen.fill(
         at - Vec2::X * line,
@@ -450,7 +452,7 @@ fn below(pen: &mut Pen, s: Scale, (from, to): Rect, share: f32, of: Fill, shown:
     fill(pen, s, at, has, of.map(faded));
     begin(pen, s, at, has, of.map(faded));
     let shade = [0.5 * shown, 0.0].map(|a| [0.0, 0.0, 0.0, a]);
-    pen.f.graded(at, size.with_y(s.px(1.5)), shade);
+    pen.f.graded(at, size.with_y(s.px(1.0)), shade);
 }
 
 /// The shield goes on where life ends; what is over a full bar squeezes both.
