@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::ops::Range;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, channel, sync_channel};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use anyhow::{Context, Result};
@@ -1656,9 +1656,13 @@ pub struct Gfx {
     requests: Sender<String>,
     /// Those asked for, which a browser loads itself ([`Gfx::load`]).
     jobs: Arc<Mutex<Receiver<String>>>,
-    done: Sender<(String, Option<Loaded>)>,
+    done: Sender<(String, Option<Made>)>,
     copies: Copies,
-    loaded: Receiver<(String, Option<Loaded>)>,
+    loaded: Receiver<(String, Option<Made>)>,
+    /// One for each texture that a thread has loaded and nobody received yet.
+    ahead: Receiver<()>,
+    /// What fills the textures that came, for the next frame to copy first.
+    fills: Vec<Fill>,
     targets: Option<Targets>,
     stage: Option<Stage>,
     slab_corners: wgpu::Buffer,
@@ -1732,6 +1736,8 @@ const CLASSES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Threads that make the pipelines.
 const PIPELINE_THREADS: usize = if ALONE { 0 } else { 3 };
 const LOADERS: usize = if ALONE { 0 } else { 4 };
+/// How many loaded textures may wait to be received: more than a frame takes, but not a map's.
+const WAITING: usize = 64;
 /// The floats of the shaders' `Scene`.
 const SCENE_FLOATS: usize = 40;
 const ATLAS_SIZE: u32 = 2048;
@@ -2220,11 +2226,137 @@ impl Levels {
             data,
         }
     }
+
+    fn picture(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
+        let size = (self.width, self.height);
+        picture(device, queue, size, (self.format, self.count), &self.data)
+    }
+
+    /// The texture, and what fills it: `Queue::write_texture` would keep a frame being drawn
+    /// waiting while it copies.
+    fn staged(&self, device: &wgpu::Device) -> (wgpu::TextureView, Fill) {
+        let usage = wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST;
+        let to = device.create_texture(&wgpu::TextureDescriptor {
+            mip_level_count: self.count,
+            ..texture_of((self.width, self.height), self.format, usage)
+        });
+        let sizes = staged_levels(&to).map(|l| u64::from(l.rows * l.wide));
+        let from = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: sizes.sum(),
+            usage: wgpu::BufferUsages::MAP_WRITE | wgpu::BufferUsages::COPY_SRC,
+            mapped_at_creation: true,
+        });
+        let mut mapped = from.slice(..).get_mapped_range_mut();
+        let (mut data, mut at) = (&self.data[..], 0);
+        for level in staged_levels(&to) {
+            for _ in 0..level.rows {
+                let line;
+                (line, data) = data.split_at(level.row as usize);
+                mapped.slice(at..at + line.len()).copy_from_slice(line);
+                at += level.wide as usize;
+            }
+        }
+        drop(mapped);
+        from.unmap();
+        (to.create_view(&Default::default()), Fill { from, to })
+    }
+}
+
+/// A new texture and the buffer with its levels.
+struct Fill {
+    from: wgpu::Buffer,
+    to: wgpu::Texture,
+}
+
+impl Fill {
+    fn copy(&self, commands: &mut wgpu::CommandEncoder) {
+        let mut offset = 0;
+        for (mip_level, level) in (0..).zip(staged_levels(&self.to)) {
+            commands.copy_buffer_to_texture(
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &self.from,
+                    layout: wgpu::TexelCopyBufferLayout {
+                        offset,
+                        bytes_per_row: Some(level.wide),
+                        rows_per_image: None,
+                    },
+                },
+                wgpu::TexelCopyTextureInfo {
+                    mip_level,
+                    ..self.to.as_image_copy()
+                },
+                level.size,
+            );
+            offset += u64::from(level.rows * level.wide);
+        }
+    }
+}
+
+/// How a texture's level lies in a buffer.
+struct Staged {
+    /// In whole blocks.
+    size: wgpu::Extent3d,
+    rows: u32,
+    /// A row's bytes, and with what pads it.
+    row: u32,
+    wide: u32,
+}
+
+fn staged_levels(texture: &wgpu::Texture) -> impl Iterator<Item = Staged> {
+    let format = texture.format();
+    let (block, _) = format.block_dimensions();
+    let block_bytes = format.block_copy_size(None).unwrap();
+    (0..texture.mip_level_count()).map(move |level| {
+        let blocks = |n: u32| (n >> level).max(1).div_ceil(block);
+        let (across, rows) = (blocks(texture.width()), blocks(texture.height()));
+        let row = across * block_bytes;
+        Staged {
+            size: wgpu::Extent3d {
+                width: across * block,
+                height: rows * block,
+                depth_or_array_layers: 1,
+            },
+            rows,
+            row,
+            wide: row.next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT),
+        }
+    })
 }
 
 /// A texture's levels, the size it's drawn at, which an upscaled copy keeps, and where the
 /// picture is in it.
 type Loaded = (Levels, Vec2, [f32; 4]);
+
+/// A loaded texture, and what is to fill it before it is drawn.
+struct Made {
+    group: wgpu::BindGroup,
+    fill: Option<Fill>,
+    size: Vec2,
+    uv: [f32; 4],
+}
+
+impl Made {
+    fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layout: &wgpu::BindGroupLayout,
+        (levels, size, uv): Loaded,
+    ) -> Self {
+        let (view, fill) = if ALONE {
+            (levels.picture(device, queue), None)
+        } else {
+            let (view, fill) = levels.staged(device);
+            (view, Some(fill))
+        };
+        Self {
+            group: reads(device, layout, &[&view]),
+            fill,
+            size,
+            uv,
+        }
+    }
+}
 
 /// How a device takes the pack's upscaled copies.
 #[derive(Clone, Copy, PartialEq)]
@@ -2478,6 +2610,7 @@ impl Gfx {
         let pipelines = Pipelines::new(&device, &layouts);
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
+        let (wait, ahead) = sync_channel(WAITING);
         let jobs = Arc::new(Mutex::new(jobs));
         let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
         let copies = if WEB || device.adapter_info().device_type == wgpu::DeviceType::Cpu {
@@ -2489,11 +2622,17 @@ impl Gfx {
         };
         for () in std::iter::repeat_n((), LOADERS) {
             let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
+            let (device, queue, wait) = (device.clone(), queue.clone(), wait.clone());
+            let layout = layouts.texture.clone();
             let next = move || jobs.lock().unwrap().recv();
             std::thread::spawn(move || {
                 while let Ok(path) = next() {
-                    let img = load(&vfs, &path, copies);
-                    if done.send((path, img)).is_err() {
+                    let loaded = load(&vfs, &path, copies);
+                    if wait.send(()).is_err() {
+                        break;
+                    }
+                    let made = loaded.map(|l| Made::new(&device, &queue, &layout, l));
+                    if done.send((path, made)).is_err() {
                         break;
                     }
                 }
@@ -2570,6 +2709,8 @@ impl Gfx {
             done,
             copies,
             loaded,
+            ahead,
+            fills: Vec::new(),
             targets: None,
             stage: None,
             slab_corners: buffer(&device, wgpu::BufferUsages::VERTEX, 16),
@@ -2641,8 +2782,9 @@ impl Gfx {
 
     /// Loads a texture here, where no thread does.
     pub fn load(&self, vfs: &Vfs, path: String) {
-        let texture = load(vfs, &path, self.copies);
-        let _ = self.done.send((path, texture));
+        let loaded = load(vfs, &path, self.copies);
+        let made = loaded.map(|l| Made::new(&self.device, &self.queue, &self.layouts.texture, l));
+        let _ = self.done.send((path, made));
     }
 
     /// The textures read from the client's files, by path.
@@ -2675,7 +2817,9 @@ impl Gfx {
 
     pub fn upload_levels(&mut self, key: &str, levels: &Levels) {
         let size = Vec2::new(levels.width as f32, levels.height as f32);
-        let slot = self.slot(levels, size, WHOLE, false);
+        let view = levels.picture(&self.device, &self.queue);
+        let group = reads(&self.device, &self.layouts.texture, &[&view]);
+        let slot = self.slot(group, size, WHOLE, false);
         self.insert_slot(key.to_string(), slot);
     }
 
@@ -2755,26 +2899,26 @@ impl Gfx {
     }
 
     pub fn receive(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        let budget_start = (self.tick > 0).then(std::time::Instant::now);
-        #[cfg(not(target_arch = "wasm32"))]
-        let mut uploaded = 0usize;
-        while let Ok((path, img)) = self.loaded.try_recv() {
-            let slot = match img {
-                Some((levels, size, uv)) => self.slot(&levels, size, uv, true),
+        // The graphics card copies them in the frame that they come in.
+        const FRAME_BYTES: u64 = 16 << 20;
+        let mut bytes = 0;
+        while bytes < FRAME_BYTES
+            && let Ok((path, made)) = self.loaded.try_recv()
+        {
+            let _ = self.ahead.try_recv();
+            let slot = match made {
+                Some(made) => {
+                    if self.tick > 0
+                        && let Some(fill) = &made.fill
+                    {
+                        bytes += fill.from.size();
+                    }
+                    self.fills.extend(made.fill);
+                    self.slot(made.group, made.size, made.uv, true)
+                }
                 None => Slot::Missing,
             };
             self.insert_slot(path, slot);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                uploaded += 1;
-                if let Some(start) = budget_start
-                    && uploaded >= 2
-                    && start.elapsed().as_micros() >= 4_000
-                {
-                    break;
-                }
-            }
         }
         const EVICT_TICKS: u64 = 3600;
         if self.tick > EVICT_TICKS && self.tick.is_multiple_of(120) {
@@ -2929,17 +3073,10 @@ impl Gfx {
             || self.daylight.is_some()
     }
 
-    fn slot(&mut self, levels: &Levels, size: Vec2, uv: [f32; 4], file: bool) -> Slot {
-        let view = picture(
-            &self.device,
-            &self.queue,
-            (levels.width, levels.height),
-            (levels.format, levels.count),
-            &levels.data,
-        );
+    fn slot(&mut self, group: wgpu::BindGroup, size: Vec2, uv: [f32; 4], file: bool) -> Slot {
         self.made += 1;
         Slot::Ready {
-            group: reads(&self.device, &self.layouts.texture, &[&view]),
+            group,
             id: self.made,
             size,
             uv,
@@ -3415,6 +3552,7 @@ impl Gfx {
         let world = &shown[0];
         let mut commands = self.device.create_command_encoder(&Default::default());
         let encoder = &mut commands;
+        self.fills.drain(..).for_each(|fill| fill.copy(encoder));
         let pipelines = &self.pipelines;
         if !skip_world && let Some(shadows) = world.shadows {
             self.draw_shadows(encoder, world, shadows);
