@@ -910,6 +910,25 @@ impl Frame {
         self.draws.splice(at..at, shells);
     }
 
+    /// [`Frame::outline`] of a role and of the board `texture`, which the interface draws over it.
+    pub fn outline_with(
+        &mut self,
+        from: usize,
+        foe: bool,
+        texture: &str,
+        (at, size): (Vec2, Vec2),
+        depth: f32,
+    ) {
+        let z = depth_at(self.depth_origin, depth);
+        let board = tinted(corners(at, size), WHOLE, [1.0; 4]).map(|mut v| {
+            v.pos[2] = z;
+            v
+        });
+        self.quads_of(Kind::Alpha, texture, board);
+        self.outline(from, foe);
+        self.draws.pop();
+    }
+
     /// How many draws and vertices there are, for [`Frame::shade`].
     pub fn marks(&self) -> (usize, usize) {
         (self.draws.len(), self.vertices.len())

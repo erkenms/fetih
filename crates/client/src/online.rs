@@ -272,15 +272,19 @@ impl Npc {
     /// `CPlayer::ShowBoothNumber` hangs over a booth, and whether on the figure or carpet itself.
     pub fn reach(&self, p: Vec2) -> Option<bool> {
         let carpet = self.carpet.as_ref().and_then(|(_, _, h)| h.reach(p));
-        let board = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
-        let on_board = self.booth.is_some()
-            && p.cmpge(board).all()
-            && p.cmplt(board + Vec2::splat(64.0)).all();
+        let (board, size) = self.board();
+        let on_board = self.booth.is_some() && p.cmpge(board).all() && p.cmplt(board + size).all();
         match (self.hull.reach(p), carpet) {
             (Some(a), Some(b)) => Some(a || b),
             (None, None) => on_board.then_some(false),
             (a, b) => a.or(b),
         }
+    }
+
+    /// Where a booth's number board hangs, and its size.
+    pub fn board(&self) -> (Vec2, Vec2) {
+        let at = self.pos + Vec2::new(-25.0, -100.0 - self.ground);
+        (at, Vec2::splat(64.0))
     }
 
     pub fn greet(&mut self, now: f64, toward: Vec2) {

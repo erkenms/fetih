@@ -550,6 +550,8 @@ struct ClickMark {
     landed_at: Option<f64>,
 }
 
+/// The board of a booth's number.
+const BOOTH_BOARD: &str = "data/interface/Style01/Stall/NumBG.dds";
 const CLICK_RING_TEX: &str = "click ring";
 /// Radius of the ring center in texture UV space (0..=0.5), leaving margin for its rim and mips.
 const CLICK_RING_UV_RADIUS: f32 = 0.40;
@@ -5543,7 +5545,7 @@ impl Game {
             .map(|k| k.id);
         let reach = self.reach_view(live_mouse, now);
         let standing = self.standing(now);
-        let outline = self
+        let outlined = self
             .hovered
             .filter(|_| {
                 !reach
@@ -6477,7 +6479,7 @@ impl Game {
             wrap_roles(&mut order, &wraps, &role_cells);
         }
         let outline = |f: &mut gfx::Frame, first, unit| {
-            if let Some((hovered, foe)) = outline
+            if let Some((hovered, foe)) = outlined
                 && hovered == unit
             {
                 f.outline(first, foe);
@@ -6956,7 +6958,14 @@ impl Game {
                         let pose = npc_poses[i].take().unwrap();
                         let first = f.counts().0;
                         let (layer, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
-                        outline(f, first, Unit::Npc(i));
+                        match outlined {
+                            Some((Unit::Npc(hovered), foe))
+                                if hovered == i && n.booth.is_some() =>
+                            {
+                                f.outline_with(first, foe, BOOTH_BOARD, n.board(), layer);
+                            }
+                            _ => outline(f, first, Unit::Npc(i)),
+                        }
                         reflect_role(f, first, n.pos);
                         n.hull = h;
                         if let Some(name) = &n.effect {
@@ -7525,12 +7534,12 @@ impl Game {
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
-                    let bg_path = "data/interface/Style01/Stall/NumBG.dds";
-                    let at = to_screen(n.pos + Vec2::new(-25.0, -100.0 - n.ground));
+                    let (at, size) = n.board();
+                    let at = to_screen(at);
                     let s = camera.scale / dpi;
-                    if on_screen(at) && gfx.texture_size(bg_path).is_some() {
-                        let size = Vec2::splat(64.0) * s;
-                        (self.ui_frame).quad(bg_path, at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+                    if on_screen(at) && gfx.texture_size(BOOTH_BOARD).is_some() {
+                        let size = size * s;
+                        (self.ui_frame).quad(BOOTH_BOARD, at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
                         let digits = num.to_string();
                         let (x, y) = match digits.len() {
                             1 => (13.0, 12.0),
