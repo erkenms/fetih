@@ -6203,39 +6203,39 @@ fn pool_slope(g: vec2<f32>, t: f32) -> vec2<f32> {
     // The arms that run in to the whirl, and up it.
     let away = max(length(g), 7.0);
     let out = g / away;
-    let wave = whirl_phase(vec3<f32>(g, 0.0), t);
+    let wave = whirl_phase(g, t);
     let arm = sin(wave) + 0.45 * sin(2.0 * wave + 1.3);
     let steep = (out * (-5.5 / (away - 5.3)) + vec2<f32>(-out.y, out.x) * 3.0 / away) * away / 6.5;
-    return n + steep * arm * 0.30 * exp(-away / 95.0) * smoothstep(7.0, 24.0, away);
+    // It swells a little where they meet.
+    let swell = out * away * 0.045 * exp(-away * away / 260.0);
+    return n - swell + steep * arm * 0.30 * exp(-away / 95.0) * smoothstep(7.0, 24.0, away);
 }
 
-/// How far the whirl's strands have turned at `q`, up from the water: in over the pool, then up.
-fn whirl_phase(q: vec3<f32>, t: f32) -> f32 {
-    let turn = atan2(q.y, q.x);
-    let high = max(q.z, 0.0);
-    let near = select(log(high + 1.6), log(70.0 / max(length(q.xy) - 5.3, 1.0)), high < 0.01);
-    return 3.0 * turn + 5.5 * near + 0.085 * high - 1.9 * t + 0.5 * sin(turn + 0.31 * t);
+/// How far the whirl's arms have turned at `g`.
+fn whirl_phase(g: vec2<f32>, t: f32) -> f32 {
+    let turn = atan2(g.y, g.x);
+    return 3.0 * turn + 5.5 * log(70.0 / max(length(g) - 5.3, 1.0)) - 1.9 * t + 0.5 * sin(turn + 0.31 * t);
 }
 
-/// How far `q` is outside the whirl, which spreads at its foot until it is the pool.
-fn whirl(q: vec3<f32>, t: f32) -> f32 {
-    let up = q.z / WHIRL_HIGH;
-    let wide = (1.8 + 4.0 * (1.0 - up) + 70.0 / (q.z + 1.6)) * (1.0 - 0.75 * smoothstep(0.55, 1.0, up));
-    let wave = whirl_phase(q, t);
-    let strands = (cos(wave) + 0.3 * cos(2.0 * wave + 0.8)) * 0.24 * smoothstep(0.0, 9.0, q.z);
-    return length(q.xy) - wide * (1.0 + strands);
-}
-/// The pale veins in it, like the LoveStone's, which run with its strands.
-fn whirl_veins(q: vec3<f32>, t: f32) -> f32 {
-    let wave = whirl_phase(q, t);
-    let along = 0.06 * q.z + 0.045 * length(q.xy);
+/// The pale veins in the arms, like the LoveStone's.
+fn whirl_veins(g: vec2<f32>, t: f32) -> f32 {
+    let wave = whirl_phase(g, t);
+    let along = 0.045 * length(g);
     let a = 0.5 * wave + 1.5 * sin(along * 2.1 - 0.7 * t + 0.33 * wave) + 0.6 * sin(along * 5.3 + 0.9 * t);
     let b = 0.5 * wave + 2.0 + 1.9 * sin(along * 1.4 + 0.5 * t) + 0.5 * sin(along * 7.1 - 1.1 * t);
     let fine = pow(1.0 - abs(sin(a)), 3.0) + 0.6 * pow(1.0 - abs(sin(b)), 4.0);
-    return fine * (0.62 + 0.38 * sin(along * 3.1 - 0.9 * t + 0.33 * wave + 1.0));
+    return max(fine * (0.62 + 0.38 * sin(along * 3.1 - 0.9 * t + 0.33 * wave + 1.0)), 0.0);
 }
-/// From the water to the LoveStone's end, which draws it up.
-const WHIRL_HIGH = 152.0;
+
+/// Where strand `k` of the water that the stone draws up is at `up`, 0 in the pool and 1 where it
+/// is gone: on the screen from the spring, and how near.
+fn strand(k: i32, up: f32, t: f32) -> vec3<f32> {
+    let own = f32(k);
+    let high = pow(up, 1.6) * (66.0 + 12.0 * sin(own * 2.4 + 0.45 * t));
+    let wide = 3.4 + 15.0 * (1.0 - up) * (1.0 - up) + 1.2 * sin(own * 1.7 + 3.0 * up - 0.6 * t);
+    let turn = own * 1.2566 + 0.63 * t - 4.4 * up + 0.35 * sin(own * 4.1 + 0.5 * t);
+    return vec3<f32>(wide * cos(turn), wide * sin(turn) * 0.5 - high * 0.866, sin(turn));
+}
 
 // A picture with a pool painted in it: what is blue in its middle becomes dark water, which the
 // stone above draws up in a whirl.
@@ -6251,67 +6251,6 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
     let wash = 0.0035 + 0.0035 * sin(1.3 * t + g.x * 0.045 + 1.2 * sin(0.5 * t - g.x * 0.021));
     let wet = max(pool_blue(base.rgb), smoothstep(0.1, 0.6, pool_at(i.uv + vec2<f32>(0.0, wash), 2.0))) * inside.x * inside.y;
     var c = base.rgb;
-
-    // The whirl, met along the line of sight.
-    let eye = vec3<f32>(0.0, 0.866, 0.5);
-    let p = (i.uv - spring) * vec2<f32>(510.0, 340.0);
-    let fine = max(fwidth(p.x), 0.05);
-    var there = 0.0;
-    var high = 0.0;
-    var body = vec3<f32>(0.0);
-    var n = vec3<f32>(0.0, 0.0, 1.0);
-    if abs(p.x) < 48.0 && p.y > -0.866 * WHIRL_HIGH && p.y < 26.0 {
-        let foot = vec3<f32>(g, 0.0);
-        let first = max((14.0 - g.y) / 0.866, 0.0) + 6.0;
-        let last = select(0.0, first - 46.0, g.y < -50.0);
-        let stride = (first - last) / 56.0;
-        var s = first;
-        var least = 1e3;
-        var at = first;
-        for (var k = 0; k <= 56; k++) {
-            s = first - f32(k) * stride;
-            let gap = whirl(foot + eye * s, t);
-            if gap < least {
-                least = gap;
-                at = s;
-            }
-            if gap < 0.0 { break; }
-        }
-        if least < 0.0 {
-            var far = at;
-            var near = at + stride;
-            for (var k = 0; k < 6; k++) {
-                let half = (near + far) * 0.5;
-                if whirl(foot + eye * half, t) < 0.0 { far = half; } else { near = half; }
-            }
-            at = far;
-        }
-        there = 1.0 - saturate(least / (fine * 1.2));
-        if there > 0.0 {
-            let q = foot + eye * at;
-            high = q.z;
-            let e = 0.25;
-            let here = whirl(q, t);
-            n = normalize(vec3<f32>(
-                whirl(q + vec3<f32>(e, 0.0, 0.0), t) - here,
-                whirl(q + vec3<f32>(0.0, e, 0.0), t) - here,
-                whirl(q + vec3<f32>(0.0, 0.0, e), t) - here,
-            ));
-            // The stone's own blues, paler toward it.
-            let up = saturate(high / WHIRL_HIGH);
-            let lit = saturate(dot(n, vec3<f32>(-0.57, 0.46, 0.68)));
-            body = mix(vec3<f32>(0.002, 0.022, 0.105), vec3<f32>(0.003, 0.070, 0.38), pow(up, 0.8));
-            body *= 0.35 + 1.15 * lit;
-            body += vec3<f32>(0.09, 0.46, 0.95) * max(whirl_veins(q, t), 0.0) * (0.45 + 0.55 * lit);
-            let rim = 1.0 - saturate(dot(n, eye));
-            body += vec3<f32>(0.03, 0.17, 0.52) * rim * rim * 0.45;
-            let shine = saturate(dot(n, normalize(vec3<f32>(-0.57, 1.33, 1.18))));
-            body += vec3<f32>(0.34, 0.66, 0.95) * pow(shine, 50.0) * 0.22;
-            there *= 1.0 - smoothstep(0.96, 1.0, up);
-        }
-    }
-    // Thin enough higher up that a little of what is behind it shows.
-    let raised = there * smoothstep(0.5, 13.0, high) * (1.0 - 0.12 * smoothstep(20.0, 90.0, high));
 
     if wet > 0.0 {
         // How far the shore is: 0 at it, 1 a good way out.
@@ -6329,7 +6268,7 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
         var slope = pool_slope(g, t);
         // What comes back from the walls.
         slope += off / max(length(off), 0.3) * cos(out * 9.0 - 2.1 * t + g.x * 0.02) * (1.0 - out) * smoothstep(0.05, 0.40, out) * 0.24;
-        n = normalize(mix(vec3<f32>(-slope, 1.0), n / max(n.z, 0.15) + vec3<f32>(-slope, 0.0) * (1.0 - smoothstep(1.0, 8.0, high)), there));
+        let n = normalize(vec3<f32>(-slope, 1.0));
 
         // Dark as a well, with paler veils that drift deep in it.
         c = mix(vec3<f32>(0.005, 0.026, 0.066), vec3<f32>(0.001, 0.008, 0.040), out);
@@ -6371,8 +6310,8 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
         c *= 0.45 + 0.55 * smoothstep(0.0, 0.5, out);
         let lap = smoothstep(0.02, 0.12, out) * (1.0 - smoothstep(0.12, 0.34, out));
         c += vec3<f32>(0.035, 0.075, 0.130) * lap * exp(-bank * 40.0) * step(0.001, bank) * (0.5 + 0.5 * sin(0.8 * t + g.x * 0.06 + g.y * 0.04 + n.x * 9.0));
-        // The same veins that go up the whirl, in the arms that run to it.
-        c += vec3<f32>(0.02, 0.15, 0.40) * max(whirl_veins(vec3<f32>(g, 0.0), t), 0.0) * exp(-length(g) / 62.0) * out;
+        // Veins in the arms.
+        c += vec3<f32>(0.02, 0.15, 0.40) * whirl_veins(g, t) * exp(-length(g) / 62.0) * out;
         // Light where the water leaves the pool.
         let heart = exp(-dot(g, g) / 420.0);
         c += vec3<f32>(0.004, 0.050, 0.200) * heart;
@@ -6382,9 +6321,33 @@ fn fs_pool(i: Out) -> @location(0) vec4<f32> {
         c = mix(dry, c, wet);
     }
 
-    // Low down it is still the pool.
-    c = mix(c, body, raised);
-    let shown = max(base.a, raised);
+    // What the stone draws up: thin strands that come out of the pool and are gone in the air.
+    let p = (i.uv - spring) * vec2<f32>(510.0, 340.0);
+    var shown = base.a;
+    if abs(p.x) < 26.0 && p.y > -74.0 && p.y < 16.0 {
+        for (var k = 0; k < 5; k++) {
+            var below = strand(k, 0.0, t);
+            var least = vec3<f32>(1e3, 0.0, 0.0);
+            for (var j = 1; j <= 20; j++) {
+                let up = f32(j) / 20.0;
+                let above = strand(k, up, t);
+                let way = above.xy - below.xy;
+                let part = saturate(dot(p - below.xy, way) / max(dot(way, way), 1e-4));
+                let gap = length(p - below.xy - way * part);
+                let thick = mix(1.25, 0.50, up);
+                if gap / thick < least.x {
+                    least = vec3<f32>(gap / thick, up - (1.0 - part) / 20.0, mix(below.z, above.z, part));
+                }
+                below = above;
+            }
+            let there = smoothstep(0.0, 0.22, least.y) * (1.0 - smoothstep(0.50, 1.0, least.y)) * (0.72 + 0.28 * least.z);
+            let core = exp(-least.x * least.x) * there;
+            let halo = exp(-least.x * 0.75) * there * 0.28;
+            c = mix(c, vec3<f32>(0.01, 0.13, 0.55), halo);
+            c = mix(c, vec3<f32>(0.14, 0.52, 0.98), core * 0.9);
+            shown = max(shown, core);
+        }
+    }
     return vec4<f32>(c, shown * i.color.a);
 }
 
