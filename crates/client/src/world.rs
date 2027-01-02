@@ -9,6 +9,8 @@ use net::MapId;
 use tq::Vfs;
 use tq::map::{DMap, Puzzle, ani, scene};
 
+use crate::gfx::Water;
+
 /// How much higher than usual a jump goes to clear a wall, in steps of 8 pixels.
 const RISE: u32 = 25;
 
@@ -261,6 +263,8 @@ pub struct World {
     dmap_effects: usize,
     sprite_grid: SpatialGrid,
     effect_grid: SpatialGrid,
+    /// What the graphics card gets of its water, if made ahead.
+    water_picture: Option<Water>,
 }
 
 fn wet_bits(water: &[u8]) -> Vec<u64> {
@@ -537,9 +541,32 @@ impl World {
             dmap_effects,
             sprite_grid,
             effect_grid: SpatialGrid::default(),
+            water_picture: None,
         };
         world.set_portals(portals);
         Ok(world)
+    }
+
+    /// The map with all that its first frame needs, for who has the time.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn load_ahead(vfs: &Vfs, id: MapId) -> Result<Self> {
+        // On a thread of its own, as each frame waits for those that all else shares.
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()?
+            .install(|| {
+                let mut world = Self::load(vfs, id)?;
+                world.water_picture = Some(world.take_water());
+                Ok(world)
+            })
+    }
+
+    pub fn take_water(&mut self) -> Water {
+        self.water_picture.take().unwrap_or_else(|| {
+            let size = (self.width as u32, self.height as u32);
+            let sandstorm = self.id.get().sandstorm.is_some();
+            Water::new(size, &self.water_mask(), sandstorm)
+        })
     }
 
     /// Indices of sprites whose `pos` lies inside `[min, max]`, in ascending `sprites` order.
@@ -2080,6 +2107,7 @@ pub(crate) mod tests {
             dmap_effects: 0,
             sprite_grid: SpatialGrid::default(),
             effect_grid: SpatialGrid::default(),
+            water_picture: None,
         }
     }
 
