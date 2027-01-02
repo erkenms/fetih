@@ -38,6 +38,7 @@ pub struct Page {
     model: Model,
     origin: Vec2,
     size: Vec2,
+    carries: bool,
 }
 
 /// Pixels to one of the page's, sharp on 2x screens.
@@ -47,6 +48,7 @@ impl Page {
     /// Of the hero `ch`.
     pub fn new(vfs: Arc<Vfs>, gfx: Gfx, ch: &net::Character) -> Result<Self> {
         let mut ui = Ui::new(&vfs)?;
+        ui.on_page = true;
         ui.sheet = Some(super::Page::Equipment);
         // A page has nothing to close, and no other pages.
         for key in [
@@ -81,7 +83,22 @@ impl Page {
             gfx,
             ui,
             vfs,
+            carries: false,
         })
+    }
+
+    /// Shows what it carries too: the bag's window beside the others.
+    pub fn carry(&mut self, bag: &[Option<net::Stack>], silver: u32) {
+        const APART: f32 = 6.0;
+        self.ui.inv.restore_bag(bag);
+        self.ui.silver = silver;
+        let size = self.ui.size("0-153");
+        if let Some(window) = self.ui.controls.get_mut("0-153") {
+            window.base = 0;
+            window.pos = self.origin + Vec2::new(self.size.x + APART, 0.0);
+            self.size = Vec2::new(self.size.x + APART + size.x, self.size.y.max(size.y));
+            self.carries = true;
+        }
     }
 
     fn picture(&mut self, draw: impl FnOnce(&mut Self, &mut Frame) -> (Vec2, Vec2)) -> Picture {
@@ -103,7 +120,11 @@ impl Page {
             let (ui, gfx, vfs, db) = (&mut page.ui, &mut page.gfx, &page.vfs, &page.db);
             ui.hot.clear();
             ui.load_meshes(gfx, (vfs, db));
-            ui.draw_sheet(&mut Pen::new(gfx, f, DPI), &page.hero, &page.stats);
+            let pen = &mut Pen::new(gfx, f, DPI);
+            ui.draw_sheet(pen, &page.hero, &page.stats);
+            if page.carries {
+                ui.bag_window(pen, &page.hero);
+            }
             if let Some((feet, _)) = ui.figure() {
                 let effects = &mut page.effects;
                 sheet_figure(&mut page.model, vfs, db, effects, gfx, f, feet, now);
@@ -120,6 +141,16 @@ impl Page {
     /// The items on the page as last drawn.
     pub fn tips(&self) -> Vec<Tip> {
         let slots = self.ui.hot.iter().filter(|h| h.0.starts_with("gear "));
+        let bag = (self.ui.hot.iter()).filter_map(|(key, at, _, _)| {
+            let cell: usize = index(key, "bag ")?;
+            let stack = self.ui.inv.bag[cell]?;
+            let area = footprint(stack.id);
+            Some(Tip {
+                name: &data::get().item(stack.id)?.name,
+                rect: [at.x - self.origin.x, at.y - self.origin.y, area.x, area.y],
+                at: *at + Vec2::splat(GRID / 2.0),
+            })
+        });
         slots
             .filter_map(|(_, at, area, _)| {
                 let middle = *at + *area / 2.;
@@ -130,6 +161,7 @@ impl Page {
                     at: middle,
                 })
             })
+            .chain(bag)
             .collect()
     }
 
@@ -141,6 +173,85 @@ impl Page {
             };
             let pen = &mut Pen::new(&mut page.gfx, f, DPI);
             page.ui.item_tip(pen, Some(&page.hero), item, stack, None)
+        })
+    }
+
+    /// Loads a texture that `gfx` asked for.
+    pub fn load(&self, path: String) {
+        self.gfx.load(&self.vfs, path);
+    }
+}
+
+/// A hero's skill tree, to look at.
+pub struct Tree {
+    vfs: Arc<Vfs>,
+    pub gfx: Gfx,
+    ui: Ui,
+    hero: Hero,
+}
+
+impl Tree {
+    /// Of the hero `ch`, `size` large.
+    pub fn new(vfs: Arc<Vfs>, gfx: Gfx, ch: &net::Character, size: Vec2) -> Result<Self> {
+        let mut ui = Ui::new(&vfs)?;
+        ui.on_page = true;
+        ui.screen = size;
+        ui.scale = DPI;
+        ui.mouse = Vec2::splat(-100.);
+        let mut hero = Hero::unplaced(Profession(ch.profession), ch.level);
+        hero.body = ch.body;
+        hero.tree = ch.tree.clone();
+        let skills = ch.tree.skills();
+        hero.skills = skills.map(|(id, level)| Skill { id, level }).collect();
+        ui.know_hero(hero.level, false, &ch.subclasses);
+        ui.profession = ch.profession;
+        ui.level = ch.level;
+        ui.toggle_tree();
+        Ok(Self { vfs, gfx, ui, hero })
+    }
+
+    fn picture(&mut self, draw: impl FnOnce(&mut Ui, &mut Pen, &Hero) -> (Vec2, Vec2)) -> Picture {
+        self.gfx.receive();
+        let mut frame = Frame::default();
+        frame.snap = DPI;
+        let pen = &mut Pen::new(&mut self.gfx, &mut frame, DPI);
+        let (origin, size) = draw(&mut self.ui, pen, &self.hero);
+        let size = (size * DPI).as_uvec2();
+        Picture {
+            frame,
+            camera: Camera { origin, scale: DPI },
+            size: (size.x, size.y),
+        }
+    }
+
+    /// The mouse is at `at` now, and has dragged the tree by `by` and zoomed it.
+    pub fn point(&mut self, at: Vec2, by: Vec2, zoom: f32) {
+        self.ui.mouse = at;
+        self.ui.pan_tree(by);
+        self.ui.zoom_tree(zoom);
+    }
+
+    /// The tree at `now` (ms).
+    pub fn draw(&mut self, now: f64) -> Picture {
+        self.ui.clock = now;
+        self.picture(|ui, pen, hero| {
+            ui.hot.clear();
+            ui.layers.clear();
+            ui.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
+            (Vec2::ZERO, ui.screen)
+        })
+    }
+
+    /// The node under the mouse as last drawn.
+    pub fn node(&self) -> Option<usize> {
+        self.ui.tree_node()
+    }
+
+    /// What the game tells of that node.
+    pub fn tip(&mut self) -> Picture {
+        self.picture(|ui, pen, hero| match ui.tree_tip(hero) {
+            Some(lines) => ui.text_tip(pen, &lines),
+            None => (Vec2::ZERO, Vec2::ZERO),
         })
     }
 

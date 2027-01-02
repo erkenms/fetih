@@ -319,6 +319,12 @@ impl Ui {
 
     /// The window's place and size.
     fn tree_frame(&mut self) -> (Vec2, Vec2) {
+        if self.on_page {
+            return (
+                self.layout_window("0-tree", Vec2::ZERO, self.screen),
+                self.screen,
+            );
+        }
         // The minimap stays clear too, with the buttons beside it.
         let right = if self.minimap_open { MAP } else { MARGIN.x };
         let room = self.screen - Vec2::new(LEFT + right, MARGIN.y + BELOW);
@@ -702,6 +708,9 @@ impl Ui {
         let points = format!("{} {}", data::text("tree_points"), left);
         let points_at = Vec2::new(at.x + 18.0, (foot_y - PX / 2.0).round());
         pen.text(&self.font, &points, points_at, PX, super::MSG_BODY);
+        if self.on_page {
+            return;
+        }
         let field_at = Vec2::new(
             at.x + window.x / 2.0 - SEARCH.x / 2.0,
             foot_y - SEARCH.y / 2.0,
@@ -1150,6 +1159,18 @@ impl Ui {
             view.grab = Some((self.mouse, view.look));
         }
         true
+    }
+
+    /// Moves the tree by `by` of the window's pixels.
+    pub(super) fn pan_tree(&mut self, by: Vec2) {
+        if let Some(view) = &mut self.tree {
+            view.look -= by / view.zoom;
+        }
+    }
+
+    /// The node under the mouse, if the window is open.
+    pub(super) fn tree_node(&self) -> Option<usize> {
+        self.tree?.hover
     }
 
     /// What the node under the mouse is: its name, rank, what it gives or teaches.

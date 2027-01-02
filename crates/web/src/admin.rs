@@ -796,19 +796,11 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
     let Some((name, hero)) = c
         .query_row(
             "SELECT name, account, profession, level, exp, silver, body, face, map, x, y, hp, mp,
-                pk_points, tower, spouse, donated, created, leaves, skills, tree, subclasses
+                pk_points, tower, spouse, donated, created, leaves
              FROM hero WHERE name = ?",
             [name],
             |r| {
                 let name: String = r.get(0)?;
-                let skills: String = r.get(19)?;
-                let skills: Vec<_> = (skills.split(','))
-                    .filter_map(|entry| {
-                        let (kind, rank) = entry.split_once(':')?;
-                        let skill = data.skill_of(kind.parse().ok()?)?;
-                        Some(format!("{} {}", skill.name, rank.parse::<u32>().ok()? + 1))
-                    })
-                    .collect();
                 let shown = context! {
                     name,
                     account => r.get::<_, i64>(1)?,
@@ -822,9 +814,6 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
                     pk_points => r.get::<_, i64>(13)?, tower => r.get::<_, u32>(14)?,
                     spouse => r.get::<_, String>(15)?, donated => r.get::<_, i64>(16)?,
                     created => r.get::<_, i64>(17)? * 1000, leaves => r.get::<_, i64>(18)? > 0,
-                    skills => skills.join(", "),
-                    tree => r.get::<_, String>(20)?.replace(',', ", "),
-                    subclasses => r.get::<_, String>(21)?.replace(',', ", "),
                 };
                 Ok((name, shown))
             },
@@ -857,16 +846,51 @@ fn hero(c: &Connection, data: &Data, q: &Query, name: &str) -> Result<Option<Val
     ))
 }
 
+/// What a hero wears, carries and has learned, for the game's own windows and in words.
 fn held(c: &Connection, data: &Data, name: &str) -> Result<Value> {
-    let held = |worn: bool| {
-        all(
-            c,
-            "SELECT type, amount, bless FROM item WHERE hero = ? AND worn = ? ORDER BY slot",
-            params![name, worn],
-            |r| Ok(item(data, Stack::from([r.get(0)?, r.get(1)?, r.get(2)?]))),
-        )
-    };
-    Ok(context! { worn => held(true)?, bag => held(false)? })
+    let profile = crate::characters::profile(c, data, name)?.context("no such hero")?;
+    let sheet = profile.get_attr("sheet")?;
+    let ch: net::Character = serde_json::from_value(serde_json::to_value(&sheet)?)?;
+    let mut bag: Vec<Option<net::Stack>> = vec![None; net::BAG_SLOTS];
+    for (slot, stack) in all(
+        c,
+        "SELECT slot, type, amount, bless FROM item WHERE hero = ? AND worn = 0",
+        [name],
+        |r| {
+            let stack = [store::item_id(r.get(1)?), r.get(2)?, r.get(3)?];
+            Ok((r.get::<_, usize>(0)?, stack))
+        },
+    )? {
+        if let Some(place) = bag.get_mut(slot) {
+            *place = Some(stack);
+        }
+    }
+    let silver = one(c, "SELECT silver FROM hero WHERE name = ?", [name])?;
+    // Of two pieces for a place, the window shows the one it wears.
+    let spare = ch.worn.iter().zip(&ch.alt);
+    let spare = spare.filter_map(|(main, alt)| if ch.alt_on { alt.and(*main) } else { *alt });
+    let spare: Vec<_> = spare.map(|stack| item(data, stack.into())).collect();
+    let (mut skills, mut passives) = (Vec::new(), Vec::new());
+    for (i, node) in data.tree.nodes.iter().enumerate() {
+        let rank = ch.tree.rank(i);
+        if rank == 0 || node.name.is_empty() {
+            continue;
+        }
+        let shown = context! { name => node.name, rank, of => node.ranks };
+        match node.kind {
+            data::NodeKind::Skill(_) => skills.push(shown),
+            _ => passives.push(shown),
+        }
+    }
+    let subclasses = ch.subclasses.joined.iter();
+    let subclasses = subclasses.filter_map(|s| {
+        let of = data.subclass(&s.key)?;
+        Some(context! { name => of.name, rank => s.level })
+    });
+    Ok(context! {
+        sheet, carried => serde_json::to_string(&(bag, silver))?, spare, skills, passives,
+        subclasses => subclasses.collect::<Vec<_>>(),
+    })
 }
 
 /// What a hero did each day.
@@ -986,8 +1010,12 @@ fn read_events(c: &Connection, data: &Data, only: &Only, most: usize) -> Result<
         let detail: Vec<_> = detail
             .iter()
             // The line of an order says what it was.
-            .filter(|(key, _)| {
-                kind != "moderated" || matches!(key.as_str(), "mute_minutes" | "target" | "why")
+            .filter(|(key, _)| match line.as_str() {
+                "hero_stays" => *key != "leaves",
+                _ if kind == "moderated" => {
+                    matches!(key.as_str(), "mute_minutes" | "target" | "why")
+                }
+                _ => true,
             })
             .map(|(key, v)| (key.clone(), shown(key, v)))
             .collect();

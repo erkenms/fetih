@@ -10,6 +10,7 @@ function hideTip() {
 function show(canvas, picture) {
   if (canvas.width !== picture.width) canvas.width = picture.width;
   if (canvas.height !== picture.height) canvas.height = picture.height;
+  canvas.style.width = picture.width / 2 + "px";
   canvas.getContext("bitmaprenderer").transferFromImageBitmap(picture);
 }
 
@@ -25,7 +26,6 @@ function addItem(name, [x, y, w, h], picture) {
   });
   const tip = document.createElement("canvas");
   tip.hidden = true;
-  tip.style.width = picture.width / 2 + "px";
   show(tip, picture);
   slot.append(tip);
   box.append(slot);
@@ -62,7 +62,7 @@ window.addEventListener("scroll", hideTip);
 window.addEventListener("resize", hideTip);
 
 // The figure moves while it is seen: the next picture is asked for once the last one came.
-const { version, hero } = box.dataset;
+const { version, hero, bag } = box.dataset;
 const worker = new Worker("/sheet-worker.js?" + version, { type: "module" });
 let begun;
 function next() {
@@ -82,4 +82,4 @@ worker.onmessage = ({ data }) => {
   if (data.ready || begun !== undefined) next();
 };
 worker.onerror = () => box.classList.add("failed");
-worker.postMessage({ files: `${location.origin}/game/${version}/`, hero, lang: document.documentElement.lang });
+worker.postMessage({ files: `${location.origin}/game/${version}/`, hero, bag, lang: document.documentElement.lang });

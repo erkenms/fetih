@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use client::Gfx;
-use client::profile::{Figures, Page, Picture, Tip, Wares};
+use client::profile::{Figures, Page, Picture, Tip, Tree, Wares};
 use raw_window_handle::{DisplayHandle, HandleError, HasDisplayHandle};
 use wasm_bindgen::prelude::*;
 use web_sys::{ImageBitmap, OffscreenCanvas};
@@ -80,21 +80,59 @@ fn js<T>(result: Result<T>) -> Result<T, JsError> {
     result.map_err(|e| JsError::new(&format!("{e:#}")))
 }
 
-/// Opens the page of `hero`, a `net::Character` as JSON.
+/// A hero's skill tree.
 #[wasm_bindgen]
-pub async fn open(canvas: OffscreenCanvas, hero: String, lang: String) -> Result<Sheet, JsError> {
+pub struct Board {
+    screen: Screen,
+    tree: Tree,
+}
+
+/// Opens the page of `hero`, a `net::Character` as JSON, with what it carries if `bag` tells: the
+/// bag's slots and the silver.
+#[wasm_bindgen]
+pub async fn open(
+    canvas: OffscreenCanvas,
+    hero: String,
+    bag: Option<String>,
+    lang: String,
+) -> Result<Sheet, JsError> {
     tell_panics();
     data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
     let open = async {
         let hero = serde_json::from_str(&hero)?;
         let (screen, vfs, gfx) = Screen::new(canvas).await?;
+        let mut page = Page::new(vfs, gfx, &hero)?;
+        if let Some(bag) = bag {
+            let (bag, silver): (Vec<_>, _) = serde_json::from_str(&bag)?;
+            page.carry(&bag, silver);
+        }
         Ok(Sheet {
-            page: Page::new(vfs, gfx, &hero)?,
+            page,
             screen,
             tips: Vec::new(),
         })
     };
     js(open.await)
+}
+
+/// Opens the skill tree of `hero`, as [`open`] does its page.
+#[wasm_bindgen]
+pub async fn board(
+    canvas: OffscreenCanvas,
+    hero: String,
+    lang: String,
+    width: f32,
+    height: f32,
+) -> Result<Board, JsError> {
+    tell_panics();
+    data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
+    let board = async {
+        let hero = serde_json::from_str(&hero)?;
+        let (screen, vfs, gfx) = Screen::new(canvas).await?;
+        let tree = Tree::new(vfs, gfx, &hero, [width, height].into())?;
+        Ok(Board { screen, tree })
+    };
+    js(board.await)
 }
 
 #[wasm_bindgen]
@@ -300,6 +338,46 @@ impl Sheet {
             return Ok(None);
         }
         js(self.screen.show(&mut self.page.gfx, &picture).map(Some))
+    }
+}
+
+#[wasm_bindgen]
+impl Board {
+    /// The mouse is at `x`, `y` now, and has dragged by `dx`, `dy` and zoomed.
+    pub fn point(&mut self, x: f32, y: f32, dx: f32, dy: f32, zoom: f32) {
+        self.tree.point([x, y].into(), [dx, dy].into(), zoom);
+    }
+
+    /// The tree at `now` (ms), once all it shows is loaded.
+    pub fn draw(&mut self, now: f64) -> Result<Option<ImageBitmap>, JsError> {
+        let picture = self.tree.draw(now);
+        if self.tree.gfx.loading() > 0 {
+            return Ok(None);
+        }
+        js(self.screen.show(&mut self.tree.gfx, &picture).map(Some))
+    }
+
+    /// The node under the mouse as last drawn.
+    pub fn node(&self) -> Option<usize> {
+        self.tree.node()
+    }
+
+    /// What the game tells of that node, once all it shows is loaded.
+    pub fn tip(&mut self) -> Result<Option<ImageBitmap>, JsError> {
+        let picture = self.tree.tip();
+        if self.tree.gfx.loading() > 0 {
+            return Ok(None);
+        }
+        js(self.screen.show(&mut self.tree.gfx, &picture).map(Some))
+    }
+
+    /// The textures it waits for, asked for as `copy/PATH`.
+    pub fn asked(&self) -> Vec<String> {
+        self.tree.gfx.asked()
+    }
+
+    pub fn load(&self, path: String) {
+        self.tree.load(path);
     }
 }
 

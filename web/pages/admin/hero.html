@@ -21,10 +21,31 @@
 {% endcall %}
 {{ tabs() }}
 {% if admin.tab == "hero" %}
-{% call box(t.admin_worn, "package") %}{{ goods(admin.worn) }}{% endcall %}
-{% call box(t.admin_bag, "package") %}{{ goods(admin.bag) }}{% endcall %}
+{% call box(t.admin_gear, "package") %}
+<div class="sheet" data-version="{{ version }}" data-hero='{{ admin.sheet|tojson }}' data-bag='{{ admin.carried }}'>
+  <canvas width="2" height="2" role="img" aria-label="{{ t.admin_gear }}"></canvas>
+  <p class="drawing" role="status">{{ t.drawing }}</p>
+  <p>{{ t.draw_failed }}</p>
+</div>
+<script defer src="/profile.js?{{ version }}"></script>
+{% if admin.spare %}<h3>{{ t.admin_spare }}</h3>{{ goods(admin.spare) }}{% endif %}
+{% endcall %}
 {% call box(t.admin_learned, "scroll") %}
-{% for list in [h.skills, h.tree, h.subclasses] %}{% if list %}<p>{{ list }}</p>{% endif %}{% endfor %}
+<div class="learned">
+  <div>
+    {% for heading, list in [(t.admin_learned, admin.skills), (t.admin_passives, admin.passives), (t.admin_subclasses, admin.subclasses)] %}{% if list %}
+    <h3>{{ heading }}</h3>
+    <table>{% for s in list %}<tr><td>{{ s.name }}</td><td>{{ s.rank }}{% if s.of %}/{{ s.of }}{% endif %}</td></tr>{% endfor %}</table>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="tree" data-version="{{ version }}" data-hero='{{ admin.sheet|tojson }}'>
+    <canvas role="img" aria-label="{{ t.admin_tree }}"></canvas>
+    <canvas hidden></canvas>
+    <p class="drawing" role="status">{{ t.drawing }}</p>
+    <p>{{ t.draw_failed }}</p>
+  </div>
+</div>
+<script type="module" src="/tree.js?{{ version }}"></script>
 {% endcall %}
 {% else %}
 {% set icons = {"activity": "rank", "chat": "contact", "ledger": "quill", "history": "scroll"} %}

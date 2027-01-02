@@ -735,6 +735,7 @@ impl Site {
                 | "figures.js"
                 | "items.js"
                 | "admin.js"
+                | "tree.js"
                 | "sheet-worker.js"
                 | "game-files.js"
                 | "play.js"

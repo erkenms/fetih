@@ -2330,6 +2330,8 @@ impl Question {
 
 pub struct Ui {
     pub(crate) prefs: crate::settings::Preferences,
+    /// Shown by the website ([`profile`]): nothing in its windows can be pressed.
+    on_page: bool,
     pub magics: HashMap<u32, Magic>,
     /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
@@ -2720,6 +2722,7 @@ impl Ui {
             .map_while(|i| emotion_ani.get(&format!("icon{i}")).cloned())
             .collect();
         Ok(Self {
+            on_page: false,
             magics: crate::skill::load(vfs)?,
             prefs: Default::default(),
             quick: [None; QUICK],
@@ -6448,6 +6451,9 @@ impl Ui {
     }
 
     fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
+        if self.on_page {
+            return;
+        }
         self.pic_of(pen, "public_closesignbtn", self.held(key) as usize, at);
         let (at, size) = close_target(at, CLOSE_SIZE);
         self.touch(key, at, size, true);
@@ -7275,6 +7281,9 @@ impl Ui {
         let amount = data::number(self.silver);
         let at = line + Vec2::new(44.0, 3.0);
         pen.text(&self.font, &amount, at, PX, WHITE);
+        if self.on_page {
+            return;
+        }
         let right = line + Vec2::new(COLUMNS as f32 * GRID - arena::SMALL.x, -2.0);
         let in_use = self.bag_in_use();
         let look = if in_use { Look::Off } else { Look::Up };
@@ -7678,7 +7687,7 @@ impl Ui {
         kit::inside(self.mouse, at, size)
     }
 
-    fn text_tip(&self, pen: &mut Pen, lines: &[String]) {
+    fn text_tip(&self, pen: &mut Pen, lines: &[String]) -> (Vec2, Vec2) {
         let titled = lines.len() > 1;
         let mut rows = Vec::new();
         for (i, line) in lines.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
@@ -7706,6 +7715,7 @@ impl Ui {
             let p = at + MAGIC_TIP_PAD + Vec2::Y * (row as f32 * MAGIC_TIP_LINE);
             pen.text(&self.font, line, p, MAGIC_TIP_PX, *color);
         }
+        (at, size)
     }
 
     /// What's held or hovered, over all windows: a tip shows once its pictures are in.

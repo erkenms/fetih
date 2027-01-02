@@ -53,7 +53,7 @@
     {% set told = (t["admin_e_" ~ r.line] or "{who} " ~ r.line)|told(r) %}
     <tr class="{{ r.level }}">
       <td>{{ r.at|when }}</td>
-      <td>{{ told.said }}</td>
+      <td class="event">{{ told.said }}</td>
       <td>{% for d in told.rest %}{% if d.value|length > 160 %}<details><summary>{{ d.key }} {{ d.value[:120] }}…</summary><pre>{{ d.value }}</pre></details>{% elif d.key == "why" %}<span>{{ d.value }}</span> {% else %}<span><i>{{ d.key }}</i> {{ d.value }}</span> {% endif %}{% endfor %}</td>
       <td>{% if r.map %}{{ r.map }} {{ r.x }} {{ r.y }}{% endif %}{% if r.ip %} <a href="/admin/accounts?q={{ r.ip }}">{{ r.ip }}</a>{% endif %}</td>
     </tr>

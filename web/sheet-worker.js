@@ -66,9 +66,28 @@ async function shop(lang) {
   postMessage({ ready: true });
 }
 
-async function start(hero, lang) {
+// Draws a hero's skill tree as it is dragged and zoomed, and the window of the node under the mouse.
+async function grow(hero, lang, [width, height]) {
+  const { board } = await load(always);
+  const tree = await board(new OffscreenCanvas(2, 2), hero, lang, width, height);
+  let node;
+  onmessage = async ({ data: { now, at, by, zoom } }) => {
+    tree.point(...at, ...by, zoom);
+    const picture = await whole(tree, () => tree.draw(now));
+    postMessage({ picture }, [picture]);
+    if (node !== tree.node()) {
+      node = tree.node();
+      const tip = node === undefined ? undefined : await whole(tree, () => tree.tip());
+      postMessage({ tip }, tip ? [tip] : []);
+    }
+    postMessage({ done: true });
+  };
+  postMessage({ done: true });
+}
+
+async function start(hero, bag, lang) {
   const { open } = await load(always);
-  const sheet = await open(new OffscreenCanvas(2, 2), hero, lang);
+  const sheet = await open(new OffscreenCanvas(2, 2), hero, bag, lang);
   const picture = await whole(sheet, () => sheet.draw(0));
   postMessage({ picture }, [picture]);
   for (const [i, name] of sheet.names().entries()) {
@@ -84,7 +103,7 @@ async function start(hero, lang) {
 
 onmessage = ({ data }) => {
   filesAt(data.files);
-  (data.hero ? start(data.hero, data.lang) : data.items ? shop(data.lang) : stage()).catch(error => {
+  (data.tree ? grow(data.hero, data.lang, data.tree) : data.hero ? start(data.hero, data.bag, data.lang) : data.items ? shop(data.lang) : stage()).catch(error => {
     console.error(error);
     postMessage({ failed: true });
   });

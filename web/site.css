@@ -494,7 +494,7 @@ kbd {
   width: fit-content;
   max-width: 100%;
 }
-.sheet > canvas { display: block; width: 470px; max-width: 100%; height: auto; }
+.sheet > canvas { display: block; max-width: 100%; height: auto; }
 .sheet > p { display: none; margin: 0; text-align: center; }
 .sheet.failed > canvas { display: none; }
 .sheet.failed > p { display: block; }
@@ -613,7 +613,9 @@ html:has(> .play) { background: #000; }
 .goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 10px; margin: 0; padding: 0; list-style: none; }
 .goods img { width: 32px; height: 32px; margin-right: 6px; vertical-align: middle; object-fit: contain; }
 .admin .panel h3 { margin: 16px 0 4px; color: var(--crimson); font: bold 14px Georgia, serif; }
-.admin main > .boards { margin: 0; background: var(--parchment); color: var(--crimson); }
+.admin main > .boards { margin: 0; }
+.admin main > .boards a:not([aria-current]) { background: var(--parchment); color: var(--crimson); }
+.log .event { min-width: 260px; }
 .find { margin: 0 0 10px; }
 .orders { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
 .orders > span { flex: 1; }
@@ -625,7 +627,18 @@ html:has(> .play) { background: #000; }
 .orders label { display: grid; gap: 2px; flex: 1 1 200px; max-width: none; margin: 0; }
 .orders label:has([type="number"]) { flex: 0 0 90px; }
 .orders form :is(input, button) { width: auto; min-width: 0; height: 30px; margin: 0; }
+.learned { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 16px; }
+.learned h3:first-child { margin-top: 0; }
+.tree { position: relative; min-height: 620px; background: #000005; color: var(--gold); }
+.tree.drawn { background: none; }
+.tree > canvas:first-child { position: absolute; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.tree > canvas:first-child:active { cursor: grabbing; }
+.tree > canvas + canvas { position: fixed; z-index: 2; pointer-events: none; max-width: calc(100vw - 24px); }
+.tree > p { display: none; position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; }
+.tree.failed > canvas { visibility: hidden; }
+.tree:not(.drawn, .failed) > .drawing, .tree.failed > p:not(.drawing) { display: block; }
 @media (width < 1008px) {
+  .learned { grid-template-columns: 1fr; }
   .admin .filters { flex-wrap: wrap; }
   .admin .filters input { flex-basis: 40%; }
   .admin main { grid-row: auto; }
