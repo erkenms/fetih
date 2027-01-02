@@ -4533,19 +4533,26 @@ impl Game {
     fn look_ahead(&mut self) {
         /// A few seconds' run.
         const NEAR: i32 = 30;
+        /// Where the map is let go again.
+        const GONE: i32 = 45;
+        /// How much nearer another exit must be, so that walking between two loads no map twice.
+        const NEARER: i32 = 8;
         if self.curtain.as_ref().is_some_and(|c| !c.open()) {
             return;
         }
         let far = |p: &&world::Portal| (p.cell - self.hero.cell).abs().max_element();
         let elsewhere = |p: &&world::Portal| p.dest_map != self.world.id;
-        let exits = self.world.portals.iter().filter(elsewhere);
-        let Some(exit) = exits.min_by_key(far).filter(|p| far(p) <= NEAR) else {
-            return;
-        };
-        let map = exit.dest_map;
-        if self.ahead.as_ref().is_none_or(|(known, _)| *known != map) {
-            let vfs = self.vfs.clone();
+        let exits = || self.world.portals.iter().filter(elsewhere);
+        let held = self.ahead.as_ref().and_then(|(map, _)| {
+            let there = exits().filter(|p| p.dest_map == *map);
+            there.map(|p| far(&p)).min().filter(|&far| far <= GONE)
+        });
+        let near = held.map_or(NEAR, |held| NEAR.min(held - NEARER));
+        if let Some(exit) = exits().min_by_key(far).filter(|p| far(p) <= near) {
+            let (vfs, map) = (self.vfs.clone(), exit.dest_map);
             self.ahead = Some((map, Task::new(move || World::load_ahead(&vfs, map))));
+        } else if held.is_none() {
+            self.ahead = None;
         }
     }
 
