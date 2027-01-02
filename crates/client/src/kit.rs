@@ -503,7 +503,7 @@ impl OrbFluid {
 }
 
 /// AzureShield's water, which a shield over life is made of.
-const SHIELD_WATER: &str = "c3/effect/other/sscs_htsd_app/13.dds";
+pub const SHIELD_WATER: &str = "c3/effect/other/sscs_htsd_app/13.dds";
 
 /// The shield over life: a crescent as wide as it was big when cast, against full life, which
 /// blows then narrow.

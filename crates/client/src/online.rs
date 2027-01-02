@@ -125,6 +125,12 @@ pub struct Peer {
 
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
+/// It always turns about itself: standing still it could be a hole in the ground as well.
+const LOVE_STONE: u32 = 160;
+const LOVE_STONE_TURN_MS: f64 = 24_000.0;
+const LOVE_STONE_RISE: f32 = 9.0;
+/// From its cell's middle to its platform's, in world pixels.
+const LOVE_STONE_ASIDE: Vec2 = Vec2::new(6.0, 0.0);
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
 
 /// An NPC standing on the map.
@@ -245,7 +251,8 @@ impl Npc {
             effect: effect.map(str::to_owned),
             action: role::NPC_STANDBY,
             action_start: -1.0,
-            fix_dir: db.npc_fix_dir(look),
+            // The LoveStone has no face to turn.
+            fix_dir: db.npc_fix_dir(look) || look == LOVE_STONE,
             shadow_at: None,
             turning: None,
             greet_facing: None,
@@ -346,10 +353,26 @@ impl Npc {
         if self.action != role::NPC_BLAZE && now >= self.greet_hold_until {
             self.greet_facing = None;
         }
-        let facing_deg = self.greet_facing.unwrap_or(f32::from(self.dir) * 45.0);
+        let (mut pos, mut rise) = (self.pos, 0.0);
+        let facing_deg = if self.model.look() == LOVE_STONE {
+            pos += LOVE_STONE_ASIDE;
+            let mut turned = now / LOVE_STONE_TURN_MS % 1.0;
+            // Spoken to, it rises a little and turns once more, quick at first.
+            if self.action == role::NPC_BLAZE {
+                let left = 1.0 - f64::from(frame) / f64::from(frames);
+                let done = 1.0 - left * left;
+                turned += done * done * (3.0 - 2.0 * done);
+                rise = LOVE_STONE_RISE * (done * std::f64::consts::PI).sin() as f32;
+            }
+            (turned * 360.0 % 360.0) as f32
+        } else {
+            (self.greet_facing).unwrap_or(f32::from(self.dir) * 45.0)
+        };
         role::Pose {
+            lift: self.ground + rise,
             scale: role::ROLE_SCALE * self.scale,
-            ..role::Pose::still(self.pos, self.ground, facing_deg, (self.action, frame))
+            water: (now / 1000.0 % 3600.0) as f32,
+            ..role::Pose::still(pos, self.ground, facing_deg, (self.action, frame))
         }
     }
 }

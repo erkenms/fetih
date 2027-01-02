@@ -79,6 +79,7 @@ pub struct Batch {
     pub opaque: u32,
     pub count: u32,
     pub shadow: bool,
+    pub water: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -98,11 +99,15 @@ enum Kind {
     Opaque,
     /// Role cut-outs without alpha to coverage.
     OpaqueCut,
+    /// A body of water: the LoveStone.
+    Water,
     Alpha,
     /// Depth prepass for translucent roles so only their nearest surface blends.
     AlphaDepth,
     EffectAlpha,
     EffectAdd,
+    /// The heart of flowers under the LoveStone.
+    Pool,
     EffectRaw,
     EffectRawAlpha,
     EffectRawAdd,
@@ -136,6 +141,8 @@ pub enum Blend {
     /// As the original blends sRGB values, where linear light leaves dim or thin art too faint:
     /// `color.r` and `color.g` are the source and destination blends, as Direct3D numbers them.
     Raw,
+    /// A picture with a pool in it, whose water moves: red is the seconds.
+    Pool,
 }
 
 /// What fills a life bar.
@@ -278,6 +285,7 @@ impl RoleMesh {
             opaque: if opaque { count } else { 0 },
             count,
             shadow,
+            water: false,
         });
     }
 
@@ -832,6 +840,7 @@ impl Frame {
         let kind = match blend {
             Blend::Over => Kind::EffectAlpha,
             Blend::Add => Kind::EffectAdd,
+            Blend::Pool => Kind::Pool,
             Blend::Raw => match verts.first().map(|v| (v.color[0] as u8, v.color[1] as u8)) {
                 Some((5, 6)) if verts.iter().all(|v| v.color[0] == 5.0 && v.color[1] == 6.0) => {
                     Kind::EffectRawAlpha
@@ -909,11 +918,19 @@ impl Frame {
         } else {
             Kind::OutlineFriend
         };
+        // The painted water has holes, which the body doesn't.
+        let start = self.names.len() as u32;
+        self.names.push_str("white");
+        let white = (start, self.names.len() as u32);
         let role = &self.draws[from..];
         let copies = |kind| {
             role.iter()
-                .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
-                .map(move |d| Draw { kind, ..*d })
+                .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Water | Kind::Alpha))
+                .map(move |d| Draw {
+                    kind,
+                    name: if d.kind == Kind::Water { white } else { d.name },
+                    ..*d
+                })
         };
         let shells: Vec<Draw> = copies(Kind::OutlineHole).chain(copies(kind)).collect();
         let at = from
@@ -1020,7 +1037,12 @@ impl Frame {
                     _ => continue,
                 };
                 if count > 0 {
-                    self.push(pass, &b.texture, false, self.indices.len() as u32);
+                    let kind = if b.water && pass == Kind::Opaque {
+                        Kind::Water
+                    } else {
+                        pass
+                    };
+                    self.push(kind, &b.texture, false, self.indices.len() as u32);
                     let draw = self.draws.last_mut().unwrap();
                     draw.first = first + b.first + start;
                     (draw.count, draw.place) = (count, place);
@@ -1148,6 +1170,7 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
         count: 3,
         opaque: 3,
         shadow: false,
+        water: false,
     });
     for _ in 0..2 {
         frame.clear();
@@ -1614,6 +1637,7 @@ impl Pipelines {
             (Kind::Plant, "fs_plant", over, Always),
             (Kind::EffectAlpha, "fs_sprite", over, LessEqual),
             (Kind::EffectAdd, "fs_sprite", additive, LessEqual),
+            (Kind::Pool, "fs_pool", over, LessEqual),
             (Kind::EffectRaw, raw.0, raw.3, LessEqual),
             (Kind::EffectRawAlpha, raw.1, raw.3, LessEqual),
             (Kind::EffectRawAdd, raw.2, raw.3, LessEqual),
@@ -1631,6 +1655,7 @@ impl Pipelines {
             (Kind::OutlineFriend, "fs_outline_friend", over, LessEqual),
             (Kind::OutlineHole, "fs_alpha_depth", None, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
+            (Kind::Water, "fs_water", None, Less),
             (Kind::Shade, "fs_shade", over, LessEqual),
             (Kind::Orb, "fs_orb", over, Always),
             (Kind::OrbShield, "fs_orb_shield", over, Always),
@@ -3267,6 +3292,7 @@ impl Gfx {
                         Kind::Penumbra,
                         Kind::Shadow,
                         Kind::Opaque,
+                        Kind::Water,
                         Kind::AlphaDepth,
                         Kind::Alpha,
                     ];
@@ -4201,7 +4227,9 @@ impl Gfx {
         let draws = (0..).zip(&world.frame.draws).filter_map(|(i, d)| {
             let kind = match d.kind {
                 Kind::Sprite if i < world.frame.sky => Kind::Soft,
-                Kind::Sprite | Kind::Plant | Kind::Opaque | Kind::Alpha if i >= world.frame.sky => {
+                Kind::Sprite | Kind::Plant | Kind::Opaque | Kind::Water | Kind::Alpha
+                    if i >= world.frame.sky =>
+                {
                     Kind::Occluder
                 }
                 _ => return None,
@@ -6153,6 +6181,185 @@ fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
     return sample(i.uv) * i.color;
 }
 
+/// How much of a picture's colour is its pool's blue.
+fn pool_blue(c: vec3<f32>) -> f32 {
+    let s = sqrt(max(c, vec3<f32>(0.0)));
+    let most = max(s.r, max(s.g, s.b));
+    let span = most - min(s.r, min(s.g, s.b));
+    return smoothstep(0.02, 0.10, s.b - s.g) * smoothstep(0.15, 0.35, span / max(most, 0.001));
+}
+
+fn pool_at(uv: vec2<f32>, level: f32) -> f32 {
+    return pool_blue(textureSampleLevel(tex, smp, uv, level).rgb);
+}
+
+/// The slope of a small pool's waves at `g`, in ground pixels from its spring.
+fn pool_slope(g: vec2<f32>, t: f32) -> vec2<f32> {
+    let q = g + 11.0 * vec2<f32>(sin(g.y * 0.031 + 0.23 * t), sin(g.x * 0.027 - 0.19 * t));
+    var n = vec2<f32>(0.0);
+    n += vec2<f32>(0.8, 0.6) * cos(dot(q, vec2<f32>(0.056, 0.042)) - 0.42 * t) * 0.050;
+    n += vec2<f32>(-0.5, 0.87) * cos(dot(q, vec2<f32>(-0.050, 0.087)) - 0.55 * t + 1.7) * 0.050;
+    n += vec2<f32>(0.97, -0.26) * cos(dot(q, vec2<f32>(0.155, -0.042)) - 0.70 * t + 0.6) * 0.030;
+    n += vec2<f32>(0.3, 0.95) * cos(dot(q, vec2<f32>(0.070, 0.222)) - 0.85 * t + 3.9) * 0.030;
+    // Rings run from the spring to the shore.
+    let away = length(g);
+    let ring = cos(away * 0.17 - 2.1 * t + 0.6 * sin(0.37 * t)) * exp(-away / 150.0) * smoothstep(2.0, 16.0, away);
+    return n + g / max(away, 1.0) * ring * 0.17;
+}
+
+/// Drop `i` that the pool's spring loses: where it falls, its seconds since then or before, and
+/// from how high.
+fn pool_drop(i: i32, t: f32) -> vec4<f32> {
+    let turn = t / POOL_ROUND + f32(i) * 0.618;
+    let seed = f32(i) * 12.99 + (floor(turn) % 97.0) * 7.31;
+    let a = fract(sin(seed) * 437.58);
+    let b = fract(sin(seed * 1.7 + 2.0) * 437.58);
+    let far = 14.0 + 30.0 * b;
+    return vec4<f32>(far * 1.25 * cos(a * 6.2832), far * 0.8 * sin(a * 6.2832), fract(turn) * POOL_ROUND, 22.0 + 46.0 * fract(a * 7.0 + b));
+}
+const POOL_DROPS = 26;
+const POOL_ROUND = 4.6;
+/// Seconds a drop falls.
+const POOL_FLIGHT = 1.5;
+/// From the water to the LoveStone's end, which draws it up.
+const POOL_SPRING = 112.0;
+
+// A picture with a pool painted in it: what is blue in its middle becomes dark water, which the
+// stone above draws up in strands. The drops they lose make rings where they fall.
+@fragment
+fn fs_pool(i: Out) -> @location(0) vec4<f32> {
+    let t = i.color.r;
+    let base = sample(i.uv);
+    let inside = smoothstep(vec2<f32>(0.12, 0.15), vec2<f32>(0.14, 0.17), i.uv)
+        * (1.0 - smoothstep(vec2<f32>(0.86, 0.60), vec2<f32>(0.88, 0.62), i.uv));
+    let spring = vec2<f32>(0.5, 0.478);
+    let g = (i.uv - spring) * vec2<f32>(510.0, 680.0);
+    // The waves wash a little up the wall.
+    let wash = 0.0035 + 0.0035 * sin(1.3 * t + g.x * 0.045 + 1.2 * sin(0.5 * t - g.x * 0.021));
+    let wet = max(pool_blue(base.rgb), smoothstep(0.1, 0.6, pool_at(i.uv + vec2<f32>(0.0, wash), 2.0))) * inside.x * inside.y;
+    var c = base.rgb;
+
+    if wet > 0.0 {
+        // How far the shore is: 0 at it, 1 a good way out.
+        var out = 0.0;
+        var off = vec2<f32>(0.0);
+        for (var k = 0; k < 8; k++) {
+            let a = f32(k) * 0.7854 + 0.3;
+            let d = vec2<f32>(cos(a), sin(a)) * vec2<f32>(1.0, 0.75);
+            let near = pool_at(i.uv + d * 0.016, 2.0) + pool_at(i.uv + d * 0.040, 3.0);
+            out += near;
+            off += d * near;
+        }
+        out = smoothstep(0.45, 1.0, out / 16.0);
+
+        var slope = pool_slope(g, t);
+        // What comes back from the walls.
+        slope += off / max(length(off), 0.3) * cos(out * 9.0 - 2.1 * t + g.x * 0.02) * (1.0 - out) * smoothstep(0.05, 0.40, out) * 0.24;
+        for (var k = 0; k < POOL_DROPS; k++) {
+            let drop = pool_drop(k, t);
+            let age = drop.z - POOL_FLIGHT;
+            if age > 0.0 {
+                let d = g - drop.xy;
+                let away = length(d);
+                let front = (away - 2.0 - age * 13.0) / 3.2;
+                slope += d / max(away, 0.5) * sin(front * 2.2) * exp(-front * front) * exp(-age * 0.9) * 0.36;
+            }
+        }
+        let n = normalize(vec3<f32>(-slope, 1.0));
+
+        // Dark as a well, with paler veils that drift deep in it.
+        c = mix(vec3<f32>(0.012, 0.050, 0.055), vec3<f32>(0.002, 0.014, 0.030), out);
+        let q = g * 0.021 + n.xy * 1.2;
+        let veil = sin(q.x * 1.3 + 1.7 * sin(q.y * 0.9 + 0.11 * t) + 0.07 * t)
+            * cos(q.y * 1.5 - 1.5 * sin(q.x * 0.8 - 0.09 * t));
+        c += vec3<f32>(0.004, 0.034, 0.050) * smoothstep(-0.2, 1.0, veil) * (0.3 + 0.7 * out);
+
+        // The bank above, mirrored.
+        var bank = 0.0;
+        for (var k = 1; k <= 14; k++) {
+            if pool_at(i.uv - vec2<f32>(0.0, f32(k) * 0.012), 1.0) < 0.5 {
+                bank = f32(k) * 0.012;
+                break;
+            }
+        }
+        if bank > 0.0 {
+            var near = bank - 0.012;
+            for (var k = 0; k < 4; k++) {
+                let half = (near + bank) * 0.5;
+                if pool_at(i.uv - vec2<f32>(0.0, half), 1.0) < 0.5 { bank = half; } else { near = half; }
+            }
+            let at = i.uv + n.xy * vec2<f32>(0.050, 0.030) - vec2<f32>(0.0, 2.0 * bank + 0.004);
+            // Softer the farther from the bank, and smeared down as still water does.
+            let soft = 2.6 + 10.0 * bank;
+            let mirror = (textureSampleLevel(tex, smp, at, soft)
+                + textureSampleLevel(tex, smp, at - vec2<f32>(0.0, 0.012), soft)
+                + textureSampleLevel(tex, smp, at + vec2<f32>(0.0, 0.010), soft)) / 3.0;
+            let seen = (1.0 - pool_blue(mirror.rgb)) * mirror.a * exp(-bank * 10.0);
+            c = mix(c, mirror.rgb * vec3<f32>(0.26, 0.38, 0.44), 0.55 * seen);
+        }
+        // The LoveStone's light lies on it.
+        let side = (g.x + n.x * 120.0) / 30.0;
+        c += vec3<f32>(0.006, 0.060, 0.170) * exp(-side * side) * (0.55 + 2.2 * n.y) * (0.35 + 0.65 * out);
+        // The sky on the slopes that face it.
+        let f = saturate(-n.y * 2.6 - n.x * 1.3);
+        c += vec3<f32>(0.10, 0.20, 0.27) * f * f * 2.6;
+        // Wet shade under the bank, and a thin line where the water laps at it.
+        c *= 0.45 + 0.55 * smoothstep(0.0, 0.5, out);
+        let lap = smoothstep(0.02, 0.12, out) * (1.0 - smoothstep(0.12, 0.34, out));
+        c += vec3<f32>(0.050, 0.085, 0.090) * lap * exp(-bank * 40.0) * step(0.001, bank) * (0.5 + 0.5 * sin(0.8 * t + g.x * 0.06 + g.y * 0.04 + n.x * 9.0));
+        // Light where the water leaves the pool.
+        let heart = exp(-dot(g, g) / 420.0);
+        c += vec3<f32>(0.03, 0.15, 0.30) * heart * (0.8 + 0.2 * sin(1.1 * t));
+        // The painted water's blue still on the leaves and the stone at its edge goes dark.
+        let shore = smoothstep(0.02, 0.3, pool_at(i.uv, 2.0));
+        let dry = vec3<f32>(base.rg, min(base.b, max(base.r, base.g * 0.7))) * (1.0 - 0.55 * shore);
+        c = mix(dry, c, wet);
+    }
+
+    // The spring and its drops, before what is behind them.
+    let p = (i.uv - spring) * vec2<f32>(510.0, 340.0);
+    var shown = base.a;
+    if abs(p.x) < 62.0 && p.y > -POOL_SPRING && p.y < 30.0 {
+        let up = -p.y;
+        let s = saturate(up / POOL_SPRING);
+        let ends = smoothstep(-5.0, 2.0, up) * (1.0 - smoothstep(0.86, 1.0, s));
+        // Wide where it leaves the water, and drawn thin toward the stone.
+        let round = 1.8 + 6.0 * (1.0 - s) + 12.0 * exp(-max(up, 0.0) / 7.0) + 0.7 * sin(up * 0.07 - 1.3 * t);
+        let sway = 1.6 * sin(up * 0.035 - 0.8 * t) * s * (1.0 - s) * 4.0;
+        let x = p.x - sway;
+        // A thin skin of water between the strands.
+        let skin = exp(-pow(x / (round * 0.95), 4.0)) * ends * 0.42;
+        c = mix(c, vec3<f32>(0.015, 0.11, 0.26), skin);
+        shown = max(shown, skin);
+        for (var k = 0; k < 4; k++) {
+            let turn = f32(k) * 1.5708 + up * 0.085 - 1.5 * t + 0.5 * sin(up * 0.05 + f32(k) * 2.1 - 0.6 * t);
+            let front = 0.5 + 0.5 * sin(turn);
+            let thick = mix(1.0, 2.3, 1.0 - s) * (0.75 + 0.45 * front) * (1.0 + 0.28 * sin(up * 0.33 - 3.1 * t + f32(k) * 1.9));
+            let d = (x - round * cos(turn)) / thick;
+            let body = exp(-d * d) * ends * (0.35 + 0.60 * front);
+            let lit = exp(-pow(d * 1.7 + 0.55, 2.0)) * (0.55 + 0.45 * sin(up * 0.21 - 2.6 * t + f32(k) * 2.7));
+            c = mix(c, vec3<f32>(0.03, 0.20, 0.44) + vec3<f32>(0.62, 0.80, 0.84) * lit * front, body);
+            shown = max(shown, body);
+        }
+        for (var k = 0; k < POOL_DROPS; k++) {
+            let drop = pool_drop(k, t);
+            let f = drop.z / POOL_FLIGHT;
+            if f < 1.0 {
+                let high = drop.w * (1.0 - f * f) + 5.0 * f * (1.0 - f) * 4.0;
+                let at = vec2<f32>(drop.x * f, drop.y * f * 0.5 - high * 0.866);
+                let way = vec2<f32>(drop.x, drop.y * 0.5 + 0.866 * (2.0 * drop.w * f - 20.0 * (1.0 - 2.0 * f)));
+                let along = way / max(length(way), 0.01);
+                let d = p - at;
+                let l = vec2<f32>(dot(d, along) / 1.9, dot(d, vec2<f32>(-along.y, along.x)) / 0.95);
+                let body = exp(-dot(l, l)) * 0.85 * smoothstep(0.0, 0.15, f);
+                c = mix(c, vec3<f32>(0.34, 0.60, 0.78), body);
+                shown = max(shown, body);
+            }
+        }
+    }
+    return vec4<f32>(c, shown * i.color.a);
+}
+
 struct Plant {
     @builtin(position) pos: vec4<f32>,
     @location(0) uv: vec2<f32>,
@@ -6927,6 +7134,74 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     let shadow = 0.82 * exp(-rim / 9.0);
     let light_sum = lit * body + hue * spill;
     return vec4<f32>(light_sum * (1.0 - shadow) / max(alpha, 0.001), alpha);
+}
+
+/// Which way the water slides at `p`: streams from several sides that join, part and turn.
+fn water_way(p: vec2<f32>, t: f32) -> vec2<f32> {
+    let a = vec2<f32>(4.1, 2.3) * p + vec2<f32>(0.11, -0.07) * t;
+    let b = vec2<f32>(-2.7, 3.9) * p + vec2<f32>(-0.06, 0.09) * t + 2.1;
+    let c = vec2<f32>(6.3, -5.2) * p.yx + vec2<f32>(0.05, 0.08) * t + 4.4;
+    return 0.5 * vec2<f32>(
+        sin(a.x + a.y) + 0.8 * cos(b.x - b.y) + 0.6 * sin(c.x),
+        cos(a.x - a.y) - 0.8 * sin(b.x + b.y) + 0.6 * cos(c.y),
+    );
+}
+
+/// The painted water. Its picture's edges don't quite meet, so another part of it covers them.
+fn water_paint(p: vec2<f32>) -> vec4<f32> {
+    let to_edge = abs(fract(p) - 0.5);
+    let over = smoothstep(0.34, 0.48, max(to_edge.x, to_edge.y));
+    let here = textureSampleBias(tex, smp, p, -0.5);
+    return mix(here, textureSampleBias(tex, smp, p + vec2<f32>(0.47, 0.53), -0.5), over);
+}
+
+/// The painted water, each place of it sliding its own `way`: two copies take turns, each
+/// starting over while only the other shows, and not everywhere at once. What two together lose in
+/// contrast is given back.
+fn water_sheet(p: vec2<f32>, way: vec2<f32>, turns: f32) -> vec4<f32> {
+    let turn = turns + 0.15 * sin(p.x * 7.0 + p.y * 4.0) + 0.15 * cos(p.y * 8.0 - p.x * 5.0);
+    let u = fract(turn);
+    let v = fract(turn + 0.5);
+    let one = water_paint(p - way * (u - 0.5));
+    let two = water_paint(p + vec2<f32>(0.37, 0.61) - way * (v - 0.5));
+    let w = smoothstep(0.1, 0.9, abs(2.0 * u - 1.0));
+    let mean = vec4<f32>(0.01, 0.13, 0.75, 0.4);
+    let back = inverseSqrt(w * w + (1.0 - w) * (1.0 - w));
+    return max(mean + (mix(one, two, w) - mean) * back, vec4<f32>(0.0));
+}
+
+// A body of water that stands in the air and turns: the LoveStone. `uv` and blue are the place in
+// it, across, down from -1 to 1 and through, red and green the way it faces on the screen to the
+// right and down, alpha the seconds.
+@fragment
+fn fs_water(i: Out) -> @location(0) vec4<f32> {
+    let t = i.color.a - 1.0;
+    let side = i.color.rg * 2.0 - 1.0;
+    let face = vec3<f32>(side, sqrt(max(1.0 - dot(side, side), 0.0)));
+    let p = vec3<f32>(i.uv, i.color.b * 2.0 - 1.0);
+
+    // The far side, seen through it, by where this is on the screen: it turns in 24 seconds, as
+    // `online::LOVE_STONE_TURN_MS` says. By the way it faces, the model's edges would show.
+    let angle = t * 6.2831853 / 24.0;
+    let far_at = vec2<f32>(-0.75 * (p.x * cos(angle) - p.z * sin(angle)), 0.8 * p.y);
+    let far = water_sheet(
+        mat2x2<f32>(0.34, 0.47, -0.47, 0.34) * far_at, water_way(far_at + 3.7, -t) * 0.16, t * 0.10);
+    // The near one turns with it: painted from two sides that melt into one another.
+    let turn = mat2x2<f32>(0.52, -0.30, 0.30, 0.52);
+    let bend = (far.a - 0.4) * 0.06;
+    let front = water_sheet(turn * p.xy + bend, water_way(p.xy, t) * 0.20, t * 0.13 + 0.3);
+    let flank = water_sheet(turn * p.zy + bend + 0.43, water_way(p.zy + 1.9, t) * 0.20, t * 0.13);
+    let near = mix(front, flank, smoothstep(0.3, 0.7, p.x * p.x / max(p.x * p.x + p.z * p.z, 0.0001)));
+
+    // As in the orbs, light from the upper left gathers at the lower right.
+    let ndl = max(dot(face, vec3<f32>(-0.46, -0.58, 0.67)), 0.0);
+    let gathered = pow(saturate(0.25 + 0.75 * side.x + 0.55 * side.y), 2.0) * (1.0 - 0.5 * face.z);
+    let web = smoothstep(0.35, 0.95, near.a * 0.75 + far.a * 0.40);
+    var c = mix(vec3<f32>(0.002, 0.030, 0.22), vec3<f32>(0.006, 0.20, 0.72), smoothstep(0.1, 0.7, far.a));
+    c += near.rgb * vec3<f32>(0.4, 1.1, 0.9) * near.a * 0.8;
+    c += vec3<f32>(0.34, 0.80, 1.0) * web * web;
+    c *= 0.45 + 0.75 * ndl + 0.75 * gathered;
+    return vec4<f32>(c, 1.0);
 }
 "#;
 

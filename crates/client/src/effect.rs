@@ -18,6 +18,55 @@ const TILT_DEG: f32 = -30.0;
 const BULLET: u32 = 15919;
 const BULLET_HALF: Vec2 = Vec2::new(40.0, 20.0);
 
+/// Stands the heart of flowers up, which the original laid on the ground, for a picture of ours
+/// painted as the game sees it: 3 wide to 2 high, the middle of its foot 0.53 down.
+fn stand(verts: &mut Vec<Vertex>, tris: &mut Vec<u32>) {
+    let (Some(&first), Some(far)) = (
+        verts.first(),
+        verts
+            .iter()
+            .min_by(|a, b| a.pos[1].total_cmp(&b.pos[1]))
+            .copied(),
+    ) else {
+        return;
+    };
+    let near = verts
+        .iter()
+        .max_by(|a, b| a.pos[1].total_cmp(&b.pos[1]))
+        .unwrap();
+    let (left, right) = (verts.iter()).fold((f32::MAX, f32::MIN), |(l, r), v| {
+        (l.min(v.pos[0]), r.max(v.pos[0]))
+    });
+    let wide = right - left;
+    // How its depth grows down the ground it lay on. Standing, it leans two thirds as much.
+    let slope = (near.pos[2] - far.pos[2]) / (near.pos[1] - far.pos[1]);
+    let (x, y) = (
+        (left + right) / 2.0 - 0.018 * wide,
+        (near.pos[1] + far.pos[1]) / 2.0 + 0.035 * wide,
+    );
+    let z = far.pos[2] + slope * (y - far.pos[1]);
+    verts.clear();
+    for [u, v] in [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]] {
+        let down = (v - 0.53) * 0.669 * wide;
+        verts.push(Vertex {
+            pos: [
+                x + (u - 0.5) * 1.004 * wide,
+                y + down,
+                z + slope * (0.66 * down + 0.07 * wide),
+            ],
+            uv: [u, v],
+            ..first
+        });
+    }
+    *tris = vec![0, 1, 2, 0, 2, 3];
+}
+
+/// The heart of flowers under the LoveStone, and the water and the drops that the original laid on
+/// it.
+const POOL: &str = "c3/effect/lifestone/wave/1.dds";
+const POOL_WAVES: &str = "c3/effect/lifestone/wave/2.dds";
+const POOL_FOUNTAIN: &str = "c3/effect/lifestone/fountain/";
+
 struct RoleEffect {
     name: String,
     scale: Vec3,
@@ -928,6 +977,11 @@ fn draw_parts(
             continue;
         };
         let tex = worded(tex);
+        // `fs_pool` makes the water and its fountain.
+        if [POOL_WAVES, POOL_FOUNTAIN].iter().any(|of| tex.to_ascii_lowercase().starts_with(of)) {
+            continue;
+        }
+        let pool = tex.eq_ignore_ascii_case(POOL);
         gfx.texture_size(tex);
         let Some(c3) = model(
             &mut scratch.cache,
@@ -956,6 +1010,7 @@ fn draw_parts(
         } * alpha;
         // The exit portal's strength was set by eye in linear light.
         let blend = match (portal, additive) {
+            _ if pool => Blend::Pool,
             (false, _) => Blend::Raw,
             (true, false) => Blend::Over,
             (true, true) => Blend::Add,
@@ -963,6 +1018,8 @@ fn draw_parts(
         // `fs_raw` reads the source and destination blends from red and green.
         let (red, green) = if blend == Blend::Raw {
             (f32::from(part.asb), f32::from(part.adb))
+        } else if pool {
+            ((now / 1000.0 % 3600.0) as f32, 0.0)
         } else {
             (1.0, 1.0)
         };
@@ -1053,6 +1110,9 @@ fn draw_parts(
                         scratch.tris.extend([a as u32, b as u32, c as u32]);
                     }
                 }
+            }
+            if pool {
+                stand(&mut scratch.verts, &mut scratch.tris);
             }
             f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
         }

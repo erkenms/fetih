@@ -2332,6 +2332,20 @@ impl Model {
             let low = world.iter().map(|v| v.z).fold(f32::MIN, f32::max);
             world.iter_mut().for_each(|v| v.z -= low);
         }
+        // The LoveStone's ends stand off its axis, which shows as it turns.
+        if skins.iter().any(|s| s.sm.mesh.flows()) {
+            let end = |top: f32| {
+                (world.iter().copied())
+                    .max_by(|a, b| (a.z * top).total_cmp(&(b.z * top)))
+                    .unwrap_or_default()
+            };
+            let (top, foot) = (end(-1.0), end(1.0));
+            let tall = (foot.z - top.z).max(1e-3);
+            for v in world.iter_mut() {
+                let off = top.lerp(foot, (v.z - top.z) / tall);
+                *v -= off.with_z(0.0);
+            }
+        }
 
         let light = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
             .transform_point3a(SHADOW_LIGHT.into());
@@ -2382,14 +2396,13 @@ impl Model {
                     0.0
                 };
                 let rise = if shadow { pose.ground } else { lift };
-                let flow = sm.mesh.uv_step * pose.frame;
-                let screen = |q: Vec3A, uv: Vec2, shade: f32| Vertex {
+                let screen = |q: Vec3A, uv: Vec2, _: Vec3A, shade: f32| Vertex {
                     pos: [
                         feet.x + q.x * pose.scale,
                         feet.y - rise + q.z * pose.scale,
                         q.y * pose.scale - bias - nearer,
                     ],
-                    uv: (uv + flow).into(),
+                    uv: uv.into(),
                     color: [shade, shade, shade, alpha],
                 };
                 let first = out.indices.len();
@@ -2408,7 +2421,7 @@ impl Model {
                             let height = ((jump - p.z) / 220.0).clamp(0.0, 1.0);
                             let s = -light.z / (p.z - light.z).max(1.0);
                             let q = (light + (p - light) * s + slide).with_z(0.0);
-                            screen(view.transform_point3a(q), v.uv, height)
+                            screen(view.transform_point3a(q), v.uv, Vec3A::ZERO, height)
                         }));
                     out.indices
                         .extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
@@ -2417,6 +2430,33 @@ impl Model {
                     room.view
                         .extend(mine.iter().map(|&p| view.transform_point3a(p)));
                     let tris = sm.mesh.indices.as_chunks().0;
+                    if sm.mesh.flows() {
+                        let (lo, hi) =
+                            mine.iter().fold((Vec3A::MAX, Vec3A::MIN), |(lo, hi), &p| {
+                                (lo.min(p), hi.max(p))
+                            });
+                        let (mid, half) = ((lo + hi) / 2.0, (hi.z - lo.z).max(1e-3) / 2.0);
+                        let unturned = view.inverse();
+                        let look = Graphics {
+                            smoothing: 2,
+                            light: 1.0,
+                            ..*look
+                        };
+                        // `fs_water` takes the place in it, the way it faces and the time.
+                        let water = |q: Vec3A, _: Vec2, n: Vec3A, _: f32| {
+                            let p = (unturned.transform_point3a(q) - mid) / half;
+                            let [right, down] = [n.x, n.z].map(|n| n * 0.5 + 0.5);
+                            Vertex {
+                                color: [right, down, p.y * 0.5 + 0.5, 1.0 + pose.water],
+                                ..screen(q, Vec2::new(p.x, p.z), n, 1.0)
+                            }
+                        };
+                        let curves = &mut room.curves;
+                        smooth(sm, &room.view, pose.scale, &look, tris, curves, out, water);
+                        out.close(crate::kit::SHIELD_WATER, first, true, false);
+                        out.batches.last_mut().unwrap().water = true;
+                        continue;
+                    }
                     smooth(
                         sm,
                         &room.view,
@@ -2636,15 +2676,24 @@ impl ItemMesh {
         for ((&i, q), tris) in self.keep.iter().zip(&self.places).zip(&self.tris) {
             let sm = &self.parts[i];
             let first = out.indices.len();
-            smooth(sm, q, 1.0, look, tris, &mut curves, out, |p, uv, shade| {
-                let along = (p.z - lo.z).max(sunk) - sunk;
-                let at = at + up * along + Vec2::new(up.y, -up.x) * (p.x - mid.x);
-                Vertex {
-                    pos: [at.x, at.y, p.y - mid.y],
-                    uv: uv.into(),
-                    color: [shade, shade, shade, 1.0],
-                }
-            });
+            smooth(
+                sm,
+                q,
+                1.0,
+                look,
+                tris,
+                &mut curves,
+                out,
+                |p, uv, _, shade| {
+                    let along = (p.z - lo.z).max(sunk) - sunk;
+                    let at = at + up * along + Vec2::new(up.y, -up.x) * (p.x - mid.x);
+                    Vertex {
+                        pos: [at.x, at.y, p.y - mid.y],
+                        uv: uv.into(),
+                        color: [shade, shade, shade, 1.0],
+                    }
+                },
+            );
             out.close(sm.texture.as_deref().unwrap(), first, true, false);
         }
     }
@@ -2695,7 +2744,7 @@ impl ItemMesh {
                 tris,
                 &mut curves,
                 out,
-                |p, uv, shade| {
+                |p, uv, _, shade| {
                     let p = (lean(p) - mid) * scale;
                     Vertex {
                         pos: [centre.x + p.x, centre.y + p.z, p.y],
@@ -2732,7 +2781,7 @@ fn smooth(
     tris: &[[u16; 3]],
     curves: &mut Curves,
     out: &mut RoleMesh,
-    screen: impl Fn(Vec3A, Vec2, f32) -> Vertex,
+    screen: impl Fn(Vec3A, Vec2, Vec3A, f32) -> Vertex,
 ) {
     let vertices = &sm.mesh.vertices;
     let base = out.vertices.len() as u32;
@@ -2741,7 +2790,7 @@ fn smooth(
         out.indices.extend(whole);
         let vertices = vertices.iter().zip(q);
         out.vertices
-            .extend(vertices.map(|(v, &q)| screen(q, v.uv, 1.0)));
+            .extend(vertices.map(|(v, &q)| screen(q, v.uv, Vec3A::ZERO, 1.0)));
         return;
     }
     let Curves {
@@ -2808,9 +2857,10 @@ fn smooth(
     if cuts == 1 {
         out.indices.extend(whole);
         let vertices = vertices.iter().zip(q).zip(&shape.place);
-        out.vertices.extend(
-            vertices.map(|((v, &q), &place)| screen(q, v.uv, shaded(normals[place as usize]))),
-        );
+        out.vertices.extend(vertices.map(|((v, &q), &place)| {
+            let n = normals[place as usize];
+            screen(q, v.uv, n, shaded(n))
+        }));
         return;
     }
     round.clear();
@@ -2831,7 +2881,8 @@ fn smooth(
         // A completely flat/crease triangle has zero curvature and uniform face shading.
         if k == Vec3A::ZERO {
             let (base, s) = (out.vertices.len() as u32, shaded(face));
-            out.vertices.extend((0..3).map(|i| screen(p[i], uv[i], s)));
+            out.vertices
+                .extend((0..3).map(|i| screen(p[i], uv[i], face, s)));
             out.indices.extend([base, base + 1, base + 2]);
         } else if cuts == 2 {
             bend(&HALVES, p, n, k, uv, face, light, shade, out, &screen);
@@ -2884,7 +2935,7 @@ fn bend<const N: usize, const I: usize>(
     light: Vec3A,
     shade: impl Fn(f32, f32) -> f32,
     out: &mut RoleMesh,
-    screen: impl Fn(Vec3A, Vec2, f32) -> Vertex,
+    screen: impl Fn(Vec3A, Vec2, Vec3A, f32) -> Vertex,
 ) {
     // By axis rather than by corner.
     let across = |v: [Vec3A; 3]| {
@@ -2902,6 +2953,7 @@ fn bend<const N: usize, const I: usize>(
         Vec3A::new(uv[0].y, uv[1].y, uv[2].y),
     ];
     let [mut x, mut y, mut z, mut lit, mut u, mut v] = [[0.0; N]; 6];
+    let [mut to_x, mut to_y, mut to_z] = [[0.0; N]; 3];
     // One loop of plain numbers, which the compiler turns into four at a time.
     for i in 0..N {
         let of = [cut.of[0][i], cut.of[1][i], cut.of[2][i]];
@@ -2923,12 +2975,14 @@ fn bend<const N: usize, const I: usize>(
         let unit = 1.0 / (nx * nx + ny * ny + nz * nz).max(1e-12).sqrt();
         let toward = nx * light.x + ny * light.y + nz * light.z;
         lit[i] = shade(toward * unit, ny * unit);
+        (to_x[i], to_y[i], to_z[i]) = (nx * unit, ny * unit, nz * unit);
     }
     let base = out.vertices.len() as u32;
-    out.vertices.extend(
-        (0..cut.points)
-            .map(|i| screen(Vec3A::new(x[i], y[i], z[i]), Vec2::new(u[i], v[i]), lit[i])),
-    );
+    out.vertices.extend((0..cut.points).map(|i| {
+        let at = Vec3A::new(x[i], y[i], z[i]);
+        let way = Vec3A::new(to_x[i], to_y[i], to_z[i]);
+        screen(at, Vec2::new(u[i], v[i]), way, lit[i])
+    }));
     out.indices.extend(cut.joins.map(|i| base + i));
 }
 
@@ -4623,6 +4677,8 @@ pub struct Pose {
     /// `Model::poise` and `Model::drawn` at the time: an image it left keeps its own.
     pub poise: Option<Poise>,
     pub drawn: bool,
+    /// Seconds its water has flowed.
+    pub water: f32,
 }
 
 impl Default for Pose {
@@ -4649,6 +4705,7 @@ impl Default for Pose {
             onto: None,
             poise: None,
             drawn: false,
+            water: 0.0,
         }
     }
 }

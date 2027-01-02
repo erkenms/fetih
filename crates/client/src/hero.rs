@@ -3482,6 +3482,7 @@ impl Hero {
             poise: model.poise,
             drawn: model.drawn,
             fade,
+            water: 0.0,
         }
     }
 

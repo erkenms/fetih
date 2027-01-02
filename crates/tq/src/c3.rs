@@ -51,8 +51,7 @@ pub struct Mesh {
     alpha_keys: Vec<(f32, f32)>,
     draw_keys: Vec<(f32, bool)>,
     tex_keys: Vec<(f32, u32)>,
-    /// How far the texture flows each frame.
-    pub uv_step: Vec2,
+    uv_step: Vec2,
     pub two_sided: bool,
 }
 
@@ -388,6 +387,11 @@ fn mesh(r: &mut Reader, morphs: usize, tail: usize) -> Result<Mesh> {
 }
 
 impl Mesh {
+    /// Whether its texture moves over it.
+    pub fn flows(&self) -> bool {
+        self.uv_step != Vec2::ZERO
+    }
+
     pub fn alpha(&self, frame: f32) -> f32 {
         let Some(&last) = self.alpha_keys.last() else {
             return 1.0;
