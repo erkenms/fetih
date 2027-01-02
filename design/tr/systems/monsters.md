@@ -54,7 +54,7 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 | 10.000 candan itibaren | Aynısı, daha uzun ve kenarı daha kalın |
 | 20.000 candan itibaren | Uçlarını canavar başları ısırır. Bundan süslüsü yok |
 
-Yalnızca kralların ve bossların barında can küresinin akan sıvısı vardır, ötekiler sade ve durgundur. Her canavarın adı ve barı hep görünür. İkisi üst üste gelecekse, arkadakininki yukarı, ötekinin üstüne çıkar. Başın hemen üstündeki yer önce bossların, yaverlerin ve elitlerindir.
+Yalnızca kralların ve bossların barında can küresinin akan sıvısı vardır, ötekiler sade ve durgundur. Her canavarın adı ve barı hep görünür. Başkalarınınkiyle üst üste gelse de hep başının hemen üstünde durur. En son vurduğun hepsinin önündedir, ondan sonra bosslar, yaverler ve elitler gelir.
 
 ## Nasıl davranırlar
 

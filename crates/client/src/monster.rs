@@ -147,10 +147,6 @@ pub struct Monster {
     last_update: f64,
     /// The life its bar still shows as lost, draining to what is left.
     pub life_shown: f32,
-    /// How far its name and bar are pushed up, off those of others, in units of `tag::Scale`.
-    pub risen: f32,
-    /// Where that goes, once it has been laid.
-    pub rise: Option<f32>,
     pub lift: f32,
     ground: f32,
     model: Model,
@@ -180,7 +176,7 @@ pub struct Monster {
     /// When the hero's blade was seen to touch it, until the server says what that did, and when
     /// the server last did.
     foretold: Option<f64>,
-    told_at: f64,
+    pub told_at: f64,
     /// Cells a ms it still runs on as it swings.
     lunge: f32,
     /// Out of the hero's sight, by the server's say.
@@ -212,8 +208,6 @@ pub fn stand_ms(look: u32, frames: u32) -> f32 {
 
 /// How long a whole bar of lost life takes to drain away.
 const DRAIN_MS: f32 = 1200.0;
-/// How quickly a name and bar go off those of others.
-const RISE_MS: f32 = 70.0;
 
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
@@ -236,8 +230,6 @@ impl Monster {
             leg: (Vec2::NAN, Vec2::NAN),
             last_update: 0.0,
             life_shown: 0.0,
-            risen: 0.0,
-            rise: None,
             lift: world.stacked(cell) as f32,
             ground: world.stacked(cell) as f32,
             model,
@@ -773,9 +765,6 @@ impl Monster {
         self.numbers.retain(|n| !n.done(now));
         let drained = self.life_shown - self.kind.life as f32 * dt / DRAIN_MS;
         self.life_shown = drained.max(self.hp as f32);
-        let rise = self.rise.unwrap_or_default();
-        let left = (self.risen - rise) * (-dt / RISE_MS).exp();
-        self.risen = rise + if left.abs() < 0.25 { 0.0 } else { left };
         if self.kind.guard && self.alive() {
             let still = matches!(self.act, Act::Stand { .. }) && now >= self.ready_until;
             let pace = if still { GUARD_TURN } else { GUARD_TURN_FAST };

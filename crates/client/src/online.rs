@@ -116,6 +116,8 @@ pub struct Peer {
     pub spouse: Option<String>,
     pub hero: Hero,
     pub model: Model,
+    /// When the player last struck it.
+    pub struck_at: f64,
     /// Its triangles as last drawn, in world pixels, for the mouse.
     pub hull: role::Hull,
     pub bubble: Option<(String, f64)>,
@@ -1333,7 +1335,11 @@ impl Game {
     ) {
         let critical = self.struck_critically(id, by, now);
         let dx = zoomnum::aside(&mut self.rng);
+        let mine = matches!(by, net::Target::Hero(by) if by == self.online.id);
         if let Some(p) = self.online.peer_mut(id) {
+            if mine {
+                p.struck_at = now;
+            }
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
                 if harm == Harm::Poison {
                     let (color, body) = (zoomnum::POISON, crate::monster::HERO_BODY);
@@ -2570,6 +2576,7 @@ impl Game {
                     hull: role::Hull::default(),
                     bubble: None,
                     numbers: Vec::new(),
+                    struck_at: f64::NEG_INFINITY,
                 });
             }
             Down::GuardChase { id, on } => {

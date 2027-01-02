@@ -7406,26 +7406,12 @@ impl Game {
             self.ground_names.clear();
         }
         let hovered_role = self.hovered;
-        type Rect2 = (Vec2, Vec2);
-        let hits = |r: Rect2, boxes: &[Rect2]| {
-            boxes
-                .iter()
-                .any(|&(a, b)| r.0.x < b.x && a.x < r.1.x && r.0.y < b.y && a.y < r.1.y)
-        };
-        let pad = |a: Vec2, b: Vec2| (a - Vec2::new(4.0, 2.0), b + Vec2::new(4.0, 2.0));
-        let join = |a: Rect2, b: Rect2| (a.0.min(b.0), a.1.max(b.1));
         let monster_tag = |m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones.
             let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
-            let head = head - Vec2::Y * (m.risen * hang.grown);
             let tag = self.ui.monster_tag(hang, m.kind.might(), head);
-            let half = snap(self.ui.role_name_width(&m.kind.name, hang.px(text::PX)) * dpi / 2.0);
-            let name = (
-                Vec2::new(tag.top.x - half, tag.top.y),
-                Vec2::new(tag.top.x + half, tag.top.y + hang.px(text::PX)),
-            );
-            (head, tag, name)
+            (head, tag)
         };
         let role_name =
             |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top: Vec2| {
@@ -7536,11 +7522,6 @@ impl Game {
             });
             on_screen(head).then_some((tag, head))
         };
-        let hero_box = |u: Unit| {
-            let (tag, head) = hero_tag(u)?;
-            let (a, b) = self.ui.hero_box(hang, &tag, head);
-            Some(pad(a, b))
-        };
         let draw_hero_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, u: Unit| {
             if let Some((tag, head)) = hero_tag(u) {
                 (self.ui).hero_tag(gfx, ui_frame, hang, &tag, head, true, now);
@@ -7548,60 +7529,6 @@ impl Game {
         };
         // Names are always on by default (like `CPlayer::s_bShowName`).
         if !hide_tags {
-            let own_box = hero_box(Unit::Hero);
-            let mut protected: Vec<Rect2> = own_box.into_iter().collect();
-            if let Some(u @ Unit::Peer(_)) = hovered_role {
-                protected.extend(hero_box(u));
-            }
-            let mut order: Vec<usize> = (0..self.monsters.len())
-                .filter(|&i| {
-                    let m = &self.monsters[i];
-                    m.alive() && on_screen(to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())))
-                })
-                .collect();
-            // Every one shows: a boss and a leader at their heads, then the nearer before the
-            // farther, which goes up over what it would lie on. One already up comes down only
-            // when it is clearly nearer, or two side by side would change places all the time.
-            let grand = |i: usize| self.monsters[i].kind.might();
-            let near = |i: usize| {
-                let m = &self.monsters[i];
-                m.pos.y - m.risen * 0.5
-            };
-            order.sort_by(|&a, &b| (grand(b).cmp(&grand(a))).then(near(b).total_cmp(&near(a))));
-            let named = self.ui.prefs.monsters;
-            let mut laid: Vec<Rect2> = (0..self.online.peers.len())
-                .filter_map(|i| hero_box(Unit::Peer(i)))
-                .chain(own_box)
-                .collect();
-            let mut rises = Vec::with_capacity(order.len());
-            for &i in &order {
-                let m = &self.monsters[i];
-                let (_, tag, name) = monster_tag(m);
-                let whole = if named && !m.kind.boss {
-                    join(tag.frame, name)
-                } else {
-                    tag.frame
-                };
-                let down = Vec2::Y * (m.risen * hang.grown);
-                let own = (whole.0 + down, whole.1 + down);
-                let aside = if m.risen > 0.0 { 8.0 } else { 2.0 };
-                let rise = ui::tag::rise(hang, own, aside, &laid);
-                laid.push((own.0 - Vec2::Y * rise, own.1 - Vec2::Y * rise));
-                rises.push((i, rise / hang.grown));
-            }
-            // The farther first, so that the nearer lies over it.
-            for &i in order.iter().rev() {
-                let m = &self.monsters[i];
-                if hovered_role != Some(Unit::Monster(i)) {
-                    draw_monster_tag(gfx, &mut self.ui_frame, m, &monster_tag(m).1, named);
-                }
-            }
-            for (i, rise) in rises {
-                let m = &mut self.monsters[i];
-                if m.rise.replace(rise).is_none() {
-                    m.risen = rise;
-                }
-            }
             // Booths show their number.
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
@@ -7635,26 +7562,36 @@ impl Game {
                     }
                 }
             }
-            // The nearer over the farther, and every life, even where a name would lie on the
-            // player's own.
-            let mut order: Vec<usize> = (0..self.online.peers.len())
-                .filter(|&i| hovered_role != Some(Unit::Peer(i)))
-                .collect();
-            let peers = &self.online.peers;
-            order.sort_by(|&a, &b| peers[a].hero.pos.y.total_cmp(&peers[b].hero.pos.y));
-            for u in order.into_iter().map(Unit::Peer) {
-                let Some((mut tag, head)) = hero_tag(u) else {
+            // All of them at their heads, whatever they lie on. The last over the others: who the
+            // player struck last, then heroes, bosses and leaders, and the nearer.
+            let monsters = (self.monsters.iter().enumerate())
+                .filter(|(_, m)| m.alive())
+                .map(|(i, m)| (m.told_at, false, m.kind.might(), m.pos.y, Unit::Monster(i)));
+            let peers = (self.online.peers.iter().enumerate()).map(|(i, p)| {
+                let might = data::Might::Common;
+                (p.struck_at, true, might, p.hero.pos.y, Unit::Peer(i))
+            });
+            let mut order: Vec<_> = monsters.chain(peers).collect();
+            order.sort_by(|a, b| {
+                (a.0.total_cmp(&b.0))
+                    .then((a.1, a.2).cmp(&(b.1, b.2)))
+                    .then(a.3.total_cmp(&b.3))
+            });
+            for (.., u) in order {
+                if hovered_role == Some(u) {
                     continue;
-                };
-                let covers = |tag: &ui::tag::HeroTag| {
-                    let (a, b) = self.ui.hero_box(hang, tag, head);
-                    hits(pad(a, b), &protected)
-                };
-                if covers(&tag) {
-                    (tag.noble.0, tag.flower) = (0, None);
                 }
-                let named = self.ui.prefs.players && !covers(&tag);
-                (self.ui).hero_tag(gfx, &mut self.ui_frame, hang, &tag, head, named, now);
+                if let Unit::Monster(i) = u {
+                    let m = &self.monsters[i];
+                    let (head, tag) = monster_tag(m);
+                    if on_screen(head) {
+                        let named = self.ui.prefs.monsters;
+                        draw_monster_tag(gfx, &mut self.ui_frame, m, &tag, named);
+                    }
+                } else if let Some((tag, head)) = hero_tag(u) {
+                    let named = self.ui.prefs.players;
+                    (self.ui).hero_tag(gfx, &mut self.ui_frame, hang, &tag, head, named, now);
+                }
             }
             if hovered_role != Some(Unit::Hero) {
                 draw_hero_tag(gfx, &mut self.ui_frame, Unit::Hero);
@@ -7682,7 +7619,7 @@ impl Game {
             match hovered_role {
                 Some(Unit::Monster(i)) if self.monsters[i].alive() => {
                     let m = &self.monsters[i];
-                    let (head, tag, _) = monster_tag(m);
+                    let (head, tag) = monster_tag(m);
                     if on_screen(head) {
                         draw_monster_tag(gfx, &mut self.ui_frame, m, &tag, self.ui.prefs.monsters);
                     }
