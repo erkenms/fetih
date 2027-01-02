@@ -641,6 +641,8 @@ pub struct Hero {
     pub face: u16,
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
+    /// Of `rules::hero::COUNTRIES`.
+    pub flag: Option<String>,
     pub spouse: Option<String>,
     pub level: u32,
     pub hp: u32,

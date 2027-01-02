@@ -511,7 +511,7 @@ impl Db {
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
                     tower, tower_left, tower_day, tower_at, honor_spent,
-                    horses, jar_prey, jar_souls, jar_holds, errand, shows_role
+                    horses, jar_prey, jar_souls, jar_holds, errand, shows_role, flag
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -529,6 +529,7 @@ impl Db {
                         body: r.get(21)?,
                         face: r.get(24)?,
                         hair: r.get(25)?,
+                        flag: Some(r.get(41)?).filter(|f: &String| !f.is_empty()),
                         spouse: {
                             let s: String = r.get(26)?;
                             (!s.is_empty()).then_some(s)
@@ -714,7 +715,7 @@ impl Db {
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
                 horses = ?33,
-                jar_prey = ?34, jar_souls = ?35, jar_holds = ?36, errand = ?37, shows_role = ?38 WHERE name = ?1",
+                jar_prey = ?34, jar_souls = ?35, jar_holds = ?36, errand = ?37, shows_role = ?38, flag = ?39 WHERE name = ?1",
         )?;
         let saved = update.execute(params![
             hero.name,
@@ -754,7 +755,8 @@ impl Db {
             hero.jar.souls,
             hero.jar.holds,
             hero.errand,
-            hero.shows_role
+            hero.shows_role,
+            hero.flag.as_deref().unwrap_or("")
         ])?;
         if saved != 1 {
             bail!("missing hero {}", hero.name);
@@ -903,6 +905,7 @@ mod account_tests {
         (hero.pk_points, hero.pk_mode) = (30, net::PkMode::Team);
         (hero.face, hero.hair) = (7, 415);
         hero.spouse = Some("İpek".into());
+        hero.flag = Some("tur".into());
         hero.subclasses = store::subclasses(&format!("{}:3", data::get().subclasses[0].key), 70);
         assert_eq!(hero.subclasses.joined.len(), 1);
         hero.bag = vec![None; net::BAG_SLOTS];

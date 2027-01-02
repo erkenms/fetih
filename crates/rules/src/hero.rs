@@ -390,6 +390,14 @@ impl Look {
     }
 }
 
+/// The countries whose flag a hero can show (`Nationality.ini`'s), by ISO 3166's three letters.
+pub const COUNTRIES: [&str; 51] = [
+    "are", "arg", "aus", "bel", "bra", "can", "chn", "col", "cri", "cze", "deu", "dnk", "dom",
+    "egy", "esp", "est", "fin", "fra", "gbr", "hkg", "idn", "ind", "isr", "ita", "jpn", "kwt",
+    "lka", "ltu", "mex", "mkd", "mys", "nld", "nor", "nzl", "per", "phl", "pol", "pri", "prt",
+    "pse", "qat", "rou", "rus", "sau", "sgp", "swe", "tha", "tur", "usa", "ven", "vnm",
+];
+
 /// How a hero holding `right` and `left` (never arrows) stands.
 pub fn stance(right: Option<u32>, left: Option<u32>) -> u32 {
     let solo = |id| match id / 1000 {

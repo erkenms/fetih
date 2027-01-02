@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Country flags
+
+A hero can show the flag of its country beside its name, as in the original. You choose it in the Status window. A hero that has chosen none shows none: the original gave it a flag with the word "Conquer".
+
+From the owner. The 51 countries and their pictures are the original's.
+
 ## 2027-01-02: Every new hero has its own avatar
 
 All new men had one avatar, and all new women another. Now a new hero gets a random one for its gender and class. The avatars of ninjas, monks and pirates are only for their own class. Heroes that already have one keep it. Three men that the Beautician offered to women are now for men, one of them for monks. A shop sign and two damaged pictures are gone.

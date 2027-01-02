@@ -110,6 +110,7 @@ pub(super) fn order(msg: &Up) -> &'static str {
         Up::Bank(_) => "bank",
         Up::Booth(_) => "booth",
         Up::SetFace(_) => "set_face",
+        Up::SetFlag(_) => "set_flag",
         Up::Gift { .. } => "gift",
         Up::Donors => "donors",
         Up::GiftRanks(_) => "gift_ranks",

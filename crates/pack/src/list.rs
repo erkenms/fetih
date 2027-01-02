@@ -311,6 +311,9 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
             need.add("face", &path);
         }
     }
+    for country in rules::hero::COUNTRIES {
+        need.add("interface", &crate::flag(country));
+    }
     for face in data.npcs.iter().filter_map(|npc| npc.face) {
         let path = format!("art/npc_{face}.png");
         if !root.join("assets/game").join(&path).exists() {

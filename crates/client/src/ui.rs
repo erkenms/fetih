@@ -34,6 +34,7 @@ mod breed;
 mod broadcast;
 pub mod cards;
 mod face;
+mod flag;
 mod friends;
 pub mod gifts;
 mod nobility;
@@ -292,6 +293,7 @@ const GROUPS: &[(&str, &[&str])] = &[
     ("booth", &["booth"]),
     ("broadcast", &["broadcast"]),
     ("212", &["212"]),
+    ("country", &["country"]),
     ("426", &["426"]),
     ("breed", &["breed"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
@@ -2527,6 +2529,9 @@ pub struct Ui {
     booth: Option<booth::BoothUi>,
     face: Option<face::FaceUi>,
     pub face_pick: Option<u16>,
+    /// Whether the flags to choose from are open.
+    flags: bool,
+    pub flag_pick: Option<Option<String>>,
     bless: Option<bless::BlessUi>,
     /// The bag slot whose stack is to be blessed.
     pub bless_ask: Option<(usize, Stack)>,
@@ -2629,6 +2634,7 @@ impl Ui {
             (pm::HISTORY_KEY, 5, (232., 140.), pm::HISTORY_SIZE),
             ("0-456", 2, (371., 198.), ask),
             ("0-gift", 5, (240., 50.), gifts::WINDOW),
+            ("0-country", 5, (265., 94.), flag::SIZE),
             ("0-heart", 5, (246., 107.), gifts::HEART_SIZE),
         ] {
             let c = controls.entry(key.into()).or_default();
@@ -2874,6 +2880,8 @@ impl Ui {
             booth: None,
             face: None,
             face_pick: None,
+            flags: false,
+            flag_pick: None,
             bless: None,
             bless_ask: None,
             breed: None,
@@ -3429,6 +3437,9 @@ impl Ui {
         self.layer(pen, "0-broadcast", Self::broadcast_window);
         if self.face.is_some() {
             self.layer(pen, "0-212", Self::face_window);
+        }
+        if self.flags {
+            self.layer(pen, "0-country", Self::flag_window);
         }
         if self.bless.is_some() {
             self.layer(pen, "0-426", |ui, pen| {
@@ -4316,6 +4327,7 @@ impl Ui {
             || self.leave_npc()
             || self.leave_trade()
             || self.face.take().is_some()
+            || std::mem::take(&mut self.flags)
             || self.leave_booth()
             || std::mem::take(&mut self.broadcast.open)
             || self.leave_shop()
@@ -4364,6 +4376,7 @@ impl Ui {
             booth::WINDOW_KEY => self.leave_booth(),
             broadcast::WINDOW_KEY => std::mem::take(&mut self.broadcast.open),
             "0-212" => self.face.take().is_some(),
+            "0-country" => std::mem::take(&mut self.flags),
             "0-gift" => self.close_gifts(),
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
@@ -6799,9 +6812,10 @@ impl Ui {
             ("role_tower", &floor),
         ];
         for (i, (label, value)) in lines.into_iter().enumerate() {
-            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 26.0);
+            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 23.0);
             kit::line(pen, &self.font, at, right, data::text(label), value);
         }
+        self.flag_line(pen, hero, at + Vec2::new(12.0, 14.0 + 8.0 * 23.0), right);
         // Where the attribute points were: the passive tree's.
         let (box_at, room) = (at + Vec2::new(8.0, 222.0), right - at.x - 4.0);
         pen.inset(box_at, Vec2::new(room, 36.0));
@@ -8647,6 +8661,7 @@ impl Ui {
             Some("broadcast") => self.broadcast_click(key),
             Some("bank") => self.bank_click(key),
             Some("face") => self.face_click(key),
+            Some("country") => self.flag_click(key),
             Some("426") => self.bless_click(key),
             Some("breed") => self.breed_click(key),
             _ => return self.arena_click(key),

@@ -1525,6 +1525,7 @@ impl World {
             level: p.hero.level,
             look: p.look,
             face: p.hero.face,
+            flag: p.hero.flag.clone(),
             spouse: p.hero.spouse.clone(),
             at: p.at.to_array(),
             gesture: p.gesture,
@@ -4827,6 +4828,15 @@ impl World {
                 if let Some(leader) = team {
                     self.send_team(leader);
                 }
+            }
+            Up::SetFlag(flag) => {
+                let known = |f: &String| rules::hero::COUNTRIES.contains(&f.as_str());
+                let p = self.players.get_mut(&conn).unwrap();
+                if p.hero.flag == flag || !flag.as_ref().is_none_or(known) {
+                    return;
+                }
+                (p.hero.flag, p.dirty) = (flag.clone(), true);
+                self.tell_near(conn, Down::FlagChanged { id: conn, flag });
             }
             Up::Bless { slot, stack } => {
                 let p = &self.players[&conn];

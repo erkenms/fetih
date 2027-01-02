@@ -400,6 +400,8 @@ pub struct Hero {
     pub face: u16,
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
+    /// Of `rules::hero::COUNTRIES`.
+    pub flag: Option<String>,
     pub spouse: Option<String>,
     pub level: u32,
     pub exp: u64,
@@ -1185,6 +1187,8 @@ pub enum Up {
     Booth(BoothAction),
     /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
     SetFace(u16),
+    /// Show the flag of one of `rules::hero::COUNTRIES`, or none.
+    SetFlag(Option<String>),
     /// Give hero `to` the present in bag slot `slot`, or today's free one.
     Gift {
         to: u32,
@@ -1404,6 +1408,7 @@ pub enum Down {
         level: u32,
         look: Look,
         face: u16,
+        flag: Option<String>,
         spouse: Option<String>,
         at: Point,
         gesture: u32,
@@ -1873,6 +1878,11 @@ pub enum Down {
     FaceChanged {
         id: u32,
         face: u16,
+    },
+    /// Hero `id` shows this flag now.
+    FlagChanged {
+        id: u32,
+        flag: Option<String>,
     },
     /// The firework `item` went off at `cell`.
     Firework {

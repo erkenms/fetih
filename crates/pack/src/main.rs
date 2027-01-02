@@ -286,9 +286,15 @@ fn ui(vfs: &Vfs, root: &Path) -> Result<Vec<String>> {
             .map(|id| format!("data/playerface/{id}.dds"))
             .filter(|p| vfs.exists(p)),
     );
+    paths.extend(rules::hero::COUNTRIES.map(flag));
     paths.sort_by_cached_key(|p| p.to_ascii_lowercase());
     paths.dedup_by_key(|p| p.to_ascii_lowercase());
     Ok(paths)
+}
+
+/// The flag of a country of `rules::hero::COUNTRIES`.
+fn flag(country: &str) -> String {
+    ["data/interface/style01/national/", country, "pic.dds"].concat()
 }
 
 /// The textures of every 3D model: the parts of each armour (monsters' bodies too), helmet,

@@ -112,6 +112,7 @@ pub struct Peer {
     pub id: u32,
     pub name: String,
     pub face: u16,
+    pub flag: Option<String>,
     pub spouse: Option<String>,
     pub hero: Hero,
     pub model: Model,
@@ -1860,6 +1861,13 @@ impl Game {
                     p.face = face;
                 }
             }
+            Down::FlagChanged { id, flag } => {
+                if o.id == id {
+                    self.hero.flag = flag;
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.flag = flag;
+                }
+            }
             Down::HairChanged { id, hair } => {
                 if o.id == id {
                     self.hero.hair = hair;
@@ -2466,6 +2474,7 @@ impl Game {
                 level,
                 look,
                 face,
+                flag,
                 spouse,
                 at,
                 gesture,
@@ -2509,6 +2518,7 @@ impl Game {
                     id,
                     name,
                     face,
+                    flag,
                     spouse,
                     hero,
                     model,
@@ -2916,6 +2926,7 @@ impl Game {
         out.extend(ui.booth_acts.drain(..).map(Up::Booth));
         out.extend(ui.broadcast_acts.drain(..).map(Up::Broadcast));
         out.extend(ui.face_pick.take().map(Up::SetFace));
+        out.extend(ui.flag_pick.take().map(Up::SetFlag));
         out.extend(ui.bless_ask.take().map(|(slot, stack)| Up::Bless {
             slot,
             stack: stack.into(),
@@ -3080,6 +3091,7 @@ mod tests {
                 level: 1,
                 look: game.hero_look(),
                 face: 0,
+                flag: None,
                 spouse: None,
                 at: cell.as_vec2().to_array(),
                 gesture: 0,

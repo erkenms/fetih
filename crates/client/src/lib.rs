@@ -1209,6 +1209,7 @@ impl Game {
         hero.tower = saved.tower;
         hero.body = saved.body;
         hero.face = saved.face;
+        hero.flag = saved.flag.clone();
         hero.hair = saved.hair;
         hero.spouse = saved.spouse.clone();
         let stats = hero.stats(ui.worn_items());
@@ -7412,7 +7413,7 @@ impl Game {
                 Some((
                     &p.hero,
                     &p.hero.name,
-                    p.face,
+                    (p.face, &p.flag),
                     foe,
                     p.title.into(),
                     p.flower_mark,
@@ -7420,12 +7421,19 @@ impl Game {
             }
             Unit::Hero => {
                 let (h, title) = (&self.hero, self.ui.nobility.tier());
-                Some((h, &tagged, h.face, false, title, self.ui.gifts.mark))
+                Some((
+                    h,
+                    &tagged,
+                    (h.face, &h.flag),
+                    false,
+                    title,
+                    self.ui.gifts.mark,
+                ))
             }
             _ => None,
         };
         let draw_hero_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, u: Unit, face: bool| {
-            let Some((hero, name, looks, foe, title, flowers)) = hero_tag(u) else {
+            let Some((hero, name, (looks, flag), foe, title, flowers)) = hero_tag(u) else {
                 return;
             };
             let head = to_screen(hero.bubble_world_pos());
@@ -7438,12 +7446,15 @@ impl Game {
             } else {
                 name_colors(hero.infamy, now)
             };
-            // From the name outwards: the nobility, the face, the flower.
+            // From the name outwards: the nobility, the flag, the face, the flower.
             let noble = (title, rules::hero::Look::is_female(hero.body));
             let under = Vec2::new(bar.x / 2.0, head.y + bar.y);
             let mut left = self
                 .ui
                 .noble_badge(gfx, ui_frame, name, noble, top, tag_px, dpi);
+            if let Some(flag) = flag {
+                left += (self.ui).flag_mark(gfx, ui_frame, name, flag, top, left, tag_px, dpi);
+            }
             if face {
                 let looks = (hero.body, looks);
                 left +=
@@ -11560,6 +11571,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let _: net::Up = net::recv(&mut r).unwrap();
         let hero = net::Hero {
             face: 0,
+            flag: None,
             hair: 0,
             last_booth: Vec::new(),
             worn_pos: Vec::new(),
