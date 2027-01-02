@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::argb;
-use crate::gfx::{Fluid, Soft, Vertex};
+use crate::gfx::Fluid;
 use data::Might;
 
 /// Two corners.
@@ -23,25 +23,45 @@ const MARK: f32 = 28.0;
 const FACE: f32 = 36.0;
 
 const EDGE: u32 = 0xe0080605;
+/// A normal monster's life, and what a blow just took of it.
+const FLAT: u32 = 0xffc81c16;
+const LOST: u32 = 0xfff4dca4;
 
 /// `ShowLife`'s, and that of who leads a camp.
 const COMMON: Vec2 = Vec2::new(50.0, 4.0);
 const LEADER: Vec2 = Vec2::new(66.0, 6.0);
 
-/// How thick the brass round a bar is: a camp leader's, and a boss's by its power.
+/// How thick the brass round a camp leader's bar is.
 const LEADER_RAIL: f32 = 1.0;
-const BOSS_RAIL: [f32; 2] = [1.5, 2.0];
-/// A boss's life, its name in it.
-const BOSS: [Vec2; 2] = [Vec2::new(130.0, 12.0), Vec2::new(146.0, 12.0)];
-/// The shade over it behind how much life is left, and how far the brass rises under that.
-const ABOVE: Vec2 = Vec2::new(60.0, 12.0);
-const RISE: f32 = 1.0;
 
-/// The greatest bosses' frame: its size, the opening in it, and the top of its upper rail.
-const BEASTS: &str = "art/boss_bar.png";
-const BEASTS_SIZE: Vec2 = Vec2::new(1655.0, 276.0);
-const BEASTS_HOLE: [f32; 4] = [202.0, 145.0, 1452.0, 231.0];
-const BEASTS_RAIL: f32 = 115.0;
+/// A boss's frame by its power: its size, and the opening in it for the life and the name. The
+/// first two are from `tools/boss_frame.py`, which sets their thickness.
+struct BossFrame {
+    art: &'static str,
+    size: Vec2,
+    hole: [f32; 4],
+}
+
+const BOSS: [BossFrame; 3] = [
+    BossFrame {
+        art: "art/boss_bar_1.png",
+        size: Vec2::new(948.0, 252.0),
+        hole: [78.0, 120.0, 870.0, 192.0],
+    },
+    BossFrame {
+        art: "art/boss_bar_2.png",
+        size: Vec2::new(1044.0, 252.0),
+        hole: [78.0, 120.0, 966.0, 192.0],
+    },
+    BossFrame {
+        art: "art/boss_bar_3.png",
+        size: Vec2::new(1655.0, 296.0),
+        hole: [202.0, 165.0, 1452.0, 251.0],
+    },
+];
+/// How high the opening hangs, and how far over it the middle of the number is.
+const BOSS_LIFE: f32 = 12.0;
+const ABOVE: f32 = 9.5;
 
 #[derive(Clone, Copy)]
 pub struct Scale {
@@ -225,21 +245,17 @@ impl Ui {
 
     pub fn monster_tag(&self, s: Scale, might: Might, head: Vec2) -> MonsterTag {
         let even = |size: Vec2, rail: f32| (size, Vec2::splat(rail), Vec2::splat(rail), rail);
-        // The beasts' jaws hang down on both sides of the head.
         let (size, before, after, below) = match might {
             Might::Common => even(COMMON, 1.0),
             Might::Leader => even(LEADER, LEADER_RAIL + 1.0),
-            Might::Boss(tier) if tier < BOSS.len() => {
-                let (size, rail, after, below) = even(BOSS[tier], BOSS_RAIL[tier] + 1.0);
-                (size, rail + ABOVE.with_x(0.0), after, below)
-            }
-            Might::Boss(_) => {
-                let [x0, y0, x1, y1] = BEASTS_HOLE;
-                let scale = BOSS[0].y / (y1 - y0);
+            Might::Boss(tier) => {
+                let of = &BOSS[tier];
+                let [x0, y0, x1, y1] = of.hole;
+                let scale = BOSS_LIFE / (y1 - y0);
                 (
                     Vec2::new(x1 - x0, y1 - y0) * scale,
                     Vec2::new(x0, y0) * scale,
-                    (BEASTS_SIZE - Vec2::new(x1, y1)) * scale,
+                    (of.size - Vec2::new(x1, y1)) * scale,
                     3.0,
                 )
             }
@@ -276,41 +292,26 @@ impl Ui {
         let Might::Boss(tier) = might else {
             if might == Might::Leader {
                 brass(pen, s, tag.frame);
-            } else {
-                pen.fill(from, to - from, ink(EDGE));
+                pen.f.tube(at, size, Fluid::Blood, level);
+                return;
             }
-            pen.f.tube(at, size, Fluid::Blood, level);
+            pen.fill(from, to - from, ink(EDGE));
+            for (share, color) in [(shown, LOST), (life, FLAT)] {
+                let wide = pen.snap(size.x * (share / max).clamp(0.0, 1.0));
+                pen.fill(at, size.with_x(wide), ink(color));
+            }
             return;
         };
-        let plain = tier < BOSS.len();
-        let rail = if plain {
-            from.y + s.px(ABOVE.y)
-        } else {
-            from.y + (to.y - from.y) * BEASTS_RAIL / BEASTS_SIZE.y
-        };
-        shade(pen, s, Vec2::new(tag.top.x, rail));
-        if plain {
-            let (wide, high) = (s.px(ABOVE.x * 0.6), s.px(RISE));
-            let at = Vec2::new(tag.top.x - s.half(wide), rail - high);
-            brass(pen, s, (at, at + Vec2::new(wide, high + s.px(3.0))));
-            brass(pen, s, (from.with_y(rail), to));
-            // The two are one piece.
-            let edge = s.px(1.0);
-            let joint = Vec2::new(wide - 2.0 * edge, high + pen.f.hairline());
-            pen.fill(at + edge, joint, ink(BRASS));
-            pen.fill(at + edge, joint.with_y(pen.f.hairline()), ink(LIT));
-        }
-        // Under the edges of a painted opening too.
-        let under = Vec2::splat(if plain { 0.0 } else { s.px(1.0) });
+        // Under the edges of the opening too.
+        let under = Vec2::splat(s.px(1.0));
         (pen.f).tube(at - under, size + 2.0 * under, Fluid::Blood, level);
-        if !plain && pen.gfx.texture_size(BEASTS).is_some() {
-            pen.f.sprite(BEASTS, from, to - from);
+        if pen.gfx.texture_size(BOSS[tier].art).is_some() {
+            pen.f.sprite(BOSS[tier].art, from, to - from);
         }
-        let above = rail - s.px(ABOVE.y + 2.0 * RISE) / 2.0;
         let number = (life as u32).to_string();
         for (words, px, middle) in [
             (&kind.name, s.px(11.0), at.y + size.y / 2.0),
-            (&number, s.px(9.0), above),
+            (&number, s.px(11.0), at.y - s.px(ABOVE)),
         ] {
             let wide = self.role_name_width(words, px);
             let at = Vec2::new(from.x + (to.x - from.x - wide) / 2.0, middle - px / 2.0);
@@ -365,23 +366,4 @@ fn brass(pen: &mut Pen, s: Scale, (from, to): Rect) {
     pen.fill(at, size.with_y(line), ink(LIT));
     let foot = at + Vec2::Y * (size.y - line);
     pen.fill(foot, size.with_y(line), ink(SHADE));
-}
-
-/// A soft shade on a rail, clear at its top and ends; `foot` is the middle of its foot.
-fn shade(pen: &mut Pen, s: Scale, foot: Vec2) {
-    let (half, high) = (s.px(ABOVE.x) / 2.0, s.px(ABOVE.y));
-    let across = [(-1.0, 0.0), (-0.4, 1.0), (0.4, 1.0), (1.0, 0.0)];
-    let down = [(-1.2, 0.0), (-0.7, 0.75), (0.0, 0.92)];
-    let corner = |(x, a): (f32, f32), (y, b): (f32, f32)| Vertex {
-        pos: [foot.x + x * half, foot.y + y * high, 0.0],
-        uv: [0.5; 2],
-        color: [0.0, 0.0, 0.0, a * b],
-    };
-    for x in across.windows(2) {
-        for y in down.windows(2) {
-            let corners = [(0, 0), (1, 0), (1, 1), (0, 1)];
-            let quad = corners.map(|(i, j)| corner(x[i], y[j]));
-            pen.f.soft("white", Soft::Over, &quad);
-        }
-    }
 }
