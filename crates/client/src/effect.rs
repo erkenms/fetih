@@ -390,7 +390,7 @@ impl EffectDb {
             objects: Arc::clone(&self.objects),
             role_tables: Arc::clone(&self.role_tables),
             ready: Arc::clone(&self.scratch.ready),
-            known: self.scratch.cache.keys().copied().collect(),
+            known: Arc::new(Mutex::new(self.scratch.cache.keys().copied().collect())),
         }
     }
 
@@ -1283,7 +1283,6 @@ fn compute_tight_cells(vfs: &Vfs, tex_path: &str, row: u32, mode: u8) -> Vec<[f3
     out
 }
 
-/// A part's model, read the first time it is asked for.
 /// The effects that an item shows on who wears it, `(look, action, item)`.
 fn worn_effects(
     tables: &[HashMap<u64, RoleEffect>; 3],
@@ -1315,14 +1314,14 @@ pub struct Reader {
     objects: Arc<HashMap<u64, String>>,
     role_tables: Arc<[HashMap<u64, RoleEffect>; 3]>,
     ready: Arc<Mutex<HashMap<u32, Option<C3>>>>,
-    known: HashSet<u32>,
+    known: Arc<Mutex<HashSet<u32>>>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Reader {
-    pub fn read(&mut self, name: &str) {
+    pub fn read(&self, name: &str) {
         for part in def_of(&self.defs, name).iter().flat_map(|def| &def.parts) {
-            if self.known.insert(part.effect) {
+            if self.known.lock().unwrap().insert(part.effect) {
                 let path = self.objects.get(&u64::from(part.effect));
                 let model = path.and_then(|path| read(&self.vfs, path));
                 self.ready.lock().unwrap().insert(part.effect, model);
@@ -1331,14 +1330,13 @@ impl Reader {
     }
 
     /// Those of what `look` wears, in each of `actions`.
-    pub fn read_worn(&mut self, look: &net::Look, actions: &[u32]) {
-        let tables = Arc::clone(&self.role_tables);
+    pub fn read_worn(&self, look: &net::Look, actions: &[u32]) {
         for item in [Some(look.armor), look.right, look.left]
             .into_iter()
             .flatten()
         {
             for &action in actions {
-                for effect in worn_effects(&tables, (look.body, action, item)) {
+                for effect in worn_effects(&self.role_tables, (look.body, action, item)) {
                     self.read(&effect.name);
                 }
             }
@@ -1350,6 +1348,7 @@ fn read(vfs: &Vfs, path: &str) -> Option<C3> {
     C3::parse(&vfs.read(path)?).ok()
 }
 
+/// A part's model, read the first time it is asked for.
 fn model<'a>(
     cache: &'a mut HashMap<u32, Option<C3>>,
     ready: &Mutex<HashMap<u32, Option<C3>>>,

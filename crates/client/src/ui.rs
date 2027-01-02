@@ -3379,9 +3379,11 @@ impl Ui {
             }
         }
 
-        // What the hero has is read as the game starts, so that the bag opens without a wait.
+        // What the hero has is read as the game starts, so that the bag opens without a wait. A
+        // browser would have to wait for each file.
+        let first = !cfg!(target_arch = "wasm32") && self.item_meshes.is_empty();
         if self.bag
-            || self.item_meshes.is_empty()
+            || first
             || self.bank.is_some()
             || self.shop.is_some()
             || self.view_equip.is_some()

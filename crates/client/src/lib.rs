@@ -1371,7 +1371,9 @@ impl Game {
             game.model.frames(&game.vfs, &game.db, action);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Ok(hero) = Model::load(&game.vfs, &game.db, &look) {
+        std::thread::spawn(|| std::sync::LazyLock::force(&reach::PAINTED));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(hero) = online::model(&game.db, look) {
             let casts = game.ui.magics.values().flat_map(|magic| &magic.ranks);
             let casts = casts.map(|rank| rank.art.action);
             let mut moves: Vec<u32> = online::MOVES.into_iter().chain(casts).collect();
@@ -1380,7 +1382,6 @@ impl Game {
             let shows = (game.ui.magics.values().flat_map(|magic| &magic.ranks))
                 .flat_map(|rank| rank.art.effects().map(str::to_owned))
                 .collect();
-            std::thread::spawn(|| std::sync::LazyLock::force(&reach::PAINTED));
             let effects = game.effects.reader(&game.vfs);
             game.online
                 .read_ahead(&game.db, effects, hero, moves, shows);

@@ -1024,14 +1024,6 @@ impl Model {
         self.have(action)
     }
 
-    /// Reads the files of its `moves`, for the clips to be made without a wait.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn read_moves(&self, db: &RoleDb, moves: impl IntoIterator<Item = u32>) {
-        for action in moves {
-            self.read_clip(&db.vfs, db, action, self.mount_id);
-        }
-    }
-
     fn stand_in(&self, db: &RoleDb, action: u32) -> Option<(u32, u32)> {
         let stance = self.look.stance;
         // `C3DRoleDataX::GetBodyMotionTransIndex`: what stands in for a motion a weapon lacks.

@@ -582,6 +582,110 @@ pub const MOVES: [u32; 16] = [
     110, 111, 120, 121, 130, 300, 320, 330, 331, 401, 402, 403, 404, 405, 406, 230,
 ];
 
+#[cfg(not(target_arch = "wasm32"))]
+fn shows_figure(msg: &Down) -> bool {
+    matches!(
+        msg,
+        Down::Appear { .. }
+            | Down::Looked { .. }
+            | Down::NpcAppear { .. }
+            | Down::NpcShadow { .. }
+            | Down::MonsterAppear { .. }
+    )
+}
+
+/// All the roles that `msg` is about, said to the hero `me`, if it is about no more than they.
+#[cfg(not(target_arch = "wasm32"))]
+fn about(msg: &Down, me: u32) -> Option<[u32; 2]> {
+    let of = |target| match target {
+        net::Target::Hero(id) | net::Target::Monster(id) => id,
+    };
+    Some(match *msg {
+        Down::Appear { id, .. }
+        | Down::Looked { id, .. }
+        | Down::NpcAppear { id, .. }
+        | Down::NpcShadow { id, .. }
+        | Down::MonsterAppear { id, .. }
+        | Down::Moved { id, .. }
+        | Down::JumpCut { id, .. }
+        | Down::Effects { id, .. }
+        | Down::Gestured { id, .. }
+        | Down::MonsterWalk { id, .. }
+        | Down::MonsterRush { id, .. }
+        | Down::MonsterTurn { id, .. }
+        | Down::MonsterLook { id, .. }
+        | Down::MonsterRest(id)
+        | Down::MonsterHealed { id, .. } => [id; 2],
+        Down::MonsterAttack { id, target, .. } => [id, of(target)],
+        Down::MonsterHurt { id, by, .. }
+        | Down::MonsterImpact { id, by, .. }
+        | Down::SkillImpact { id, by, .. } => [id, by],
+        Down::Struck { id, by, .. } => [id, of(by)],
+        Down::Vitals { .. } => [me; 2],
+        _ => return None,
+    })
+}
+
+/// What the thread that hands on the server's messages hears.
+#[cfg(not(target_arch = "wasm32"))]
+enum Heard {
+    Said(Down),
+    /// The figure with this number is read.
+    Read(usize),
+    Over,
+}
+
+/// Hands on what is said: a figure once it is read and those before it are shown, and after it all
+/// that may have to do with it. What is about others only, like the blows of a fight that it
+/// comes to, doesn't wait for it.
+#[cfg(not(target_arch = "wasm32"))]
+fn hand_on(
+    heard: &Receiver<Heard>,
+    me: u32,
+    read: &mpsc::Sender<(usize, Down)>,
+    tx: &mpsc::Sender<Down>,
+) -> Option<()> {
+    // With the number of the figure that each waits for.
+    let mut held: Vec<(Down, Option<usize>)> = Vec::new();
+    let (mut figures, mut over) = (0, false);
+    while !over || !held.is_empty() {
+        match heard.recv().ok()? {
+            // It measures the way to the server, not the disk.
+            Heard::Said(Down::Pong) => tx.send(Down::Pong).ok()?,
+            Heard::Said(msg) if shows_figure(&msg) => {
+                read.send((figures, msg.clone())).ok()?;
+                held.push((msg, Some(figures)));
+                figures += 1;
+            }
+            Heard::Said(msg) => held.push((msg, None)),
+            Heard::Read(figure) => {
+                let waits = held.iter_mut().find(|(_, waits)| *waits == Some(figure));
+                waits.into_iter().for_each(|(_, waits)| *waits = None);
+            }
+            Heard::Over => over = true,
+        }
+        // Whom those still held are about, and if that is known of all.
+        let (mut roles, mut known, mut figure) = (HashSet::new(), true, false);
+        for (msg, waits) in std::mem::take(&mut held) {
+            let about = about(&msg, me);
+            let apart = known
+                && about.map_or(roles.is_empty(), |ids| {
+                    ids.iter().all(|id| !roles.contains(id))
+                });
+            let shows = shows_figure(&msg);
+            if waits.is_none() && apart && !(shows && figure) {
+                tx.send(msg).ok()?;
+                continue;
+            }
+            known &= about.is_some();
+            roles.extend(about.into_iter().flatten());
+            figure |= shows;
+            held.push((msg, waits));
+        }
+    }
+    Some(())
+}
+
 /// Reads what the figure in `msg` is drawn with as it stands, walks and runs, if there is a new one.
 #[cfg(not(target_arch = "wasm32"))]
 fn read_figure(db: &RoleDb, msg: &Down) -> Option<Model> {
@@ -603,46 +707,68 @@ fn read_figure(db: &RoleDb, msg: &Down) -> Option<Model> {
 }
 
 impl Online {
-    /// From now on, hands on what the server says once the figures in it are read from the disk,
-    /// so that no frame waits for them. Their `MOVES` are read after that, and before, what the
+    /// From now on, hands on what the server says by [`hand_on`], so that no frame waits for the
+    /// disk. The figures' `MOVES` are read after that, and before, what the
     /// hero does (`moves`) and the effects it `shows`.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn read_ahead(
         &mut self,
         db: &Arc<RoleDb>,
-        mut effects: crate::effect::Reader,
-        hero: Model,
+        effects: crate::effect::Reader,
+        mut hero: Model,
         moves: Vec<u32>,
         shows: Vec<String>,
     ) {
+        /// Figures read at once: a crowd comes sooner, and the frames still have the other cores.
+        const READERS: usize = 2;
         let (tx, ready) = mpsc::channel();
-        let mut skills = effects.clone();
-        let (later, figures) = mpsc::channel::<Model>();
         let said = std::mem::replace(&mut self.inbox, ready);
-        let reads = Arc::clone(db);
+        let (hear, heard) = mpsc::channel();
+        let (read, jobs) = mpsc::channel();
+        let (later, figures) = mpsc::channel::<Model>();
+        let me = self.id;
+        std::thread::spawn(move || hand_on(&heard, me, &read, &tx));
+        let tell = hear.clone();
         std::thread::spawn(move || {
             for msg in said {
-                let figure = read_figure(&reads, &msg);
-                if let Some(figure) = &figure {
-                    effects.read_worn(&figure.look_key(), &[role::NPC_STANDBY, 110, 120, 130]);
-                }
-                if tx.send(msg).is_err() {
-                    break;
-                }
-                if let Some(figure) = figure {
-                    let _ = later.send(figure);
+                if tell.send(Heard::Said(msg)).is_err() {
+                    return;
                 }
             }
+            let _ = tell.send(Heard::Over);
         });
-        let reads = Arc::clone(db);
+        let jobs = Arc::new(Mutex::new(jobs));
+        for _ in 0..READERS {
+            let (jobs, db, later) = (Arc::clone(&jobs), Arc::clone(db), later.clone());
+            let (effects, hear) = (effects.clone(), hear.clone());
+            let next = move || jobs.lock().unwrap().recv();
+            std::thread::spawn(move || {
+                while let Ok((number, msg)) = next() {
+                    let figure = read_figure(&db, &msg);
+                    if let Some(figure) = &figure {
+                        effects.read_worn(&figure.look_key(), &[role::NPC_STANDBY, 110, 120, 130]);
+                    }
+                    let _ = hear.send(Heard::Read(number));
+                    if let Some(figure) = figure {
+                        let _ = later.send(figure);
+                    }
+                }
+            });
+        }
+        let db = Arc::clone(db);
         std::thread::spawn(move || {
-            hero.read_moves(&reads, moves);
-            shows.iter().for_each(|name| skills.read(name));
+            let read = |figure: &mut Model, moves: &[u32]| {
+                for &action in moves {
+                    figure.clip(&db.vfs, &db, action);
+                }
+            };
+            read(&mut hero, &moves);
+            shows.iter().for_each(|name| effects.read(name));
             let mut known = HashSet::new();
-            for figure in figures {
+            for mut figure in figures {
                 let look = figure.look_key();
                 if known.insert((look.body, look.stance, look.left, look.right, look.mount)) {
-                    figure.read_moves(&reads, MOVES);
+                    read(&mut figure, &MOVES);
                 }
             }
         });
