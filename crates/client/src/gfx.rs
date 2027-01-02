@@ -92,7 +92,6 @@ enum Kind {
     OrbShield,
     XpLiquid,
     /// The liquid of a life bar.
-    Tube,
     Shadow,
     Silhouette,
     Penumbra,
@@ -143,14 +142,6 @@ pub enum Blend {
     Raw,
     /// A picture with a pool in it, whose water moves: red is the seconds.
     Pool,
-}
-
-/// What fills a life bar.
-#[derive(Clone, Copy)]
-pub enum Fluid {
-    Blood,
-    Mana,
-    Shield,
 }
 
 /// `light` as the blue of a [`Blend::Raw`] vertex, for its texture to be drawn in that light.
@@ -610,13 +601,12 @@ impl Frame {
         self.quads_of(Kind::Orb, "white", quad);
     }
 
-    /// A bar of the orbs' liquid (`fs_tube`): `level` of it full, drained from `trail`.
-    pub fn tube(&mut self, pos: Vec2, size: Vec2, fluid: Fluid, [level, trail, time]: [f32; 3]) {
+    /// A box that passes from the colour of its top into that of its foot.
+    pub fn graded(&mut self, pos: Vec2, size: Vec2, [top, foot]: [[f32; 4]; 2]) {
         let (pos, size) = self.snap_rect(pos, size);
-        let long = 2.0 * size.x / size.y;
-        let params = [level, trail, 1000.0 * fluid as u32 as f32 + long, time];
-        let quad = tinted(corners(pos, size), [0.0, -1.0, long, 1.0], params);
-        self.quads_of(Kind::Tube, "white", quad);
+        let mut quad = tinted(corners(pos, size), WHOLE, top);
+        (quad[2].color, quad[3].color) = (foot, foot);
+        self.quads_of(Kind::Sprite, "white", quad);
     }
 
     /// A crescent of `texture` in an orb's right side (`fs_orb_shield`): `params` is `[width,
@@ -1551,7 +1541,6 @@ impl Pipelines {
             (Kind::Reflection, "fs_soft", over),
             (Kind::Occluder, "fs_occluder", occlude),
             (Kind::XpLiquid, "fs_xp_liquid", over),
-            (Kind::Tube, "fs_tube", over),
         ] {
             let how = How {
                 vs: match kind {
@@ -1660,7 +1649,6 @@ impl Pipelines {
             (Kind::Orb, "fs_orb", over, Always),
             (Kind::OrbShield, "fs_orb_shield", over, Always),
             (Kind::XpLiquid, "fs_xp_liquid", over, Always),
-            (Kind::Tube, "fs_tube", over, Always),
         ] {
             let how = How {
                 vs: match kind {
@@ -7033,69 +7021,6 @@ fn fs_orb_shield(i: Out) -> @location(0) vec4<f32> {
     let aa = max(fwidth(d), 0.012);
     let mask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
     return vec4<f32>(col, a * mask * glow);
-}
-
-// A glass tube of the orbs' liquid, lying down. `uv` is in halves of its height: along it, and -1
-// to 1 across. Red is how full it is, green what it drains from, blue a thousand for each fluid
-// and the tube's length, alpha the seconds.
-@fragment
-fn fs_tube(i: Out) -> @location(0) vec4<f32> {
-    let kind = i32(floor(i.color.b / 1000.0));
-    let long = i.color.b - f32(kind) * 1000.0;
-    let t = i.color.a;
-    let p = i.uv;
-    let end = i.color.r * long;
-    let trail = max(i.color.g, i.color.r) * long;
-    var deep = vec3<f32>(0.022, 0.001, 0.002);
-    var body = vec3<f32>(0.44, 0.006, 0.006);
-    var glow = vec3<f32>(1.0, 0.13, 0.03);
-    if kind == 1 {
-        deep = vec3<f32>(0.002, 0.008, 0.050);
-        body = vec3<f32>(0.010, 0.10, 0.56);
-        glow = vec3<f32>(0.10, 0.56, 1.0);
-    } else if kind == 2 {
-        deep = vec3<f32>(0.03, 0.10, 0.16);
-        body = vec3<f32>(0.16, 0.42, 0.58);
-        glow = vec3<f32>(0.62, 0.90, 1.0);
-    }
-
-    let lens = sqrt(max(1.0 - p.y * p.y * 0.96, 0.0));
-    let n = vec3<f32>(0.0, p.y, lens);
-    let lit = max(dot(n, normalize(vec3<f32>(0.0, -0.62, 0.78))), 0.0);
-    // The glass is darker where the frame holds it.
-    let held = 0.45 + 0.55 * smoothstep(0.0, 3.5, min(p.x, long - p.x));
-
-    var col = vec3<f32>(0.010, 0.009, 0.011) * (0.7 + 1.6 * max(p.y, 0.0));
-    let aa = max(fwidth(p.x) * 0.7, 0.02);
-    let bulge = 0.45 * (1.0 - lens);
-
-    let lost = smoothstep(-aa, aa, trail - bulge - p.x);
-    col = mix(col, vec3<f32>(0.80, 0.42, 0.14) * (0.25 + 0.85 * lit), lost * 0.8);
-
-    let wet = smoothstep(-aa, aa, end - bulge - p.x);
-    if wet > 0.0 {
-        let q = vec2<f32>(p.x * 0.34, p.y * 0.62 * (0.8 + 0.2 * lens)) + f32(kind) * 7.3;
-        let bend = vec2<f32>(
-            orb_fbm(q + vec2<f32>(-t * 0.10, t * 0.13)),
-            orb_fbm(q * 1.2 + vec2<f32>(4.1 + t * 0.08, 2.9)),
-        );
-        let swirl = orb_fbm(q * 1.5 + (bend - 0.5) * 2.6 + vec2<f32>(-t * 0.16, 0.0));
-        let wisps = smoothstep(0.24, 0.66, swirl);
-        var liquid = mix(deep, body, clamp((0.06 + 0.94 * pow(lit, 1.6)) * (0.18 + 0.95 * wisps), 0.0, 1.0));
-        // Light through the top gathers along the foot.
-        let gathered = exp(-pow((p.y - 0.52) / 0.30, 2.0)) * (0.25 + 0.75 * wisps);
-        liquid = mix(liquid, glow, clamp(gathered * 0.16 + pow(lit, 8.0) * 0.10 * wisps, 0.0, 1.0));
-        // Its edge catches the light.
-        let lip = exp(-pow((p.x - end + bulge + 0.25) / 0.30, 2.0)) * step(0.5, long - end);
-        liquid += glow * lip * 0.35 * lens;
-        col = mix(col, liquid, wet);
-    }
-    col *= held * (1.0 - 0.45 * pow(abs(p.y), 4.0));
-    // The glass over it all.
-    let shine = exp(-pow((p.y + 0.56) / 0.17, 2.0));
-    let along = 0.55 + 0.45 * orb_noise(vec2<f32>(p.x * 0.22, 3.0));
-    col += vec3<f32>(1.0, 0.93, 0.86) * shine * along * held * (0.022 + 0.030 * wet);
-    return vec4<f32>(col, 1.0);
 }
 
 @fragment

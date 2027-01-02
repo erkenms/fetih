@@ -7345,6 +7345,7 @@ impl Game {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones.
             let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
+            let head = head - Vec2::Y * (m.risen * hang.grown);
             let tag = self.ui.monster_tag(hang, m.kind.might(), head);
             let half = snap(self.ui.role_name_width(&m.kind.name, hang.px(text::PX)) * dpi / 2.0);
             let name = (
@@ -7367,7 +7368,7 @@ impl Game {
                                 tag: &ui::tag::MonsterTag,
                                 show_name: bool| {
             let life = [m.hp as f32, m.life_shown, m.kind.life as f32];
-            (self.ui).monster_life(gfx, ui_frame, hang, &m.kind, tag, life, now);
+            (self.ui).monster_life(gfx, ui_frame, hang, &m.kind, tag, life);
             if !show_name || m.kind.boss {
                 return;
             }
@@ -7468,49 +7469,61 @@ impl Game {
                 (self.ui).hero_tag(gfx, ui_frame, hang, &tag, head, true, now);
             }
         };
-        // Names are always on by default (like `CPlayer::s_bShowName`); reserve clear space for
-        // the player's own bar+name and the hovered target's pair so crowded packs don't merge them.
+        // Names are always on by default (like `CPlayer::s_bShowName`).
         if !hide_tags {
             let own_box = hero_box(Unit::Hero);
             let mut protected: Vec<Rect2> = own_box.into_iter().collect();
-            match hovered_role {
-                Some(Unit::Monster(i)) if self.monsters[i].alive() => {
-                    let (head, tag, name) = monster_tag(&self.monsters[i]);
-                    if on_screen(head) {
-                        let (a, b) = join(tag.frame, name);
-                        protected.push(pad(a, b));
-                    }
-                }
-                Some(u @ Unit::Peer(_)) => protected.extend(hero_box(u)),
-                _ => {}
+            if let Some(u @ Unit::Peer(_)) = hovered_role {
+                protected.extend(hero_box(u));
             }
-            let mut placed_names = protected.clone();
             let mut order: Vec<usize> = (0..self.monsters.len())
                 .filter(|&i| {
                     let m = &self.monsters[i];
-                    m.alive()
-                        && hovered_role != Some(Unit::Monster(i))
-                        && on_screen(to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())))
+                    m.alive() && on_screen(to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())))
                 })
                 .collect();
-            // Leaders and bosses first: theirs always show.
-            let grand = |i: usize| self.monsters[i].kind.might() != data::Might::Common;
-            order.sort_by(|&a, &b| {
-                let nearer = self.monsters[b].pos.y.total_cmp(&self.monsters[a].pos.y);
-                grand(b).cmp(&grand(a)).then(nearer)
-            });
-            for i in order {
+            // Every one shows: a boss and a leader at their heads, then the nearer before the
+            // farther, which goes up over what it would lie on. One already up comes down only
+            // when it is clearly nearer, or two side by side would change places all the time.
+            let grand = |i: usize| self.monsters[i].kind.might();
+            let near = |i: usize| {
+                let m = &self.monsters[i];
+                m.pos.y - m.risen * 0.5
+            };
+            order.sort_by(|&a, &b| (grand(b).cmp(&grand(a))).then(near(b).total_cmp(&near(a))));
+            let named = self.ui.prefs.monsters;
+            let mut laid: Vec<Rect2> = (0..self.online.peers.len())
+                .filter_map(|i| hero_box(Unit::Peer(i)))
+                .chain(own_box)
+                .collect();
+            let mut rises = Vec::with_capacity(order.len());
+            for &i in &order {
                 let m = &self.monsters[i];
                 let (_, tag, name) = monster_tag(m);
-                if !grand(i) && hits(tag.frame, &placed_names) {
-                    continue;
+                let whole = if named && !m.kind.boss {
+                    join(tag.frame, name)
+                } else {
+                    tag.frame
+                };
+                let down = Vec2::Y * (m.risen * hang.grown);
+                let own = (whole.0 + down, whole.1 + down);
+                let aside = if m.risen > 0.0 { 8.0 } else { 2.0 };
+                let rise = ui::tag::rise(hang, own, aside, &laid);
+                laid.push((own.0 - Vec2::Y * rise, own.1 - Vec2::Y * rise));
+                rises.push((i, rise / hang.grown));
+            }
+            // The farther first, so that the nearer lies over it.
+            for &i in order.iter().rev() {
+                let m = &self.monsters[i];
+                if hovered_role != Some(Unit::Monster(i)) {
+                    draw_monster_tag(gfx, &mut self.ui_frame, m, &monster_tag(m).1, named);
                 }
-                let show_name = self.ui.prefs.monsters && !hits(name, &placed_names);
-                placed_names.push(pad(tag.frame.0, tag.frame.1));
-                if show_name {
-                    placed_names.push(pad(name.0, name.1));
+            }
+            for (i, rise) in rises {
+                let m = &mut self.monsters[i];
+                if m.rise.replace(rise).is_none() {
+                    m.risen = rise;
                 }
-                draw_monster_tag(gfx, &mut self.ui_frame, m, &tag, show_name);
             }
             // Booths show their number.
             for n in &self.online.npcs {

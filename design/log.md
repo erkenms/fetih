@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Clear life bars, and none hidden
+
+The bars are one clean colour again, lighter above and darker below, without the moving liquid of the orbs. The lines of a hero's bar are wider and darker: one at each 100 HP, or at each 500 HP where those would be too close, and a strong one at each 1,000. In a crowd every monster keeps its name and its bar: what would lie on another goes up over it, and comes back down when there is room.
+
+From the owner: the liquid took the eye, hid the lines and made the bars hard to read, and a monster without a name looked like a fault. World of Warcraft stacks its name plates in the same way.
+
 ## 2027-01-02: Steeds can look like other animals
 
 The GarmentMerchant also sells 68 looks for a steed: tigers, deer, a dragon, a cloud and others, for 1,000,000 silver each. They go in a place of their own beside the garment. Speed and vigor stay the steed's.

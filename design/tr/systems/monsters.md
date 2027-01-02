@@ -54,7 +54,7 @@ Kral türün kendi kralıdır, en çok üç seviye yüksek olur. Bunların yanı
 | 10.000 candan itibaren | Aynısı, daha uzun ve kenarı daha kalın |
 | 20.000 candan itibaren | Uçlarını canavar başları ısırır. Bundan süslüsü yok |
 
-Yaverin, elitin ve bossun barı hep görünür, başının hemen üstündedir. Kalabalıkta sıradan bir canavarın barı gizlenebilir.
+Her canavarın adı ve barı hep görünür. İkisi üst üste gelecekse, arkadakininki yukarı, ötekinin üstüne çıkar. Başın hemen üstündeki yer önce bossların, yaverlerin ve elitlerindir.
 
 ## Nasıl davranırlar
 

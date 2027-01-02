@@ -508,7 +508,7 @@ impl Monster {
 }
 
 /// How grand a monster's life bar is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Might {
     Common,
     /// An aide or an elite, in a camp or the tower.

@@ -54,7 +54,7 @@ Each kind has its own king, up to three levels higher. There are also bosses tha
 | From 10,000 HP | The same, longer and with a thicker edge |
 | From 20,000 HP | Beast heads bite the ends. No bar is richer than this |
 
-The bar of an aide, an elite or a boss always shows, right over its head. In a crowd, the bar of a normal one can be hidden.
+Every monster always shows its name and bar. Where two would lie on each other, the one of the monster farther back goes up, over the other. Bosses, aides and elites keep the place right over their heads first.
 
 ## How they behave
 

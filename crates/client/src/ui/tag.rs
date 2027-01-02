@@ -4,7 +4,6 @@
 
 use super::*;
 use crate::argb;
-use crate::gfx::Fluid;
 use data::Might;
 
 /// Two corners.
@@ -26,6 +25,12 @@ const EDGE: u32 = 0xe0080605;
 /// A normal monster's life, and what a blow just took of it.
 const FLAT: u32 = 0xffc81c16;
 const LOST: u32 = 0xfff4dca4;
+/// What fills the other bars, at its top, its middle and its foot.
+type Fill = [u32; 3];
+const BLOOD: Fill = [0xfff0503a, 0xffcc2016, 0xff8c0e0c];
+const MANA_FILL: Fill = [0xff6cb4ff, 0xff2f7ce0, 0xff1c52ac];
+const SHIELD: Fill = [0xfff2fbff, 0xffb4d4e4, 0xff7e9fb4];
+const EMPTY: u32 = 0xff1c1513;
 
 /// `ShowLife`'s, and that of who leads a camp.
 const COMMON: Vec2 = Vec2::new(50.0, 4.0);
@@ -127,24 +132,65 @@ fn ink(c: u32) -> [f32; 4] {
     [r, g, b, a]
 }
 
-/// For the shaders, which lose count of more.
-fn seconds(now: f64) -> f32 {
-    (now / 1000.0 % 3600.0) as f32
+fn fill(pen: &mut Pen, at: Vec2, size: Vec2, of: Fill) {
+    let [top, middle, foot] = of.map(ink);
+    let high = size.with_y(pen.snap(size.y / 2.0));
+    pen.f.graded(at, high, [top, middle]);
+    let low = Vec2::Y * high.y;
+    pen.f.graded(at + low, size - low, [middle, foot]);
 }
 
-/// A strong line across the bar at each 1000, and at each 100 a weak one in its upper half.
-fn ticks(pen: &mut Pen, s: Scale, (at, size): (Vec2, Vec2), full: f32) {
-    let mut mark = |step: f32, width: f32, height: f32, alpha: f32| {
+/// A life bar: what it has, and what a blow just took of it.
+fn blood(pen: &mut Pen, at: Vec2, size: Vec2, [life, shown]: [f32; 2]) {
+    let wide = |pen: &Pen, share: f32| size.with_x(pen.snap(size.x * share.clamp(0.0, 1.0)));
+    let (has, had) = (wide(pen, life), wide(pen, shown));
+    pen.fill(at, size, ink(EMPTY));
+    pen.fill(at, had, ink(LOST));
+    fill(pen, at, has, BLOOD);
+}
+
+/// The least between two lines, or they would be a raster.
+const APART: f32 = 5.0;
+
+/// A strong line across what is full at each 1000, and weak ones from the top at each 100, or at
+/// each 500 where those would be too close.
+fn ticks(pen: &mut Pen, s: Scale, (at, size): (Vec2, Vec2), full: f32, max: f32) {
+    let far = |step: f32| size.x / s.grown * step / max >= APART;
+    let weak = [100.0, 500.0].into_iter().find(|&step| far(step));
+    let weak = weak.map(|step| (step, size.y * 0.5, 0.7));
+    let strong = far(1000.0).then_some((1000.0, size.y, 1.0));
+    let width = s.px(1.0);
+    for (step, high, alpha) in weak.into_iter().chain(strong) {
         for i in 1..(full / step).ceil() as u32 {
-            let x = at.x + pen.snap(size.x * i as f32 * step / full) - s.half(width);
-            let size = Vec2::new(width, height);
+            let x = at.x + pen.snap(size.x * i as f32 * step / max) - s.half(width);
+            let size = Vec2::new(width, pen.snap(high));
             pen.fill(Vec2::new(x, at.y), size, [0.0, 0.0, 0.0, alpha]);
         }
-    };
-    if size.x * s.dpi * 100.0 / full >= 3.0 {
-        mark(100.0, 1.0 / s.dpi, s.px(size.y / s.grown * 0.5), 0.55);
     }
-    mark(1000.0, s.px(1.5), size.y, 0.85);
+}
+
+/// How far a name and bar go up at most, or a crowd's would tower far over it.
+const MOST_RISEN: f32 = 110.0;
+
+/// How far up `own` lies on nothing that is `laid`, or where it lies on the least.
+pub fn rise(s: Scale, own: Rect, aside: f32, laid: &[Rect]) -> f32 {
+    let over = |&&(from, to): &&Rect| from.x < own.1.x + aside && own.0.x - aside < to.x;
+    let near: Vec<&Rect> = laid.iter().filter(over).collect();
+    let gap = s.px(2.0);
+    let mut ways: Vec<f32> = (near.iter())
+        .map(|(from, _)| own.1.y + gap - from.y)
+        .filter(|&up| up > 0.0 && up <= s.px(MOST_RISEN))
+        .collect();
+    ways.push(0.0);
+    ways.sort_by(f32::total_cmp);
+    let covered = |up: f32| -> f32 {
+        let (top, foot) = (own.0.y - up, own.1.y - up);
+        (near.iter())
+            .map(|(from, to)| (foot.min(to.y) - top.max(from.y)).max(0.0))
+            .sum()
+    };
+    let least = |a: f32, b: f32| if covered(b) < covered(a) { b } else { a };
+    ways.into_iter().reduce(least).unwrap_or(0.0)
 }
 
 impl Ui {
@@ -210,7 +256,7 @@ impl Ui {
         let [bar, row] = rows;
         let pen = &mut Pen::new(gfx, f, s.dpi);
         if let Some(life) = tag.life {
-            hero_life(pen, s, bar, life, now);
+            hero_life(pen, s, bar, life);
         }
         if !named {
             return;
@@ -284,17 +330,16 @@ impl Ui {
         kind: &data::Monster,
         tag: &MonsterTag,
         [life, shown, max]: [f32; 3],
-        now: f64,
     ) {
         let pen = &mut Pen::new(gfx, f, s.dpi);
         let (at, size) = tag.life;
         let (from, to) = tag.frame;
         let might = kind.might();
-        let level = [life / max, shown / max, seconds(now)];
+        let level = [life / max, shown / max];
         let Might::Boss(tier) = might else {
             if might == Might::Leader {
                 brass(pen, s, tag.frame);
-                pen.f.tube(at, size, Fluid::Blood, level);
+                blood(pen, at, size, level);
                 return;
             }
             pen.fill(from, to - from, ink(EDGE));
@@ -306,7 +351,7 @@ impl Ui {
         };
         // Under the edges of the opening too.
         let under = Vec2::splat(s.px(1.0));
-        (pen.f).tube(at - under, size + 2.0 * under, Fluid::Blood, level);
+        blood(pen, at - under, size + 2.0 * under, level);
         boss_frame(pen, BOSS[tier].0, tag.frame);
         let of = BOSS[tier].0;
         let rail = from.y + (to.y - from.y) * of.rail / of.size.y;
@@ -343,26 +388,26 @@ fn boss_frame(pen: &mut Pen, of: &BossFrame, (from, to): Rect) {
 }
 
 /// The shield goes on where life ends; what is over a full bar squeezes both.
-fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life, now: f64) {
+fn hero_life(pen: &mut Pen, s: Scale, (from, to): Rect, of: Life) {
     let edge = s.px(1.0);
-    let time = seconds(now);
     pen.fill(from, to - from, ink(EDGE));
     let at = from + edge;
     let size = Vec2::new(to.x - from.x - 2.0 * edge, s.px(LIFE.y));
     let whole = (of.life + of.shield).max(1.0);
     let life = of.life / whole;
-    pen.f.tube(at, size, Fluid::Blood, [life, life, time]);
+    blood(pen, at, size, [life, life]);
     let shield = pen.snap(size.x * of.shield / whole);
     if shield > 0.0 {
         let at = at + Vec2::X * pen.snap(size.x * life);
-        let full = [1.0, 1.0, time];
-        pen.f.tube(at, size.with_x(shield), Fluid::Shield, full);
+        fill(pen, at, size.with_x(shield), SHIELD);
     }
-    ticks(pen, s, (at, size), of.max as f32 * whole);
+    let max = of.max as f32;
+    ticks(pen, s, (at, size), max * (of.life + of.shield), max * whole);
     let at = at + Vec2::Y * (size.y + edge);
     let size = size.with_y(s.px(MANA));
-    let mana = of.mana.clamp(0.0, 1.0);
-    pen.f.tube(at, size, Fluid::Mana, [mana, mana, time]);
+    pen.fill(at, size, ink(EMPTY));
+    let mana = pen.snap(size.x * of.mana.clamp(0.0, 1.0));
+    fill(pen, at, size.with_x(mana), MANA_FILL);
     if let Some((share, color, shown)) = of.vigor {
         let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
         let at = at + Vec2::Y * (size.y + edge);
