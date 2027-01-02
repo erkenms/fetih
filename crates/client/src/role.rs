@@ -2382,13 +2382,14 @@ impl Model {
                     0.0
                 };
                 let rise = if shadow { pose.ground } else { lift };
+                let flow = sm.mesh.uv_step * pose.frame;
                 let screen = |q: Vec3A, uv: Vec2, shade: f32| Vertex {
                     pos: [
                         feet.x + q.x * pose.scale,
                         feet.y - rise + q.z * pose.scale,
                         q.y * pose.scale - bias - nearer,
                     ],
-                    uv: uv.into(),
+                    uv: (uv + flow).into(),
                     color: [shade, shade, shade, alpha],
                 };
                 let first = out.indices.len();

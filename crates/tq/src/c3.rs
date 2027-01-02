@@ -51,7 +51,8 @@ pub struct Mesh {
     alpha_keys: Vec<(f32, f32)>,
     draw_keys: Vec<(f32, bool)>,
     tex_keys: Vec<(f32, u32)>,
-    uv_step: Vec2,
+    /// How far the texture flows each frame.
+    pub uv_step: Vec2,
     pub two_sided: bool,
 }
 
