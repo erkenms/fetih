@@ -1191,7 +1191,10 @@ impl World {
             if until == p.muted_until.trunc() {
                 continue;
             }
-            p.muted_until = until;
+            let was = std::mem::replace(&mut p.muted_until, until);
+            if was.max(until) <= now {
+                continue;
+            }
             let minutes = ((until - now) / 60_000.0).ceil() as u32;
             p.tell(Down::Notice(match minutes {
                 0 => Line::new("unmuted"),

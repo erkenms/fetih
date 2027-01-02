@@ -45,6 +45,7 @@ CREATE INDEX IF NOT EXISTS event_hero ON event(hero, at);
 CREATE INDEX IF NOT EXISTS event_other ON event(other, at) WHERE other IS NOT NULL;
 CREATE INDEX IF NOT EXISTS event_account ON event(account, at);
 CREATE INDEX IF NOT EXISTS event_ip ON event(ip, at) WHERE ip IS NOT NULL;
+CREATE INDEX IF NOT EXISTS event_level ON event(at) WHERE level <> 'info';
 CREATE INDEX IF NOT EXISTS event_forget ON event(at) WHERE ip IS NOT NULL;
 -- Silver, honor and items a hero gained or lost. What only moves between its bag, its body and
 -- its bank is no row, but for silver, which has a balance in each. Arrows shot are not here.

@@ -12,6 +12,7 @@ use minijinja::{Environment, Value, context};
 use net::Role;
 use rules::gear::Stack;
 use rules::hero::Look;
+use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, params_from_iter};
 use store::log;
 
@@ -23,6 +24,8 @@ const AHEAD: i64 = 3 * HOUR;
 const RANGES: [i64; 4] = [1, 7, 30, 90];
 /// Rows on a page.
 const PAGE: usize = 50;
+/// Anyone can cause these for an account by its address alone, so their IP isn't its player's.
+const STRANGERS: &str = "kind NOT IN ('login_refused', 'link_mailed', 'form_refused')";
 
 fn now() -> i64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -372,6 +375,12 @@ pub fn page(
     let log = db.with_file_name("log.db");
     let log = log.to_str().context("the log's path isn't UTF-8")?;
     c.execute("ATTACH DATABASE ? AS log", [log])?;
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    c.create_scalar_function("fold", 1, flags, |args| {
+        Ok(args
+            .get::<Option<String>>(0)?
+            .map(|text| store::fold(&text)))
+    })?;
     let q = &Query::read(query);
     let (view, shown) = match path.strip_prefix("/admin").unwrap_or_default() {
         "" => ("overview", overview(c, data, q)?),
@@ -412,8 +421,9 @@ fn overview(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
     let lately = |sql| one(c, sql, [day]);
     let maps = all(
         c,
+        // Measured one after another, some milliseconds apart.
         "SELECT label, value FROM log.sample WHERE name = 'server.heroes'
-            AND at = (SELECT max(at) FROM log.sample WHERE name = 'server.online' AND label = '' AND at > ?)
+            AND at >= (SELECT max(at) FROM log.sample WHERE name = 'server.online' AND label = '' AND at > ?)
          ORDER BY value DESC, label",
         [now() - 2 * 60_000],
         |r| {
@@ -448,8 +458,8 @@ fn overview(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
     Ok(context! {
         accounts => count("SELECT count(*) FROM account")?,
         heroes => count("SELECT count(*) FROM hero")?,
-        peak => lately("SELECT max(value) FROM log.sample WHERE name = 'server.online' AND label = '' AND at >= ?")
-            .unwrap_or(0),
+        peak => lately("SELECT CAST(max(value) AS INTEGER) FROM log.sample
+            WHERE name = 'server.online' AND label = '' AND at >= ?")?,
         played => lately("SELECT count(DISTINCT account) FROM log.play WHERE began >= ?")?,
         registered => lately("SELECT count(*) FROM log.event WHERE kind = 'registered' AND at >= ?")?,
         seconds => lately("SELECT sum(seconds) FROM log.play WHERE began >= ?")?,
@@ -474,9 +484,11 @@ fn overview(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
 
 /// The accounts that have played or signed in from `ip`.
 fn from_address(c: &Connection, ip: &str) -> Result<HashSet<i64>> {
-    let sql = "SELECT account FROM log.play WHERE ip = ?1
-               UNION SELECT account FROM log.event WHERE ip = ?1 AND account IS NOT NULL";
-    Ok(all(c, sql, [ip], |r| r.get(0))?.into_iter().collect())
+    let sql = format!(
+        "SELECT account FROM log.play WHERE ip = ?1
+         UNION SELECT account FROM log.event WHERE ip = ?1 AND account IS NOT NULL AND {STRANGERS}"
+    );
+    Ok(all(c, &sql, [ip], |r| r.get(0))?.into_iter().collect())
 }
 
 fn accounts(c: &Connection, q: &Query) -> Result<Value> {
@@ -610,10 +622,12 @@ fn account(c: &Connection, data: &Data, id: i64) -> Result<Option<Value>> {
     )?;
     let addresses = all(
         c,
-        "SELECT ip, max(at) FROM (
-            SELECT ip, began AS at FROM log.play WHERE account = ?1 AND ip IS NOT NULL
-            UNION ALL SELECT ip, at FROM log.event WHERE account = ?1 AND ip IS NOT NULL
-         ) GROUP BY ip ORDER BY 2 DESC LIMIT 20",
+        &format!(
+            "SELECT ip, max(at) FROM (
+                SELECT ip, began AS at FROM log.play WHERE account = ?1 AND ip IS NOT NULL
+                UNION ALL SELECT ip, at FROM log.event WHERE account = ?1 AND ip IS NOT NULL AND {STRANGERS}
+             ) GROUP BY ip ORDER BY 2 DESC LIMIT 20"
+        ),
         [id],
         |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)),
     )?;
@@ -848,10 +862,7 @@ fn events(c: &Connection, data: &Data, q: &Query, chat: bool) -> Result<Value> {
         } else {
             "detail"
         };
-        only.and(
-            &format!("instr(lower({inside}), lower(#))"),
-            text.to_string(),
-        );
+        only.and(&format!("instr(fold({inside}), fold(#))"), text.to_string());
     }
     before(&mut only, q);
     let rows = read_events(c, data, &only, PAGE)?;
@@ -1060,19 +1071,17 @@ fn health(c: &Connection, q: &Query) -> Result<Value> {
     let graphs = MEASURES.map(|name| measured(c, name, days));
     let faults = all(
         c,
-        "SELECT level, kind, source, coalesce(json_extract(detail, '$.what'), ''),
+        "SELECT level, kind, source, CAST(coalesce(json_extract(detail, '$.what'), '') AS TEXT),
             substr(coalesce(json_extract(detail, '$.error'), json_extract(detail, '$.why'), ''), 1, 300) AS why,
             count(*), count(DISTINCT coalesce(account, ip)), max(at)
-         FROM log.event WHERE at >= ? AND (level <> 'info' OR kind = 'client_fault')
+         FROM log.event WHERE level <> 'info' AND at >= ?1 OR kind = 'client_fault' AND at >= ?1
          GROUP BY 1, 2, 3, 4, 5 ORDER BY level = 'error' DESC, 6 DESC LIMIT 50",
         [since],
         |r| {
             Ok(context! {
                 level => r.get::<_, String>(0)?, kind => r.get::<_, String>(1)?,
                 source => r.get::<_, String>(2)?,
-                // The log keeps some of these as numbers.
-                what => r.get_ref(3)?.as_str().unwrap_or_default(),
-                why => r.get_ref(4)?.as_str().unwrap_or_default(),
+                what => r.get::<_, String>(3)?, why => r.get::<_, String>(4)?,
                 times => r.get::<_, i64>(5)?, players => r.get::<_, i64>(6)?, at => r.get::<_, i64>(7)?,
             })
         },
@@ -1094,13 +1103,15 @@ pub fn act(
     what: &str,
     minutes: &str,
     why: &str,
+    mail: impl FnOnce(&str) -> Result<bool>,
 ) -> Result<Result<&'static str, &'static str>> {
-    let role: Option<u8> = c
-        .query_row("SELECT role FROM account WHERE id = ?", [target], |r| {
-            r.get(0)
-        })
-        .optional()?;
-    let Some(role) = role.map(|n| Role::from_number(n).unwrap_or_default()) else {
+    let sql = "SELECT role, email, muted_until, remind_at = 0 FROM account WHERE id = ?";
+    let found = c.query_row(sql, [target], |r| {
+        let role = Role::from_number(r.get(0)?).unwrap_or_default();
+        Ok((role, r.get(1)?, r.get::<_, i64>(2)?, r.get(3)?))
+    });
+    let Some((role, email, muted, confirmed)): Option<(_, String, _, bool)> = found.optional()?
+    else {
         return Ok(Err("admin_refused"));
     };
     // As in the game: nobody does this to one of their own rank.
@@ -1131,7 +1142,7 @@ pub fn act(
             let until = now() + i64::from(minutes) * 60_000;
             (mute(until)?, event.with("mute_minutes", minutes))
         }
-        "unmute" => (mute(0)?, event.with("mute_minutes", 0)),
+        "unmute" if muted > now() => (mute(0)?, event.with("mute_minutes", 0)),
         "ban" if role != Role::Banned => (set(Role::Banned)?, event.with("banned", true)),
         "unban" if role == Role::Banned => (set(Role::Player)?, event.with("banned", false)),
         "promote" if !role.moderates() && role != Role::Banned => {
@@ -1142,6 +1153,8 @@ pub fn act(
             let to = Role::Player;
             (set(to)?, event.with("role", to.key()))
         }
+        "/reset-password" => (mail(&email)?, event.with("mailed", "password")),
+        "/confirm-email" if !confirmed => (mail(&email)?, event.with("mailed", "confirmation")),
         "log_out" => {
             store::end_other_sessions(c, target, "")?;
             (true, event.with("logged_out", true))

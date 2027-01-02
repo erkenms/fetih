@@ -816,22 +816,9 @@ impl Site {
             };
             let target = target.parse().unwrap_or(0);
             let what = get("do");
-            let told = if matches!(what, "/reset-password" | "/confirm-email") {
-                let sql = "SELECT email FROM account WHERE id = ?";
-                let email: Option<String> = c.query_row(sql, [target], |r| r.get(0)).optional()?;
-                let sent = match email {
-                    Some(email) => self.send_link(c, ip, preference(req), &email, what)?,
-                    None => false,
-                };
-                log::flush();
-                if sent {
-                    Ok("admin_done")
-                } else {
-                    Err("admin_refused")
-                }
-            } else {
-                admin::act(c, by, ip, target, what, get("minutes"), get("why"))?
-            };
+            // Without the address of who sends it: it isn't the account's.
+            let mail = |email: &str| self.send_link(c, None, preference(req), email, what);
+            let told = admin::act(c, by, ip, target, what, get("minutes"), get("why"), mail)?;
             let shown = match told {
                 Ok(notice) => Shown {
                     notice,
@@ -1214,7 +1201,9 @@ impl Site {
             .optional()?;
         // Apart from the version, which would have players download the game's files again.
         let mut style = DefaultHasher::new();
-        std::fs::read(self.root.join("site.css"))?.hash(&mut style);
+        for file in ["site.css", "admin.js"] {
+            std::fs::read(self.root.join(file))?.hash(&mut style);
+        }
         let code = game
             .as_ref()
             .zip(account.as_ref())
@@ -1710,7 +1699,11 @@ mod tests {
         let web = Running::new("pages");
         for page in std::fs::read_dir(web.site.root.join("pages")).unwrap() {
             let name = page.unwrap().file_name().into_string().unwrap();
-            let path = match name.strip_suffix(".html").unwrap() {
+            // The panel's pages are in a folder of their own.
+            let Some(name) = name.strip_suffix(".html") else {
+                continue;
+            };
+            let path = match name {
                 "home" => "/".into(),
                 "account" => "/register".into(),
                 // A hero's own page, tested with its data.
