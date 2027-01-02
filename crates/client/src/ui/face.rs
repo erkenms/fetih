@@ -21,18 +21,10 @@ pub(super) struct FaceUi {
 }
 
 impl Ui {
-    pub fn open_face(&mut self, body: u32, current: u16, vfs: &tq::Vfs) {
+    pub fn open_face(&mut self, body: u32, profession: u8, current: u16, vfs: &tq::Vfs) {
         self.close_npc_dialog();
-        let range = if rules::hero::Look::is_female(body) {
-            201..=363
-        } else {
-            1..=163
-        };
-        let list: Vec<u16> = range
-            .filter(|&id| {
-                rules::hero::Look::valid_face(body, id)
-                    && vfs.exists(&format!("data/playerface/{id}.dds"))
-            })
+        let list: Vec<u16> = rules::hero::Look::faces(body, profession)
+            .filter(|id| vfs.exists(&format!("data/playerface/{id}.dds")))
             .collect();
         let current = rules::hero::Look::resolved_face(body, current);
         let idx = list.iter().position(|&id| id == current).unwrap_or(0);

@@ -139,7 +139,8 @@ impl<'a> Lists<'a> {
         word.unwrap_or_else(|| panic!("lang/en/web.toml: no {key}"))
     }
 
-    /// The list that a page of `design/` names so: `skills KEY…`, `kind KEY…` or `gear KEY…`.
+    /// The list that a page of `design/` names so: `skills KEY…`, `kind KEY…`, `gear KEY…`,
+    /// or `faces man` or `faces woman` and a class.
     pub fn named(&self, name: &str) -> Option<Value> {
         let mut words = name.split_whitespace();
         let list = words.next()?;
@@ -147,6 +148,7 @@ impl<'a> Lists<'a> {
             "skills" => self.skills(words),
             "kind" => self.kind(words.next()?),
             "gear" => self.gear(words),
+            "faces" => self.faces(words.next()? == "woman", words.next())?,
             _ => return None,
         })
     }
@@ -196,8 +198,22 @@ impl<'a> Lists<'a> {
                 let skill = self.data.skills.get(key)?;
                 Some(format!("/skill/{}.png", skill.kind))
             }
+            Some(("face", id)) => Some(format!("/portrait/{id}.png")),
             _ => Some(format!("/icon/{name}.png")),
         }
+    }
+
+    /// The avatars that only `class` has, or those open to all.
+    fn faces(&self, female: bool, class: Option<&str>) -> Option<Value> {
+        let tens = match class {
+            Some(key) => {
+                let mut all = self.data.professions();
+                all.find(|p| self.data.class(p.id).key == key)?.id / 10
+            }
+            None => 0,
+        };
+        let faces: Vec<_> = rules::hero::Look::class_faces(female, tens).collect();
+        Some(context! {kind => "faces", faces})
     }
 
     /// The items of `kind`, the lowest first, without their finer grades.

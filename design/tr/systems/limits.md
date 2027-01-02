@@ -54,6 +54,7 @@ Oyuncunun karşılaşabileceği ama hiçbir yerde okumadığı kurallar. Kendi s
 |---|---|
 | Karakterin kime bakar | 6 kareden yakına gelen ya da 10 kare içinde konuşan oyuncuya; görünmez olana asla |
 | Sol el | Tek başına bir şey tutmaz: sağ eldeki çantaya giderken onu da götürür, iki takımda da |
+| Ninja, rahip ve korsan avatarları | Yalnızca kendi sınıflarına (`avatars.md`) |
 | Kalktıktan sonra | 5 saniye hasar alınmaz |
 | Bir oyuncuyla ya da muhafızla dövüşürken oyundan çıkmak | Karakter 10 saniye ya da ismi mavi kaldıkça dünyada kalır (`pk.md`) |
 | Bir oyuncunun öldürdüğü | 40. seviyenin altında ve sonraki 10 dakikada hiçbir şey kaybetmez (`pk.md`) |

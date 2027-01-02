@@ -334,6 +334,8 @@ th:last-child, td:last-child { text-align: right; }
 .gallery li { padding: 5px 4px; text-align: center; background: #866d4914; border: 1px solid #866d4944; }
 .gallery li:target { background: #dfbd5f66; }
 .gallery img { display: block; width: 48px; height: 48px; margin: 0 auto 3px; object-fit: contain; }
+.guide .gallery.faces { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
+.gallery.faces img { width: 64px; height: 64px; }
 .creatures.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); column-gap: 10px; }
 .creature { display: flex; gap: 10px; align-items: center; padding: 4px; border-bottom: 1px solid #866d4944; }
 .creature canvas { flex: none; width: 120px; height: 120px; }

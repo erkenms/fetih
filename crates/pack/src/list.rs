@@ -306,8 +306,8 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
             }
         }
     }
-    let faces = (1..=400).filter(|&f| Look::valid_face(1, f) || Look::valid_face(3, f));
-    for path in faces.map(|f| format!("data/playerface/{f}.dds")) {
+    // All of them: a hero may still wear one that the beautician no longer has.
+    for path in (1..=400).map(|f| format!("data/playerface/{f}.dds")) {
         if vfs.exists(&path) {
             need.add("face", &path);
         }

@@ -58,6 +58,12 @@
     <li{% if c.id %} id="{{ c.id }}"{% endif %}><a href="{{ c.link }}"><img src="{{ c.picture }}" alt="" loading="lazy">{{ c.text }}</a><small>{{ c.under }}</small></li>
     {% endfor %}
   </ul>
+  {% elif b.kind == "faces" %}
+  <ul class="gallery faces">
+    {% for id in b.faces %}
+    <li><img src="/portrait/{{ id }}.png" alt="" loading="lazy">{{ id }}</li>
+    {% endfor %}
+  </ul>
   {% elif b.kind == "creatures" %}
   <div class="creatures{% if b.pairs %} pairs{% endif %}">
     {% for c in b.cards %}

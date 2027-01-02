@@ -6,6 +6,8 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
 use std::fmt::Display;
 use std::path::Path;
 
+use rules::hero::Look;
+
 use crate::world::arena::{Face, Record};
 
 /// Heroes an account may have.
@@ -449,10 +451,13 @@ impl Db {
         let Some(platform) = platform else {
             return Ok(Err("hero_limit".into()));
         };
+        let faces: Vec<u16> = Look::faces(body, profession).collect();
+        let roll = "SELECT abs(random() % ?)";
+        let face: usize = tx.query_row(roll, [faces.len()], |r| r.get(0))?;
         let start = data::get().birthplace();
         let made = tx.execute(
-            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform, errand)
-             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9, 1)",
+            "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform, face, errand)
+             VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9, ?10, 1)",
             params![
                 name,
                 account,
@@ -463,6 +468,7 @@ impl Db {
                 list(rules::skill::starter()),
                 body,
                 platform,
+                faces[face],
             ],
         );
         Ok(match made {

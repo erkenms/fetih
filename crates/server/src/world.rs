@@ -4816,7 +4816,7 @@ impl World {
                 let p = &self.players[&conn];
                 if p.dead()
                     || !self.at_counter(p, |job| matches!(job, Job::Beautician))
-                    || !Look::valid_face(p.hero.body, face)
+                    || !Look::faces(p.hero.body, p.hero.profession).any(|f| f == face)
                     || Look::resolved_face(p.hero.body, p.hero.face) == face
                     || !self.pay(conn, Look::FACE_PRICE, |hero| hero.face = face)
                 {

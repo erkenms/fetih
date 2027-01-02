@@ -54,6 +54,7 @@ These are rules that you can notice in the game, but that the game does not expl
 |---|---|
 | Your hero looks at others | At a player who comes within 6 cells or speaks within 10. Never at an invisible player |
 | Left hand | It cannot hold something alone. If you take off the item in the right hand, the left one goes to the bag too, in both sets |
+| Avatars of ninjas, monks and pirates | Only for their own class (`avatars.md`) |
 | After you stand up again | Nothing can hurt you for 5 seconds |
 | You leave the game during a fight with a player or a guard | Your hero stays in the world for 10 seconds, or until your name is not blue any more (`pk.md`) |
 | Another player kills you | You lose nothing below level 40. After a loss, you lose nothing more for 10 minutes (`pk.md`) |

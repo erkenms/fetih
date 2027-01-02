@@ -19,6 +19,7 @@ const PARTS: [(&str, &[(&str, &str)]); 5] = [
         &[
             ("game", "history"),
             ("systems/hero", "tab_status_on"),
+            ("systems/avatars", "face/134"),
             ("systems/growth", "round_up"),
         ],
     ),

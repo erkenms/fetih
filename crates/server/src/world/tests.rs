@@ -2958,6 +2958,7 @@ fn beautician_changes_face_and_persists() {
     assert!(matches!(w.npcs[&id].job, Some(Job::Beautician)));
     assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
     let inbox = join(&mut w, 1, "Stylist");
+    w.player(1).hero.face = 0;
     stand_by(&mut w, "beautician");
     let pick = |w: &mut World, silver, face| {
         w.player(1).hero.silver = silver;
@@ -2967,8 +2968,12 @@ fn beautician_changes_face_and_persists() {
     assert_eq!(pick(&mut w, 700, 10), (0, 700), "it hasn't asked yet");
     w.handle(1, Up::NpcTalk(id));
     assert!(inbox.hears(|m| matches!(m, Down::FaceOpen)));
-    for face in [201, 0, 108] {
-        assert_eq!(pick(&mut w, 700, face), (0, 700), "{face} is no man's");
+    for face in [201, 0, 108, 103, 109, 154] {
+        assert_eq!(
+            pick(&mut w, 700, face),
+            (0, 700),
+            "{face} is no male trojan's"
+        );
     }
     assert_eq!(pick(&mut w, 499, 10), (0, 499));
     assert_eq!(pick(&mut w, 700, 10), (10, 200));

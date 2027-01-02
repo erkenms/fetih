@@ -1843,7 +1843,10 @@ impl Game {
                     n.booth_sign = sign;
                 }
             }
-            Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
+            Down::FaceOpen => {
+                let hero = &self.hero;
+                (self.ui).open_face(hero.body, hero.profession.0, hero.face, &self.vfs);
+            }
             Down::BlessOpen => self.ui.open_bless(),
             Down::Blessed => self.ui.blessed(now),
             Down::BreedOpen { gear } => self.ui.open_breed(gear),

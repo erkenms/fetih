@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: Every new hero has its own avatar
+
+All new men had one avatar, and all new women another. Now a new hero gets a random one for its gender and class. The avatars of ninjas, monks and pirates are only for their own class. Heroes that already have one keep it. The Beautician no longer offers seven pictures that the original does not: old men among the women, and the sign of a shop.
+
+From the owner. The original keeps the monk's and the pirate's apart, but not the ninja's: that is ours.
+
 ## 2027-01-02: The panel is made for daily use
 
 One search stands on every page. Accounts and heroes have tabs, each order opens its own form, and events read as sentences. A game master can change an account's email; the new address must be confirmed. A hero's page shows the game's own windows: what it wears, its bag and its skill tree. A line of chat opens the talk around it, and the chat, events and transactions can be limited to dates. The server's page begins with its faults.

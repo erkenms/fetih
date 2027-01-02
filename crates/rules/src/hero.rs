@@ -1,5 +1,6 @@
 //! A hero's numbers: what its profession, level and gear make of it.
 
+use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -340,12 +341,26 @@ impl Look {
         }
     }
 
-    pub fn valid_face(body: u32, face: u16) -> bool {
-        if Self::is_female(body) {
-            matches!(face, 201..=296 | 300..=305 | 320..=355 | 360..=363)
-        } else {
-            matches!(face, 1..=107 | 109..=113 | 129..=163)
-        }
+    /// The avatars (`playerface` IDs) of men and of women that only one class has, by the tens of
+    /// its professions, or at 0 those open to all. The monk's and the pirate's are so in the
+    /// original's `Common.ini`; the ninja's masks are open to all there.
+    const FACES: [(u8, [&[RangeInclusive<u16>]; 2]); 4] = [
+        (0, [&[1..=102, 134..=153], &[201..=290, 325..=344]]),
+        (5, [&[103..=107], &[291..=295]]),
+        (6, [&[109..=113, 129..=133], &[300..=304, 320..=324]]),
+        (7, [&[154..=163], &[345..=354]]),
+    ];
+
+    /// The avatars that only the class of `tens` has, or at 0 those open to all.
+    pub fn class_faces(female: bool, tens: u8) -> impl Iterator<Item = u16> {
+        let of = Self::FACES.into_iter().filter(move |of| of.0 == tens);
+        of.flat_map(move |(_, faces)| faces[usize::from(female)].iter().cloned().flatten())
+    }
+
+    /// The avatars that a hero can have, its class's own first.
+    pub fn faces(body: u32, profession: u8) -> impl Iterator<Item = u16> {
+        let female = Self::is_female(body);
+        Self::class_faces(female, profession / 10).chain(Self::class_faces(female, 0))
     }
 
     /// A monster's body, for a hero that took its form.

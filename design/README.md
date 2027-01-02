@@ -42,6 +42,7 @@ Do not change a rule that works because another seems cleverer. An example of wh
 |---|---|
 | Who plays, a player's day, bots, trade | `game.md` |
 | **Experience for each level,** points, ranks, subclasses | `systems/hero.md` |
+| All avatars: for men, for women, for one class | `systems/avatars.md` |
 | **Attack, defense and life of each class,** its six keys | `classes/README.md` |
 | All about one class, **its skills and passives** | `classes/NAME.md` |
 | How strong gear is, **what each weapon does by itself,** the forge, the plus, what is bound | `systems/gear.md` |
@@ -74,7 +75,8 @@ The owner reads the pages in place of the code. So:
 | `<!-- skills hercules blood_debt -->` | These skills, from first level to last and level by level |
 | `<!-- kind potion -->` | All items of a kind |
 | `<!-- gear blade sword -->` | What kinds of gear have at level 1 |
-| `<!-- icon menu_arena -->`, in a table | A picture of `assets/game/art`, or `item/Name` in English, `kind/KEY`, `skill/KEY`. Only where it helps to find the line |
+| `<!-- faces man -->`, `<!-- faces woman monk -->` | The avatars open to all, or those of one class |
+| `<!-- icon menu_arena -->`, in a table | A picture of `assets/game/art`, or `item/Name` in English, `kind/KEY`, `skill/KEY`, `face/NUMBER`. Only where it helps to find the line |
 
 - Only what the code does. What is not built says so, under **Want**; what we doubt stands under **Weak**.
 - Measure by hand or script only what matters, and say when. A test's story belongs in `log.md`.
