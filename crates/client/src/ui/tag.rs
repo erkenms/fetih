@@ -180,17 +180,24 @@ fn fill(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, [top, middle, foot, under
     pen.f.graded(at, size.with_y(half), [ink(top), ink(middle)]);
     let at = at + Vec2::Y * half;
     pen.f.graded(at, size.with_y(low), [ink(middle), ink(foot)]);
-    pen.fill(at + Vec2::Y * low, size.with_y(line), ink(under));
+    pen.f.graded(
+        at + Vec2::Y * low,
+        size.with_y(line),
+        [ink(foot), ink(under)],
+    );
 }
 
-/// The dark of its own colour that what fills a bar begins with, as if it came from under the rim.
+/// The dark of its own colour that what fills a bar begins with, as if it came from under the rim:
+/// it fades pixel by pixel, for a wider step would show.
 fn begin(pen: &mut Pen, s: Scale, at: Vec2, size: Vec2, of: Fill) {
     let [.., foot, under] = of.map(ink);
-    for (i, alpha) in [1.0, 0.35].into_iter().enumerate() {
-        let x = s.px(1.0) * i as f32;
-        let wide = s.px(1.0).min(size.x - x).max(0.0);
+    let pixel = 1.0 / s.dpi;
+    let wide = (1.5 * s.dpi).round();
+    for i in 0..wide.min((size.x * s.dpi).round()) as u32 {
+        let alpha = 0.7 * (1.0 - i as f32 / wide).powi(2);
         let dark = [foot, under].map(|[r, g, b, a]| [r, g, b, a * alpha]);
-        pen.f.graded(at + Vec2::X * x, size.with_x(wide), dark);
+        let at = at + Vec2::X * (pixel * i as f32);
+        pen.f.graded(at, size.with_x(pixel), dark);
     }
 }
 
@@ -288,12 +295,12 @@ impl Ui {
             (None, Some((_, to))) => to + Vec2::X * line,
             _ => bar.1,
         };
+        if tag.life.is_some() || flag.is_some() {
+            rim(pen, s, (left, right), BRONZE);
+        }
         if let Some((share, winded, shown)) = tag.life.and_then(|life| life.vigor) {
             let of = if winded { WINDED } else { VIGOR };
             below(pen, s, bar, share, of, shown);
-        }
-        if tag.life.is_some() || flag.is_some() {
-            rim(pen, s, (left, right), BRONZE);
         }
         if let Some(life) = tag.life {
             if flag.is_some() {
@@ -425,13 +432,13 @@ fn boss_frame(pen: &mut Pen, of: &BossFrame, (from, to): Rect) {
     }
 }
 
-/// A bar that comes and goes under a hero's own, for what lasts a while: a part of it lies behind
-/// the rim, drawn after it, whose shadow falls on it.
+/// A bar that comes and goes under a hero's own, for what lasts a while, as if it came from behind
+/// the rim.
 fn below(pen: &mut Pen, s: Scale, (from, to): Rect, share: f32, of: Fill, shown: f32) {
     let faded = |c: u32| c & 0xffffff | ((shown * 255.0) as u32) << 24;
     let line = s.px(1.0);
     let at = Vec2::new(from.x + 3.0 * line, to.y);
-    let size = Vec2::new(to.x - from.x - 6.0 * line, 2.0 * line + s.px(MANA));
+    let size = Vec2::new(to.x - from.x - 6.0 * line, line + s.px(MANA));
     let dark = ink(faded(DARK));
     pen.fill(
         at - Vec2::X * line,
@@ -442,8 +449,8 @@ fn below(pen: &mut Pen, s: Scale, (from, to): Rect, share: f32, of: Fill, shown:
     let has = size.with_x(pen.snap(size.x * share));
     fill(pen, s, at, has, of.map(faded));
     begin(pen, s, at, has, of.map(faded));
-    let shade = [0.45 * shown, 0.0].map(|a| [0.0, 0.0, 0.0, a]);
-    pen.f.graded(at, size.with_y(pen.snap(size.y * 0.5)), shade);
+    let shade = [0.5 * shown, 0.0].map(|a| [0.0, 0.0, 0.0, a]);
+    pen.f.graded(at, size.with_y(s.px(1.5)), shade);
 }
 
 /// The shield goes on where life ends; what is over a full bar squeezes both.
