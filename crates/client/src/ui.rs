@@ -2605,7 +2605,7 @@ impl Ui {
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
             ("0-quest", 0, (292., 64.), Vec2::new(440., 516.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
-            ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
+            ("bank-silver", 0, (185., 0.), Vec2::new(119., kit::PILL_H)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
             ("0-skills", 0, (0., 0.), row(QUICK)),
             ("0-items", 0, (0., 0.), bar::SIZE),

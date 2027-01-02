@@ -129,12 +129,17 @@ impl<'a> Pen<'a> {
         let (from, to) = (self.f.snap_point(at), self.f.snap_point(at + size));
         let xs = [from.x, from.x + cap, to.x - cap, to.x];
         let ys = [from.y, from.y + cap, to.y - cap, to.y];
-        let us = [0.0, share.x, 1.0 - share.x, 1.0];
-        let vs = [0.0, share.y, 1.0 - share.y, 1.0];
+        // Never compress the middle slice past the corners' scale, or mipmapping blurs across it.
+        let mid = |span: f32, s: f32| {
+            let half = ((0.5 - s).min(span / cap * s * 0.5)).max(0.0);
+            [0.5 - half, 0.5 + half]
+        };
+        let us = [[0.0, share.x], mid(xs[2] - xs[1], share.x), [1.0 - share.x, 1.0]];
+        let vs = [[0.0, share.y], mid(ys[2] - ys[1], share.y), [1.0 - share.y, 1.0]];
         for (i, j) in (0..9).map(|n| (n % 3, n / 3)) {
             let at = Vec2::new(xs[i], ys[j]);
             let size = Vec2::new(xs[i + 1], ys[j + 1]) - at;
-            let uv = [us[i], vs[j], us[i + 1], vs[j + 1]];
+            let uv = [us[i][0], vs[j][0], us[i][1], vs[j][1]];
             self.f.quad(path, at, size, uv, tint);
         }
     }

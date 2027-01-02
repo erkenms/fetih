@@ -111,8 +111,8 @@ impl Ui {
         }
         let plus = (tabs.len() < net::BANK_TABS).then(|| place(20.));
         let grid = at + Vec2::new(26., cursor.y + 29.);
-        let footer = cursor.y + 29. + GRID * SIDE as f32 + 10.;
-        let size = Vec2::new(462., footer + 38.);
+        let footer = cursor.y + 29. + GRID * SIDE as f32 + 8.;
+        let size = Vec2::new(462., footer + 40.);
         self.controls.get_mut("0-bank").unwrap().size = size;
         self.controls.get_mut("bank-silver").unwrap().pos.y = footer;
         self.window(pen, at, size);
@@ -121,7 +121,7 @@ impl Ui {
         let middle = at + Vec2::new(size.x / 2., 19.);
         self.heading(pen, data::text("bank"), middle, (300., 18.), arena::GOLD);
         let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
-        let balance_at = at + Vec2::new(26., footer + 4.);
+        let balance_at = at + Vec2::new(26., footer + ((kit::PILL_H - PX) / 2.).floor());
         pen.text(&self.font, &balance, balance_at, PX, WHITE);
         for (i, (pos, width)) in tabs.into_iter().enumerate() {
             let active = i == b.tab;
@@ -182,12 +182,12 @@ impl Ui {
                 pen,
                 "task_plusbtn",
                 on as usize,
-                at + pos + Vec2::new(0., 2.),
+                at + pos + Vec2::new(0., 3.),
             );
             self.hot.push((
                 "bank-buy".into(),
                 at + pos - Vec2::X * 2.,
-                Vec2::splat(24.),
+                Vec2::splat(kit::PILL_H),
                 true,
             ));
         }
