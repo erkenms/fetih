@@ -3,12 +3,13 @@
 //! measures them, so whoever's feet are inside one is hit.
 
 use std::f32::consts::TAU;
+use std::sync::LazyLock;
 
 use glam::{IVec2, Vec2};
 use rules::geo::{self, BODY, edge, line_shoulder};
 use tq::cursor::{CursorArt, Frame as CursorFrame};
 
-use crate::gfx::{Frame, Gfx, Soft, Vertex};
+use crate::gfx::{Frame, Gfx, Levels, Soft, Vertex};
 use crate::skill::{self, *};
 use crate::world::World;
 
@@ -212,11 +213,8 @@ const BAND: f32 = 1.6;
 /// Milliseconds a figure takes to open.
 const OPEN: f64 = 140.0;
 
-/// Uploads a white texture `w` by `h`, as solid as `ink` says at each point.
-fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> f32) {
-    if gfx.has(key) {
-        return;
-    }
+/// A white texture `w` by `h`, as solid as `ink` says at each point.
+fn paint(key: &'static str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> f32) -> Painted {
     let mut pixels = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h {
         for x in 0..w {
@@ -225,26 +223,27 @@ fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> f32
             pixels.extend([255, 255, 255, alpha]);
         }
     }
-    gfx.upload(
-        key,
-        &tq::tex::Rgba {
-            width: w,
-            height: h,
-            pixels,
-        },
-    );
+    let picture = tq::tex::Rgba {
+        width: w,
+        height: h,
+        pixels,
+    };
+    (key, Levels::rgba(&picture))
 }
 
-fn ensure_textures(gfx: &mut Gfx) {
+type Painted = (&'static str, Levels);
+
+/// The pictures of all that is drawn on the ground, painted once.
+pub static PAINTED: LazyLock<Vec<Painted>> = LazyLock::new(|| {
     // Down its texture a line is sharp, its middle just inside the edge.
-    paint(gfx, LINE_TEX, (4, 128), |at| {
+    let line = paint(LINE_TEX, (4, 128), |at| {
         let d = at.y * (STROKE.0 + STROKE.1) - STROKE.0 - 0.03;
         let halo = 0.30 * (-(d / 0.07).powi(2)).exp();
         crate::smoothstep(0.045, 0.018, d.abs()).max(halo)
     });
-    paint(gfx, GLOW_TEX, (4, 128), |at| (1.0 - at.y).powf(2.4));
+    let glow = paint(GLOW_TEX, (4, 128), |at| (1.0 - at.y).powf(2.4));
     // A wave: a soft arrowhead, sharp in front, its light trailing off behind and to its sides.
-    paint(gfx, FLOW_TEX, (128, 128), |at| {
+    let flow = paint(FLOW_TEX, (128, 128), |at| {
         let y = (at.y * 2.0 - 1.0).abs();
         let behind = 0.97 - 0.46 * y - at.x;
         let front = crate::smoothstep(-0.02, 0.02, behind);
@@ -252,7 +251,7 @@ fn ensure_textures(gfx: &mut Gfx) {
         front * (0.45 * trail * trail + 0.55 * trail.powi(12)) * (1.0 - y.powi(3))
     });
     let Some((_, far, width)) = knife_lanes().next() else {
-        return;
+        return vec![line, glow, flow];
     };
     // A sliver widening from the hero to its head: how far along it a point is, and how far
     // inside its edge.
@@ -267,7 +266,7 @@ fn ensure_textures(gfx: &mut Gfx) {
         (along, half - (at.y * 2.0 - 1.0).abs() * ASIDE)
     };
     let dawn = |along: f32| crate::smoothstep(0.8, 5.0, along) * (0.5 + 0.5 * along / far);
-    paint(gfx, KNIFE_TEX, (2048, 128), |at| {
+    let knife = paint(KNIFE_TEX, (2048, 128), |at| {
         let (along, d) = sliver(at);
         let edge = crate::smoothstep(0.042, 0.014, (d - 0.03).abs());
         let halo = 0.28 * (-(d / 0.13).powi(2)).exp();
@@ -275,10 +274,19 @@ fn ensure_textures(gfx: &mut Gfx) {
         let inside = crate::smoothstep(0.0, 0.05, d) * (0.08 + 0.8 * head);
         edge.max(halo).max(inside) * dawn(along)
     });
-    paint(gfx, KNIFE_SHADE_TEX, (1024, 64), |at| {
+    let shade = paint(KNIFE_SHADE_TEX, (1024, 64), |at| {
         let (along, d) = sliver(at);
         0.6 * (-(d.min(0.0) / 0.2).powi(2)).exp() * dawn(along)
     });
+    vec![line, glow, flow, knife, shade]
+});
+
+fn ensure_textures(gfx: &mut Gfx) {
+    if !gfx.has(LINE_TEX) {
+        for (key, levels) in &*PAINTED {
+            gfx.upload_levels(key, levels);
+        }
+    }
 }
 
 fn tint(color: [f32; 3], alpha: f32) -> [f32; 4] {

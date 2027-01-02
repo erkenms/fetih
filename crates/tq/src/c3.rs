@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use anyhow::{Result, bail};
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -53,15 +55,18 @@ pub struct Mesh {
     pub two_sided: bool,
 }
 
+#[derive(Clone)]
 struct Key {
     frame: f32,
     bones: Vec<Mat4>,
 }
 
+#[derive(Clone)]
 pub struct Motion {
     bones: usize,
     pub frames: u32,
-    keys: Vec<Key>,
+    /// Shared by the clips of all looks that move alike.
+    keys: Arc<Vec<Key>>,
     /// Quaternions stored off unit length: the jumps' left hand, exported mirrored. Their
     /// turns are noise; the places are fine.
     pub skewed: bool,
@@ -135,7 +140,7 @@ impl Motion {
         Self {
             bones: keys.first().map_or(0, |key| key.bones.len()),
             frames: keys.len() as u32,
-            keys,
+            keys: keys.into(),
             skewed: false,
         }
     }
@@ -144,7 +149,8 @@ impl Motion {
     pub fn stretch(&mut self, frames: u32) {
         if self.frames > 1 && frames != self.frames {
             let k = (frames - 1) as f32 / (self.frames - 1) as f32;
-            self.keys.iter_mut().for_each(|key| key.frame *= k);
+            let keys = Arc::make_mut(&mut self.keys);
+            keys.iter_mut().for_each(|key| key.frame *= k);
             self.frames = frames;
         }
     }
@@ -159,7 +165,7 @@ impl Motion {
     /// through them. A straight way from one to the next jerks at each.
     pub fn round(&mut self, other: &mut Motion) {
         let (mine, others) = (self.curved(&other.keys), other.curved(&self.keys));
-        (self.keys, other.keys) = (mine, others);
+        (self.keys, other.keys) = (mine.into(), others.into());
     }
 
     /// Its keys and those between them, with the stride `other` before and after it.
@@ -216,7 +222,7 @@ impl Motion {
     /// Takes out the one turn about its feet that it makes, for its role to make instead.
     pub fn unwind(&mut self) {
         let turn = -std::f32::consts::TAU / self.frames as f32;
-        for key in &mut self.keys {
+        for key in Arc::make_mut(&mut self.keys) {
             let back = Mat4::from_rotation_z(turn * key.frame);
             for bone in &mut key.bones {
                 *bone = back * *bone;
@@ -244,11 +250,11 @@ impl Motion {
                 .all(|(a, b)| a.abs_diff_eq(*b, 1e-3))
         {
             let scale = end / last.frame;
-            for key in &mut self.keys {
+            for key in Arc::make_mut(&mut self.keys) {
                 key.frame *= scale;
             }
         } else {
-            self.keys.push(Key {
+            Arc::make_mut(&mut self.keys).push(Key {
                 frame: end,
                 bones: first,
             });
@@ -636,7 +642,7 @@ fn motion(r: &mut Reader) -> Result<Motion> {
     Ok(Motion {
         bones,
         frames,
-        keys,
+        keys: keys.into(),
         skewed,
     })
 }
@@ -794,7 +800,7 @@ mod tests {
             bones: 2,
             frames: 10,
             skewed: false,
-            keys: vec![
+            keys: Arc::new(vec![
                 Key {
                     frame: 0.0,
                     bones: vec![
@@ -836,7 +842,7 @@ mod tests {
                         ),
                     ],
                 },
-            ],
+            ]),
         };
         let mut out = Vec::new();
         for step in 0..=100 {

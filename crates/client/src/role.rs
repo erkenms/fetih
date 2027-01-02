@@ -86,6 +86,8 @@ pub struct RoleDb {
     clip_cache: Mutex<HashMap<ClipKey, Option<Arc<Clip>>>>,
     /// Shared parsed NPC motion clips keyed by `NpcType<look>`.
     npc_clips_cache: Mutex<HashMap<u32, Arc<[(u32, Arc<Clip>)]>>>,
+    /// The tracks of each motion file read, which the clips of many looks are made from.
+    motion_files: Mutex<HashMap<String, Option<Arc<[Motion]>>>>,
 }
 
 impl RoleDb {
@@ -136,6 +138,7 @@ impl RoleDb {
             parts_cache: Mutex::new(HashMap::new()),
             clip_cache: Mutex::new(HashMap::new()),
             npc_clips_cache: Mutex::new(HashMap::new()),
+            motion_files: Mutex::new(HashMap::new()),
         })
     }
 
@@ -205,7 +208,6 @@ impl RoleDb {
     // A rider's weapon looks among the mounted motions first.
     fn weapon_motion(
         &self,
-        vfs: &Vfs,
         look: u32,
         id: Option<u32>,
         action: u32,
@@ -223,7 +225,7 @@ impl RoleDb {
                         if let Some(found) = self
                             .weapon_motions
                             .get(&(base + body + action as u64))
-                            .and_then(|path| motions(vfs, path))
+                            .and_then(|path| motions(self, path))
                         {
                             return found;
                         }
@@ -306,9 +308,18 @@ fn load_parts(
 }
 
 /// A motion file's tracks, if it has any.
-fn motions(vfs: &Vfs, path: &str) -> Option<Vec<Motion>> {
-    let c3 = C3::parse(&vfs.read(path)?).ok()?;
-    (!c3.motions.is_empty()).then_some(c3.motions)
+fn motions(db: &RoleDb, path: &str) -> Option<Vec<Motion>> {
+    let known = db.motion_files.lock().unwrap().get(path).cloned();
+    let tracks = known.unwrap_or_else(|| {
+        let c3 = db.vfs.read(path).and_then(|file| C3::parse(&file).ok());
+        let tracks: Option<Arc<[Motion]>> = c3
+            .filter(|c3| !c3.motions.is_empty())
+            .map(|c3| c3.motions.into());
+        let mut files = db.motion_files.lock().unwrap();
+        files.insert(path.to_owned(), tracks.clone());
+        tracks
+    });
+    tracks.map(|tracks| tracks.to_vec())
 }
 
 fn longest(tracks: &[Motion]) -> Option<u32> {
@@ -841,7 +852,7 @@ impl Model {
             let built: Arc<[(u32, Arc<Clip>)]> = (NPC_STANDBY..)
                 .zip(spec.motions)
                 .filter_map(|(action, key)| {
-                    let mut tracks = motions(vfs, db.motions.get(&key)?)?;
+                    let mut tracks = motions(db, db.motions.get(&key)?)?;
                     if action == NPC_STANDBY {
                         tracks.iter_mut().for_each(Motion::close_loop);
                     }
@@ -1045,7 +1056,7 @@ impl Model {
     ) -> Option<Clip> {
         let (look, stance) = (self.look.body, self.look.stance);
         if action == LOADS {
-            return self.loads(vfs, db);
+            return self.loads(db);
         }
         // The rapier's own clips are all on foot; a rider's know the pistol, but never aim it.
         let action = match (mount_id, stance, action) {
@@ -1070,10 +1081,10 @@ impl Model {
             .into_iter()
             .chain(stand_in)
             .chain([(0, action), (0, partner)])
-            .find_map(|(s, a)| motions(vfs, db.motion_path(look, s, a, mount_id)?));
+            .find_map(|(s, a)| motions(db, db.motion_path(look, s, a, mount_id)?));
         let mut tracks = tracks?;
         if stance == rules::gear::PISTOL_STANCE && (404..=406).contains(&action) {
-            self.grip_pistol(vfs, db, mount_id, &mut tracks);
+            self.grip_pistol(db, mount_id, &mut tracks);
         }
         let mount = mount_id.and_then(|id| {
             let order: &[u32] = match action {
@@ -1091,12 +1102,12 @@ impl Model {
                     keep
                 })
                 .filter_map(|a| db.mount_motion_path(id, a))
-                .find_map(|path| motions(vfs, path))
+                .find_map(|path| motions(db, path))
         });
         let mount = mount.unwrap_or_default();
         let frames = longest(&tracks)?;
         let held = [self.look.left, self.look.right]
-            .map(|id| db.weapon_motion(vfs, look, id, action, partner, mount_id.is_some()));
+            .map(|id| db.weapon_motion(look, id, action, partner, mount_id.is_some()));
         let mut clip = Clip {
             frames,
             tracks,
@@ -1139,7 +1150,7 @@ impl Model {
     }
 
     /// The rapier's own clips know no pistol: the left hand holds it as when it aims.
-    fn grip_pistol(&self, vfs: &Vfs, db: &RoleDb, mount: Option<u32>, tracks: &mut [Motion]) {
+    fn grip_pistol(&self, db: &RoleDb, mount: Option<u32>, tracks: &mut [Motion]) {
         const AIMS: f32 = 6.0;
         let aim = db
             .motion_path(
@@ -1148,7 +1159,7 @@ impl Model {
                 rules::gear::PISTOL_CLIP,
                 mount,
             )
-            .and_then(|path| motions(vfs, path));
+            .and_then(|path| motions(db, path));
         let trunk = self.body.iter().position(|sm| !sm.dummy);
         let grip = self.body.iter().position(|sm| sm.lower == "v_l_weapon");
         let (Some(aim), Some(trunk), Some(grip)) = (aim, trunk, grip) else {
@@ -1334,12 +1345,12 @@ impl Model {
     /// How the hero loads its pistol, made from how it stands in a fight: it turns the pistol up before its
     /// chest, puts up what the other hand holds, takes powder and ball from its belt, rams them
     /// down, draws and levels the pistol again.
-    fn loads(&self, vfs: &Vfs, db: &RoleDb) -> Option<Clip> {
+    fn loads(&self, db: &RoleDb) -> Option<Clip> {
         const AIMS: f32 = 6.0;
         const FRAME_MS: f64 = 33.0;
         let clip = |action| {
             let stance = rules::gear::PISTOL_STANCE;
-            motions(vfs, db.motion_path(self.look.body, stance, action, None)?)
+            motions(db, db.motion_path(self.look.body, stance, action, None)?)
         };
         let (still, calm, aim) = (
             clip(crate::hero::BATTLE_STAND)?,
@@ -1500,7 +1511,7 @@ impl Model {
                 return None;
             }
             Some(Arc::new(Clip {
-                tracks: motions(vfs, db.motion_path(self.look.body, 0, STAND, None)?)?,
+                tracks: motions(db, db.motion_path(self.look.body, 0, STAND, None)?)?,
                 ..Clip::default()
             }))
         });
@@ -1516,7 +1527,7 @@ impl Model {
         };
         if action != STAND && sheaths != [None; 2] {
             self.clips.entry(BARE | action).or_insert_with(|| {
-                let tracks = motions(vfs, db.motion_path(self.look.body, 0, action, None)?)?;
+                let tracks = motions(db, db.motion_path(self.look.body, 0, action, None)?)?;
                 Some(Arc::new(Clip {
                     frames: longest(&tracks)?,
                     tracks,
@@ -1596,7 +1607,7 @@ impl Model {
     ) {
         // The unarmed jump tucks the knees without the weapon-specific somersault.
         let jump = self.clips.entry(VAULT).or_insert_with(|| {
-            let tracks = motions(&db.vfs, db.motion_path(self.look.body, 0, JUMP, None)?)?;
+            let tracks = motions(db, db.motion_path(self.look.body, 0, JUMP, None)?)?;
             Some(Arc::new(Clip {
                 frames: longest(&tracks)?,
                 tracks,
