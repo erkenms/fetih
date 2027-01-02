@@ -3379,7 +3379,9 @@ impl Ui {
             }
         }
 
+        // What the hero has is read as the game starts, so that the bag opens without a wait.
         if self.bag
+            || self.item_meshes.is_empty()
             || self.bank.is_some()
             || self.shop.is_some()
             || self.view_equip.is_some()
