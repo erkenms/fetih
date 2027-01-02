@@ -1494,11 +1494,11 @@ impl World {
         if floor >= h(from) {
             return Vec::new();
         }
+        let landings = fly.then(|| self.landings());
         let steps = |at: usize, c: IVec2| {
-            if !fly {
+            let Some(landings) = landings else {
                 return self.ways().steps[at];
-            }
-            let landings = self.landings();
+            };
             let height = |on: u32| i32::from(self.altitude[on as usize]);
             let from_h = landings[at].map(height);
             allowed(|d| {
@@ -1510,7 +1510,8 @@ impl World {
             })
         };
         let mut scratch = SCRATCH.take();
-        let Scratch { cells, used, open } = &mut scratch;
+        let Scratch { cells, used } = &mut scratch;
+        let mut open = Open::new(h(from));
         for i in used.drain(..) {
             cells[i] = Seen::default();
         }
@@ -1530,7 +1531,6 @@ impl World {
         }
         cells[start].cost = 1;
         let index = |c: IVec2| (c.y * self.width + c.x) as usize;
-        open.clear();
         open.push(h(from), 0, from);
         let mut best = (h(from), from);
         let mut expanded = 0;
@@ -1711,16 +1711,32 @@ impl Ways {
         h: impl Fn(IVec2) -> i32,
     ) -> i32 {
         let home = self.root(start);
+        let last = IVec2::new(world.width, world.height) - 1;
         let mut least = i32::MAX;
         for &goal in goals {
-            for r in 0..world.width.max(world.height) {
+            // The goal may be off the map.
+            let nearest = (goal - goal.clamp(IVec2::ZERO, last)).abs().max_element();
+            let farthest = goal.abs().max((goal - last).abs()).max_element();
+            for r in nearest..=farthest {
+                if least == 0 {
+                    return 0;
+                }
                 if 10 * (r - range) >= least {
                     break;
                 }
-                let side = (-r..=r).flat_map(|i| [(i, -r), (i, r), (-r, i), (r, i)]);
-                for (x, y) in side {
-                    let c = goal + IVec2::new(x, y);
-                    if (world.at(c)).is_some_and(|at| !world.blocked[at] && self.root(at) == home) {
+                let (lo, hi) = (goal - r, goal + r);
+                let (from, to) = (lo.max(IVec2::ZERO), hi.min(last));
+                let rows = [lo.y, hi.y]
+                    .into_iter()
+                    .filter(|y| (0..=last.y).contains(y));
+                let sides = [lo.x, hi.x]
+                    .into_iter()
+                    .filter(|x| (0..=last.x).contains(x));
+                let rows = rows.flat_map(|y| (from.x..=to.x).map(move |x| IVec2::new(x, y)));
+                let sides = sides.flat_map(|x| (from.y..=to.y).map(move |y| IVec2::new(x, y)));
+                for c in rows.chain(sides) {
+                    let at = (c.y * world.width + c.x) as usize;
+                    if !world.blocked[at] && self.root(at) == home {
                         least = least.min(h(c));
                     }
                 }
@@ -1731,21 +1747,26 @@ impl Ways {
 }
 
 /// The cells to look at next: those with the least whole cost first, then the least so far.
-#[derive(Default)]
 struct Open {
-    /// By whole cost, the cost so far with the cell after it.
+    /// By whole cost from `base` on, the cost so far with the cell after it.
     cells: Vec<BinaryHeap<Reverse<u64>>>,
+    /// The whole cost of the first cell. No other has less: `h` never falls by more than a step
+    /// costs.
+    base: i32,
     least: usize,
 }
 
 impl Open {
-    fn clear(&mut self) {
-        self.cells.iter_mut().for_each(BinaryHeap::clear);
-        self.least = self.cells.len();
+    fn new(base: i32) -> Self {
+        Self {
+            cells: Vec::new(),
+            base,
+            least: 0,
+        }
     }
 
     fn push(&mut self, whole: i32, cost: i32, c: IVec2) {
-        let whole = whole as usize;
+        let whole = (whole - self.base) as usize;
         if whole >= self.cells.len() {
             self.cells.resize_with(whole + 1, BinaryHeap::new);
         }
@@ -1758,7 +1779,7 @@ impl Open {
         while let Some(cells) = self.cells.get_mut(self.least) {
             if let Some(Reverse(next)) = cells.pop() {
                 let c = IVec2::new((next >> 16 & 0xFFFF) as i32, (next & 0xFFFF) as i32);
-                return Some((self.least as i32, (next >> 32) as i32, c));
+                return Some((self.base + self.least as i32, (next >> 32) as i32, c));
             }
             self.least += 1;
         }
@@ -1783,7 +1804,6 @@ struct Scratch {
     cells: Vec<Seen>,
     /// Those not as they start.
     used: Vec<usize>,
-    open: Open,
 }
 
 thread_local! {
