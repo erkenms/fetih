@@ -10,6 +10,7 @@ pub mod gear;
 pub mod geo;
 pub mod hero;
 pub mod hunt;
+pub mod looks;
 pub mod pk;
 pub mod saddle;
 pub mod skill;

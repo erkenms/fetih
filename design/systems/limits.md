@@ -52,6 +52,7 @@ These are rules that you can notice in the game, but that the game does not expl
 
 | Rule | Number |
 |---|---|
+| <!-- icon kind/garment -->A look for 14 days | Its time starts when you first wear it, and runs also while you are away. In the warehouse it leaves only when you take it out (`shops.md`) |
 | Your hero looks at others | At a player who comes within 6 cells or speaks within 10. Never at an invisible player |
 | Left hand | It cannot hold something alone. If you take off the item in the right hand, the left one goes to the bag too, in both sets |
 | Avatars of ninjas, monks and pirates | Only for their own class (`avatars.md`) |

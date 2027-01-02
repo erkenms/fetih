@@ -38,6 +38,7 @@ mod flag;
 mod friends;
 pub mod gifts;
 mod mall;
+pub use mall::Worn;
 mod nobility;
 pub mod path;
 mod pistol;
@@ -621,7 +622,7 @@ mod inventory_tests {
         let archer = data.profession_named("intern_archer").unwrap().id;
         let mut stock = vec![data.items["stancher"]; 49];
         stock.push(data.items["lucky_bow"]);
-        let mut shop = ShopUi::new(1, stock, Profession(archer));
+        let mut shop = ShopUi::new(1, stock, Profession(archer), 1);
         assert_eq!(shop.tab, ShopTab::Class(&data.class(archer).key));
         assert_eq!(shop.pages[0], [(0, 49)]);
         shop.filter(ShopTab::Kind("shop_hp"));
@@ -636,7 +637,7 @@ mod inventory_tests {
             let Some(data::Job::Sells(items)) = &npc.job else {
                 continue;
             };
-            let mut shop = ShopUi::new(1, items.clone(), Profession(10));
+            let mut shop = ShopUi::new(1, items.clone(), Profession(10), 1);
             let mut filtered = Vec::new();
             for tab in shop.tabs.clone() {
                 shop.filter(tab);
@@ -1562,7 +1563,7 @@ pub enum ItemAct {
 }
 
 pub enum ShopAct {
-    Buy { npc: u32, item: u32 },
+    Buy { npc: u32, item: u32, lent: bool },
     Sell { npc: u32, slot: usize },
 }
 
@@ -1585,13 +1586,6 @@ impl ShopTab {
 }
 
 /// Whether it is worn for its look alone.
-fn is_look(id: u32) -> bool {
-    matches!(
-        Gear::of(id),
-        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory | Gear::MountArmor)
-    )
-}
-
 fn shop_category(id: u32) -> ShopTab {
     let item = data::get().item(id);
     if let Some(i) = item
@@ -1607,7 +1601,7 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
-        Some(_) if is_look(id) => "shop_looks",
+        Some(_) if rules::gear::is_look(id) => "shop_looks",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
             Some(i) if !i.firework.is_empty() => "shop_fireworks",
@@ -1634,6 +1628,10 @@ struct ShopUi {
     mall: bool,
     chosen: Option<u32>,
     trying: Option<u32>,
+    /// To have what is chosen for some days, rather than for good.
+    lent: bool,
+    /// Its visitor's.
+    body: u32,
 }
 
 impl ShopUi {
@@ -1645,7 +1643,7 @@ impl ShopUi {
         }
     }
 
-    fn new(npc: u32, items: Vec<u32>, profession: Profession) -> Self {
+    fn new(npc: u32, items: Vec<u32>, profession: Profession, body: u32) -> Self {
         let mall = mall::sells_looks(&items);
         let category = if mall { mall::category } else { shop_category };
         let mut tabs = Vec::new();
@@ -1678,6 +1676,8 @@ impl ShopUi {
             mall,
             chosen: None,
             trying: None,
+            lent: false,
+            body,
         };
         shop.filter(tab);
         shop
@@ -1688,14 +1688,17 @@ impl ShopUi {
         self.page = 0;
         self.wheel = 0.0;
         self.chosen = None;
-        let category = match self.mall {
-            true => mall::category,
-            false => shop_category,
-        };
+        if self.mall {
+            self.pages = mall::pages(&self.items, tab, self.body);
+            let first = self.pages.first().and_then(|page| page.first());
+            self.chosen = first.map(|&(_, idx)| self.items[idx]);
+            self.lent = false;
+            return;
+        }
         self.pages = vec![Vec::new()];
         let mut used = [false; SHOP_COLS * SHOP_ROWS];
         for (idx, &id) in self.items.iter().enumerate() {
-            if category(id) != tab {
+            if shop_category(id) != tab {
                 continue;
             }
             let cell = (0..used.len())
@@ -2528,7 +2531,8 @@ pub struct Ui {
     /// A dye about to be used.
     dyeing: Option<(usize, Stack)>,
     /// The garment or weapon look it is asked about before it is bought, and the shop.
-    buying: Option<(u32, u32)>,
+    /// An item, its seller, and whether it is only lent.
+    buying: Option<(u32, u32, bool)>,
     pub marry_acts: Vec<(u32, bool)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
@@ -3152,6 +3156,27 @@ impl Ui {
 
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
+        self.swap_as((hero.profession, hero.level, hero.body), from, to)
+    }
+
+    /// Asks before a lent look is first worn, if it can be: its time begins then.
+    fn ask_begin(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
+        let (Spot::Bag(slot), Spot::Worn(_) | Spot::Alt(_)) = (from, to) else {
+            return false;
+        };
+        let waits = |s: &Stack| matches!(s.lease, Some(rules::looks::Lease::Days(_)));
+        let Some(stack) = self.inv.bag[slot].filter(waits) else {
+            return false;
+        };
+        let fits = { self.inv }.swap(hero.profession, hero.level, hero.body, from, to);
+        if fits && !self.spot_reserved(from) {
+            self.dyeing = Some((slot, stack));
+            return true;
+        }
+        false
+    }
+
+    fn swap_as(&mut self, who: (Profession, u32, u32), from: Spot, to: Spot) -> bool {
         if self.spot_reserved(from) || self.spot_reserved(to) {
             self.refuse("item_reserved");
             return false;
@@ -3160,9 +3185,7 @@ impl Ui {
             return false;
         }
         let before = [self.inv.worn, self.inv.alt];
-        let swapped = self
-            .inv
-            .swap(hero.profession, hero.level, hero.body, from, to);
+        let swapped = self.inv.swap(who.0, who.1, who.2, from, to);
         if swapped {
             // Another of its kind may lie there now.
             if [from, to]
@@ -3249,6 +3272,7 @@ impl Ui {
         models: (&Vfs, &RoleDb),
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
         view_figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2),
+        mut dressed: impl FnMut(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, &mall::Worn),
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
         self.wearer = (hero.profession, hero.level, hero.body);
@@ -3443,7 +3467,12 @@ impl Ui {
             self.layer(pen, "0-137", |ui, pen| ui.trade_window(pen, hero));
         }
         if self.shop.is_some() {
-            self.layer(pen, "0-152", Self::shop_window);
+            self.layer(pen, "0-152", |ui, pen| {
+                ui.shop_window(pen);
+                for worn in ui.mall_figures() {
+                    dressed(pen.gfx, pen.f, effects, &worn);
+                }
+            });
         }
         if self.bank.is_some() {
             self.layer(pen, "0-bank", Self::bank_window);
@@ -4365,7 +4394,7 @@ impl Ui {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
-            .or_else(|| self.buying.map(|(item, _)| (5, item)))
+            .or_else(|| self.buying.map(|(item, ..)| (5, item)))
             .or_else(|| self.marry_requests.first().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
@@ -5596,7 +5625,7 @@ impl Ui {
         (self.bless, self.breed) = (None, None);
         let shop = ShopUi {
             name,
-            ..ShopUi::new(npc, items, profession)
+            ..ShopUi::new(npc, items, profession, self.wearer.2)
         };
         let mall = shop.mall;
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
@@ -5618,8 +5647,10 @@ impl Ui {
             }
         }
         self.shop = Some(shop);
-        self.bag = true;
-        self.shop_bag = opened;
+        if !mall {
+            self.bag = true;
+            self.shop_bag = opened;
+        }
     }
 
     /// Says in the language set now what the open windows keep the names of, `keeper` naming
@@ -5781,7 +5812,7 @@ impl Ui {
         self.shop_item(self.hit(self.mouse)?)
     }
 
-    /// What the open shop takes in honor for `item`; none where all looks are sold for silver.
+    /// What the open shop takes in honor for `item`; none where all looks are sold.
     fn honor_price(&self, item: &Item) -> u32 {
         match self.shop.as_ref().is_some_and(|s| s.mall) {
             true => 0,
@@ -5790,6 +5821,10 @@ impl Ui {
     }
 
     fn affords(&self, item: u32) -> bool {
+        if let Some(shop) = self.shop.as_ref().filter(|s| s.mall) {
+            let price = self.look_price(item, shop.lent);
+            return price.is_some_and(|price| self.silver >= price.silver());
+        }
         (data::get().item(item)).is_some_and(|i| match self.honor_price(i) {
             0 => self.silver >= i.price,
             honor => self.honor >= honor,
@@ -5798,12 +5833,12 @@ impl Ui {
 
     /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
     pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
-        let asked = self.buying.map(|(item, _)| item);
+        let asked = self.buying.map(|(item, ..)| item);
         let id = asked.or_else(|| match &self.shop {
             Some(shop) if shop.mall => shop.trying,
             _ => self.hovered_goods(),
         })?;
-        (is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
+        (rules::gear::is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
     }
 
     /// A dye awaiting confirmation takes precedence over what the mouse passes over.
@@ -6142,7 +6177,7 @@ impl Ui {
         });
         self.dyeing
             .take_if(|(slot, stack)| self.inv.bag[*slot] != Some(*stack));
-        self.buying.take_if(|(_, npc)| Some(*npc) != shop);
+        self.buying.take_if(|(_, npc, _)| Some(*npc) != shop);
         let asked = if let Some((_, stack, shop)) = &self.losing {
             let ask = match shop {
                 Some(_) => "ask_sell",
@@ -6151,8 +6186,12 @@ impl Ui {
             };
             Some((stack_name(*stack), ask))
         } else if let Some((_, stack)) = &self.dyeing {
-            Some((stack_name(*stack), "ask_dye"))
-        } else if let Some((item, _)) = self.buying {
+            let ask = match stack.lease {
+                Some(_) => "ask_begin",
+                None => "ask_dye",
+            };
+            Some((stack_name(*stack), ask))
+        } else if let Some((item, ..)) = self.buying {
             let honor = data::get()
                 .item(item)
                 .is_some_and(|i| self.honor_price(i) > 0);
@@ -6176,13 +6215,21 @@ impl Ui {
             })
         };
         if let Some((name, key)) = asked {
-            let cost = self.buying.and_then(|(item, _)| data::get().item(item));
-            let of = cost.map_or(String::new(), |item| {
-                data::number(match self.honor_price(item) {
-                    0 => item.price,
-                    honor => honor,
+            let mall = self.shop.as_ref().is_some_and(|s| s.mall);
+            let of = if let Some((_, Stack { lease, .. })) = self.dyeing {
+                lease.map_or(String::new(), mall::lease_left)
+            } else if let Some((item, _, lent)) = self.buying.filter(|_| mall) {
+                let price = self.look_price(item, lent);
+                price.map_or(String::new(), |price| data::number(price.silver()))
+            } else {
+                let cost = self.buying.and_then(|(item, ..)| data::get().item(item));
+                cost.map_or(String::new(), |item| {
+                    data::number(match self.honor_price(item) {
+                        0 => item.price,
+                        honor => honor,
+                    })
                 })
-            });
+            };
             self.ask(pen, &name, &data::text(key).replace("%s", &of));
         }
     }
@@ -7006,6 +7053,7 @@ impl Ui {
         let goods = self.shop.iter().flat_map(|shop| {
             let page = shop.pages[shop.page].iter();
             page.map(|&(_, idx)| shop.items[idx])
+                .chain(shop.mall_goods())
         });
         let ids: Vec<u32> = inv
             .chain(bank.flatten().map(|s| s[0]))
@@ -7366,6 +7414,7 @@ impl Ui {
         }
         self.item_picture(pen, stack.id, at, size, 0.0);
         self.stack_count(pen, stack, at + size);
+        self.lease_label(pen, stack, at, size);
     }
 
     /// An item's own model as large as fits in the box, or its icon.
@@ -7883,6 +7932,7 @@ impl Ui {
             return;
         }
         let shop_item = under
+            .filter(|_| self.shop.as_ref().is_some_and(|s| !s.mall))
             .and_then(|key| self.shop_item(key))
             .and_then(|id| data::get().item(id));
         let price = |n: u32| {
@@ -7989,6 +8039,13 @@ impl Ui {
         }
         if !item.kind.is_empty() {
             lines.push((item.kind.to_string(), WHITE, 0));
+        }
+        if let Some(lease) = stack.lease {
+            let (key, color) = match lease {
+                rules::looks::Lease::Days(_) => ("tip_lease", kit::BRASS),
+                rules::looks::Lease::Until(_) => ("tip_lease_runs", RED),
+            };
+            lines.push((says(key, &mall::lease_left(lease)), color, 0));
         }
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
@@ -8425,6 +8482,9 @@ impl Ui {
                 .zip(self.inv.get(from))
                 .and_then(|(i, stack)| self.gear_drop_cell(i, stack.id));
             let moved = from != to;
+            if self.ask_begin(hero, from, to) {
+                return Hit::Handled;
+            }
             if moved && !self.swap(hero, from, to) {
                 if let Some(line) = self.hands_refusal(hero, from, to) {
                     self.refuse(line);
@@ -8562,8 +8622,14 @@ impl Ui {
         }
         match item {
             // Days of silver or weeks of honor: not by a slip of the hand.
-            Some(item) if is_look(item) && self.affords(item) => self.buying = Some((item, npc)),
-            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy { npc, item })),
+            Some(item) if rules::gear::is_look(item) && self.affords(item) => {
+                self.buying = Some((item, npc, false));
+            }
+            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy {
+                npc,
+                item,
+                lent: false,
+            })),
         }
         item.is_some()
     }
@@ -8650,6 +8716,7 @@ impl Ui {
         let alt = self.sheet == Some(Page::Alternate);
         let to = self.inv.use_spot(hero.profession, spot, alt);
         match to {
+            Some(to) if self.ask_begin(hero, spot, to) => Hit::Click,
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
                 self.sounds.push("sound/error.wav");
@@ -8829,13 +8896,20 @@ impl Ui {
                         }
                         None => return Hit::DropConfirmed(slot),
                     }
-                } else if let Some((slot, _)) = self.dyeing.take() {
-                    if yes {
+                } else if let Some((slot, stack)) = self.dyeing.take() {
+                    let from = Spot::Bag(slot);
+                    if !yes || self.inv.bag[slot] != Some(stack) {
+                    } else if stack.lease.is_some() {
+                        let to = self.inv.use_spot(self.wearer.0, from, false);
+                        if to.is_some_and(|to| self.swap_as(self.wearer, from, to)) {
+                            return Hit::Gear;
+                        }
+                    } else {
                         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
                     }
-                } else if let Some((item, npc)) = self.buying.take() {
+                } else if let Some((item, npc, lent)) = self.buying.take() {
                     if yes {
-                        self.shop_acts.push(ShopAct::Buy { npc, item });
+                        self.shop_acts.push(ShopAct::Buy { npc, item, lent });
                     }
                 } else if !self.marry_requests.is_empty() {
                     let (id, _) = self.marry_requests.remove(0);

@@ -131,9 +131,13 @@ impl Face {
 }
 
 impl Font {
-    /// Arial, for text; where the system has none, Arimo, whose letters are as wide.
+    /// Arial, for text; where the system has none, and for what it lacks, as the lira's sign,
+    /// Arimo, whose letters are as wide.
     pub fn text(vfs: &Vfs) -> Result<Self> {
-        Ok(Self::new(Face::text(vfs)?, None))
+        Ok(Self::new(
+            Face::text(vfs)?,
+            Face::open(vfs, "fonts/Arimo.ttf").ok(),
+        ))
     }
 
     /// The letters on the client's buttons and windows, painted again (`pack/font.py`).

@@ -62,8 +62,20 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 | <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
 | <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |
 | <!-- icon tab_tree_on -->WisdomSage, in the market | All skill points back | A Dragon Ball |
-| <!-- icon kind/garment -->GarmentMerchant, in the market | Every garment, weapon look and mount look, 236 | 1,000,000 each |
+| <!-- icon kind/garment -->GarmentMerchant, in the market | Every garment, weapon look and mount look, 232 | By group, see below |
 
+| Look | Simple | Good | Best |
+|---|---|---|---|
+| Garment or mount, permanent | ₺149, $3.99 | ₺269, $6.99 | ₺399, $9.99 |
+| The same for 14 days | ₺49, $1.49 | ₺89, $2.49 | ₺129, $3.49 |
+| Weapon look, permanent | ₺69, $1.99 | ₺119, $2.99 | ₺179, $4.99 |
+
+- Until you can pay with money, one lira is 10,000 silver.
+- Looks are items: you can wear them, trade them and put them in a stall. A shop does not buy them back.
+- A look for 14 days starts its time when you first wear it, and the game asks you before. Then the time runs, also while you do not play. At the end, the look is gone.
+- If you have a look for 14 days and buy it permanently before its time ends, you pay only the rest of the price. The same item then stays.
+- Looks that differ only in colour share one card. You buy each colour alone.
+- You can also buy a look that is cut for the other sex, as a gift. You cannot try it on.
 - Silver buys looks only for now. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
 - The GarmentMerchant has the arena's 13 looks too. There they cost honor.
 - Choose a look and press Try On to see your own hero with it. If you do not hold the right kind of weapon, you see the look on a plain one. To try a mount look, you need no steed. For a dye, put the mouse on it.

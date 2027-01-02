@@ -62,8 +62,20 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 | <!-- icon card_flowers -->Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
 | <!-- icon icon_skill7001 -->Ahır, eğitimci | Binekler | 5.000 |
 | <!-- icon tab_tree_on -->BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
-| <!-- icon kind/garment -->GiysiSatıcısı, Market'te | Bütün giysiler, silah ve binek görünümleri, 236 tane | Tanesi 1.000.000 |
+| <!-- icon kind/garment -->GiysiSatıcısı, Market'te | Bütün giysiler, silah ve binek görünümleri, 232 tane | Grubuna göre, aşağıda |
 
+| Görünüm | Sade | İyi | En iyi |
+|---|---|---|---|
+| Giysi ya da binek, kalıcı | ₺149, $3,99 | ₺269, $6,99 | ₺399, $9,99 |
+| Aynısı 14 günlük | ₺49, $1,49 | ₺89, $2,49 | ₺129, $3,49 |
+| Silah görünümü, kalıcı | ₺69, $1,99 | ₺119, $2,99 | ₺179, $4,99 |
+
+- Parayla ödeme gelene kadar bir lira 10.000 gümüştür.
+- Görünümler eşyadır: giyersin, takas edersin, tezgâha koyarsın. Dükkânlar geri almaz.
+- 14 günlük görünümün süresi ilk giydiğinde başlar; oyun önce sorar. Süre sen oynamazken de işler, bitince görünüm gider.
+- 14 günlüğü varken süresi bitmeden kalıcısını alırsan yalnızca fiyatın kalanını ödersin. Elindeki eşya kalıcı olur.
+- Yalnızca rengi farklı olanlar tek kartta durur. Her renk ayrı alınır.
+- Karşı cinsiyetin görünümünü de hediye için alabilirsin, ama deneyemezsin.
 - Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
 - Arenanın 13 görünümü GiysiSatıcısı'nda da var. Arenada onurla alınırlar.
 - Bir görünüm seçip Dene'ye basınca onu kendi karakterinde görürsün. Elinde o türden silah yoksa görünüm sade bir silahın üstünde durur. Binek görünümünü denemek için binek gerekmez. Boya için fareyi üstüne getir.

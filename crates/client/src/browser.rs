@@ -327,6 +327,8 @@ pub struct Player {
     hidden: bool,
     /// What the files last told by [`Player::ahead`] are for.
     ready_for: Option<Scene>,
+    /// What the figures of the looks' shop wear.
+    worn: Vec<u32>,
     /// How many heroes there were to choose from then.
     shown: usize,
 }
@@ -386,6 +388,7 @@ impl Player {
             launcher,
             hidden: false,
             ready_for: None,
+            worn: Vec::new(),
             shown: 0,
         })
     }
@@ -442,6 +445,12 @@ impl Player {
             return files;
         };
         let game = &app.game;
+        let worn = game.ui.mall_ahead();
+        if self.worn != worn {
+            let looks: Vec<_> = worn.iter().filter_map(|&id| game.shop_look(id)).collect();
+            self.worn = worn;
+            return game.db.files(&looks, &[]);
+        }
         let look = Look {
             mount: None,
             ..game.model.look_key()

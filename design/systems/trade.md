@@ -66,4 +66,4 @@ Trade stays free. We limit how much a hero can earn, never what you can sell (`.
 
 - No real player traded yet.
 - Upgraded gear is free to trade. So a person who sells silver can also sell the gear of a finished hero. This does not help the buyer much, because the difference is small: super and +12 make a piece only 1.6 times as strong as a plain one.
-- When you have all your gear, looks are the only thing left to buy. All 236 looks cost 236 million. Houses could use more silver.
+- When you have all your gear, looks are the only thing left to buy. All 232 looks cost 467 million. Houses could use more silver.

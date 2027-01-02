@@ -2982,7 +2982,7 @@ impl Game {
             new,
         }));
         out.extend(ui.shop_acts.drain(..).map(|act| match act {
-            ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
+            ShopAct::Buy { npc, item, lent } => Up::ShopBuy { npc, item, lent },
             ShopAct::Sell { npc, slot } => Up::ShopSell { npc, slot },
         }));
         for msg in out {

@@ -183,6 +183,9 @@ impl RoleDb {
             [
                 (self.armor.get(&(bare + look.armor))).or_else(|| self.armor.get(&bare)),
                 self.armet.get(&(bare + look.head)),
+                look.mount.and_then(|id| {
+                    (self.mount.get(&id)).or_else(|| self.mount.get(&(id / 100 * 100)))
+                }),
             ]
         });
         let specs = npcs.iter().filter_map(|npc| self.npcs.get(npc));

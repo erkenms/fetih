@@ -368,6 +368,15 @@ pub struct Frame {
 }
 
 impl Frame {
+    /// The box round its quads; empty without any.
+    pub fn reach(&self) -> (Vec2, Vec2) {
+        let all = self.vertices.iter();
+        let all = all.map(|v| Vec2::new(v.pos[0], v.pos[1]));
+        all.fold((Vec2::INFINITY, Vec2::NEG_INFINITY), |(min, max), p| {
+            (min.min(p), max.max(p))
+        })
+    }
+
     /// Its draw calls and triangles.
     pub fn counts(&self) -> (usize, usize) {
         (

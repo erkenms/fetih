@@ -1130,6 +1130,7 @@ impl World {
                     }
                     self.tick_roles();
                     self.tick_mutes();
+                    self.tick_leases();
                 }
                 if now >= next_save {
                     next_save = now + SAVE_MS;
@@ -4250,7 +4251,7 @@ impl World {
         self.tell_everyone(Down::Notice(line.with(Arg::Name(b.name))));
     }
 
-    fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
+    fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32, lent: bool) {
         let Some(npc) = self.npcs.get(&npc_id) else {
             return;
         };
@@ -4265,11 +4266,10 @@ impl World {
         let Some(item) = data::get().item(type_id) else {
             return;
         };
-        // The arena's looks cost silver where all looks are sold.
-        let honor = match npc.job {
-            Some(Job::Looks(_)) => 0,
-            _ => item.honor,
-        };
+        if matches!(npc.job, Some(Job::Looks(_))) {
+            return self.look_buy(conn, item, lent);
+        }
+        let honor = item.honor;
         let price = if honor > 0 { 0 } else { item.price };
         if honor > self.honor(p) {
             p.refuse("no_honor");
@@ -4294,6 +4294,86 @@ impl World {
         });
         if paid && honor > 0 {
             self.send_honor(conn);
+        }
+    }
+
+    /// A look for good, or `lent` for `looks::DAYS`. One that the hero has lent already stays for
+    /// good for the rest of the price.
+    fn look_buy(&mut self, conn: u32, item: &data::Item, lent: bool) {
+        use rules::looks::{self, Lease};
+        let p = &self.players[&conn];
+        let mut inv = p.inv();
+        let now = self.now();
+        let had = if lent {
+            None
+        } else {
+            // What it wears before what it carries.
+            let bag = inv.bag.iter_mut().enumerate();
+            let bag = bag.filter(|&(slot, _)| !p.is_offered(slot)).map(|(_, s)| s);
+            (inv.worn.iter_mut().chain(&mut inv.alt).chain(bag).flatten())
+                .find(|s| s.id == item.id && s.lease.is_some_and(|l| l.left(now) > 0))
+        };
+        let price = match &had {
+            Some(stack) => looks::rest(**stack),
+            None => looks::cost(item, lent),
+        };
+        let Some(price) = price.map(looks::Price::silver) else {
+            return;
+        };
+        if p.purse() < price {
+            p.refuse(NO_SILVER);
+            return;
+        }
+        if let Some(stack) = had {
+            stack.lease = None;
+        } else {
+            let Some(slot) = inv.free_spot(item.id) else {
+                p.bag_full(item.id);
+                return;
+            };
+            inv.bag[slot] = Some(rules::gear::Stack {
+                lease: lent.then_some(Lease::Days(looks::DAYS)),
+                ..rules::gear::Stack::new(item.id, 1)
+            });
+        }
+        self.pay(conn, price, |hero| {
+            (hero.bag, hero.worn, hero.alt) = inv.stacks();
+        });
+    }
+
+    /// Lent looks begin to run once they are worn, and go when their time is over.
+    fn tick_leases(&mut self) {
+        let now = self.now();
+        for id in self.heroes_where(|_| true) {
+            let p = &self.players[&id];
+            let (was, mut inv) = (p.inv(), p.inv());
+            let mut over = Vec::new();
+            let worn = (inv.worn.iter_mut().chain(&mut inv.alt)).map(|slot| (slot, true));
+            let bag = (inv.bag.iter_mut().enumerate())
+                .filter(|&(slot, _)| !p.is_offered(slot))
+                .map(|(_, slot)| (slot, false));
+            for (slot, worn) in worn.chain(bag) {
+                let Some(stack) = slot else { continue };
+                let Some(lease) = &mut stack.lease else {
+                    continue;
+                };
+                if worn {
+                    *lease = lease.begun(now);
+                }
+                if lease.left(now) == 0 {
+                    over.push(stack.id);
+                    *slot = None;
+                }
+            }
+            if inv == was {
+                continue;
+            }
+            record::cause("lease", None);
+            self.dressed(id, &inv);
+            for item in over {
+                let line = Line::new("look_over").with(Arg::Item(item));
+                self.players[&id].tell(Down::Notice(line));
+            }
         }
     }
 
@@ -4878,7 +4958,8 @@ impl World {
             Up::ShopBuy {
                 npc: npc_id,
                 item: type_id,
-            } => self.shop_buy(conn, npc_id, type_id),
+                lent,
+            } => self.shop_buy(conn, npc_id, type_id, lent),
             Up::ShopSell { npc: npc_id, slot } => self.shop_sell(conn, npc_id, slot),
             Up::Revive => {
                 let now = self.now();
@@ -5280,6 +5361,11 @@ impl World {
 
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
+        let (now, mut inv) = (self.now(), *inv);
+        for stack in inv.worn.iter_mut().chain(&mut inv.alt).flatten() {
+            stack.lease = stack.lease.map(|lease| lease.begun(now));
+        }
+        let inv = &inv;
         self.sync_gear_pos(id, inv);
         let p = self.player(id);
         let before = p.hero.clone();

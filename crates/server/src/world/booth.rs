@@ -464,6 +464,11 @@ impl World {
             buyer.refuse("booth_changed");
             return;
         };
+        let lease = rules::gear::Stack::from(stack).lease;
+        if lease.is_some_and(|lease| lease.left(self.now()) == 0) {
+            buyer.refuse("booth_changed");
+            return;
+        }
         if slot_get(&owner.hero, entry.source) != Some(stack) {
             return;
         }

@@ -828,6 +828,8 @@ struct Game {
     alt_model: Model,
     /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
     peer_model: Option<Model>,
+    /// The figures of the looks' shop, by what they wear, while it is open.
+    dressed: HashMap<u32, Option<Dressed>>,
     ui: Ui,
     settings: settings::Window,
     held: Option<Button>,
@@ -1287,6 +1289,7 @@ impl Game {
             spell_guards: false,
             alt_model,
             peer_model: None,
+            dressed: HashMap::new(),
             ui,
             settings,
             held: None,
@@ -2177,10 +2180,10 @@ impl Game {
         self.ui.inv.knife()
     }
 
-    fn hero_look(&self) -> Look {
-        let mut tmp;
-        let inv = if let Some((gear, id)) = self.tried_look {
-            tmp = self.ui.inv;
+    /// The hero of `body` with the look `id`, on a steed if that is what it is for.
+    fn look_with(&self, gear: Gear, id: u32, body: u32, mounted: bool) -> Look {
+        let mut tmp = self.ui.inv;
+        {
             tmp.worn[gear as usize] = Some(Stack::new(id, 1));
             // A look for a weapon that the hero doesn't hold shows on one of its kind.
             if let Some((hand, weapon)) = rules::gear::weapon_under(id, &tmp) {
@@ -2196,28 +2199,89 @@ impl Game {
                 let steed = data::get().items["maroon_steed"];
                 tmp.worn[Gear::Steed as usize] = Some(Stack::new(steed, 1));
             }
-            &tmp
-        } else {
-            &self.ui.inv
+        }
+        let mounted = mounted || gear == Gear::MountArmor;
+        rules::hero::effective_look(&tmp, body, self.hero.hair, false, mounted, None)
+    }
+
+    fn hero_look(&self) -> Look {
+        let (body, mounted) = (self.hero.body, self.hero.mounted);
+        let mut look = match self.tried_look {
+            Some((gear, id)) => self.look_with(gear, id, body, mounted),
+            None => rules::hero::effective_look(
+                &self.ui.inv,
+                body,
+                self.hero.hair,
+                self.hero.ghost,
+                mounted,
+                self.ui.gifts.mine.suit,
+            ),
         };
-        let suit = if self.tried_look.is_some() {
-            None
-        } else {
-            self.ui.gifts.mine.suit
-        };
-        let mut look = rules::hero::effective_look(
-            inv,
-            self.hero.body,
-            self.hero.hair,
-            self.hero.ghost,
-            self.hero.mounted || matches!(self.tried_look, Some((Gear::MountArmor, _))),
-            suit,
-        );
         if let Some(hair) = self.tried_hair {
             // Without its helmet, to be seen.
             look.head = 119_000 + hair;
         }
         look
+    }
+
+    /// How a figure of the looks' shop looks: the hero, or its like of the sex a look is cut for.
+    fn shop_look(&self, id: u32) -> Option<Look> {
+        let body = match self.hero.body {
+            body if rules::gear::cut_for(id, body) => body,
+            body if body > 2 => body - 2,
+            body => body + 2,
+        };
+        Some(self.look_with(Gear::of(id)?, id, body, false))
+    }
+
+    /// Dresses the figures of the looks' shop, one a frame, for the game not to stop.
+    fn dress_shop(&mut self, gfx: &mut Gfx) {
+        let shown = self.ui.mall_figures();
+        if shown.is_empty() {
+            self.dressed.clear();
+            return;
+        }
+        let Some(next) = shown.iter().find(|w| !self.dressed.contains_key(&w.id)) else {
+            return;
+        };
+        let model = (self.shop_look(next.id)).context("no such gear");
+        let model = model.and_then(|look| Model::load(&self.vfs, &self.db, &look));
+        let mut model = match model {
+            Ok(model) => model,
+            Err(err) => {
+                fault::tell("art_missing", format!("look {}: {err:#}", next.id));
+                self.dressed.insert(next.id, None);
+                return;
+            }
+        };
+        let facing = match Gear::of(next.id) {
+            Some(Gear::MountArmor) => 45.0,
+            _ => 0.0,
+        };
+        let frames = model.frames(&self.vfs, &self.db, SHEET_ACTION);
+        let pose = Pose {
+            scale: 1.0,
+            ..Pose::still(Vec2::ZERO, 0.0, facing, (SHEET_ACTION, 0.0))
+        };
+        let (_, hull) = draw_model_hull(&mut model, &pose, gfx, &mut Frame::default());
+        let (min, max) = hull
+            .bounds()
+            .unwrap_or((Vec2::splat(-50.0), Vec2::splat(50.0)));
+        // Antlers and wings are effects; light that spreads further may leave the box.
+        let mut glow = Frame::default();
+        let effects = &mut self.effects;
+        draw_role_effects(&model, &pose, effects, &self.vfs, gfx, &mut glow, 0.0, 0.0);
+        let (low, high) = glow.reach();
+        let most = (max - min) * 0.3;
+        let (min, max) = (min.min(low.max(min - most)), max.max(high.min(max + most)));
+        let dressed = Dressed {
+            model,
+            pose,
+            frames,
+            middle: (min + max) / 2.0,
+            size: max - min,
+        };
+        self.dressed.insert(next.id, Some(dressed));
     }
 
     /// Where the hero's name stands: higher if it tries on what a steed looks like.
@@ -7180,6 +7244,7 @@ impl Game {
             };
             self.ui.lacks.insert(skill.id, lack);
         }
+        self.dress_shop(gfx);
         let sliding = self.zooms();
         self.ui.again = self.again();
         let f = &mut self.hud_frame;
@@ -7212,6 +7277,13 @@ impl Game {
                     sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
                 }
             };
+        let all = &mut self.dressed;
+        let dressed =
+            |gfx: &mut Gfx, f: &mut Frame, effects: &mut effect::EffectDb, worn: &ui::Worn| {
+                if let Some(Some(figure)) = all.get_mut(&worn.id) {
+                    figure.draw(worn, vfs, effects, gfx, f, now);
+                }
+            };
         self.ui.build(
             gfx,
             f,
@@ -7226,6 +7298,7 @@ impl Game {
             (&self.vfs, &self.db),
             figure,
             view_figure,
+            dressed,
         );
         self.ui_frame.clear();
         self.ui_frame.sliding = sliding;
@@ -9156,6 +9229,44 @@ fn draw_role_effects(
             Some(depth),
             now,
         );
+    }
+}
+
+/// A figure of the looks' shop.
+struct Dressed {
+    model: Model,
+    pose: Pose,
+    frames: u32,
+    /// Its picture's, at the pose's scale.
+    middle: Vec2,
+    size: Vec2,
+}
+
+impl Dressed {
+    fn draw(
+        &mut self,
+        worn: &ui::Worn,
+        vfs: &Vfs,
+        effects: &mut EffectDb,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        now: f64,
+    ) {
+        /// As large as its art stays sharp.
+        const MOST: f32 = 1.3;
+        let scale = (worn.size / self.size).min_element().min(MOST);
+        let ms = role::stand_frame_ms(self.frames, f32::from(SHEET_FRAME_MS));
+        let pose = Pose {
+            scale,
+            feet: worn.at + worn.size / 2.0 - self.middle * scale,
+            frame: match worn.large {
+                true => (now as f32 / ms) % self.frames as f32,
+                false => 0.0,
+            },
+            ..self.pose
+        };
+        let layer = draw_model_alpha(&mut self.model, &pose, gfx, f, 1.0, false);
+        draw_role_effects(&self.model, &pose, effects, vfs, gfx, f, layer, now);
     }
 }
 

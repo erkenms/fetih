@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::hero::{Look, Profession};
+use crate::looks::Lease;
 
 /// The bag is a grid of cells, `BAG_COLUMNS` wide; an item takes the cells of its `size` from
 /// the cell its stack is kept at, its top left.
@@ -388,6 +389,8 @@ pub struct Stack {
     /// The plus of a piece of gear, and its points on the way to the next.
     pub plus: u32,
     pub points: u32,
+    /// How long a look lasts that isn't its hero's for good.
+    pub lease: Option<Lease>,
 }
 
 impl Stack {
@@ -402,8 +405,17 @@ impl Stack {
             progress: 0,
             plus: 0,
             points: 0,
+            lease: None,
         }
     }
+}
+
+/// Whether an item changes only how its hero looks.
+pub fn is_look(id: u32) -> bool {
+    matches!(
+        Gear::of(id),
+        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory | Gear::MountArmor)
+    )
 }
 
 /// Added to the blessing of a bound stack as it is sent and stored.
@@ -416,7 +428,7 @@ pub fn is_bound([_, _, bless]: [u32; 3]) -> bool {
 impl From<[u32; 3]> for Stack {
     /// A steed, never blessed and always one, has its first colour for a blessing, the others
     /// above `BOUND`, and its progress over the one. Other gear has above `BOUND` three bits of
-    /// progress, four of plus and sixteen of points.
+    /// progress, four of plus and sixteen of points, and a look its lease.
     fn from([id, amount, bless]: [u32; 3]) -> Self {
         let bound = bless & BOUND != 0;
         if is_steed(id) {
@@ -425,6 +437,13 @@ impl From<[u32; 3]> for Stack {
                 colour: [bless, bless >> 9, bless >> 17].map(|c| c as u8),
                 progress: amount.saturating_sub(1),
                 ..Self::new(id, amount.min(1))
+            };
+        }
+        if is_look(id) {
+            return Self {
+                bound,
+                lease: Lease::unpack(bless >> 9),
+                ..Self::new(id, amount)
             };
         }
         Self {
@@ -442,6 +461,9 @@ impl From<Stack> for [u32; 3] {
     fn from(s: Stack) -> Self {
         let [red, blue, green] = s.colour.map(u32::from);
         let bound = if s.bound { BOUND } else { 0 };
+        if is_look(s.id) {
+            return [s.id, s.amount, bound | Lease::pack(s.lease) << 9];
+        }
         if !is_steed(s.id) {
             return [
                 s.id,
@@ -729,7 +751,9 @@ impl Inventory {
     /// `mount.dbc` key of what the hero rides: its steed, or the look worn over it.
     pub fn mount(&self) -> Option<u32> {
         let steed = self.steed()?;
-        let look = self.worn(Gear::MountArmor).and_then(|id| data::get().item(id)?.mount);
+        let look = self
+            .worn(Gear::MountArmor)
+            .and_then(|id| data::get().item(id)?.mount);
         Some(look.map_or_else(|| steed_mount_id(steed), |m| m * 100 + steed_lineage(steed)))
     }
 

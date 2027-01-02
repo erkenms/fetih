@@ -8,6 +8,10 @@ Your own bar and those of your team are green, all others red. The bars of heroe
 
 From the owner, after League of Legends: the flat bars looked cheap. The liquid was to go from heroes and camp leaders only.
 
+## 2027-01-02: The looks' shop shows heroes, not icons
+
+The GarmentMerchant's window shows each look on your own hero, with one card for looks that differ only in colour, and the chosen one large. Looks have three groups of prices, as plain ones are not worth what the best are. Garments and mounts can also be had for 14 days, and that price counts when you buy the look permanently, so that you can try before you pay in full. Looks for the other sex are there too, as gifts. Four gowns that were copies left the shop.
+
 ## 2027-01-02: Clear life bars, and none hidden
 
 The bars are one clean colour again, lighter above and darker below, without the moving liquid of the orbs. The lines of a hero's bar are wider and darker: one at each 100 HP, or at each 500 HP where those would be too close, and a strong one at each 1,000. In a crowd every monster keeps its name and its bar: what would lie on another goes up over it, and comes back down when there is room.

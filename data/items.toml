@@ -9,7 +9,8 @@
 # it puts on the hero while worn; `mount`, the kind (801 a horse) and coat of `mount.dbc` a steed
 # looks like under it; `present`, what it is when given to another hero;
 # `firework`, the effects it goes off with, one after another, and the sound of each; `honor`, what it costs in
-# arena honor where honor is taken.
+# arena honor where honor is taken; `tier`, how dear a look is, from 1 to 3 (`rules::looks`); `family`,
+# what looks share that differ only by their colours.
 
 [iron_helmet]
 type = 111003
@@ -14294,7 +14295,7 @@ price = 20000
 
 # Garments and weapon accessories change only how the hero looks. Where the client gives
 # several garments one name, a color set is named by its color and the rest numbered.
-# Many look exactly like another: only one of each look has a price, and is sold.
+# Many look exactly like another: only one of each look has a tier, and is sold.
 
 [performer_suit]
 type = 899040
@@ -14304,67 +14305,73 @@ hair = 356
 [white_phoenix]
 type = 181305
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [white_elegance]
 type = 181315
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [white_celestial]
 type = 181325
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_white]
 type = 181335
 kind = "garment"
-price = 1000000
+tier = 1
 
 [colorful_dress_white]
 type = 181345
 kind = "garment"
-price = 1000000
+tier = 1
 
 [dark_wizard_white]
 type = 181355
 kind = "garment"
-price = 1000000
+tier = 1
 
 [prairie_wind_white]
 type = 181365
 kind = "garment"
-price = 1000000
+tier = 1
 
 [songof_tianshan_white]
 type = 181375
 kind = "garment"
-price = 1000000
+tier = 1
 
 [royal_dignity_white]
 type = 181385
 kind = "garment"
-price = 1000000
+tier = 1
 
 [ugly_duck]
 type = 181395
 kind = "garment"
-price = 1000000
+tier = 1
 
 [brown_phoenix]
 type = 181405
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [brown_elegance]
 type = 181415
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [brown_celestial]
 type = 181425
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_brown]
 type = 181435
@@ -14393,17 +14400,20 @@ kind = "garment"
 [black_phoenix]
 type = 181505
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [black_elegance]
 type = 181515
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [black_celestial]
 type = 181525
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_black]
 type = 181535
@@ -14432,17 +14442,20 @@ kind = "garment"
 [red_phoenix]
 type = 181605
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [red_elegance]
 type = 181615
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [red_celestial]
 type = 181625
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_red]
 type = 181635
@@ -14471,17 +14484,20 @@ kind = "garment"
 [green_phoenix]
 type = 181705
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [green_elegance]
 type = 181715
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [cyan_celestial]
 type = 181725
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_green]
 type = 181735
@@ -14510,17 +14526,20 @@ kind = "garment"
 [blue_phoenix]
 type = 181805
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [blue_elegance]
 type = 181815
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [blue_celestial]
 type = 181825
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_blue]
 type = 181835
@@ -14549,17 +14568,20 @@ kind = "garment"
 [purple_phoenix]
 type = 181905
 kind = "garment"
-price = 1000000
+tier = 1
+family = "phoenix"
 
 [purple_elegance]
 type = 181915
 kind = "garment"
-price = 1000000
+tier = 1
+family = "elegance"
 
 [purple_celestial]
 type = 181925
 kind = "garment"
-price = 1000000
+tier = 1
+family = "celestial"
 
 [wedding_gown_purple]
 type = 181935
@@ -14588,53 +14610,53 @@ kind = "garment"
 [southof_cloud_white]
 type = 182305
 kind = "garment"
-price = 1000000
+tier = 2
 
 [bonfire_night_white]
 type = 182315
 kind = "garment"
-price = 1000000
+tier = 2
 
 [angelical_dress_white]
 type = 182325
 kind = "garment"
-price = 1000000
+tier = 2
 
 [blue_dream_white]
 type = 182335
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [moon_orchid_white]
 type = 182345
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [feather_dress]
 type = 182355
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 1
 
 [heaven_scent_white]
 type = 182365
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [cherry_blossom]
 type = 182375
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [dreamin_flowers_white]
 type = 182385
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 1
 
 [southof_cloud_brown]
 type = 182405
@@ -14831,70 +14853,70 @@ sex = "female"
 [sand_raider]
 type = 183305
 kind = "garment"
-price = 1000000
+tier = 2
 
 [samurai_legacy]
 type = 183315
 kind = "garment"
-price = 1000000
+tier = 2
 honor = 60000
 
 [dusk_romance]
 type = 183325
 kind = "garment"
-price = 1000000
+tier = 2
 
 [right_star_suit]
 type = 183335
 kind = "garment"
-price = 1000000
+tier = 1
 
 [taekwondo_uniform]
 type = 183345
 kind = "garment"
-price = 1000000
+tier = 1
 
 [party_dress_lady]
 type = 183365
 kind = "garment"
-price = 1000000
+tier = 1
 sex = "female"
 
 [caribbean_pirate]
 type = 183375
 kind = "garment"
-price = 1000000
+tier = 2
 
 [doctors_jacket]
 type = 183385
 kind = "garment"
-price = 1000000
+tier = 1
 
 [delight_of_speed]
 type = 183395
 kind = "garment"
-price = 1000000
+tier = 1
 
 [nobody_suit]
 type = 183405
 kind = "garment"
-price = 1000000
+tier = 1
 sex = "female"
 
 [fancy_azure]
 type = 183425
 kind = "garment"
-price = 1000000
+tier = 2
 
 [flame_robe]
 type = 183475
 kind = "garment"
-price = 1000000
+tier = 2
 
 [charming_suit]
 type = 183485
 kind = "garment"
-price = 1000000
+tier = 1
 
 [caribbean_pirate_2]
 type = 183495
@@ -14903,43 +14925,43 @@ kind = "garment"
 [fatal_allure]
 type = 184305
 kind = "garment"
-price = 1000000
+tier = 1
 [evernight]
 type = 184325
 kind = "garment"
-price = 1000000
+tier = 2
 
 [punk_rocker]
 type = 184335
 kind = "garment"
-price = 1000000
+tier = 1
 
 [beach_suit]
 type = 184345
 kind = "garment"
-price = 1000000
+tier = 1
 
 [evening_wear]
 type = 184355
 kind = "garment"
-price = 1000000
+tier = 1
 
 [white_collar_suit]
 type = 184365
 kind = "garment"
-price = 1000000
+tier = 1
 
 [spartans_pride]
 type = 184375
 kind = "garment"
-price = 1000000
+tier = 2
 sex = "male"
 
 [shanghai_blood_oath]
 type = 184385
 kind = "garment"
 sex = "male"
-price = 1000000
+tier = 1
 
 [spartans_pride_2]
 type = 184395
@@ -14954,7 +14976,6 @@ sex = "male"
 [phoenix_gown]
 type = 185305
 kind = "garment"
-price = 1000000
 
 [swallowtail_gown]
 type = 185315
@@ -15003,7 +15024,6 @@ kind = "garment"
 [red_phoenix_2]
 type = 185605
 kind = "garment"
-price = 1000000
 
 [red_elegance_2]
 type = 185615
@@ -15016,7 +15036,6 @@ kind = "garment"
 [green_phoenix_2]
 type = 185705
 kind = "garment"
-price = 1000000
 
 [green_elegance_2]
 type = 185715
@@ -15033,7 +15052,6 @@ kind = "garment"
 [phoenix_gown_2]
 type = 185905
 kind = "garment"
-price = 1000000
 
 [swallow_robe]
 type = 185915
@@ -15088,12 +15106,12 @@ sex = "female"
 [peking_general]
 type = 187305
 kind = "garment"
-price = 1000000
+tier = 3
 
 [monkey_king_gown]
 type = 187315
 kind = "garment"
-price = 1000000
+tier = 3
 
 [golden_storm]
 type = 187335
@@ -15114,49 +15132,49 @@ kind = "garment"
 [armorof_holy_light]
 type = 187405
 kind = "garment"
-price = 1000000
+tier = 3
 honor = 120000
 
 [warrior_armor]
 type = 187415
 kind = "garment"
-price = 1000000
+tier = 2
 honor = 60000
 
 [fighter_armor]
 type = 187425
 kind = "garment"
-price = 1000000
+tier = 2
 honor = 60000
 
 [ancient_beauty]
 type = 187455
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 3
 
 [ancient_general]
 type = 187465
 kind = "garment"
 sex = "male"
-price = 1000000
+tier = 3
 
 [blood_thirst]
 type = 187475
 kind = "garment"
-price = 1000000
+tier = 3
 honor = 120000
 [anniversary_suit_female]
 type = 187575
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [graceful_beauty]
 type = 187605
 kind = "garment"
 sex = "female"
-price = 1000000
+tier = 2
 
 [anniversary_suit_female_2]
 type = 187635
@@ -15166,7 +15184,7 @@ sex = "female"
 [sober_dark]
 type = 187665
 kind = "garment"
-price = 1000000
+tier = 2
 honor = 60000
 
 [cherry_rose]
@@ -15180,7 +15198,7 @@ kind = "garment"
 [fairy_garment]
 type = 187735
 kind = "garment"
-price = 1000000
+tier = 3
 
 [beach_suit_4]
 type = 187765
@@ -15189,7 +15207,7 @@ kind = "garment"
 [fairy_tale]
 type = 187775
 kind = "garment"
-price = 1000000
+tier = 3
 
 [unique_fairy_tale]
 type = 187785
@@ -15294,7 +15312,7 @@ kind = "garment"
 [holy_armor]
 type = 188085
 kind = "garment"
-price = 1000000
+tier = 3
 honor = 120000
 
 [warrior_armor_2]
@@ -15316,17 +15334,17 @@ kind = "garment"
 [errantry_robe]
 type = 188155
 kind = "garment"
-price = 1000000
+tier = 2
 
 [matador_suit]
 type = 188165
 kind = "garment"
-price = 1000000
+tier = 2
 
 [ivory_robe]
 type = 188175
 kind = "garment"
-price = 1000000
+tier = 2
 [western_wedding_gown]
 type = 188245
 kind = "garment"
@@ -15334,22 +15352,22 @@ kind = "garment"
 [police_uniform]
 type = 188255
 kind = "garment"
-price = 1000000
+tier = 1
 
 [dream_garment]
 type = 188265
 kind = "garment"
-price = 1000000
+tier = 1
 
 [dancing_dress]
 type = 188285
 kind = "garment"
-price = 1000000
+tier = 1
 
 [classy_suit]
 type = 188295
 kind = "garment"
-price = 1000000
+tier = 1
 
 [featered_robe_2]
 type = 188335
@@ -15379,7 +15397,7 @@ kind = "garment"
 [good_luck_2]
 type = 188445
 kind = "garment"
-price = 1000000
+tier = 1
 
 [peking_general_3]
 type = 188455
@@ -15405,17 +15423,17 @@ kind = "garment"
 type = 188545
 kind = "garment"
 sex = "male"
-price = 1000000
+tier = 2
 
 [wizard_robe]
 type = 188625
 kind = "garment"
-price = 1000000
+tier = 3
 
 [golden_dream]
 type = 188655
 kind = "garment"
-price = 1000000
+tier = 2
 
 [sober_dark_2]
 type = 188665
@@ -15440,7 +15458,7 @@ kind = "garment"
 [divine_robe]
 type = 191405
 kind = "garment"
-price = 1000000
+tier = 2
 
 [good_luck_black]
 type = 191505
@@ -15465,7 +15483,7 @@ kind = "garment"
 [dreamy_fairy_suit]
 type = 192125
 kind = "garment"
-price = 1000000
+tier = 3
 
 [dreamy_fairy_suit_2]
 type = 192135
@@ -15475,13 +15493,13 @@ kind = "garment"
 type = 192165
 kind = "garment"
 sex = "male"
-price = 1000000
+tier = 3
 
 [assassin_suit]
 type = 192185
 kind = "garment"
 sex = "male"
-price = 1000000
+tier = 3
 
 [anniversary_suit_male_2]
 type = 192195
@@ -15491,12 +15509,12 @@ sex = "male"
 [beggars_rags]
 type = 192230
 kind = "garment"
-price = 1000000
+tier = 1
 
 [school_uniform]
 type = 192240
 kind = "garment"
-price = 1000000
+tier = 1
 
 [fairy_garment_2]
 type = 192250
@@ -15521,7 +15539,7 @@ kind = "garment"
 [college_suit]
 type = 192310
 kind = "garment"
-price = 1000000
+tier = 1
 
 [wizard_robe_2]
 type = 192311
@@ -15538,7 +15556,7 @@ kind = "garment"
 [fox_spirit]
 type = 192345
 kind = "garment"
-price = 1000000
+tier = 3
 
 [foxy_goblin]
 type = 192355
@@ -15559,22 +15577,22 @@ kind = "garment"
 [color_of_wind]
 type = 192425
 kind = "garment"
-price = 1000000
+tier = 3
 
 [cogsofthe_heart]
 type = 192565
 kind = "garment"
-price = 1000000
+tier = 3
 
 [twin_bliss]
 type = 192575
 kind = "garment"
-price = 1000000
+tier = 2
 
 [winner_take_all]
 type = 192635
 kind = "garment"
-price = 1000000
+tier = 3
 honor = 200000
 
 [wizard_robe_4]
@@ -15592,53 +15610,53 @@ kind = "garment"
 [broom]
 type = 350001
 kind = "two_handed_accessory"
-price = 1000000
+tier = 1
 
 [blue_guitar]
 type = 350002
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [iron_will_flag]
 type = 350003
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [dragon_bone]
 type = 350004
 kind = "two_handed_accessory"
-price = 1000000
+tier = 3
 honor = 25000
 
 [oar]
 type = 350005
 kind = "two_handed_accessory"
-price = 1000000
+tier = 1
 
 [pipa]
 type = 350006
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [palm_leaf_fan]
 type = 350007
 kind = "two_handed_accessory"
-price = 1000000
+tier = 1
 
 [iron_shovel]
 type = 350008
 kind = "two_handed_accessory"
-price = 1000000
+tier = 1
 
 [frozen_tuna]
 type = 350009
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [ice_stick]
 type = 350010
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [broom_2]
 type = 350011
@@ -15723,27 +15741,27 @@ kind = "two_handed_accessory"
 [vikings_flag]
 type = 350041
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [black_pearl_flag]
 type = 350042
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [crazy_jacks_flag]
 type = 350043
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [captain_kidds_flag]
 type = 350044
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [drakes_flag]
 type = 350045
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [vikings_flag_2]
 type = 350046
@@ -15776,127 +15794,127 @@ kind = "two_handed_accessory"
 [divine_gun]
 type = 350054
 kind = "two_handed_accessory"
-price = 1000000
+tier = 3
 
 [rodof_roses]
 type = 350079
 kind = "two_handed_accessory"
-price = 1000000
+tier = 3
 
 [floral_heart]
 type = 350080
 kind = "two_handed_accessory"
-price = 1000000
+tier = 3
 
 [carp_fish_pole]
 type = 350081
 kind = "two_handed_accessory"
-price = 1000000
+tier = 2
 
 [special_oar]
 type = 350082
 kind = "two_handed_accessory"
-price = 1000000
+tier = 1
 
 [wrench]
 type = 360001
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [wooden_club]
 type = 360002
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [umbrella]
 type = 360003
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [blowfish]
 type = 360004
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [feather_duster]
 type = 360005
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [spatula]
 type = 360006
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [invincible_fist]
 type = 360007
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [fish_pole]
 type = 360008
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [pan]
 type = 360009
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [handbag]
 type = 360010
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [backpack]
 type = 360011
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [sports_bag]
 type = 360012
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [bunny]
 type = 360013
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [good_evening_bear]
 type = 360014
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [rod]
 type = 360015
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [clap]
 type = 360016
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [heavy_hammer]
 type = 360017
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [light_saber]
 type = 360018
 kind = "one_handed_accessory"
-price = 1000000
+tier = 3
 
 [tennis_racket]
 type = 360019
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [ape_city_ham]
 type = 360020
 kind = "one_handed_accessory"
-price = 1000000
+tier = 1
 
 [wrench_2]
 type = 360021
@@ -15981,7 +15999,7 @@ kind = "one_handed_accessory"
 [charming_rose]
 type = 360041
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [fish_pole_3]
 type = 360042
@@ -15994,27 +16012,27 @@ kind = "one_handed_accessory"
 [caribbean_flag]
 type = 360045
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [blackbeards_flag]
 type = 360046
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [pirate_kings_flag]
 type = 360047
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [captain_morgans_flag]
 type = 360048
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [eriks_flag]
 type = 360049
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [wrench_3]
 type = 360051
@@ -16127,12 +16145,12 @@ kind = "one_handed_accessory"
 [cunning_spirit]
 type = 360091
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [cloud_dragon]
 type = 360092
 kind = "one_handed_accessory"
-price = 1000000
+tier = 3
 honor = 25000
 
 [love_confession]
@@ -16142,7 +16160,7 @@ kind = "one_handed_accessory"
 [love_blossom]
 type = 360102
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [cloudy_dragon]
 type = 360103
@@ -16151,68 +16169,68 @@ kind = "one_handed_accessory"
 [golden_dragon_hammer]
 type = 360144
 kind = "one_handed_accessory"
-price = 1000000
+tier = 3
 honor = 25000
 
 [rodof_roses_2]
 type = 360149
 kind = "one_handed_accessory"
-price = 1000000
+tier = 3
 
 [floral_heart_2]
 type = 360150
 kind = "one_handed_accessory"
-price = 1000000
+tier = 3
 
 [cucumber_hammer]
 type = 360151
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [cat_hammer]
 type = 360152
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [racoon_racket]
 type = 360153
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [ultra_racket]
 type = 360154
 kind = "one_handed_accessory"
-price = 1000000
+tier = 2
 
 [wooden_bow]
 type = 370001
 kind = "bow_accessory"
-price = 1000000
+tier = 1
 
 [love_bow]
 type = 370002
 kind = "bow_accessory"
-price = 1000000
+tier = 2
 
 [sea_horse]
 type = 370003
 kind = "bow_accessory"
-price = 1000000
+tier = 2
 
 [harp]
 type = 370004
 kind = "bow_accessory"
-price = 1000000
+tier = 2
 
 [force_bow]
 type = 370005
 kind = "bow_accessory"
-price = 1000000
+tier = 2
 
 [conqueror_bow]
 type = 370007
 kind = "bow_accessory"
-price = 1000000
+tier = 3
 honor = 25000
 
 [wooden_bow_2]
@@ -16266,27 +16284,27 @@ kind = "bow_accessory"
 [wok]
 type = 380001
 kind = "shield_accessory"
-price = 1000000
+tier = 1
 
 [turtle_shell]
 type = 380002
 kind = "shield_accessory"
-price = 1000000
+tier = 2
 
 [love_shield]
 type = 380003
 kind = "shield_accessory"
-price = 1000000
+tier = 2
 
 [sun_flower]
 type = 380004
 kind = "shield_accessory"
-price = 1000000
+tier = 2
 
 [wheel]
 type = 380005
 kind = "shield_accessory"
-price = 1000000
+tier = 1
 
 [puzzle_shield]
 type = 380006
@@ -16295,7 +16313,7 @@ kind = "shield_accessory"
 [beard_mask]
 type = 380009
 kind = "shield_accessory"
-price = 1000000
+tier = 2
 
 [wok_2]
 type = 380011
@@ -16320,7 +16338,7 @@ kind = "shield_accessory"
 [arcane_shield]
 type = 380016
 kind = "shield_accessory"
-price = 1000000
+tier = 3
 honor = 25000
 
 [turtle_shell_3]
@@ -16589,406 +16607,444 @@ firework = [["benison", "sound/skyrocket4.wav"]]
 type = 200000
 kind = "mount_armor"
 mount = 80200
-price = 1000000
+tier = 1
+family = "tiger"
 
 [scarlet_tiger]
 type = 200001
 kind = "mount_armor"
 mount = 80201
-price = 1000000
+tier = 1
+family = "tiger"
 
 [sigil_tiger]
 type = 200002
 kind = "mount_armor"
 mount = 80202
-price = 1000000
+tier = 1
+family = "tiger"
 
 [blaze_tiger]
 type = 200003
 kind = "mount_armor"
 mount = 80203
-price = 1000000
+tier = 1
+family = "tiger"
 
 [inferno_tiger]
 type = 200004
 kind = "mount_armor"
 mount = 80204
-price = 1000000
+tier = 1
+family = "tiger"
 
 [chaos_tiger]
 type = 200005
 kind = "mount_armor"
 mount = 80205
-price = 1000000
+tier = 1
+family = "tiger"
 
 [sapphire_tiger]
 type = 200006
 kind = "mount_armor"
 mount = 80206
-price = 1000000
+tier = 1
+family = "tiger"
 
 [furious_tiger]
 type = 200007
 kind = "mount_armor"
 mount = 80207
-price = 1000000
+tier = 2
+family = "tiger"
 
 [runed_tiger]
 type = 200008
 kind = "mount_armor"
 mount = 80208
-price = 1000000
+tier = 2
+family = "tiger"
 
 [golden_tiger]
 type = 200009
 kind = "mount_armor"
 mount = 80209
-price = 1000000
+tier = 3
+family = "tiger"
 
 [cloud_tiger]
 type = 200010
 kind = "mount_armor"
 mount = 80210
-price = 1000000
+tier = 2
+family = "tiger"
 
 [rage_tiger]
 type = 200011
 kind = "mount_armor"
 mount = 80213
-price = 1000000
+tier = 1
+family = "tiger"
 
 [thunder_tiger]
 type = 200012
 kind = "mount_armor"
 mount = 80235
-price = 1000000
+tier = 2
+family = "tiger"
 
 [emerald_tiger]
 type = 200015
 kind = "mount_armor"
 mount = 80229
-price = 1000000
+tier = 1
+family = "tiger"
 
 [abyss_tiger]
 type = 200016
 kind = "mount_armor"
 mount = 80231
-price = 1000000
+tier = 2
+family = "tiger"
 
 [jasper_tiger]
 type = 200017
 kind = "mount_armor"
 mount = 80214
-price = 1000000
+tier = 1
+family = "tiger"
 
 [soul_tiger]
 type = 200018
 kind = "mount_armor"
 mount = 80225
-price = 1000000
+tier = 1
+family = "tiger"
 
 [haze_tiger]
 type = 200020
 kind = "mount_armor"
 mount = 80223
-price = 1000000
+tier = 2
+family = "tiger"
 
 [winged_frostcat]
 type = 200021
 kind = "mount_armor"
 mount = 83800
-price = 1000000
+tier = 3
 
 [red_deer]
 type = 200100
 kind = "mount_armor"
 mount = 80300
-price = 1000000
+tier = 1
+family = "deer"
 
 [marsh_deer]
 type = 200101
 kind = "mount_armor"
 mount = 80301
-price = 1000000
+tier = 1
+family = "deer"
 
 [sika_deer]
 type = 200102
 kind = "mount_armor"
 mount = 80302
-price = 1000000
+tier = 1
+family = "deer"
 
 [emerald_deer]
 type = 200103
 kind = "mount_armor"
 mount = 80303
-price = 1000000
+tier = 2
+family = "deer"
 
 [golden_deer]
 type = 200104
 kind = "mount_armor"
 mount = 80304
-price = 1000000
+tier = 1
+family = "deer"
 
 [joy_deer]
 type = 200105
 kind = "mount_armor"
 mount = 80305
-price = 1000000
+tier = 2
+family = "deer"
 
 [celestial_deer]
 type = 200106
 kind = "mount_armor"
 mount = 80306
-price = 1000000
+tier = 2
+family = "deer"
 
 [cloud_deer]
 type = 200107
 kind = "mount_armor"
 mount = 80307
-price = 1000000
+tier = 3
+family = "deer"
 
 [icy_deer]
 type = 200108
 kind = "mount_armor"
 mount = 80308
-price = 1000000
+tier = 2
+family = "deer"
 
 [amethyst_deer]
 type = 200109
 kind = "mount_armor"
 mount = 80309
-price = 1000000
+tier = 1
+family = "deer"
 
 [saint_deer]
 type = 200110
 kind = "mount_armor"
 mount = 80336
-price = 1000000
+tier = 2
+family = "deer"
 
 [dream_deer]
 type = 200111
 kind = "mount_armor"
 mount = 80330
-price = 1000000
+tier = 2
+family = "deer"
 
 [crimson_deer]
 type = 200120
 kind = "mount_armor"
 mount = 80311
-price = 1000000
+tier = 1
+family = "deer"
 
 [cerise_deer]
 type = 200121
 kind = "mount_armor"
 mount = 80312
-price = 1000000
+tier = 1
+family = "deer"
 
 [glowing_deer]
 type = 200122
 kind = "mount_armor"
 mount = 80316
-price = 1000000
+tier = 1
+family = "deer"
 
 [phantom_deer]
 type = 200123
 kind = "mount_armor"
 mount = 80326
-price = 1000000
+tier = 1
+family = "deer"
 
 [mirage_deer]
 type = 200124
 kind = "mount_armor"
 mount = 80328
-price = 1000000
+tier = 1
+family = "deer"
 
 [jasper_deer]
 type = 200125
 kind = "mount_armor"
 mount = 80329
-price = 1000000
+tier = 1
+family = "deer"
 
 [celestial_deer_2]
 type = 200126
 kind = "mount_armor"
 mount = 80343
-price = 1000000
+tier = 1
+family = "deer"
 
 [icy_tiger]
 type = 200201
 kind = "mount_armor"
 mount = 80217
-price = 1000000
+tier = 1
+family = "tiger"
 
 [jade_hare]
 type = 200407
 kind = "mount_armor"
 mount = 81000
-price = 1000000
+tier = 2
 
 [somersault_cloud]
 type = 200410
 kind = "mount_armor"
 mount = 81500
-price = 1000000
+tier = 2
 
 [chaos_bull]
 type = 200411
 kind = "mount_armor"
 mount = 81600
-price = 1000000
+tier = 2
 
 [silver_beast]
 type = 200412
 kind = "mount_armor"
 mount = 80400
-price = 1000000
+tier = 3
 
 [green_eyed_beast]
 type = 200413
 kind = "mount_armor"
 mount = 81700
-price = 1000000
+tier = 3
 
 [royal_ape]
 type = 200414
 kind = "mount_armor"
 mount = 81800
-price = 1000000
+tier = 3
 
 [polar_bear]
 type = 200415
 kind = "mount_armor"
 mount = 81900
-price = 1000000
+tier = 2
 
 [roaring_chow]
 type = 200416
 kind = "mount_armor"
 mount = 80900
-price = 1000000
+tier = 2
 
 [auspicious_kylin]
 type = 200417
 kind = "mount_armor"
 mount = 80700
-price = 1000000
+tier = 3
 
 [ancient_elephant]
 type = 200418
 kind = "mount_armor"
 mount = 81300
-price = 1000000
+tier = 3
 
 [gold_globefish]
 type = 200419
 kind = "mount_armor"
 mount = 81100
-price = 1000000
+tier = 2
 
 [celestial_bird]
 type = 200420
 kind = "mount_armor"
 mount = 80800
-price = 1000000
+tier = 3
 
 [saint_dragon]
 type = 200421
 kind = "mount_armor"
 mount = 82000
-price = 1000000
+tier = 3
 
 [winebibber_panda]
 type = 200427
 kind = "mount_armor"
 mount = 82300
-price = 1000000
+tier = 2
 
 [wild_camel]
 type = 200431
 kind = "mount_armor"
 mount = 82200
-price = 1000000
+tier = 2
 
 [lion_king]
 type = 200433
 kind = "mount_armor"
 mount = 82400
-price = 1000000
+tier = 2
 
 [pegasus]
 type = 200438
 kind = "mount_armor"
 mount = 82600
-price = 1000000
+tier = 3
 
 [ice_phoenix]
 type = 200439
 kind = "mount_armor"
 mount = 82500
-price = 1000000
+tier = 3
 
 [soul_kylin]
 type = 200453
 kind = "mount_armor"
 mount = 82700
-price = 1000000
+tier = 3
 
 [dancing_snake]
 type = 200458
 kind = "mount_armor"
 mount = 82800
-price = 1000000
+tier = 3
 
 [flame_fox]
 type = 200474
 kind = "mount_armor"
 mount = 83100
-price = 1000000
+tier = 2
 
 [snow_fox]
 type = 200475
 kind = "mount_armor"
 mount = 83200
-price = 1000000
+tier = 2
 
 [drummer_panda]
 type = 200476
 kind = "mount_armor"
 mount = 83600
-price = 1000000
+tier = 2
 
 [heaven_rhino]
 type = 200487
 kind = "mount_armor"
 mount = 84600
-price = 1000000
+tier = 2
 
 [scale_dragon]
 type = 200488
 kind = "mount_armor"
 mount = 83300
-price = 1000000
+tier = 3
 
 [aladdins_carpet]
 type = 200492
 kind = "mount_armor"
 mount = 85200
-price = 1000000
+tier = 3
 
 [vigorous_turkey]
 type = 200493
 kind = "mount_armor"
 mount = 85100
-price = 1000000
+tier = 2
 
 [money_horse]
 type = 200494
 kind = "mount_armor"
 mount = 85500
-price = 1000000
+tier = 2
 
 [love_horse]
 type = 200495
 kind = "mount_armor"
 mount = 85300
-price = 1000000
+tier = 2

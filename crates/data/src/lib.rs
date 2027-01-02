@@ -670,6 +670,10 @@ pub struct Item {
     /// Whom a garment is cut for; anyone if not said.
     pub sex: Option<Sex>,
     pub price: u32,
+    /// How dear a look is, from 1 to 3; 0 if it isn't sold.
+    pub tier: u32,
+    /// Looks of one family differ only by their colours.
+    pub family: Option<String>,
     /// What it costs in honor, where that is what one pays; it is bound then.
     pub honor: u32,
     /// How many one place in the bag holds; sold and given together.
@@ -855,6 +859,9 @@ struct RawItem {
     sex: Option<Sex>,
     #[serde(default)]
     price: u32,
+    #[serde(default)]
+    tier: u32,
+    family: Option<String>,
     #[serde(default)]
     honor: u32,
     #[serde(default = "one")]
@@ -1049,6 +1056,8 @@ fn load_items(
                 sex: r.sex,
                 stack: r.stack,
                 price: r.price,
+                tier: r.tier,
+                family: r.family.clone(),
                 honor: r.honor,
                 min_attack: min_attack as f32,
                 max_attack: max_attack as f32,
@@ -2722,7 +2731,7 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.looks {
             let mut looks: Vec<_> = (item_types.values())
-                .filter(|i| LOOKS.contains(&i.kind_key.as_str()) && i.price > 0)
+                .filter(|i| LOOKS.contains(&i.kind_key.as_str()) && i.tier > 0)
                 .map(|i| i.id)
                 .collect();
             looks.sort_unstable();

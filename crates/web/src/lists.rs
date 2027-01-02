@@ -227,7 +227,7 @@ impl<'a> Lists<'a> {
             .filter(|i| shelf(i) == kind)
             .filter(plain)
             .collect();
-        items.sort_by_key(|i| (i.level, i.mp > 0, i.price, i.id));
+        items.sort_by_key(|i| (i.level, i.mp > 0, i.price, i.tier, i.id));
         items
     }
 
@@ -434,6 +434,9 @@ impl<'a> Lists<'a> {
     }
 
     fn price(&self, item: &Item) -> String {
+        if let Some(price) = rules::looks::cost(item, false) {
+            return price.shown();
+        }
         match (item.price, item.honor) {
             (0, 0) => String::new(),
             (price, 0) => data::number(price),

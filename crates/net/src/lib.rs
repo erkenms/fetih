@@ -1217,10 +1217,11 @@ pub enum Up {
         from: u32,
         accept: bool,
     },
-    /// Buy one stack of `item` from shop NPC `npc`.
+    /// Buy one stack of `item` from shop NPC `npc`; a look may be `lent`.
     ShopBuy {
         npc: u32,
         item: u32,
+        lent: bool,
     },
     /// Sell bag slot `slot` to shop NPC `npc`.
     ShopSell {
