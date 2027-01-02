@@ -1,0 +1,31 @@
+{% set title = t.admin_play %}
+
+{% block content %}
+{% call box(t.admin_play, "rank") %}
+{{ ranges() }}
+{% if admin.rows %}
+{% macro by(i, label) %}<th class="number"><a href="{{ path }}?{{ admin.orders[i].link }}"{% if admin.orders[i].open %} aria-current="true"{% endif %}>{{ label }}</a></th>{% endmacro %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.character }}</th><th class="number">{{ t.level }}</th>{{ by(0, t.admin_a_day) }}{{ by(1, t.admin_kills_hour) }}{{ by(2, t.admin_exp_hour) }}<th class="number">{{ t.admin_gap }}</th>{{ by(3, t.admin_uneven) }}{{ by(4, t.admin_refused_orders) }}</tr></thead>
+  <tbody>
+    {% for r in admin.rows %}
+    <tr><td>{{ who(r.hero) }} <a class="id" href="/admin/account/{{ r.account }}">#{{ r.account }}</a></td><td class="number">{{ r.level }}</td><td class="number">{{ r.a_day|hours }}</td><td class="number">{{ r.kills|n }}</td><td class="number">{{ r.exp|n }}</td>
+      <td class="number">{% if r.gap is not none %}{{ r.gap|n }}{% endif %}</td><td class="number">{% if r.uneven is not none %}{{ r.uneven }}%{% endif %}</td><td class="number">{{ r.refused|n }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% call box(t.admin_shared, "key") %}
+{% if admin.shared %}
+<div class="wide"><table class="log">
+  <thead><tr><th>IP</th><th class="number">{{ t.admin_accounts }}</th><th>{{ t.admin_heroes }}</th><th>{{ t.admin_last }}</th></tr></thead>
+  <tbody>
+    {% for r in admin.shared %}
+    <tr><td><a href="/admin/accounts?q={{ r.ip }}">{{ r.ip }}</a></td><td class="number">{{ r.accounts }}</td><td>{% for name in r.heroes %}{{ who(name) }}{% if not loop.last %}, {% endif %}{% endfor %}</td><td>{{ r.at|when }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% endblock %}

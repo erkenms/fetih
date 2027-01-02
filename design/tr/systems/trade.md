@@ -45,6 +45,18 @@ T'ye bas ya da Takas'a tıkla, sonra başka bir oyuncuya tıkla. Takas isteği 3
 
 **Moderatörler susturur ve atar.** Sohbete `/mute AD DAKİKA` (yazılmazsa 10, 0 bitirir), `/unmute AD` ya da `/kick AD` yazarlar; atılan oyuncu hemen dönebilir. İkisi de ekibin kendisinde işlemez ve bir karakterin moderatöre ait olduğunu hiçbir şey göstermez. Oyun yöneticisi ikisini de yapabilir ve hesap men edebilir (`/ban AD`, `/unban AD`); kendine has bir görünümü yoktur, herkes gibi oynar ve [GM] yazısını yalnızca oyun adına konuşurken gösterir.
 
+**Oyun yöneticilerinin sitede bir paneli vardır** (`/admin`, "Hesabım" altındaki bağlantı). Başkaları için bu sayfa yoktur. Hesapları, karakterleri, sohbeti, olayları, işlemleri, gümüşü, bot olabilecekleri ve sunucunun durumunu gösterir. Oyun yöneticisi orada şunları yapabilir:
+
+| Emir | Ne yapar |
+|---|---|
+| Sustur, susturmayı kaldır | Sohbetteki gibi, 1 dakikadan bir haftaya kadar |
+| Men et, men cezasını kaldır | Sohbetteki gibi. Karakterler 5 saniye içinde oyundan çıkar |
+| Moderatör yap, oyuncu yap | Rolü verir ya da alır |
+| Tüm oturumları kapat | Sitede ve oyunda. Dünyadaki karakter orada kalır |
+| Bağlantı gönder | Yeni parola için ya da adresi onaylamak için |
+
+Oradaki hiçbir şey bir oyun yöneticisine işlemez ve orada kimse oyun yöneticisi olamaz: bunu yalnızca makinedeki `--role` yapar. Her emir ve nedeni günlükte saklanır. Panel karakterleri, eşyaları ya da gümüşü değiştirmez: bunu oyundaki F12 yapar.
+
 ## Hedef
 
 Ticaret serbest kalır. Neyin satılabileceğini asla değil, bir karakterin ne kadar alabileceğini sınırlarız (`../game.md`, "Botlar").

@@ -45,6 +45,18 @@ Press T or click Trade, and then click the other player. A request stays open fo
 
 **Moderators can mute and kick.** In the chat, they write `/mute NAME MINUTES` (10 minutes without a number, and 0 ends it), `/unmute NAME` or `/kick NAME`. A kicked player can come back at once. This does not work on the team. Nothing shows that a hero belongs to a moderator. A game master can do both, and can also ban an account (`/ban NAME`, `/unban NAME`). Game masters have no special look and play like all others. They show [GM] only when they speak for the game.
 
+**Game masters have a panel on the website** (`/admin`, a link under "My Account"). For all others, the page does not exist. It shows accounts, heroes, chat, events, transactions, silver, possible bots, and the health of the server. What a game master can do there:
+
+| Order | What it does |
+|---|---|
+| Mute, unmute | As in the chat, for 1 minute up to a week |
+| Ban, unban | As in the chat. The heroes leave the game in 5 seconds |
+| Make moderator, make player | Gives or takes the role |
+| End all logins | On the website and in the game. A hero in the world stays there |
+| Mail a link | For a new password, or to confirm the address |
+
+Nothing there works on a game master, and nobody can become one there: only `--role` on the machine does that. Each order and its reason are kept in the log. The panel does not change heroes, items or silver: F12 in the game does.
+
 ## Want
 
 Trade stays free. We limit how much a hero can earn, never what you can sell (`../game.md`, "Bots").

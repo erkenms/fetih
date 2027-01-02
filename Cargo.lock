@@ -4091,6 +4091,7 @@ dependencies = [
  "pulldown-cmark",
  "rules",
  "rusqlite",
+ "serde_json",
  "store",
  "tiny_http",
  "toml",

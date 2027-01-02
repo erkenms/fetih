@@ -1,0 +1,85 @@
+{% set title = admin.email %}
+
+{% block content %}
+{% call box(admin.email, "account") %}
+{% if error %}<p role="alert">{{ t[error] }}</p>{% endif %}
+{% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
+<dl class="facts">
+  <div><dt>{{ t.admin_account }}</dt><dd>#{{ admin.id }}</dd></div>
+  <div><dt>{{ t.admin_role }}</dt><dd>{{ t["admin_" ~ admin.role] }}</dd></div>
+  <div><dt>{{ t.admin_confirmed }}</dt><dd>{{ t.admin_yes if admin.confirmed else t.admin_no }}</dd></div>
+  <div><dt>{{ t.admin_registered }}</dt><dd>{% if admin.registered %}{{ admin.registered.at|when }} {{ admin.registered.country }} {{ admin.registered.lang }}{% else %}–{% endif %}</dd></div>
+  <div><dt>{{ t.admin_played }}</dt><dd>{{ admin.seconds|hours }}</dd></div>
+  <div><dt>{{ t.admin_bank }}</dt><dd>{{ admin.bank_silver|n }}</dd></div>
+  <div><dt>{{ t.admin_logins }}</dt><dd>{{ admin.logins }}</dd></div>
+  {% if admin.muted %}<div><dt>{{ t.admin_muted }}</dt><dd>{{ admin.muted|when }}</dd></div>{% endif %}
+</dl>
+{% if not admin.team %}
+<form class="orders" method="post">
+  {# Else Enter in a field would press the first order. #}
+  <button disabled hidden></button>
+  <input name="why" aria-label="{{ t.admin_why }}" placeholder="{{ t.admin_why }}" maxlength="300">
+  {% if admin.muted %}<button name="do" value="unmute">{{ t.admin_unmute }}</button>{% endif %}
+  <label>{{ t.admin_minutes }}<input type="number" name="minutes" min="1" max="{{ admin.longest_mute }}" value="{{ admin.usual_mute }}"></label>
+  <button name="do" value="mute">{{ t.admin_mute }}</button>
+  {% if admin.role == "banned" %}<button name="do" value="unban">{{ t.admin_unban }}</button>
+  {% else %}<button name="do" value="ban">{{ t.admin_ban }}</button>
+  {% if admin.role == "moderator" %}<button name="do" value="demote">{{ t.admin_demote }}</button>
+  {% else %}<button name="do" value="promote">{{ t.admin_promote }}</button>{% endif %}{% endif %}
+  <button name="do" value="log_out">{{ t.admin_log_out }}</button>
+  {% if admin.role != "banned" %}
+  <button name="do" value="/reset-password">{{ t.admin_mail_reset }}</button>
+  {% if not admin.confirmed %}<button name="do" value="/confirm-email">{{ t.admin_mail_confirm }}</button>{% endif %}
+  {% endif %}
+</form>
+{% endif %}
+{% endcall %}
+{% call box(t.admin_heroes, "rank") %}
+{% if admin.heroes %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.character }}</th><th>{{ t.class }}</th><th class="number">{{ t.level }}</th><th class="number">{{ t.admin_silver }}</th><th class="number">{{ t.floor }}</th><th class="number">PK</th><th>{{ t.admin_place }}</th><th>{{ t.admin_created }}</th></tr></thead>
+  <tbody>
+    {% for h in admin.heroes %}
+    <tr>
+      <td><a href="/admin/hero/{{ h.name }}"><img src="/portrait/{{ h.face }}.png" alt="">{{ h.name }}</a>{% if h.leaves %} <b>{{ t.admin_leaves }}</b>{% endif %}</td>
+      <td>{{ h.profession }}</td><td class="number">{{ h.level }}</td><td class="number">{{ h.silver|n }}</td>
+      <td class="number">{{ h.tower }}</td><td class="number">{{ h.pk_points }}</td>
+      <td>{{ h.map }} {{ h.x }} {{ h.y }}</td><td>{{ h.created|when }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% call box(t.admin_history, "scroll") %}
+{{ happened(admin.rows) }}
+<div class="pager"><a href="/admin/events?account={{ admin.id }}">{{ t.admin_events }} ›</a><a href="/admin/chat?account={{ admin.id }}">{{ t.admin_chat }} ›</a></div>
+{% endcall %}
+{% call box(t.admin_sessions, "quill") %}
+{% if admin.plays %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.character }}</th><th class="number">{{ t.admin_played }}</th><th class="number">{{ t.admin_active }}</th><th class="number">{{ t.level }}</th><th>{{ t.admin_client }}</th><th>IP</th></tr></thead>
+  <tbody>
+    {% for p in admin.plays %}
+    <tr><td>{{ p.began|when }}</td><td>{{ who(p.hero) }}</td><td class="number">{{ p.seconds|hours }}</td><td class="number">{{ p.active|hours }}</td>
+      <td class="number">{{ p.before }}{% if p.level != p.before %} › {{ p.level }}{% endif %}</td><td>{{ t.admin_browser if p.browser else t.admin_installed }}</td><td>{{ p.ip or "" }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% call box(t.admin_addresses, "key") %}
+{% if admin.addresses %}
+<div class="wide"><table class="log">
+  <thead><tr><th>IP</th><th>{{ t.admin_last }}</th><th>{{ t.admin_others }}</th></tr></thead>
+  <tbody>
+    {% for a in admin.addresses %}
+    <tr><td><a href="/admin/accounts?q={{ a.ip }}">{{ a.ip }}</a></td><td>{{ a.at|when }}</td>
+      <td>{% for id in a.others[:20] %}<a href="/admin/account/{{ id }}">#{{ id }}</a> {% endfor %}{% if a.others|length > 20 %}…{% endif %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% if admin.stored %}{% call box(t.admin_stored, "package") %}{{ goods(admin.stored) }}{% endcall %}{% endif %}
+{% endblock %}

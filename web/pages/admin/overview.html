@@ -1,0 +1,30 @@
+{% set title = t.admin %}
+
+{% block content %}
+{% call box(t.admin_overview, "rank") %}
+<dl class="facts">
+  <div><dt>{{ t.admin_now }}</dt><dd>{{ online if online is not none else "–" }}</dd></div>
+  <div><dt>{{ t.admin_peak }}</dt><dd>{{ admin.peak|n }}</dd></div>
+  <div><dt>{{ t.admin_played_today }}</dt><dd>{{ admin.played|n }}</dd></div>
+  <div><dt>{{ t.admin_hours_today }}</dt><dd>{{ admin.seconds|hours }}</dd></div>
+  <div><dt>{{ t.admin_new_today }}</dt><dd>{{ admin.registered|n }}</dd></div>
+  <div><dt>{{ t.admin_faults_today }}</dt><dd><a href="/admin/health?days=1">{{ admin.faults|n }}</a></dd></div>
+  <div><dt>{{ t.admin_accounts }}</dt><dd>{{ admin.accounts|n }}</dd></div>
+  <div><dt>{{ t.admin_heroes }}</dt><dd>{{ admin.heroes|n }}</dd></div>
+</dl>
+{{ ranges() }}
+{{ graphs(admin.graphs) }}
+{% endcall %}
+<div class="three">
+{% call box(t.admin_where, "scroll") %}
+<table>{% for m in admin.maps %}<tr><td>{{ m.name }}</td><td>{{ m.heroes }}</td></tr>{% else %}<tr><td>{{ t.admin_none }}</td></tr>{% endfor %}</table>
+{% endcall %}
+{% call box(t.class, "scroll") %}
+<table>{% for name, n in admin.classes %}<tr><td>{{ name }}</td><td>{{ n|n }}</td></tr>{% else %}<tr><td>{{ t.admin_none }}</td></tr>{% endfor %}</table>
+{% endcall %}
+{% call box(t.admin_countries, "scroll") %}
+<table>{% for name, n in admin.countries %}<tr><td>{{ name or "–" }}</td><td>{{ n|n }}</td></tr>{% else %}<tr><td>{{ t.admin_none }}</td></tr>{% endfor %}</table>
+{% endcall %}
+</div>
+{% call box(t.admin_warnings, "contact") %}{{ happened(admin.rows) }}{% endcall %}
+{% endblock %}

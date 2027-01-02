@@ -1,0 +1,41 @@
+{% set title = t.admin_accounts %}
+
+{% block content %}
+{% call box(t.admin_accounts, "account") %}
+<form class="filters" action="/admin/accounts">
+  <input type="search" name="q" aria-label="{{ t.admin_find }}" placeholder="{{ t.admin_find }}" value="{{ admin.search }}">
+  <select name="role" aria-label="{{ t.admin_role }}">
+    <option value="">{{ t.admin_role }}</option>
+    {% for key in ["muted", "banned", "moderator", "game_master"] %}<option value="{{ key }}"{% if admin.role == key %} selected{% endif %}>{{ t["admin_" ~ key] }}</option>{% endfor %}
+  </select>
+  <select name="by" aria-label="{{ t.admin_order }}">
+    <option value="">{{ t.admin_newest }}</option>
+    <option value="played"{% if admin.by == "played" %} selected{% endif %}>{{ t.admin_last }}</option>
+  </select>
+  <button>{{ t.search }}</button>
+</form>
+{% if admin.rows %}
+<div class="wide"><table class="log">
+  <thead><tr><th>#</th><th>{{ t.email }}</th><th>{{ t.admin_heroes }}</th><th>{{ t.admin_role }}</th><th>{{ t.admin_last }}</th></tr></thead>
+  <tbody>
+    {% for a in admin.rows %}
+    <tr>
+      <td><a href="/admin/account/{{ a.id }}">{{ a.id }}</a></td>
+      <td><a href="/admin/account/{{ a.id }}">{{ a.email }}</a></td>
+      <td>{% for name in a.heroes %}{{ who(name) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td>{% if a.role != "player" %}{{ t["admin_" ~ a.role] }}{% endif %}{% if a.muted %} {{ t.admin_muted }}{% endif %}</td>
+      <td>{% if a.played %}{{ a.played|when }}{% else %}–{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% if admin.pages > 1 %}
+<div class="pager">
+  {% if admin.newer %}<a href="{{ path }}?{{ admin.newer }}">‹ {{ t.previous }}</a>{% endif %}
+  <span>{{ admin.page }} / {{ admin.pages }}</span>
+  {% if admin.older %}<a href="{{ path }}?{{ admin.older }}">{{ t.next }} ›</a>{% endif %}
+</div>
+{% endif %}
+{% endcall %}
+{% endblock %}

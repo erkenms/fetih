@@ -253,7 +253,7 @@ impl Db {
     /// Until when an account may say nothing, in Unix milliseconds.
     pub fn muted_until(&self, account: i64) -> Result<f64> {
         let sql = "SELECT muted_until FROM account WHERE id = ?";
-        let until: i64 = self.0.query_row(sql, [account], |r| r.get(0))?;
+        let until: i64 = (self.0.prepare_cached(sql)?).query_row([account], |r| r.get(0))?;
         Ok(until as f64)
     }
 

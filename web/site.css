@@ -201,6 +201,8 @@ label.remember {
   text-overflow: ellipsis;
 }
 
+.email ~ a { display: block; }
+
 .login-actions {
   display: flex;
   flex-wrap: wrap;
@@ -571,3 +573,53 @@ html:has(> .play) { background: #000; }
 .play > .waits { pointer-events: none; text-shadow: 0 1px 3px #000; }
 .play .waits > img, .play .waits .loading > :not(label) { display: none; }
 .play .waits .loading:not([hidden]) { display: block; text-align: center; }
+
+/* The game masters' panel. */
+.admin { max-width: 1180px; }
+.admin :is(header) { aspect-ratio: auto; height: 92px; background-size: cover; background-position: center 30%; }
+.pages { margin: 0; padding: 0; list-style: none; }
+.pages a { display: block; padding: 4px 6px; border-bottom: 1px solid #866d4944; }
+.pages a[aria-current] { background: #dfbd5f66; }
+.wide { overflow-x: auto; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px 12px; margin: 4px 0 12px; }
+.facts dt { color: #6f5c40; font-size: 10px; }
+.facts dd { margin: 0; font: bold 15px Georgia, serif; }
+.graphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px 16px; margin-bottom: 12px; }
+.graph { margin: 0; min-width: 0; }
+.graph figcaption { display: flex; justify-content: space-between; gap: 8px; }
+.graph output { font-variant-numeric: tabular-nums; white-space: pre; }
+.graph svg { display: block; width: 100%; height: auto; }
+.graph line { stroke: #866d4955; }
+.graph .zero { stroke: var(--earth); }
+.graph .here { stroke: var(--leather); }
+.graph text { fill: #6f5c40; font-size: 10px; }
+.graph path { fill: var(--crimson); }
+.graph .line { fill: none; stroke: var(--crimson); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); align-items: start; }
+.log :is(th, td) { text-align: left; vertical-align: top; }
+.log :is(th, td):first-child { white-space: nowrap; }
+.log .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.log .number + :not(.number) { padding-left: 12px; }
+.log td { border-bottom: 1px solid #866d4933; }
+.log td span { margin-right: 6px; }
+.log td i { color: #6f5c40; }
+.log .error td { background: #89221822; }
+.log .warn td { background: #dfbd5f44; }
+.log img { width: 20px; height: 20px; margin: -4px 5px -4px 0; vertical-align: middle; object-fit: contain; }
+.log .said { overflow-wrap: anywhere; }
+.log .id { font-weight: normal; }
+.log th a[aria-current] { text-decoration: underline; }
+.log pre { max-width: 420px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 10px; margin: 0; padding: 0; list-style: none; }
+.goods img { width: 32px; height: 32px; margin-right: 6px; vertical-align: middle; object-fit: contain; }
+.orders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.orders > input { flex: 1 1 100%; }
+.orders label { display: flex; align-items: center; gap: 4px; margin: 0; }
+.orders label input { width: 70px; margin: 0; }
+@media (width < 1008px) {
+  .admin .filters { flex-wrap: wrap; }
+  .admin .filters input { flex-basis: 40%; }
+  .admin main { grid-row: auto; }
+  .pages { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .log { min-width: 620px; }
+}

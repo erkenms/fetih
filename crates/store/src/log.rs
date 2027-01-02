@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS event (
 CREATE INDEX IF NOT EXISTS event_at ON event(at);
 CREATE INDEX IF NOT EXISTS event_kind ON event(kind, at);
 CREATE INDEX IF NOT EXISTS event_hero ON event(hero, at);
+CREATE INDEX IF NOT EXISTS event_other ON event(other, at) WHERE other IS NOT NULL;
 CREATE INDEX IF NOT EXISTS event_account ON event(account, at);
 CREATE INDEX IF NOT EXISTS event_ip ON event(ip, at) WHERE ip IS NOT NULL;
 CREATE INDEX IF NOT EXISTS event_forget ON event(at) WHERE ip IS NOT NULL;

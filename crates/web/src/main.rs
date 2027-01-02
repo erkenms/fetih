@@ -1,3 +1,4 @@
+mod admin;
 mod characters;
 mod files;
 mod guide;
@@ -733,6 +734,7 @@ impl Site {
                 | "profile.js"
                 | "figures.js"
                 | "items.js"
+                | "admin.js"
                 | "sheet-worker.js"
                 | "game-files.js"
                 | "play.js"
@@ -807,6 +809,37 @@ impl Site {
             }
             store::end_session(c, token)?;
             return Ok(redirect("/").with_header(cookie(req, "session", "", Some(0))));
+        }
+        if let Some(target) = path.strip_prefix("/admin/account/") {
+            let Some((by, _, Role::GameMaster)) = account else {
+                return Ok(text(404, ""));
+            };
+            let target = target.parse().unwrap_or(0);
+            let what = get("do");
+            let told = if matches!(what, "/reset-password" | "/confirm-email") {
+                let sql = "SELECT email FROM account WHERE id = ?";
+                let email: Option<String> = c.query_row(sql, [target], |r| r.get(0)).optional()?;
+                let sent = match email {
+                    Some(email) => self.send_link(c, ip, preference(req), &email, what)?,
+                    None => false,
+                };
+                log::flush();
+                if sent {
+                    Ok("admin_done")
+                } else {
+                    Err("admin_refused")
+                }
+            } else {
+                admin::act(c, by, ip, target, what, get("minutes"), get("why"))?
+            };
+            let shown = match told {
+                Ok(notice) => Shown {
+                    notice,
+                    ..Shown::default()
+                },
+                Err(why) => Shown::error(why, ""),
+            };
+            return self.render(c, path, preference(req), account, shown);
         }
         let banned = |id| {
             did("login_refused", id).with("why", "banned").send();
@@ -1096,6 +1129,8 @@ impl Site {
         let character = path.strip_prefix("/character/");
         let mut hero = None;
         let mut guide = None;
+        let mut admin = None;
+        let master = matches!(&account, Some((_, _, role)) if role.commands());
         let unconfirmed = match &account {
             Some((id, ..)) => !store::confirmed(c, *id)?,
             None => false,
@@ -1115,6 +1150,16 @@ impl Site {
                 return Ok(redirect("/forgot-password"));
             }
             "/game-login" if game.is_none() => return Ok(redirect("/")),
+            _ if path == "/admin" || path.starts_with("/admin/") => match master {
+                true => match admin::page(c, &self.db, data::of(lang), path, query)? {
+                    Some((view, shown)) => {
+                        admin = Some(shown);
+                        &format!("admin/{view}")
+                    }
+                    None => "",
+                },
+                false => "",
+            },
             _ if let Some(name) = character => {
                 hero = characters::profile(c, data::of(lang), name)?;
                 if hero.is_some() { "character" } else { "" }
@@ -1151,7 +1196,14 @@ impl Site {
             "index.html",
             std::fs::read_to_string(self.root.join("index.html"))?,
         )?;
-        env.add_template_owned("page.html", std::fs::read_to_string(file)?)?;
+        let mut template = std::fs::read_to_string(file)?;
+        if admin.is_some() {
+            // What the panel's pages share, before each.
+            let shared = self.root.join("pages/admin/admin.html");
+            template.insert_str(0, &std::fs::read_to_string(shared)?);
+            admin::filters(&mut env);
+        }
+        env.add_template_owned("page.html", template)?;
         let online = c
             .query_row(
                 "SELECT online FROM game_status
@@ -1184,7 +1236,7 @@ impl Site {
             });
         let game = game.map(|(port, shown)| format!("port={port}&game={shown}"));
         let html = env.get_template("page.html")?.render(context! {
-            path, status, board, hero, heroes, online, guide,
+            path, status, board, hero, heroes, online, guide, admin, master,
             guide_parts => self.guide[lang as usize].parts,
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],

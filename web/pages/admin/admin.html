@@ -1,0 +1,79 @@
+{% extends "index.html" %}
+{% macro graph(g) -%}
+<figure class="graph">
+  <figcaption><b>{{ t["admin_g_" ~ g.name] or g.name }}</b><output></output></figcaption>
+  <svg viewBox="0 0 480 150" role="img" aria-label="{{ t["admin_g_" ~ g.name] or g.name }}" data-said="{{ g.said }}" data-left="{{ g.left }}" data-right="{{ g.right }}">
+    {% for l in g.lines %}
+    <line x1="{{ g.left }}" x2="{{ g.right }}" y1="{{ l.y }}" y2="{{ l.y }}"{% if l.zero %} class="zero"{% endif %}/>
+    <text x="{{ g.left - 5 }}" y="{{ l.y + 3 }}" text-anchor="end">{{ l.label }}</text>
+    {% endfor %}
+    {% for n in g.names %}<text x="{{ n.x }}" y="144" text-anchor="middle">{{ n.label }}</text>{% endfor %}
+    {% if g.empty %}<text x="262" y="72" text-anchor="middle">{{ t.admin_none }}</text>{% endif %}
+    <path d="{{ g.path }}"{% if not g.bars %} class="line"{% endif %}/>
+    <line class="here" y1="{{ g.top }}" y2="{{ g.bottom }}" visibility="hidden"/>
+  </svg>
+</figure>
+{%- endmacro %}
+{% macro graphs(all) -%}
+<div class="graphs">{% for g in all %}{{ graph(g) }}{% endfor %}</div>
+{%- endmacro %}
+{% macro ranges() -%}
+<div class="boards">
+  {% for r in admin.ranges %}<a href="{{ path }}?{{ r.link }}"{% if r.open %} aria-current="page"{% endif %}>{{ t.admin_day if r.days == 1 else t.admin_days|replace("%s", r.days) }}</a>{% endfor %}
+</div>
+{%- endmacro %}
+{% macro who(name) %}{% if name %}<a href="/admin/hero/{{ name }}">{{ name }}</a>{% endif %}{% endmacro %}
+{% macro older() -%}
+{% if admin.older %}<div class="pager"><a href="{{ path }}?{{ admin.older }}">{{ t.admin_older }} ›</a></div>{% endif %}
+{%- endmacro %}
+{% macro goods(items) -%}
+<ul class="goods">{% for i in items %}<li><img src="/item/{{ i.id }}.png" alt="" loading="lazy">{{ i.name }}{% if i.amount > 1 %} ×{{ i.amount|n }}{% endif %}</li>{% endfor %}</ul>
+{%- endmacro %}
+{% macro happened(rows) -%}
+{% if rows %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_event }}</th><th>{{ t.character }}</th><th>{{ t.admin_detail }}</th><th>{{ t.admin_place }}</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr class="{{ r.level }}">
+      <td>{{ r.at|when }}</td>
+      <td><a href="/admin/events?kind={{ r.kind }}">{{ r.kind }}</a>{% if r.level != "info" %} <b>{{ r.level }}</b>{% endif %}</td>
+      <td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}{% if r.account %} <a class="id" href="/admin/account/{{ r.account }}">#{{ r.account }}</a>{% endif %}</td>
+      <td>{% for key, value in r.detail %}{% if value|length > 160 %}<details><summary>{{ key }} {{ value[:120] }}…</summary><pre>{{ value }}</pre></details>{% else %}<span><i>{{ key }}</i> {% if key == "target" %}<a href="/admin/account/{{ value }}">#{{ value }}</a>{% else %}{{ value }}{% endif %}</span> {% endif %}{% endfor %}</td>
+      <td>{% if r.map %}{{ r.map }} {{ r.x }} {{ r.y }}{% endif %}{% if r.ip %} <a href="/admin/accounts?q={{ r.ip }}">{{ r.ip }}</a>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{%- endmacro %}
+{% macro changed(rows) -%}
+{% if rows %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.character }}</th><th>{{ t.admin_cause }}</th><th>{{ t.admin_what }}</th><th class="number">{{ t.admin_amount }}</th><th class="number">{{ t.admin_balance }}</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <td>{{ r.at|when }}</td>
+      <td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td>
+      <td><a href="/admin/ledger?cause={{ r.cause }}">{{ r.cause }}</a></td>
+      <td>{% if r.item %}<img src="/item/{{ r.item.id }}.png" alt="" loading="lazy">{{ r.item.name }}{% else %}{{ r.what }}{% endif %}</td>
+      <td class="number">{% if r.amount > 0 %}+{% endif %}{{ r.amount|n }}</td>
+      <td class="number">{% if r.balance is not none %}{{ r.balance|n }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{%- endmacro %}
+
+{% block aside %}
+{% call box(t.admin, "key") %}
+<ul class="pages">
+  {% for key in ["overview", "accounts", "chat", "events", "ledger", "economy", "play", "health"] %}
+  <li><a href="/admin{% if key != "overview" %}/{{ key }}{% endif %}"{% if admin.view == key or (key == "accounts" and admin.view in ["account", "hero"]) %} aria-current="page"{% endif %}>{{ t["admin_" ~ key] }}</a></li>
+  {% endfor %}
+</ul>
+{% endcall %}
+<script src="/admin.js?{{ style }}" defer></script>
+{% endblock %}

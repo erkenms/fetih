@@ -1118,6 +1118,7 @@ impl World {
                         log::error("save_failed", e).with("what", "status").send();
                     }
                     self.tick_roles();
+                    self.tick_mutes();
                 }
                 if now >= next_save {
                     next_save = now + SAVE_MS;
@@ -1159,6 +1160,33 @@ impl World {
             anyhow::ensure!(self.save_all(), "final save failed");
         }
         self.db.clear_status()
+    }
+
+    /// Mutes given and ended on the website.
+    fn tick_mutes(&mut self) {
+        let now = self.now();
+        for id in self.heroes_where(|_| true) {
+            let until = match self.db.muted_until(self.players[&id].account) {
+                Ok(until) => until,
+                Err(e) => {
+                    log::error("load_failed", format!("{e:#}"))
+                        .with("what", "mute")
+                        .send();
+                    return;
+                }
+            };
+            let p = self.player(id);
+            // The database keeps whole milliseconds.
+            if until == p.muted_until.trunc() {
+                continue;
+            }
+            p.muted_until = until;
+            let minutes = ((until - now) / 60_000.0).ceil() as u32;
+            p.tell(Down::Notice(match minutes {
+                0 => Line::new("unmuted"),
+                _ => Line::new("muted").with(Arg::Number(minutes)),
+            }));
+        }
     }
 
     /// What an account may do can change while its heroes play: the banned go at once.

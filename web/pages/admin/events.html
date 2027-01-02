@@ -1,0 +1,23 @@
+{% set title = t.admin_events %}
+
+{% block content %}
+{% call box(t.admin_events, "scroll") %}
+<form class="filters" action="/admin/events">
+  <select name="kind" aria-label="{{ t.admin_event }}">
+    <option value="">{{ t.admin_event }}</option>
+    {% for key in admin.kinds %}<option{% if admin.kind == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+  </select>
+  <select name="level" aria-label="{{ t.admin_level }}">
+    <option value="">{{ t.admin_level }}</option>
+    {% for key in ["info", "warn", "error"] %}<option{% if admin.level == key %} selected{% endif %}>{{ key }}</option>{% endfor %}
+  </select>
+  <input type="search" name="hero" aria-label="{{ t.character }}" placeholder="{{ t.character }}" value="{{ admin.hero }}">
+  <input type="search" name="account" aria-label="{{ t.admin_account }}" placeholder="{{ t.admin_account }} #" value="{{ admin.account }}">
+  <input type="search" name="ip" aria-label="IP" placeholder="IP" value="{{ admin.ip }}">
+  <input type="search" name="text" aria-label="{{ t.admin_detail }}" placeholder="{{ t.admin_detail }}" value="{{ admin.text }}">
+  <button>{{ t.search }}</button>
+</form>
+{{ happened(admin.rows) }}
+{{ older() }}
+{% endcall %}
+{% endblock %}

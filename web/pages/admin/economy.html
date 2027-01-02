@@ -1,0 +1,31 @@
+{% set title = t.admin_economy %}
+
+{% block content %}
+{% call box(t.admin_economy, "package") %}
+<dl class="facts"><div><dt>{{ t.admin_all_silver }}</dt><dd>{{ admin.total|n }}</dd></div></dl>
+{{ ranges() }}
+{{ graphs(admin.graphs) }}
+{% if admin.causes %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_cause }}</th><th class="number">{{ t.guide_times }}</th><th class="number">{{ t.admin_gained }}</th><th class="number">{{ t.admin_spent }}</th><th class="number">{{ t.admin_net }}</th></tr></thead>
+  <tbody>
+    {% for r in admin.causes %}
+    <tr><td><a href="/admin/ledger?cause={{ r.cause }}">{{ r.cause }}</a></td><td class="number">{{ r.times|n }}</td><td class="number">{{ r.gained|n }}</td><td class="number">{{ r.lost|n }}</td><td class="number">{% if r.net > 0 %}+{% endif %}{{ r.net|n }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endcall %}
+{% call box(t.admin_richest, "rank") %}
+{% if admin.richest %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_account }}</th><th class="number">{{ t.admin_silver }}</th><th class="number">{{ t.admin_bank }}</th><th class="number">{{ t.admin_sum }}</th></tr></thead>
+  <tbody>
+    {% for r in admin.richest %}
+    <tr><td><a href="/admin/account/{{ r.id }}">#{{ r.id }} {{ r.email }}</a></td><td class="number">{{ r.carried|n }}</td><td class="number">{{ r.bank|n }}</td><td class="number">{{ r.all|n }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
+{% endcall %}
+{% endblock %}

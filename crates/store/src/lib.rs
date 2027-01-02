@@ -369,6 +369,11 @@ pub fn fold(name: &str) -> String {
     name.replace(['İ', 'I', 'ı'], "i").to_lowercase()
 }
 
+/// What the heroes of an account share in the warehouse, as `account.bank` keeps it.
+pub fn bank(bytes: &[u8]) -> Result<net::Bank> {
+    Ok(postcard::from_bytes(bytes)?)
+}
+
 pub fn item_id(id: u32) -> u32 {
     // Normal gear once came in three numbers, ending in 3, 4 and 5.
     let normal = id / 10 * 10 + 3;

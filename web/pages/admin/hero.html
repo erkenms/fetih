@@ -1,0 +1,47 @@
+{% set title = admin.hero.name %}
+
+{% block content %}
+{% set h = admin.hero %}
+{% call box(h.name, "rank") %}
+<div class="identity"><img class="face" src="/portrait/{{ h.face }}.png" alt=""><div><strong>{{ h.name }}</strong>{{ h.profession }}</div>
+  <a href="/admin/account/{{ h.account }}">{{ t.admin_account }} #{{ h.account }}</a><a href="/character/{{ h.name }}">{{ t.equipment }}</a></div>
+<dl class="facts">
+  <div><dt>{{ t.level }}</dt><dd>{{ h.level }}</dd></div>
+  <div><dt>{{ t.admin_exp }}</dt><dd>{{ h.exp|n }}</dd></div>
+  <div><dt>{{ t.admin_silver }}</dt><dd>{{ h.silver|n }}</dd></div>
+  <div><dt>{{ t.admin_donated }}</dt><dd>{{ h.donated|n }}</dd></div>
+  <div><dt>HP / MP</dt><dd>{{ h.hp|n }} / {{ h.mp|n }}</dd></div>
+  <div><dt>{{ t.floor }}</dt><dd>{{ h.tower }}</dd></div>
+  <div><dt>PK</dt><dd>{{ h.pk_points }}</dd></div>
+  <div><dt>{{ t.admin_spouse }}</dt><dd>{{ who(h.spouse) or "–" }}</dd></div>
+  <div><dt>{{ t.admin_place }}</dt><dd>{{ h.map }} {{ h.x }} {{ h.y }}</dd></div>
+  <div><dt>{{ t.admin_created }}</dt><dd>{{ h.created|when }}</dd></div>
+  {% if h.leaves %}<div><dt>{{ t.admin_leaves }}</dt><dd>{{ t.admin_yes }}</dd></div>{% endif %}
+</dl>
+{{ ranges() }}
+{{ graphs(admin.graphs) }}
+{% if admin.doings %}
+<div class="wide"><table class="log">
+  <thead><tr><th>{{ t.admin_time }}</th><th class="number">{{ t.admin_played }}</th><th class="number">{{ t.level }}</th><th class="number">{{ t.admin_kills }}</th><th class="number">{{ t.admin_exp }}</th><th class="number">{{ t.admin_casts }}</th><th class="number">{{ t.admin_gap }}</th><th class="number">{{ t.admin_refused_orders }}</th></tr></thead>
+  <tbody>
+    {% for d in admin.doings %}
+    <tr><td>{{ d.day }}</td><td class="number">{{ d.seconds|hours }}</td><td class="number">{{ d.level }}</td><td class="number">{{ d.kills|n }}</td><td class="number">{{ d.exp|n }}</td><td class="number">{{ d.casts|n }}</td><td class="number">{% if d.gap is not none %}{{ d.gap|n }} ± {{ d.dev|n }}{% endif %}</td><td class="number">{{ d.refused|n }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endcall %}
+{% call box(t.admin_worn, "package") %}{{ goods(admin.worn) }}{% endcall %}
+{% call box(t.admin_bag, "package") %}{{ goods(admin.bag) }}{% endcall %}
+{% call box(t.admin_learned, "scroll") %}
+{% for list in [h.skills, h.tree, h.subclasses] %}{% if list %}<p>{{ list }}</p>{% endif %}{% endfor %}
+{% endcall %}
+{% call box(t.admin_ledger, "quill") %}
+{{ changed(admin.entries) }}
+<div class="pager"><a href="/admin/ledger?hero={{ h.name }}">{{ t.admin_ledger }} ›</a></div>
+{% endcall %}
+{% call box(t.admin_history, "scroll") %}
+{{ happened(admin.rows) }}
+<div class="pager"><a href="/admin/events?hero={{ h.name }}">{{ t.admin_events }} ›</a><a href="/admin/chat?hero={{ h.name }}">{{ t.admin_chat }} ›</a></div>
+{% endcall %}
+{% endblock %}
