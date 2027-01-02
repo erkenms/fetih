@@ -646,6 +646,12 @@ scroll_phoenix_castle = "PC"
 scroll_bird_island = "BI"
 shop_hp = "HP"
 shop_mp = "MP"
+mall_title = "Garment Shop"
+mall_garments = "Garments"
+mall_bows = "Bows"
+mall_shields = "Shields"
+mall_try = "Try On"
+mall_buy = "Buy"
 shop_other = "Others"
 
 # The warehouse.

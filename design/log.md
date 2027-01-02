@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: A shop for looks
+
+The GarmentMerchant in the market sells every garment and weapon look for 1,000,000 silver each, the arena's 13 too. You choose one, try it on and buy it. The original has 461, but 290 of them look exactly like another: each look is there once.
+
+From the owner. The window is the original's Garment Shop. Later the looks are sold for real money only.
+
 ## 2027-01-02: Country flags
 
 A hero can show the flag of its country beside its name, as in the original. You choose it in the Status window. A hero that has chosen none shows none: the original gave it a flag with the word "Conquer".

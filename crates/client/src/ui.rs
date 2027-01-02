@@ -37,6 +37,7 @@ mod face;
 mod flag;
 mod friends;
 pub mod gifts;
+mod mall;
 mod nobility;
 pub mod path;
 mod pistol;
@@ -1627,6 +1628,10 @@ struct ShopUi {
     page: usize,
     wheel: f32,
     selling: bool,
+    /// Whether every look is sold here, with the item chosen and the one tried on.
+    mall: bool,
+    chosen: Option<u32>,
+    trying: Option<u32>,
 }
 
 impl ShopUi {
@@ -1639,9 +1644,11 @@ impl ShopUi {
     }
 
     fn new(npc: u32, items: Vec<u32>, profession: Profession) -> Self {
+        let mall = mall::sells_looks(&items);
+        let category = if mall { mall::category } else { shop_category };
         let mut tabs = Vec::new();
         for &id in &items {
-            let category = shop_category(id);
+            let category = category(id);
             if !tabs.contains(&category) {
                 tabs.push(category);
             }
@@ -1666,6 +1673,9 @@ impl ShopUi {
             page: 0,
             wheel: 0.0,
             selling: false,
+            mall,
+            chosen: None,
+            trying: None,
         };
         shop.filter(tab);
         shop
@@ -1675,10 +1685,15 @@ impl ShopUi {
         self.tab = tab;
         self.page = 0;
         self.wheel = 0.0;
+        self.chosen = None;
+        let category = match self.mall {
+            true => mall::category,
+            false => shop_category,
+        };
         self.pages = vec![Vec::new()];
         let mut used = [false; SHOP_COLS * SHOP_ROWS];
         for (idx, &id) in self.items.iter().enumerate() {
-            if shop_category(id) != tab {
+            if category(id) != tab {
                 continue;
             }
             let cell = (0..used.len())
@@ -5581,6 +5596,7 @@ impl Ui {
             name,
             ..ShopUi::new(npc, items, profession)
         };
+        let mall = shop.mall;
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
         let right = GRID_AT.x + SHOP_COLS as f32 * GRID;
         for (key, x, y) in [
@@ -5595,6 +5611,9 @@ impl Ui {
         }
         if let Some(shop) = self.controls.get_mut("0-152") {
             shop.size = Vec2::new(2.0 * GRID_AT.x + SHOP_COLS as f32 * GRID, bottom + BAG_FOOT);
+            if mall {
+                shop.size = mall::size();
+            }
         }
         self.shop = Some(shop);
         self.bag = true;
@@ -5673,6 +5692,9 @@ impl Ui {
 
     fn shop_window(&mut self, pen: &mut Pen) {
         let Some(shop) = &self.shop else { return };
+        if shop.mall {
+            return self.mall_window(pen);
+        }
         let Some(at) = self.at("0-152") else { return };
         let size = self.size("0-152");
         let name = shop.name.clone();
@@ -5757,15 +5779,28 @@ impl Ui {
         self.shop_item(self.hit(self.mouse)?)
     }
 
+    /// What the open shop takes in honor for `item`; none where all looks are sold for silver.
+    fn honor_price(&self, item: &Item) -> u32 {
+        match self.shop.as_ref().is_some_and(|s| s.mall) {
+            true => 0,
+            false => item.honor,
+        }
+    }
+
     fn affords(&self, item: u32) -> bool {
-        (data::get().item(item))
-            .is_some_and(|i| self.honor >= i.honor && (i.honor > 0 || self.silver >= i.price))
+        (data::get().item(item)).is_some_and(|i| match self.honor_price(i) {
+            0 => self.silver >= i.price,
+            honor => self.honor >= honor,
+        })
     }
 
     /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
     pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
         let asked = self.buying.map(|(item, _)| item);
-        let id = asked.or_else(|| self.hovered_goods())?;
+        let id = asked.or_else(|| match &self.shop {
+            Some(shop) if shop.mall => shop.trying,
+            _ => self.hovered_goods(),
+        })?;
         (is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
     }
 
@@ -6116,7 +6151,9 @@ impl Ui {
         } else if let Some((_, stack)) = &self.dyeing {
             Some((stack_name(*stack), "ask_dye"))
         } else if let Some((item, _)) = self.buying {
-            let honor = data::get().item(item).is_some_and(|i| i.honor > 0);
+            let honor = data::get()
+                .item(item)
+                .is_some_and(|i| self.honor_price(i) > 0);
             let ask = if honor { "ask_buy_honor" } else { "ask_buy" };
             Some((stack_name(Stack::new(item, 1)), ask))
         } else if let Some((_, name)) = self.marry_requests.first() {
@@ -6139,7 +6176,10 @@ impl Ui {
         if let Some((name, key)) = asked {
             let cost = self.buying.and_then(|(item, _)| data::get().item(item));
             let of = cost.map_or(String::new(), |item| {
-                data::number(item.honor.max(item.price))
+                data::number(match self.honor_price(item) {
+                    0 => item.price,
+                    honor => honor,
+                })
             });
             self.ask(pen, &name, &data::text(key).replace("%s", &of));
         }
@@ -7896,7 +7936,7 @@ impl Ui {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
             let stack = Stack {
-                bound: item.honor > 0,
+                bound: self.honor_price(item) > 0,
                 ..Stack::new(item.id, item.stack)
             };
             let honor = || {
@@ -7908,7 +7948,7 @@ impl Ui {
                 let line = data::text("tip_honor").replacen("%s", &data::number(self.honor), 1);
                 (line.replacen("%s", &data::number(item.honor), 1), color)
             };
-            let cost = match item.honor {
+            let cost = match self.honor_price(item) {
                 0 => (item.price > 0).then(|| price(item.price)),
                 _ => Some(honor()),
             };
@@ -8547,6 +8587,12 @@ impl Ui {
         // What is bought next must not be sold by the click that takes it.
         shop.selling = false;
         let (npc, item) = (shop.npc, shop.items.get(idx).copied());
+        if shop.mall {
+            if let Some(item) = item {
+                self.mall_choose(item);
+            }
+            return true;
+        }
         match item {
             // Days of silver or weeks of honor: not by a slip of the hand.
             Some(item) if is_look(item) && self.affords(item) => self.buying = Some((item, npc)),
@@ -8706,7 +8752,7 @@ impl Ui {
         if let Some(goal) = self.subclass_join(key) {
             return Hit::Travel(goal);
         }
-        if self.try_buy_shop(key) || self.subclass_click(key) {
+        if self.try_buy_shop(key) || self.mall_click(key) || self.subclass_click(key) {
             return Hit::Click;
         }
         if self.dead

@@ -62,9 +62,11 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 | <!-- icon card_flowers -->Florist | Flowers, presents | Up to 299,700 |
 | <!-- icon icon_skill7001 -->Stable, trainer | Steeds | 5,000 |
 | <!-- icon tab_tree_on -->WisdomSage, in the market | All skill points back | A Dragon Ball |
+| <!-- icon kind/garment -->GarmentMerchant, in the market | Every garment and weapon look, 171 | 1,000,000 each |
 
-- You cannot buy garments and weapon looks with silver. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
-- Put the mouse on a look or a dye to see your own hero with it.
+- Silver buys looks only for now. Later, they will be the only thing that we sell for real money. We will never sell power, speed or luck.
+- The GarmentMerchant has the arena's 13 looks too. There they cost honor.
+- Choose a look and press Try On to see your own hero with it. If you do not hold the right kind of weapon, you see the look on a plain one. For a dye, put the mouse on it.
 
 ## Want
 
@@ -74,5 +76,5 @@ Fireworks take silver out of the game. They must be cheap enough to buy often an
 
 ## Weak
 
-- You see a weapon look only on the same kind of weapon.
+- When you wear a weapon look, you see it only on the same kind of weapon.
 - No shop has something new every day.

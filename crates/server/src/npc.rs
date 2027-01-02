@@ -251,7 +251,7 @@ pub fn from_data() -> Vec<Npc> {
             face: npc.face,
             job: npc.job.as_ref(),
             shop: match &npc.job {
-                Some(Job::Sells(items)) => items.clone(),
+                Some(Job::Sells(items) | Job::Looks(items)) => items.clone(),
                 _ => Vec::new(),
             },
             handler: handler(npc),
@@ -276,7 +276,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         });
     };
     Arc::new(move |hero, option, _| match job {
-        Job::Sells(_) => Reply::OpenShop,
+        Job::Sells(_) | Job::Looks(_) => Reply::OpenShop,
         Job::Bank => Reply::OpenBank,
         Job::Booth(_) => Reply::OpenBooth,
         Job::Beautician => Reply::OpenFace,

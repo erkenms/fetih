@@ -647,6 +647,12 @@ scroll_phoenix_castle = "PC"
 scroll_bird_island = "BI"
 shop_hp = "HP"
 shop_mp = "MP"
+mall_title = "Giysi Dükkânı"
+mall_garments = "Giysiler"
+mall_bows = "Yaylar"
+mall_shields = "Kalkanlar"
+mall_try = "Dene"
+mall_buy = "Al"
 shop_other = "Diğerleri"
 
 # The warehouse.

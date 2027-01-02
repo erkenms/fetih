@@ -122,7 +122,7 @@ fn groups(map: MapId) -> Vec<Group> {
         let spot = Spot::Npc(&npc.key);
         let leads = data.subclasses.iter().find(|s| s.master == npc.key);
         match (&npc.job, leads) {
-            (Some(Job::Sells(_)), _) => shops.push(row(&npc.name, spot)),
+            (Some(Job::Sells(_) | Job::Looks(_)), _) => shops.push(row(&npc.name, spot)),
             (Some(Job::Booth(_)), _) => {}
             (Some(Job::Promotes(class)), _) => masters.push(row(data.class_name(class), spot)),
             (_, Some(subclass)) => masters.push(row(&subclass.name, spot)),

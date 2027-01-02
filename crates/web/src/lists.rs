@@ -434,9 +434,15 @@ impl<'a> Lists<'a> {
 
     fn price(&self, item: &Item) -> String {
         match (item.price, item.honor) {
-            (_, honor @ 1..) => format!("{} {}", data::number(honor), self.word("guide_honor")),
-            (0, _) => String::new(),
-            (price, _) => data::number(price),
+            (0, 0) => String::new(),
+            (price, 0) => data::number(price),
+            (price, honor) => {
+                let honor = format!("{} {}", data::number(honor), self.word("guide_honor"));
+                match price {
+                    0 => honor,
+                    _ => format!("{} · {honor}", data::number(price)),
+                }
+            }
         }
     }
 
@@ -868,7 +874,7 @@ impl<'a> Lists<'a> {
             let rows: Vec<_> = (self.data.npcs.iter())
                 .filter(|n| n.place.map == id && !matches!(n.job, Some(Job::Booth(_))))
                 .map(|n| {
-                    let sells = matches!(n.job, Some(Job::Sells(_)));
+                    let sells = matches!(n.job, Some(Job::Sells(_) | Job::Looks(_)));
                     let shop = format!("/guide/shops-{}#{}", address(&map.key), n.key);
                     let [x, y] = n.place.at;
                     let does = n.job.as_ref().map_or(String::new(), |job| self.job(job));
@@ -900,7 +906,7 @@ impl<'a> Lists<'a> {
             Job::Breeds => "guide_breeds",
             Job::Marriage { divorce: false } => "guide_marries",
             Job::Marriage { divorce: true } => "guide_divorces",
-            Job::Sells(goods) => {
+            Job::Sells(goods) | Job::Looks(goods) => {
                 let many = data::number(goods.len());
                 return self.word("guide_sells").replace("%s", &many);
             }
@@ -946,7 +952,7 @@ fn creatures(cards: Vec<Value>, pairs: bool) -> Value {
 /// What an NPC sells, for silver or honor.
 fn goods(job: Option<&Job>) -> &[u32] {
     match job {
-        Some(Job::Sells(goods)) => goods,
+        Some(Job::Sells(goods) | Job::Looks(goods)) => goods,
         Some(Job::Teleports(way)) => &way.honors,
         _ => &[],
     }

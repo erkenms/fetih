@@ -10,6 +10,7 @@
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
+# - `looks`, sells every garment and weapon look that has a price;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `horses`, gives a riding crop for the horses that broke out;
 # - `jars`, gives jars to fill with the souls of monsters;
@@ -531,6 +532,13 @@ map = "market"
 at = [190, 180]
 dir = 0
 sells = "florist"
+
+[garment_merchant]
+look = 1474
+map = "market"
+at = [205, 180]
+dir = 0
+looks = true
 
 [wisdom_sage]
 look = 1257

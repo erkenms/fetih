@@ -29,6 +29,20 @@ pub fn dressed(accessory: Option<u32>, weapon: u32) -> u32 {
     accessory.filter(|&a| fits(a)).unwrap_or(weapon)
 }
 
+/// Where and on which plain weapon `accessory` shows, if `inv` holds none of its kind.
+pub fn weapon_under(accessory: u32, inv: &Inventory) -> Option<(Gear, u32)> {
+    let (hand, weapon) = match accessory / 1000 {
+        350 => (Gear::Right, "wood_glaive"),
+        360 => (Gear::Right, "steel_blade"),
+        370 => (Gear::Right, "bamboo_bow"),
+        380 => (Gear::Left, "soft_shield"),
+        _ => return None,
+    };
+    let held = inv.in_hand(hand);
+    let shown = held.is_some_and(|held| dressed(Some(accessory), held) != held);
+    (!shown).then(|| (hand, data::get().items[weapon]))
+}
+
 pub fn is_bow(id: u32) -> bool {
     id / 1000 == 500
 }

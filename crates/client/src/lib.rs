@@ -2182,6 +2182,15 @@ impl Game {
         let inv = if let Some((gear, id)) = self.tried_look {
             tmp = self.ui.inv;
             tmp.worn[gear as usize] = Some(Stack::new(id, 1));
+            // A look for a weapon that the hero doesn't hold shows on one of its kind.
+            if let Some((hand, weapon)) = rules::gear::weapon_under(id, &tmp) {
+                tmp.alt_on = false;
+                (
+                    tmp.worn[Gear::Right as usize],
+                    tmp.worn[Gear::Left as usize],
+                ) = (None, None);
+                tmp.worn[hand as usize] = Some(Stack::new(weapon, 1));
+            }
             &tmp
         } else {
             &self.ui.inv

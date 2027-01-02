@@ -62,9 +62,11 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 | <!-- icon card_flowers -->Çiçekçi | Çiçekler, hediyeler | En çok 299.700 |
 | <!-- icon icon_skill7001 -->Ahır, eğitimci | Binekler | 5.000 |
 | <!-- icon tab_tree_on -->BilgeDede, Market'te | Tüm yetenek puanlarını geri | Bir EjderTopu |
+| <!-- icon kind/garment -->GiysiSatıcısı, Market'te | Bütün giysiler ve silah görünümleri, 171 tane | Tanesi 1.000.000 |
 
-- Giysiler ve silah görünümleri gümüşle alınmaz. Gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
-- Fare bir görünümün ya da boyanın üstündeyken onu kendi karakterinde görürsün.
+- Görünümler yalnızca şimdilik gümüşle alınır. İleride gerçek parayla satılacak tek şey onlar olacak, başka hiçbir şey asla: ne güç, ne hız, ne şans.
+- Arenanın 13 görünümü GiysiSatıcısı'nda da var. Arenada onurla alınırlar.
+- Bir görünüm seçip Dene'ye basınca onu kendi karakterinde görürsün. Elinde o türden silah yoksa görünüm sade bir silahın üstünde durur. Boya için fareyi üstüne getir.
 
 ## Hedef
 
@@ -74,5 +76,5 @@ Havai fişekler oyundan gümüş çeker. Sık alınacak kadar ucuz, art arda pat
 
 ## İçimize sinmeyenler
 
-- Bir silah görünümü yalnızca kendi türünden silahın üstünde görünür.
+- Giydiğin silah görünümü yalnızca kendi türünden silahın üstünde görünür.
 - Hiçbir dükkânda her gün yeni bir şey yok.

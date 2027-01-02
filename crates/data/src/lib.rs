@@ -573,6 +573,8 @@ pub enum Job {
     },
     /// Item types, in the order the shop shows them.
     Sells(Vec<u32>),
+    /// Sells every look that has a price, for silver.
+    Looks(Vec<u32>),
     /// The class, by key, whose heroes it raises in rank.
     Promotes(String),
     /// Gives a steed for a saddle, and leads heroes to the thieves.
@@ -589,6 +591,15 @@ pub enum Job {
     Forgets,
     Teleports(Teleporter),
 }
+
+/// The kinds of items worn for their look alone.
+pub const LOOKS: [&str; 5] = [
+    "garment",
+    "one_handed_accessory",
+    "two_handed_accessory",
+    "bow_accessory",
+    "shield_accessory",
+];
 
 pub struct Teleporter {
     pub fare: u32,
@@ -2249,6 +2260,8 @@ struct RawNpc {
     forges: bool,
     #[serde(default)]
     forgets: bool,
+    #[serde(default)]
+    looks: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2675,6 +2688,14 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.forges {
             jobs.push(Job::Forges);
+        }
+        if n.looks {
+            let mut looks: Vec<_> = (item_types.values())
+                .filter(|i| LOOKS.contains(&i.kind_key.as_str()) && i.price > 0)
+                .map(|i| i.id)
+                .collect();
+            looks.sort_unstable();
+            jobs.push(Job::Looks(looks));
         }
         if n.forgets {
             jobs.push(Job::Forgets);

@@ -4265,7 +4265,12 @@ impl World {
         let Some(item) = data::get().item(type_id) else {
             return;
         };
-        let (price, honor) = (item.price, item.honor);
+        // The arena's looks cost silver where all looks are sold.
+        let honor = match npc.job {
+            Some(Job::Looks(_)) => 0,
+            _ => item.honor,
+        };
+        let price = if honor > 0 { 0 } else { item.price };
         if honor > self.honor(p) {
             p.refuse("no_honor");
             return;
