@@ -351,6 +351,12 @@ impl Look {
         (7, [&[154..=163], &[345..=354]]),
     ];
 
+    /// The avatars of every class, men's and women's.
+    pub fn all_faces() -> impl Iterator<Item = u16> {
+        let lists = Self::FACES.into_iter().flat_map(|(_, faces)| faces);
+        lists.flat_map(|faces| faces.iter().cloned().flatten())
+    }
+
     /// The avatars that only the class of `tens` has, or at 0 those open to all.
     pub fn class_faces(female: bool, tens: u8) -> impl Iterator<Item = u16> {
         let of = Self::FACES.into_iter().filter(move |of| of.0 == tens);

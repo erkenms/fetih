@@ -282,13 +282,7 @@ fn ui(vfs: &Vfs, root: &Path) -> Result<Vec<String>> {
     paths.extend(keys.filter_map(|id| icons.get(&format!("item{id}"))?.first().cloned()));
     // Player avatars shown in the beautician picker, team panel, and hover tags.
     paths.extend(
-        (1..=107u16)
-            .chain(109..=113)
-            .chain(129..=163)
-            .chain(201..=296)
-            .chain(300..=305)
-            .chain(320..=355)
-            .chain(360..=363)
+        rules::hero::Look::all_faces()
             .map(|id| format!("data/playerface/{id}.dds"))
             .filter(|p| vfs.exists(p)),
     );

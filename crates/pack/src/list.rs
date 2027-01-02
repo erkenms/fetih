@@ -306,8 +306,7 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
             }
         }
     }
-    // All of them: a hero may still wear one that the beautician no longer has.
-    for path in (1..=400).map(|f| format!("data/playerface/{f}.dds")) {
+    for path in Look::all_faces().map(|f| format!("data/playerface/{f}.dds")) {
         if vfs.exists(&path) {
             need.add("face", &path);
         }
