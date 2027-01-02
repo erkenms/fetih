@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2027-01-02: The panel is made for daily use
+
+One search stands on every page. Accounts and heroes have tabs, each order opens its own form, and events read as sentences. A game master can change an account's email; the new address must be confirmed. A hero's page shows the game's own windows: what it wears, its bag and its skill tree. A line of chat opens the talk around it, and the chat, events and transactions can be limited to dates. The server's page begins with its faults.
+
+From the owner, who uses it, and from a review: the most players online was always 0, and a failed login tied a stranger's IP to an account.
+
 ## 2027-01-02: A panel for game masters on the website
 
 At `/admin`, a game master sees who plays, every account and hero, chat, events, transactions, where silver comes from, possible bots and faults. They can mute, ban, give the moderator's role, end logins and mail links. It changes no hero: F12 does that.

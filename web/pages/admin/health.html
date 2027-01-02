@@ -1,12 +1,9 @@
 {% set title = t.admin_health %}
 
 {% block content %}
-{% call box(t.admin_health, "rank") %}
+{% call box(t.admin_faults, "contact") %}
 {{ ranges() }}
 {% if admin.lost %}<p role="alert">{{ t.admin_lost }}: {{ admin.lost|n }}</p>{% endif %}
-{{ graphs(admin.graphs) }}
-{% endcall %}
-{% call box(t.admin_faults, "contact") %}
 {% if admin.faults %}
 <div class="wide"><table class="log">
   <thead><tr><th>{{ t.admin_level }}</th><th>{{ t.admin_event }}</th><th>{{ t.admin_detail }}</th><th class="number">{{ t.guide_times }}</th><th class="number">{{ t.admin_players }}</th><th>{{ t.admin_last }}</th></tr></thead>
@@ -18,4 +15,9 @@
 </table></div>
 {% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
 {% endcall %}
+{% if admin.graphs %}
+{% call box(t.admin_load, "rank") %}
+{{ graphs(admin.graphs) }}
+{% endcall %}
+{% endif %}
 {% endblock %}

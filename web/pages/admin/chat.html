@@ -4,12 +4,13 @@
 {% call box(t.admin_chat, "contact") %}
 <form class="filters" action="/admin/chat">
   {% if admin.account %}<input type="hidden" name="account" value="{{ admin.account }}">{% endif %}
-  <input type="search" name="hero" aria-label="{{ t.character_name }}" placeholder="{{ t.character_name }}" value="{{ admin.hero }}">
-  <input type="search" name="text" aria-label="{{ t.admin_said }}" placeholder="{{ t.admin_said }}" value="{{ admin.text }}">
+  <input type="search" name="hero" aria-label="{{ t.character_name }}" placeholder="{{ t.character_name }}" value="{{ admin.hero or "" }}">
+  <input type="search" name="text" aria-label="{{ t.admin_said }}" placeholder="{{ t.admin_said }}" value="{{ admin.text or "" }}">
   <select name="channel" aria-label="{{ t.admin_channel }}">
     <option value="">{{ t.admin_channel }}</option>
-    {% for key in ["talk", "whisper", "team", "world", "broadcast", "ghost"] %}<option value="{{ key }}"{% if admin.channel == key %} selected{% endif %}>{{ word("ch", key) }}</option>{% endfor %}
+    {% for key in ["talk", "whisper", "team", "world", "broadcast", "booth", "ghost"] %}<option value="{{ key }}"{% if admin.channel and admin.channel == key %} selected{% endif %}>{{ word("ch", key) }}</option>{% endfor %}
   </select>
+  {{ dates() }}
   <button>{{ t.search }}</button>
 </form>
 {{ said(admin.rows) }}

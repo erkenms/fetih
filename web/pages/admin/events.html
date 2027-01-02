@@ -15,6 +15,7 @@
   <input type="search" name="account" aria-label="{{ t.admin_account }}" placeholder="{{ t.admin_account }} #" value="{{ admin.account }}">
   <input type="search" name="ip" aria-label="IP" placeholder="IP" value="{{ admin.ip }}">
   <input type="search" name="text" aria-label="{{ t.admin_detail }}" placeholder="{{ t.admin_detail }}" value="{{ admin.text }}">
+  {{ dates() }}
   <button>{{ t.search }}</button>
 </form>
 {{ happened(admin.rows) }}

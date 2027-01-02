@@ -14,6 +14,7 @@
     <option value="">{{ t.admin_what }}</option>
     {% for key in ["silver", "bank_silver", "honor", "item"] %}<option value="{{ key }}"{% if admin.what == key %} selected{% endif %}>{{ word("w", key) }}</option>{% endfor %}
   </select>
+  {{ dates() }}
   <button>{{ t.search }}</button>
 </form>
 {{ changed(admin.rows) }}

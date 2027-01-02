@@ -617,6 +617,10 @@ html:has(> .play) { background: #000; }
 .admin main > .boards a:not([aria-current]) { background: var(--parchment); color: var(--crimson); }
 .log .event { min-width: 260px; }
 .find { margin: 0 0 10px; }
+.admin .filters { flex-wrap: wrap; }
+.admin .filters:not(.find) input:not([type="date"]) { flex: 1 1 130px; }
+.admin .filters label { display: flex; align-items: center; gap: 5px; margin: 0; }
+.admin .filters [type="date"] { flex: none; width: 125px; }
 .orders { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
 .orders > span { flex: 1; }
 .orders summary { padding: 4px 10px; list-style: none; cursor: pointer; border: 1px solid var(--earth); font-weight: bold; }
@@ -639,9 +643,8 @@ html:has(> .play) { background: #000; }
 .tree:not(.drawn, .failed) > .drawing, .tree.failed > p:not(.drawing) { display: block; }
 @media (width < 1008px) {
   .learned { grid-template-columns: 1fr; }
-  .admin .filters { flex-wrap: wrap; }
-  .admin .filters input { flex-basis: 40%; }
-  .admin main { grid-row: auto; }
+  .admin .boards { flex-wrap: wrap; }
+  .admin main { grid-row: auto; min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .pages { display: grid; grid-template-columns: repeat(2, 1fr); }
   .log { min-width: 620px; }
 }

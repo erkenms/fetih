@@ -956,6 +956,55 @@ fn older(rows: &[Value], q: &Query) -> Result<Option<String>> {
     .transpose()
 }
 
+/// Only what was from one day to another, in Istanbul.
+fn between(only: &mut Only, q: &Query) {
+    let (from, to) = (q.get("from"), q.get("to"));
+    if !from.is_empty() {
+        let sql = format!("at >= unixepoch(#) * 1000 - {AHEAD}");
+        only.and(&sql, from.to_string());
+    }
+    if !to.is_empty() {
+        let sql = format!("at < unixepoch(#, '+1 day') * 1000 - {AHEAD}");
+        only.and(&sql, to.to_string());
+    }
+}
+
+/// What could be heard with the line `id` of the chat, ten minutes before and after it: a
+/// whisper's two heroes, what was said on the same map, or all of the channel.
+fn around(c: &Connection, data: &Data, id: i64) -> Result<Vec<Value>> {
+    let sql = "SELECT at, hero, other, map, json_extract(detail, '$.channel')
+         FROM log.event WHERE id = ? AND kind = 'chat'";
+    type Line = (i64, Option<String>, Option<String>, Option<String>, String);
+    let line: Option<Line> = c
+        .query_row(sql, [id], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })
+        .optional()?;
+    let Some((at, hero, other, map, channel)) = line else {
+        return Ok(Vec::new());
+    };
+    let mut only = Only::default();
+    only.0.push("kind = 'chat'".into());
+    only.and("at >= #", at - 10 * 60_000);
+    only.and("at <= #", at + 10 * 60_000);
+    match channel.as_str() {
+        "whisper" => {
+            only.and("# IN (hero, other)", hero);
+            only.and("# IN (hero, other)", other);
+            only.0.push("other IS NOT NULL".into());
+        }
+        "talk" | "ghost" | "booth" => {
+            only.and("map = #", map);
+            let heard = "json_extract(detail, '$.channel') IN ('talk', 'ghost', 'booth')";
+            only.0.push(heard.into());
+        }
+        _ => only.and("json_extract(detail, '$.channel') = #", channel),
+    }
+    let mut rows = read_events(c, data, &only, 500)?;
+    rows.reverse();
+    Ok(rows)
+}
+
 /// The newest events that are `only` such.
 fn read_events(c: &Connection, data: &Data, only: &Only, most: usize) -> Result<Vec<Value>> {
     let sql = format!(
@@ -1052,6 +1101,9 @@ fn kinds(c: &Connection, table: &str, column: &str) -> Result<Vec<String>> {
 }
 
 fn events(c: &Connection, data: &Data, q: &Query, chat: bool) -> Result<Value> {
+    if let (true, Ok(id)) = (chat, q.get("around").parse()) {
+        return Ok(context! { around => id, rows => around(c, data, id)? });
+    }
     let mut only = Only::default();
     let (kind, level, hero) = (q.get("kind"), q.get("level"), q.get("hero"));
     let (account, ip, text, channel) = (
@@ -1089,6 +1141,7 @@ fn events(c: &Connection, data: &Data, q: &Query, chat: bool) -> Result<Value> {
         };
         only.and(&format!("instr(fold({inside}), fold(#))"), text.to_string());
     }
+    between(&mut only, q);
     before(&mut only, q);
     let rows = read_events(c, data, &only, PAGE)?;
     let kinds = match chat {
@@ -1097,6 +1150,7 @@ fn events(c: &Connection, data: &Data, q: &Query, chat: bool) -> Result<Value> {
     };
     Ok(context! {
         kind, level, hero, account, ip, text, channel, kinds,
+        from => q.get("from"), to => q.get("to"),
         older => older(&rows, q)?, rows,
     })
 }
@@ -1150,6 +1204,7 @@ fn ledger(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
         let ids: Vec<_> = items.map(|i| i.id.to_string()).collect();
         only.0.push(format!("item IN ({})", ids.join(",")));
     }
+    between(&mut only, q);
     before(&mut only, q);
     let rows = read_ledger(c, data, &only, PAGE)?;
     let causes = all(
@@ -1158,7 +1213,10 @@ fn ledger(c: &Connection, data: &Data, q: &Query) -> Result<Value> {
         [now() - 7 * DAY],
         |r| r.get::<_, String>(0),
     )?;
-    Ok(context! { hero, cause, what, item => named, causes, older => older(&rows, q)?, rows })
+    Ok(context! {
+        hero, cause, what, item => named, causes, from => q.get("from"), to => q.get("to"),
+        older => older(&rows, q)?, rows,
+    })
 }
 
 fn economy(c: &Connection, q: &Query) -> Result<Value> {
@@ -1293,7 +1351,11 @@ const MEASURES: [&str; 14] = [
 
 fn health(c: &Connection, q: &Query) -> Result<Value> {
     let (days, since) = (q.days(), q.since());
-    let graphs = MEASURES.map(|name| measured(c, name, days));
+    let graphs: Vec<_> = (MEASURES.iter())
+        .map(|name| measured(c, name, days))
+        .collect::<Result<_>>()?;
+    let graphs = graphs.into_iter();
+    let known = graphs.filter(|g| g.get_attr("empty").is_ok_and(|empty| !empty.is_true()));
     let faults = all(
         c,
         "SELECT level, kind, source, CAST(coalesce(json_extract(detail, '$.what'), '') AS TEXT),
@@ -1313,7 +1375,7 @@ fn health(c: &Connection, q: &Query) -> Result<Value> {
     )?;
     Ok(context! {
         faults,
-        graphs => graphs.into_iter().collect::<Result<Vec<_>>>()?,
+        graphs => known.collect::<Vec<_>>(),
         lost => one(c, "SELECT CAST(sum(value) AS INTEGER) FROM log.sample WHERE name = 'log.lost' AND at >= ?", [since])?,
     })
 }

@@ -29,6 +29,10 @@
 {% macro goods(items) -%}
 <ul class="goods">{% for i in items %}<li><img src="/item/{{ i.id }}.png" alt="" loading="lazy">{{ i.name }}{% if i.amount > 1 %} ×{{ i.amount|n }}{% endif %}</li>{% endfor %}</ul>
 {%- endmacro %}
+{% macro dates() -%}
+<label>{{ t.admin_from }}<input type="date" name="from" value="{{ admin.from or "" }}"></label>
+<label>{{ t.admin_to }}<input type="date" name="to" value="{{ admin.to or "" }}"></label>
+{%- endmacro %}
 {% macro tabs() -%}
 <div class="boards">
   {% for tab in admin.tabs %}<a href="{{ path }}?{{ tab.link }}"{% if tab.open %} aria-current="page"{% endif %}>{{ t["admin_tab_" ~ tab.key] }}</a>{% endfor %}
@@ -68,7 +72,7 @@
   <thead><tr><th>{{ t.admin_time }}</th><th>{{ t.admin_channel }}</th><th>{{ t.character }}</th><th>{{ t.admin_said }}</th></tr></thead>
   <tbody>
     {% for r in rows %}
-    <tr><td>{{ r.at|when }}</td><td>{{ word("ch", r.channel) }}</td><td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td><td class="said">{{ r.text or "" }}</td></tr>
+    <tr{% if admin.around and r.id == admin.around %} class="warn"{% endif %}><td><a href="/admin/chat?around={{ r.id }}">{{ r.at|when }}</a></td><td>{{ word("ch", r.channel) }}</td><td>{{ who(r.hero) }}{% if r.other %} › {{ who(r.other) }}{% endif %}</td><td class="said">{{ r.text or "" }}</td></tr>
     {% endfor %}
   </tbody>
 </table></div>
