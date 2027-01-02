@@ -65,6 +65,7 @@
     {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb" target="_blank" rel="noopener">Discord</a>
   </nav>
+  {% block top %}{% endblock %}
   <div class="columns">
     <aside>
       {% call box(t.account if email else t.account_login, "account") %}

@@ -3,7 +3,7 @@
 {% block content %}
 {% call box(t.admin_accounts, "account") %}
 <form class="filters" action="/admin/accounts">
-  <input type="search" name="q" aria-label="{{ t.admin_find }}" placeholder="{{ t.admin_find }}" value="{{ admin.search }}">
+  {% if admin.search %}<input type="hidden" name="q" value="{{ admin.search }}">{% endif %}
   <select name="role" aria-label="{{ t.admin_role }}">
     <option value="">{{ t.admin_role }}</option>
     {% for key in ["muted", "banned", "moderator", "game_master"] %}<option value="{{ key }}"{% if admin.role == key %} selected{% endif %}>{{ t["admin_" ~ key] }}</option>{% endfor %}

@@ -533,6 +533,19 @@ pub fn change_email(c: &Connection, account: i64, email: &str) -> Result<bool> {
     )? > 0)
 }
 
+/// Gives `account` another address, which it then has to confirm, and ends its links; false if that
+/// one is taken.
+pub fn give_email(c: &Connection, account: i64, email: &str) -> Result<bool> {
+    let given = c.execute(
+        "UPDATE OR IGNORE account SET email = ?, remind_at = unixepoch() + ? WHERE id = ?",
+        params![email, REMIND_EVERY, account],
+    )? > 0;
+    if given {
+        c.execute("DELETE FROM link WHERE account = ?", [account])?;
+    }
+    Ok(given)
+}
+
 /// The key of a new link for `email`, to set a new password or only to confirm the address.
 /// None if it has no account, a banned one, or was sent [`LINKS`] in the last hour.
 pub fn new_link(c: &Connection, email: &str, reset: bool) -> Result<Option<String>> {

@@ -53,6 +53,7 @@ Press T or click Trade, and then click the other player. A request stays open fo
 | Ban, unban | As in the chat. The heroes leave the game in 5 seconds |
 | Make moderator, make player | Gives or takes the role |
 | End all logins | On the website and in the game. A hero in the world stays there |
+| Change the email | The new address must be confirmed, and gets a link for that. Older links stop working |
 | Mail a link | For a new password, or to confirm the address |
 
 Nothing there works on a game master, and nobody can become one there: only `--role` on the machine does that. Each order and its reason are kept in the log. The panel does not change heroes, items or silver: F12 in the game does.

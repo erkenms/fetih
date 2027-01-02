@@ -815,10 +815,10 @@ impl Site {
                 return Ok(text(404, ""));
             };
             let target = target.parse().unwrap_or(0);
-            let what = get("do");
             // Without the address of who sends it: it isn't the account's.
-            let mail = |email: &str| self.send_link(c, None, preference(req), email, what);
-            let told = admin::act(c, by, ip, target, what, get("minutes"), get("why"), mail)?;
+            let mail =
+                |email: &str, page: &str| self.send_link(c, None, preference(req), email, page);
+            let told = admin::act(c, by, ip, target, get, mail)?;
             let shown = match told {
                 Ok(notice) => Shown {
                     notice,
@@ -1140,6 +1140,9 @@ impl Site {
             _ if path == "/admin" || path.starts_with("/admin/") => match master {
                 true => match admin::page(c, &self.db, data::of(lang), path, query)? {
                     Some((view, shown)) => {
+                        if let Some(go) = shown.get_attr("go")?.as_str() {
+                            return Ok(redirect(go));
+                        }
                         admin = Some(shown);
                         &format!("admin/{view}")
                     }

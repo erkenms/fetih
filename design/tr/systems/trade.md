@@ -53,6 +53,7 @@ T'ye bas ya da Takas'a tıkla, sonra başka bir oyuncuya tıkla. Takas isteği 3
 | Men et, men cezasını kaldır | Sohbetteki gibi. Karakterler 5 saniye içinde oyundan çıkar |
 | Moderatör yap, oyuncu yap | Rolü verir ya da alır |
 | Tüm oturumları kapat | Sitede ve oyunda. Dünyadaki karakter orada kalır |
+| E-postayı değiştir | Yeni adresin onaylanması gerekir ve bunun için bir bağlantı alır. Eski bağlantılar artık işlemez |
 | Bağlantı gönder | Yeni parola için ya da adresi onaylamak için |
 
 Oradaki hiçbir şey bir oyun yöneticisine işlemez ve orada kimse oyun yöneticisi olamaz: bunu yalnızca makinedeki `--role` yapar. Her emir ve nedeni günlükte saklanır. Panel karakterleri, eşyaları ya da gümüşü değiştirmez: bunu oyundaki F12 yapar.

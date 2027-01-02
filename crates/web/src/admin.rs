@@ -10,6 +10,7 @@ use anyhow::{Context, Result};
 use data::Data;
 use minijinja::{Environment, Value, context};
 use net::Role;
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use rules::gear::Stack;
 use rules::hero::Look;
 use rusqlite::functions::FunctionFlags;
@@ -513,6 +514,7 @@ fn accounts(c: &Connection, q: &Query) -> Result<Value> {
     );
     let mut stmt = c.prepare(&sql)?;
     let mut rows = stmt.query([])?;
+    let (mut go, mut named) = (None, false);
     let (mut found, mut count) = (Vec::new(), 0);
     let now = now();
     while let Some(r) = rows.next()? {
@@ -535,6 +537,14 @@ fn accounts(c: &Connection, q: &Query) -> Result<Value> {
         if !fits || !of_role {
             continue;
         }
+        // The search of every page opens the one it finds, or the hero of that very name.
+        if !named {
+            go = Some(format!("/admin/account/{id}")).filter(|_| count == 0);
+            if let Some(hero) = heroes.iter().find(|h| store::fold(h) == needle) {
+                let name = utf8_percent_encode(hero, NON_ALPHANUMERIC);
+                (go, named) = (Some(format!("/admin/hero/{name}")), true);
+            }
+        }
         if count >= start && found.len() < PAGE {
             let played: Option<i64> = r.get(4)?;
             found.push(context! { id, email, role => is.key(), muted, played, heroes });
@@ -542,6 +552,7 @@ fn accounts(c: &Connection, q: &Query) -> Result<Value> {
         count += 1;
     }
     Ok(context! {
+        go => go.filter(|_| !q.get("go").is_empty()),
         search, role, by => q.get("by"), rows => found, count, page,
         pages => count.div_ceil(PAGE),
         newer => (page > 1).then(|| q.with("page", page - 1)),
@@ -1093,17 +1104,16 @@ fn health(c: &Connection, q: &Query) -> Result<Value> {
     })
 }
 
-/// Does `what` to the account `target` for the game master `by`, or says why not: the key of a
-/// line of the website. The game hears of it within five seconds.
-pub fn act(
+/// Does what `get` tells of a form's fields to the account `target` for the game master `by`, or
+/// says why not: the key of a line of the website. `mail` sends an address the link to a page.
+/// The game hears of it within five seconds.
+pub fn act<'a>(
     c: &Connection,
     by: i64,
     ip: Option<IpAddr>,
     target: i64,
-    what: &str,
-    minutes: &str,
-    why: &str,
-    mail: impl FnOnce(&str) -> Result<bool>,
+    get: impl Fn(&str) -> &'a str,
+    mail: impl Fn(&str, &str) -> Result<bool>,
 ) -> Result<Result<&'static str, &'static str>> {
     let sql = "SELECT role, email, muted_until, remind_at = 0 FROM account WHERE id = ?";
     let found = c.query_row(sql, [target], |r| {
@@ -1130,9 +1140,22 @@ pub fn act(
         .account(by)
         .ip(ip)
         .with("target", target);
+    let what = get("do");
     let (done, event) = match what {
+        "email" => {
+            let new = get("email").trim();
+            if !crate::valid_email(new) {
+                return Ok(Err("bad_email"));
+            }
+            if new == email || !store::give_email(c, target, new)? {
+                return Ok(Err("email_taken"));
+            }
+            // The address is changed even if no link may go to it, as to a banned one's.
+            mail(new, "/confirm-email")?;
+            (true, event.with("email", "changed"))
+        }
         "mute" => {
-            let Some(minutes) = minutes
+            let Some(minutes) = get("minutes")
                 .parse()
                 .ok()
                 .filter(|m| (1..=net::MUTE_MINUTES).contains(m))
@@ -1153,8 +1176,10 @@ pub fn act(
             let to = Role::Player;
             (set(to)?, event.with("role", to.key()))
         }
-        "/reset-password" => (mail(&email)?, event.with("mailed", "password")),
-        "/confirm-email" if !confirmed => (mail(&email)?, event.with("mailed", "confirmation")),
+        "/reset-password" => (mail(&email, what)?, event.with("mailed", "password")),
+        "/confirm-email" if !confirmed => {
+            (mail(&email, what)?, event.with("mailed", "confirmation"))
+        }
         "log_out" => {
             store::end_other_sessions(c, target, "")?;
             (true, event.with("logged_out", true))
@@ -1170,7 +1195,7 @@ pub fn act(
         Some(name) => event.other(&name),
         None => event,
     };
-    let why: String = why.trim().chars().take(300).collect();
+    let why: String = get("why").trim().chars().take(300).collect();
     match why.is_empty() {
         true => event,
         false => event.with("why", why),

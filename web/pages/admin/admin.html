@@ -67,6 +67,26 @@
 {% else %}<p class="empty">{{ t.admin_none }}</p>{% endif %}
 {%- endmacro %}
 
+{# An order with what it asks for, which opens under its button. #}
+{% macro order(label, grave) -%}
+<details name="order"{% if grave %} class="grave"{% endif %}>
+  <summary>{{ label }}</summary>
+  <form method="post">
+    {{ caller() }}
+  </form>
+</details>
+{%- endmacro %}
+{% macro why() %}<label>{{ t.admin_why }}<input name="why" maxlength="300"></label>{% endmacro %}
+{% macro does(what, label) %}<button name="do" value="{{ what }}">{{ label }}</button>{% endmacro %}
+
+{% block top %}
+<form class="filters find" action="/admin/accounts">
+  <input type="hidden" name="go" value="1">
+  <input type="search" name="q" aria-label="{{ t.admin_find }}" placeholder="{{ t.admin_find }}" value="{{ admin.search or "" }}">
+  <button>{{ t.search }}</button>
+</form>
+{% endblock %}
+
 {% block aside %}
 {% call box(t.admin, "key") %}
 <ul class="pages">
