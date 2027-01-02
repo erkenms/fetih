@@ -210,6 +210,11 @@ pub struct RoleMesh {
     pub shadow_bounds: Option<(Vec2, Vec2)>,
     /// A box round all its vertices but the shadow's, also those of no triangle.
     pub around: (Vec2, Vec2),
+    /// The parts of the world that show, seen from where it is to be drawn, if it need not be
+    /// built for others.
+    pub views: Vec<(Vec2, Vec2)>,
+    /// Off all its `views`: only its shadow is built.
+    pub hidden: bool,
     /// The box round its triangles but the shadow's, once asked for.
     close: OnceLock<Option<(Vec2, Vec2)>>,
 }
@@ -231,6 +236,8 @@ impl RoleMesh {
         self.batches.clear();
         self.shadow_bounds = None;
         self.close = OnceLock::new();
+        self.views.clear();
+        self.hidden = false;
     }
 
     /// The box round its triangles but the shadow's, if it has any.
@@ -242,6 +249,12 @@ impl RoleMesh {
             });
             corners.reduce(|(min, max), (p, _)| (min.min(p), max.max(p)))
         })
+    }
+
+    /// Whether it may be off all its views if it stands at `feet`.
+    pub fn hides(&self, feet: Vec2) -> bool {
+        let shows = |(min, max): &(Vec2, Vec2)| feet.cmpge(*min).all() && feet.cmple(*max).all();
+        !self.views.is_empty() && !self.views.iter().any(shows)
     }
 
     /// Ends a batch: the indices from `first` on.
@@ -280,10 +293,23 @@ pub struct MonsterMesh {
     pub mesh: Arc<RoleMesh>,
     pub min: Vec2,
     pub max: Vec2,
+    /// Where it is to be drawn.
+    pub stands: Vec<Vec2>,
     first: Option<u32>,
 }
 
 pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// Whether what fills the box from `lo` to `hi` is too far off `view` for it, its shadow or its
+/// reflection to show, or for the mouse to be near it.
+pub fn off_view((min, max): (Vec2, Vec2), lo: Vec2, mut hi: Vec2) -> bool {
+    const MARGIN: f32 = 160.0;
+    /// How high one may be over the ground that mirrors it.
+    const LIFT: f32 = 400.0;
+    // Water shows it upside down below its feet.
+    hi.y += hi.y - lo.y + LIFT;
+    !((lo - MARGIN).cmple(max).all() && (hi + MARGIN).cmpge(min).all())
+}
 
 /// Counted from here on, an index is one of the frame's figures'.
 const FIGURES: u32 = 1 << 31;
@@ -975,20 +1001,14 @@ impl Frame {
     /// Whether `mesh` is too far off the view for it, its shadow or its reflection to show. If
     /// so, only the reach of its shadow counts, which the shadows' picture is sized by.
     fn unseen(&mut self, mesh: &RoleMesh, at: Vec2) -> bool {
-        const MARGIN: f32 = 160.0;
-        /// How high one may be over the ground that mirrors it.
-        const LIFT: f32 = 400.0;
-        let Some((min, max)) = self.view else {
+        let Some(view) = self.view else {
             return false;
         };
         let (mut lo, mut hi) = mesh.around;
         if let Some((a, b)) = mesh.shadow_bounds {
             (lo, hi) = (lo.min(a), hi.max(b));
         }
-        // Water shows it upside down below its feet.
-        hi.y += hi.y - lo.y + LIFT;
-        let (lo, hi) = (lo + at - MARGIN, hi + at + MARGIN);
-        if lo.cmple(max).all() && hi.cmpge(min).all() {
+        if !mesh.hidden && !off_view(view, lo + at, hi + at) {
             return false;
         }
         self.cast(mesh, at);

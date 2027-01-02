@@ -5643,6 +5643,7 @@ impl Game {
         // Share only exact poses within this frame. Position is applied during upload.
         let mut unique = HashMap::new();
         let mut jobs = Vec::new();
+        let mut stands = Vec::new();
         for (i, m) in self.monsters.iter_mut().enumerate() {
             if editing || !m.shown(now) || !in_view(m.pos) {
                 continue;
@@ -5651,6 +5652,7 @@ impl Game {
             // Every hull is let go before its mesh is built again, and comes back as that is drawn.
             m.set_hull(role::Hull::default());
             let at = w.world_to_cell(m.pos);
+            let stand = m.drawn_at(now);
             let key = (
                 m.kind.npc,
                 m.kind.look,
@@ -5669,6 +5671,7 @@ impl Game {
                 jobs.push((m, pose));
                 slot
             });
+            stands.push((slot, stand));
             roles.push((at, Role::Monster(i, slot)));
         }
         for (kind, m) in &mut self.gm.editor.figures {
@@ -5688,6 +5691,10 @@ impl Game {
         let look = *gfx.look();
         let monster_slots = jobs.len();
         f.monsters.resize_with(monster_slots, Default::default);
+        f.monsters.iter_mut().for_each(|m| m.stands.clear());
+        for (slot, at) in stands {
+            f.monsters[slot].stands.push(at);
+        }
         let mut figures: Vec<_> = jobs
             .into_iter()
             .zip(&mut f.monsters)
@@ -5721,10 +5728,12 @@ impl Game {
         let mut warmed_slots = vec![false; monster_slots];
         in_threads(&mut figures, |(model, pose, monster)| {
             if let Some(monster) = monster {
-                build_monster(model, pose, &look, monster);
+                let views = monster.stands.drain(..);
+                let views = views.map(|at| (view_min - at, view_max - at)).collect();
+                build_monster(model, pose, &look, monster, views);
                 return;
             }
-            model.rebuild(pose, &look);
+            model.rebuild(pose, &look, Some((view_min, view_max)));
             model.ready = Some(pose.feet);
         });
         let mut peer_poses: Vec<Option<Pose>> =
@@ -8576,8 +8585,16 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Baking {
     rx
 }
 
-fn build_monster(model: &mut Model, pose: &Pose, look: &gfx::Graphics, out: &mut gfx::MonsterMesh) {
-    model.build(pose, look, gfx::anew(&mut out.mesh));
+fn build_monster(
+    model: &mut Model,
+    pose: &Pose,
+    look: &gfx::Graphics,
+    out: &mut gfx::MonsterMesh,
+    views: Vec<(Vec2, Vec2)>,
+) {
+    let mesh = gfx::anew(&mut out.mesh);
+    mesh.views = views;
+    model.build(pose, look, mesh);
     (out.min, out.max) = gfx::around(&out.mesh.vertices);
 }
 
@@ -9014,7 +9031,7 @@ fn ready_model(
     keep_shadow: bool,
 ) -> f32 {
     if model.ready.take_if(|feet| *feet == pose.feet).is_none() {
-        model.rebuild(pose, gfx.look());
+        model.rebuild(pose, gfx.look(), None);
     }
     if !keep_shadow || tint != [1.0; 4] {
         let mesh = Arc::get_mut(&mut model.mesh).expect("built for this");
